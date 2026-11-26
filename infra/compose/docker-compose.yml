@@ -11,6 +11,8 @@ volumes:
   postgres-data: {}
   valkey-data: {}
   nats-data: {}
+  # PEM CA certificates Keycloak trusts (AD LDAPS). The test-ad profile writes the Samba CA here.
+  keycloak-truststores: {}
 
 services:
   postgres:
@@ -92,9 +94,16 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set in .env}
       KC_HEALTH_ENABLED: 'true'
       KC_HTTP_ENABLED: 'true'
+    volumes:
+      - ../keycloak/themes/lavin:/opt/keycloak/themes/lavin:ro
+      - keycloak-truststores:/opt/keycloak/conf/truststores:ro
     depends_on:
       postgres:
         condition: service_healthy
+      # Keycloak reads its truststore at start, so it waits for the test AD's CA when test-ad is on.
+      samba-ad:
+        condition: service_healthy
+        required: false
     healthcheck:
       # The image has no curl/wget: probe the management port with bash /dev/tcp.
       test:
@@ -107,3 +116,53 @@ services:
       timeout: 5s
       retries: 30
       start_period: 30s
+
+  # One-shot: applies realm `lavin` from infra/keycloak/realm (T-008) on every `up`; idempotent.
+  keycloak-config:
+    profiles: [core]
+    image: adorsys/keycloak-config-cli:6.5.1-26.5.5@sha256:0955d98c8a341898b7aa177477edf8a1e90569ae50bbe7598141c1270b773274
+    restart: 'no'
+    networks: [app]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_USER: ${KEYCLOAK_ADMIN_USER:-admin}
+      KEYCLOAK_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KEYCLOAK_AVAILABILITYCHECK_ENABLED: 'true'
+      IMPORT_FILES_LOCATIONS: /config/*
+      IMPORT_VARSUBSTITUTION_ENABLED: 'true'
+      LAVIN_TENANT_ID: ${LAVIN_TENANT_ID:?set in .env}
+      LAVIN_WEB_URL: ${LAVIN_WEB_URL:-http://localhost:3000}
+      KEYCLOAK_WEB_CLIENT_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET:?set in .env}
+      KEYCLOAK_WORKER_CLIENT_SECRET: ${KEYCLOAK_WORKER_CLIENT_SECRET:?set in .env}
+      KEYCLOAK_CHANNEL_GATEWAY_CLIENT_SECRET: ${KEYCLOAK_CHANNEL_GATEWAY_CLIENT_SECRET:?set in .env}
+      KEYCLOAK_CTI_GATEWAY_CLIENT_SECRET: ${KEYCLOAK_CTI_GATEWAY_CLIENT_SECRET:?set in .env}
+      KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET: ${KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET:?set in .env}
+      KEYCLOAK_BREAKGLASS_PASSWORD: ${KEYCLOAK_BREAKGLASS_PASSWORD:?set in .env}
+      KEYCLOAK_LDAP_ENABLED: ${KEYCLOAK_LDAP_ENABLED:-false}
+      KEYCLOAK_LDAP_URL: ${KEYCLOAK_LDAP_URL:-ldaps://dc1.lavin.test:636}
+      KEYCLOAK_LDAP_BIND_DN: ${KEYCLOAK_LDAP_BIND_DN:-CN=svc-keycloak,CN=Users,DC=lavin,DC=test}
+      KEYCLOAK_LDAP_BIND_PASSWORD: ${KEYCLOAK_LDAP_BIND_PASSWORD:?set in .env}
+      KEYCLOAK_LDAP_USERS_DN: ${KEYCLOAK_LDAP_USERS_DN:-CN=Users,DC=lavin,DC=test}
+      KEYCLOAK_LDAP_GROUPS_DN: ${KEYCLOAK_LDAP_GROUPS_DN:-CN=Users,DC=lavin,DC=test}
+    volumes:
+      - ../keycloak/realm:/config:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
+
+  # TEST ONLY (profile test-ad, `pnpm stack:up:ad`): synthetic Samba AD DC, re-provisioned on
+  # every container create. Switching an already running core stack to test-ad: stack:down first.
+  samba-ad:
+    profiles: [test-ad]
+    build: ./samba-ad
+    image: lavin-samba-ad:dev
+    hostname: dc1
+    networks:
+      data:
+        aliases: [dc1.lavin.test]
+    environment:
+      SAMBA_ADMIN_PASSWORD: ${SAMBA_ADMIN_PASSWORD:-}
+      LDAP_BIND_PASSWORD: ${KEYCLOAK_LDAP_BIND_PASSWORD:-}
+      TEST_USER_PASSWORD: ${SAMBA_TEST_USER_PASSWORD:-}
+    volumes:
+      - keycloak-truststores:/export-tls

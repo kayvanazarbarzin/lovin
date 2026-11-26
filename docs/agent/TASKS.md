@@ -59,11 +59,11 @@ Done when: integration tests: duplicate delivery processed once; kill relay mid-
 Evidence: 2026-11-27 — `pnpm --filter @lavin/events test:integration` 3/3 (real PG + NATS, as lavin_app): duplicate delivery → 1 side effect; relay backend terminated after 6 sends → 20 rows unpublished, new relay drains, 20 side effects / 20 distinct (AT-13 core, docs/acceptance-evidence/AT-13.md); poison → 1 dead_letter row after 3 attempts. Unit 4/4. Replay CLI: `pnpm events:replay dead-letters [consumer] | outbox <since> [until]`.
 
 ### T-008 · Keycloak realm as code
-Status: todo · Size: M · Mode: single · Depends: T-005
+Status: done · Size: M · Mode: single · Depends: T-005
 Read: ADR-003 §Identity
 Do: realm `lavin` via `keycloak-config-cli`; clients `lavin-web` (confidential, PKCE), `lavin-api`, service accounts; user attribute `tenant_id` mapped to token claim; required OTP for admin roles; break-glass local user; LDAP federation config (READ_ONLY, LDAPS) with Samba AD container in a `test-ad` profile; Persian login theme (minimal RTL CSS).
 Done when: login with AD test user and with local user both issue tokens containing `tenant_id`; admin without OTP cannot log in; AT-02 scenario scripted (AD container stopped → break-glass works, event logged).
-Evidence:
+Evidence: `pnpm --filter @lavin/keycloak-realm test:integration` → 6/6 passed (59 s): RTL fa login page; AD user token tenant_id+groups+aud lavin-api; local user token tenant_id; system_admin w/o OTP → enrolment page, password grant unauthorized_client (lavin-web, admin-cli); service account tenant_id; AT-02 Samba stopped → AD login fails, break-glass enrol→token(super_admin), password-only → OTP page, +TOTP → token, 2 LOGIN events. `docs/acceptance-evidence/AT-02.md`. Compose: `up --profile core --profile test-ad` + `wait keycloak-config` exit 0, AD + break-glass logins OK on Postgres-backed Keycloak. lint, typecheck, unit tests, events/db-migrate integration (refactor), license gate green.
 
 ### T-009 · BFF session in web app
 Status: todo · Size: M · Mode: single · Depends: T-008, T-002

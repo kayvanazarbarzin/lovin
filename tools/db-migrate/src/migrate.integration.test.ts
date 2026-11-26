@@ -1,11 +1,10 @@
 // @integration — needs Docker. Run: pnpm db:test-migrations
 import { randomBytes } from 'node:crypto';
-import { once } from 'node:events';
-import { createServer, type AddressInfo } from 'node:net';
 import { cp, mkdtemp, appendFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from './index.ts';
@@ -14,9 +13,7 @@ import { migrate } from './index.ts';
 const IMAGE =
   'pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f';
 const MIGRATIONS = resolve(import.meta.dirname, '../../../database/migrations');
-// Ryuk (the crash-cleanup sidecar) also needs a random host port, which Docker Desktop 29 on
-// Windows does not bind. Locally afterAll stops the container; CI (Linux) keeps Ryuk on.
-if (process.platform === 'win32') process.env['TESTCONTAINERS_RYUK_DISABLED'] ??= 'true';
+disableRyukOnWindows();
 
 const migratorPassword = randomBytes(16).toString('hex');
 const appPassword = randomBytes(16).toString('hex');
@@ -54,15 +51,6 @@ async function bootstrap(): Promise<void> {
       'REVOKE ALL ON DATABASE lavin FROM PUBLIC; GRANT CONNECT ON DATABASE lavin TO lavin_app',
     );
   });
-}
-
-/** Docker Desktop 29 on Windows ignores `HostPort: "0"`, so pick a free host port ourselves. */
-async function freePort(): Promise<number> {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as AddressInfo;
-  server.close();
-  return port;
 }
 
 beforeAll(async () => {

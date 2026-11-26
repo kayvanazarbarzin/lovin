@@ -70,6 +70,9 @@ importers:
       '@lavin/db-migrate':
         specifier: workspace:*
         version: link:../../tools/db-migrate
+      '@lavin/test-kit':
+        specifier: workspace:*
+        version: link:../test-kit
       '@testcontainers/postgresql':
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
@@ -110,12 +113,24 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
+      '@lavin/test-kit':
+        specifier: workspace:*
+        version: link:../../packages/test-kit
       '@testcontainers/postgresql':
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      testcontainers:
+        specifier: ^12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)
+
+  tools/keycloak-realm:
+    devDependencies:
+      '@lavin/test-kit':
+        specifier: workspace:*
+        version: link:../../packages/test-kit
       testcontainers:
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)

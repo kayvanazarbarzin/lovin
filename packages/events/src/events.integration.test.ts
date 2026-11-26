@@ -1,10 +1,9 @@
 // @integration — needs Docker. Real PostgreSQL (migrated) + NATS JetStream; app runs as lavin_app.
 import { randomBytes, randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { createServer, type AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
 import { migrate } from '@lavin/db-migrate';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
 import pg from 'pg';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -20,7 +19,7 @@ import {
   type Publish,
 } from './index.ts';
 
-if (process.platform === 'win32') process.env['TESTCONTAINERS_RYUK_DISABLED'] ??= 'true';
+disableRyukOnWindows();
 
 const PG_IMAGE =
   'pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f';
@@ -35,14 +34,6 @@ let pgContainer: StartedPostgreSqlContainer;
 let natsContainer: StartedTestContainer;
 let appPool: pg.Pool;
 let bus: EventBus;
-
-async function freePort(): Promise<number> {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const { port } = server.address() as AddressInfo;
-  server.close();
-  return port;
-}
 
 function lavinClient(user: string, password: string): pg.ClientConfig {
   return {

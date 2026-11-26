@@ -1,8 +1,14 @@
+import { createServer } from 'node:net';
+import { once } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { packageName } from './index';
+import { freePort } from './index.ts';
 
-describe('@lavin/test-kit', () => {
-  it('exposes its package name', () => {
-    expect(packageName).toBe('@lavin/test-kit');
+describe('freePort', () => {
+  it('returns a port that can be bound on 127.0.0.1', async () => {
+    const port = await freePort();
+    const server = createServer().listen(port, '127.0.0.1');
+    await once(server, 'listening');
+    server.close();
+    expect(port).toBeGreaterThan(0);
   });
 });

@@ -1,0 +1,15 @@
+{
+  "name": "@lavin/keycloak-realm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration --testTimeout=120000 --hookTimeout=900000"
+  },
+  "devDependencies": {
+    "@lavin/test-kit": "workspace:*",
+    "testcontainers": "^12.2.2"
+  }
+}

@@ -1,0 +1,41 @@
+/* Lavin login: Persian first, right-to-left. Logical properties only (AGENTS.md §6). */
+:root {
+  --keycloak-card-top-color: #0f766e;
+}
+
+/* Keycloak sets dir="rtl" for fa; lang covers pages rendered before the locale is known. */
+html[lang='fa'] {
+  direction: rtl;
+}
+
+html[lang='fa'] body,
+html[lang='fa'] input,
+html[lang='fa'] button {
+  font-family: Vazirmatn, Tahoma, 'Segoe UI', sans-serif;
+}
+
+html[dir='rtl'] .pf-v5-c-login__main,
+html[dir='rtl'] .pf-v5-c-form__label,
+html[dir='rtl'] .pf-v5-c-helper-text {
+  text-align: start;
+}
+
+/* Show the realm name (لاوین) instead of the Keycloak wordmark. */
+div.kc-logo-text {
+  background-image: none;
+  block-size: auto;
+  inline-size: auto;
+  text-align: center;
+}
+
+div.kc-logo-text span {
+  display: inline;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.kc-login-tooltip .kc-tooltip-text {
+  left: auto;
+  inset-inline-start: 160%;
+}
