@@ -42,3 +42,4 @@ Format: `date | task | decision | why`. Big decisions also get an ADR.
 2026-11-27 | T-008 | Test AD = own Debian trixie (digest) + distro Samba 4.22 image, unprivileged, re-provisioned per container; no maintained third-party Samba AD image found. Test-only, never shipped (Samba is GPL-3, network use only) | task-named; supply chain
 2026-11-27 | T-008 | LDAP: only AD groups `cn=lavin-*` imported; disabled AD accounts filtered; connect 5 s / read 10 s timeouts so a dead AD does not block local logins | KISS, AT-02
 2026-11-27 | T-008 | `freePort` + Ryuk-off-on-Windows moved to `@lavin/test-kit` (third use) | AGENTS.md §3
+2026-11-27 | PLAN | Agents talk to the owner in Persian only (AGENTS.md §6); code, commits and agent docs stay English | owner

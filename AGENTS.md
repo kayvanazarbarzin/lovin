@@ -58,6 +58,7 @@ If your context is getting long: finish the current step, do the End protocol, a
 
 ## 6. Language & UI
 
+- **Talking to the owner (chat replies, questions, plans, summaries): Persian only.** Code, paths and commands inside a reply stay as they are.
 - Code, identifiers, commits and agent docs: English (fewer tokens, better tooling).
 - All user-facing text: Persian via i18n keys (`packages/i18n/fa.json`), never hard-coded. RTL-first layout (logical CSS properties: `ms-`, `me-`, `start`, `end`).
 - Normalize Persian input (ی/ک, ZWNJ, Persian/Arabic digits) at the boundary.
