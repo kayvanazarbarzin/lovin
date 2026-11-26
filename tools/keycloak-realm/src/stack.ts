@@ -34,6 +34,8 @@ export interface RealmStack {
   keycloakUrl: string;
   secrets: StackSecrets;
   samba: StartedTestContainer;
+  /** Re-runs keycloak-config-cli; overrides replace realm variables (e.g. the admin OTP switch). */
+  applyRealm(overrides?: Record<string, string>): Promise<void>;
   stop(): Promise<void>;
 }
 
@@ -56,11 +58,14 @@ export async function startRealmStack(): Promise<RealmStack> {
   const samba = await startSamba(network, secrets);
   const caPem = (await samba.exec(['cat', '/var/lib/samba/private/tls/ca.pem'])).output;
   const keycloak = await startKeycloak(network, caPem, secrets.adminPassword);
-  await applyRealm(network, secrets);
+  const apply = (overrides: Record<string, string> = {}) =>
+    applyRealm(network, secrets.adminPassword, { ...realmEnvironment(secrets), ...overrides });
+  await apply();
   return {
     keycloakUrl: `http://${keycloak.getHost()}:${keycloak.getMappedPort(8080)}`,
     secrets,
     samba,
+    applyRealm: apply,
     stop: async () => {
       await keycloak.stop();
       await samba.stop();
@@ -109,17 +114,21 @@ async function startKeycloak(network: StartedNetwork, caPem: string, adminPasswo
     .start();
 }
 
-async function applyRealm(network: StartedNetwork, secrets: StackSecrets): Promise<void> {
+async function applyRealm(
+  network: StartedNetwork,
+  adminPassword: string,
+  realmVariables: Record<string, string>,
+): Promise<void> {
   const cli = await new GenericContainer(CONFIG_CLI_IMAGE)
     .withNetwork(network)
     .withEnvironment({
       KEYCLOAK_URL: 'http://keycloak:8080',
       KEYCLOAK_USER: 'admin',
-      KEYCLOAK_PASSWORD: secrets.adminPassword,
+      KEYCLOAK_PASSWORD: adminPassword,
       KEYCLOAK_AVAILABILITYCHECK_ENABLED: 'true',
       IMPORT_FILES_LOCATIONS: '/config/*',
       IMPORT_VARSUBSTITUTION_ENABLED: 'true',
-      ...realmEnvironment(secrets),
+      ...realmVariables,
     })
     .withCopyDirectoriesToContainer([
       { source: resolve(INFRA, 'keycloak/realm'), target: '/config' },
@@ -141,6 +150,7 @@ function realmEnvironment(secrets: StackSecrets): Record<string, string> {
     KEYCLOAK_CTI_GATEWAY_CLIENT_SECRET: secret(),
     KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET: secret(),
     KEYCLOAK_BREAKGLASS_PASSWORD: secrets.breakGlassPassword,
+    KEYCLOAK_ADMIN_OTP_REQUIREMENT: 'DISABLED',
     KEYCLOAK_LDAP_ENABLED: 'true',
     KEYCLOAK_LDAP_URL: 'ldaps://dc1.lavin.test:636',
     KEYCLOAK_LDAP_BIND_DN: `CN=svc-keycloak,${AD_BASE_DN}`,

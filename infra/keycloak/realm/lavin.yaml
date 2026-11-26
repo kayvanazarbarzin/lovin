@@ -86,25 +86,28 @@ userProfile:
 
 roles:
   realm:
-    # Composite target of every admin role; the browser flow asks for OTP when a user has it.
+    # Composite target of every admin role; with the admin OTP switch on, these users must use OTP.
     - name: mfa_required
-      description: Login needs a second factor (OTP)
+      description: OTP is mandatory when KEYCLOAK_ADMIN_OTP_REQUIREMENT is CONDITIONAL
     - name: super_admin
-      description: ADR-003 admin role, OTP required
+      description: ADR-003 admin role
       composite: true
       composites: { realm: [mfa_required] }
     - name: security_admin
-      description: ADR-003 admin role, OTP required
+      description: ADR-003 admin role
       composite: true
       composites: { realm: [mfa_required] }
     - name: system_admin
-      description: ADR-003 admin role, OTP required
+      description: ADR-003 admin role
       composite: true
       composites: { realm: [mfa_required] }
 
+# OTP is voluntary (owner, 2026-11-27): anyone may enrol from the account console and is then asked
+# at every login. The admin switch (env KEYCLOAK_ADMIN_OTP_REQUIREMENT: DISABLED | CONDITIONAL)
+# makes it mandatory for mfa_required users; they are never asked twice.
 authenticationFlows:
   - alias: lavin-browser
-    description: Browser login; OTP for users with role mfa_required
+    description: Browser login; OTP if enrolled, or mandatory for admins when switched on
     providerId: basic-flow
     topLevel: true
     builtIn: false
@@ -118,7 +121,7 @@ authenticationFlows:
         priority: 20
         authenticatorFlow: true
   - alias: lavin-browser-forms
-    description: Password, then OTP for admins
+    description: Password, then OTP
     providerId: basic-flow
     topLevel: false
     builtIn: false
@@ -127,12 +130,30 @@ authenticationFlows:
         requirement: REQUIRED
         priority: 10
         authenticatorFlow: false
-      - flowAlias: lavin-admin-otp
+      - flowAlias: lavin-otp
         requirement: CONDITIONAL
         priority: 20
         authenticatorFlow: true
+      - flowAlias: lavin-admin-otp
+        requirement: $(env:KEYCLOAK_ADMIN_OTP_REQUIREMENT)
+        priority: 30
+        authenticatorFlow: true
+  - alias: lavin-otp
+    description: OTP for users who enrolled it
+    providerId: basic-flow
+    topLevel: false
+    builtIn: false
+    authenticationExecutions:
+      - authenticator: conditional-user-configured
+        requirement: REQUIRED
+        priority: 10
+        authenticatorFlow: false
+      - authenticator: auth-otp-form
+        requirement: REQUIRED
+        priority: 20
+        authenticatorFlow: false
   - alias: lavin-admin-otp
-    description: OTP when the user has role mfa_required; users without OTP must enrol first
+    description: Admins without OTP must enrol (only when the admin switch is on)
     providerId: basic-flow
     topLevel: false
     builtIn: false
@@ -142,9 +163,14 @@ authenticationFlows:
         requirement: REQUIRED
         priority: 10
         authenticatorFlow: false
-      - authenticator: auth-otp-form
+      - authenticator: conditional-sub-flow-executed
+        authenticatorConfig: lavin-otp-not-done
         requirement: REQUIRED
         priority: 20
+        authenticatorFlow: false
+      - authenticator: auth-otp-form
+        requirement: REQUIRED
+        priority: 30
         authenticatorFlow: false
 
 authenticatorConfig:
@@ -152,6 +178,10 @@ authenticatorConfig:
     config:
       condUserRole: mfa_required
       negate: 'false'
+  - alias: lavin-otp-not-done
+    config:
+      flow_to_check: lavin-otp
+      check_result: not-executed
 
 clientScopes:
   - name: lavin-user
@@ -298,12 +328,13 @@ clients:
     serviceAccountsEnabled: true
     defaultClientScopes: [basic, lavin-service]
     optionalClientScopes: []
-  # Built-in client: its password grant would skip the browser-flow OTP for admins.
+  # Built-in client: its password grant would skip the browser-flow OTP.
   - clientId: admin-cli
     directAccessGrantsEnabled: false
 
 users:
-  # Break-glass (AT-02): local account, works when AD is down; OTP enrolment forced on first login.
+  # Break-glass (AT-02): local account that works when AD is down. Enrol OTP for it at install time;
+  # with the admin switch on, enrolment is forced on its first login.
   - username: breakglass
     enabled: true
     firstName: Break

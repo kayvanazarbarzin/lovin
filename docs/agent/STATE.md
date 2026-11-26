@@ -19,7 +19,8 @@
 - Issuer `<keycloak>/realms/lavin`. Tokens: `tenant_id` claim (users: user-profile attribute, admin-only; AD: hardcoded LDAP mapper; service accounts: hardcoded claim), `groups` (AD groups `lavin-*`, short names), `aud` ∋ `lavin-api`, realm roles in `realm_access`. Access token 5 min, refresh rotation on.
 - `lavin-web`: confidential, PKCE S256, redirect `${LAVIN_WEB_URL}/auth/callback`, post-logout `${LAVIN_WEB_URL}/`; back-channel logout URL not set yet (T-009 adds it to the realm YAML). No password grant anywhere.
 - Service clients: `lavin-worker`, `lavin-channel-gateway`, `lavin-cti-gateway`, `lavin-eval-service` (client credentials, scope `lavin-service`).
-- Admin OTP: realm roles `super_admin|security_admin|system_admin` include composite `mfa_required` → browser flow asks OTP (enrolment forced). Granting these in the app must also grant the Keycloak role (sync not built yet).
+- OTP voluntary (owner): asked only if the user enrolled it. `KEYCLOAK_ADMIN_OTP_REQUIREMENT=CONDITIONAL` (default `DISABLED`) makes it mandatory for realm roles `super_admin|security_admin|system_admin` (composite `mfa_required`). Granting these in the app must also grant the Keycloak role (sync not built yet).
+- Project name stays `lavin` (owner cancelled the lovin rename).
 - Issuer host follows the request host (dev mode, no `KC_HOSTNAME`); T-010 must pin the expected issuer.
 
 ## Toolchain facts (owner decisions)

@@ -19,6 +19,8 @@ export interface LoginInput {
   totpStepOffset?: number;
   /** Completes OTP enrolment when Keycloak demands it; the outcome returns the new secret. */
   enrolTotp?: boolean;
+  /** Opts in to OTP, as the account console's "set up authenticator" link does. */
+  requestTotpEnrolment?: boolean;
 }
 
 export type LoginOutcome =
@@ -34,7 +36,8 @@ type CookieJar = Map<string, string>;
 export async function browserLogin(client: OidcClient, input: LoginInput): Promise<LoginOutcome> {
   const jar: CookieJar = new Map();
   const verifier = randomBytes(32).toString('base64url');
-  let step = await navigate(jar, client.redirectUri, authorizeUrl(client, verifier));
+  const url = authorizeUrl(client, verifier, input.requestTotpEnrolment ?? false);
+  let step = await navigate(jar, client.redirectUri, url);
   const answered = new Set<string>();
   let enrolledSecret: string | undefined;
   while ('html' in step) {
@@ -53,7 +56,11 @@ export async function browserLogin(client: OidcClient, input: LoginInput): Promi
 }
 
 export async function openLoginPage(client: OidcClient): Promise<string> {
-  const step = await navigate(new Map(), client.redirectUri, authorizeUrl(client, 'x'.repeat(43)));
+  const step = await navigate(
+    new Map(),
+    client.redirectUri,
+    authorizeUrl(client, 'x'.repeat(43), false),
+  );
   if (!('html' in step)) throw new Error('expected the login page');
   return step.html;
 }
@@ -63,7 +70,7 @@ export function decodeJwt(token: string): Record<string, unknown> {
   return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as Record<string, unknown>;
 }
 
-function authorizeUrl(client: OidcClient, verifier: string): string {
+function authorizeUrl(client: OidcClient, verifier: string, enrolTotp: boolean): string {
   const query = new URLSearchParams({
     client_id: client.clientId,
     redirect_uri: client.redirectUri,
@@ -73,6 +80,7 @@ function authorizeUrl(client: OidcClient, verifier: string): string {
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: 'S256',
   });
+  if (enrolTotp) query.set('kc_action', 'CONFIGURE_TOTP');
   return `${client.issuer}/protocol/openid-connect/auth?${query}`;
 }
 

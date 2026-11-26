@@ -7,6 +7,7 @@ import {
   browserLogin,
   decodeJwt,
   openLoginPage,
+  type LoginInput,
   type LoginOutcome,
   type OidcClient,
 } from './browser-login.ts';
@@ -17,6 +18,8 @@ disableRyukOnWindows();
 let stack: RealmStack;
 let admin: AdminApi;
 let web: OidcClient;
+const agent = { username: 'local.agent', password: secret() };
+const sysadmin = { username: 'local.sysadmin', password: secret() };
 
 beforeAll(async () => {
   stack = await startRealmStack();
@@ -50,6 +53,20 @@ async function tokenRequest(fields: Record<string, string>): Promise<Record<stri
   return (await response.json()) as Record<string, string>;
 }
 
+/** Enrols OTP, then checks the password alone is refused and password + TOTP works. */
+async function expectOtpEnforced(user: LoginInput, enrolment: LoginOutcome): Promise<void> {
+  const totpSecret = enrolment.kind === 'tokens' ? enrolment.totpSecret : undefined;
+  expect(totpSecret).toBeTruthy();
+  expect(await browserLogin(web, user)).toEqual({ kind: 'otp-required' });
+  // A second OTP challenge in the same login would come back as `failed`.
+  const withOtp = await browserLogin(web, {
+    ...user,
+    totpSecret: totpSecret ?? '',
+    totpStepOffset: 1,
+  });
+  expect(withOtp.kind).toBe('tokens');
+}
+
 describe('realm lavin', () => {
   it('serves a Persian right-to-left login page with the lavin theme', async () => {
     const html = await openLoginPage(web);
@@ -69,25 +86,21 @@ describe('realm lavin', () => {
   });
 
   it('local user login issues a token with tenant_id', async () => {
-    const password = secret();
     const tenantId = stack.secrets.tenantId;
-    await createLocalUser(admin, { username: 'local.agent', password, tenantId });
-    const token = claims(await browserLogin(web, { username: 'local.agent', password }));
+    await createLocalUser(admin, { ...agent, tenantId });
+    const token = claims(await browserLogin(web, agent));
     expect(token['tenant_id']).toBe(tenantId);
     expect(token['preferred_username']).toBe('local.agent');
   });
 
-  it('admin without OTP cannot log in: browser flow demands enrolment, password grant refused', async () => {
-    const password = secret();
+  it('OTP is voluntary by default: an admin without OTP logs in; password grant stays refused', async () => {
     await createLocalUser(admin, {
-      username: 'local.sysadmin',
-      password,
+      ...sysadmin,
       tenantId: stack.secrets.tenantId,
       realmRoles: ['system_admin'],
     });
-    const outcome = await browserLogin(web, { username: 'local.sysadmin', password });
-    expect(outcome.kind).toBe('otp-enrolment-required');
-    const user = { username: 'local.sysadmin', password, grant_type: 'password' };
+    expect(realmRoles(claims(await browserLogin(web, sysadmin)))).toContain('system_admin');
+    const user = { ...sysadmin, grant_type: 'password' };
     const viaWeb = await tokenRequest({
       ...user,
       client_id: 'lavin-web',
@@ -98,6 +111,16 @@ describe('realm lavin', () => {
       'unauthorized_client',
       'unauthorized_client',
     ]);
+  });
+
+  it('any user can opt in to OTP and is then asked for it at every login', async () => {
+    const enrolment = await browserLogin(web, {
+      ...agent,
+      requestTotpEnrolment: true,
+      enrolTotp: true,
+    });
+    expect(enrolment.kind).toBe('tokens');
+    await expectOtpEnforced(agent, enrolment);
   });
 
   it('service account token carries tenant_id and audience lavin-api', async () => {
@@ -111,9 +134,17 @@ describe('realm lavin', () => {
     expect([token['aud']].flat()).toContain('lavin-api');
   });
 
+  it('admin OTP switch on: an admin without OTP must enrol, then is asked once per login', async () => {
+    await stack.applyRealm({ KEYCLOAK_ADMIN_OTP_REQUIREMENT: 'CONDITIONAL' });
+    expect(await browserLogin(web, sysadmin)).toEqual({ kind: 'otp-enrolment-required' });
+    const enrolment = await browserLogin(web, { ...sysadmin, enrolTotp: true });
+    expect(realmRoles(claims(enrolment))).toContain('system_admin');
+    await expectOtpEnforced(sysadmin, enrolment);
+  });
+
   it('AT-02 AD down: break-glass logs in with OTP and the login event is recorded', async () => {
-    const breakGlassId = await userId(admin, 'breakglass');
-    const password = stack.secrets.breakGlassPassword;
+    const breakGlass = { username: 'breakglass', password: stack.secrets.breakGlassPassword };
+    const breakGlassId = await userId(admin, breakGlass.username);
     await stack.samba.stop();
 
     const adUser = await browserLogin(web, {
@@ -122,25 +153,19 @@ describe('realm lavin', () => {
     });
     expect(adUser.kind).toBe('failed');
 
-    // First login enrols OTP (MFA is mandatory for super_admin); later logins must present it.
-    const enrolled = await browserLogin(web, { username: 'breakglass', password, enrolTotp: true });
-    expect(realmRoles(claims(enrolled))).toContain('super_admin');
-    expect(claims(enrolled)['tenant_id']).toBe(stack.secrets.tenantId);
-    const totpSecret = enrolled.kind === 'tokens' ? enrolled.totpSecret : undefined;
-    expect(await browserLogin(web, { username: 'breakglass', password })).toEqual({
-      kind: 'otp-required',
-    });
-    const withOtp = await browserLogin(web, {
-      username: 'breakglass',
-      password,
-      totpStepOffset: 1,
-      ...(totpSecret ? { totpSecret } : {}),
-    });
-    expect(withOtp.kind).toBe('tokens');
+    // The admin switch is still on: the first login enrols OTP, later logins must present it.
+    const enrolment = await browserLogin(web, { ...breakGlass, enrolTotp: true });
+    expect(realmRoles(claims(enrolment))).toContain('super_admin');
+    expect(claims(enrolment)['tenant_id']).toBe(stack.secrets.tenantId);
+    await expectOtpEnforced(breakGlass, enrolment);
 
     const events = await admin.get<{ type: string; userId: string }[]>(
       `/events?type=LOGIN&user=${breakGlassId}`,
     );
     expect(events.length).toBe(2);
+
+    // Re-applying the realm (every `stack:up`) keeps the password and the enrolled OTP.
+    await stack.applyRealm({ KEYCLOAK_ADMIN_OTP_REQUIREMENT: 'CONDITIONAL' });
+    expect(await browserLogin(web, breakGlass)).toEqual({ kind: 'otp-required' });
   });
 });

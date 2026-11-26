@@ -43,3 +43,5 @@ Format: `date | task | decision | why`. Big decisions also get an ADR.
 2026-11-27 | T-008 | LDAP: only AD groups `cn=lavin-*` imported; disabled AD accounts filtered; connect 5 s / read 10 s timeouts so a dead AD does not block local logins | KISS, AT-02
 2026-11-27 | T-008 | `freePort` + Ryuk-off-on-Windows moved to `@lavin/test-kit` (third use) | AGENTS.md §3
 2026-11-27 | PLAN | Agents talk to the owner in Persian only (AGENTS.md §6); code, commits and agent docs stay English | owner
+2026-11-27 | T-008 | OTP voluntary for everyone (enrol via account console, then asked at every login); admin switch `KEYCLOAK_ADMIN_OTP_REQUIREMENT` = DISABLED (default) / CONDITIONAL makes it mandatory for mfa_required roles; `conditional-sub-flow-executed` prevents a second OTP prompt. Switch holds the Keycloak requirement value because keycloak-config-cli cannot map a boolean. Supersedes "Admin OTP" line above | owner
+2026-11-27 | PLAN | Project rename lavin → lovin requested then cancelled by the owner; names stay `lavin` (GitHub repo stays `lovin`) | owner
