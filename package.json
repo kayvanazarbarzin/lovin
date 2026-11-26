@@ -15,12 +15,14 @@
     "test:integration": "turbo run test:integration",
     "audit:licenses": "node tools/license-gate/src/cli.ts",
     "audit:security": "pnpm audit --audit-level=high",
+    "openapi:diff": "pnpm --filter @lavin/api openapi:diff",
     "stack:up": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core up -d --wait && docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core wait keycloak-config",
     "stack:up:ad": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile test-ad up -d --wait --build && docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core wait keycloak-config",
     "stack:down": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile test-ad down",
     "db:migrate": "node --env-file=.env tools/db-migrate/src/cli.ts",
     "db:test-migrations": "pnpm --filter @lavin/db-migrate test:integration",
-    "events:replay": "node --env-file=.env packages/events/src/cli.ts"
+    "events:replay": "node --env-file=.env packages/events/src/cli.ts",
+    "api:dev": "node --env-file=.env apps/api/src/server.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

@@ -1,0 +1,44 @@
+// Runtime configuration from the environment (validated at boot; values never logged).
+import { z } from 'zod';
+
+const envSchema = z.object({
+  API_HOST: z.string().default('127.0.0.1'),
+  API_PORT: z.coerce.number().int().positive().default(3001),
+  KEYCLOAK_PORT: z.coerce.number().int().positive().default(8080),
+  // Must equal the `iss` of tokens, i.e. the browser-facing Keycloak URL.
+  OIDC_ISSUER: z.url().optional(),
+  // Where the API fetches keys; differs from the issuer inside a container network.
+  OIDC_JWKS_URL: z.url().optional(),
+  POSTGRES_HOST: z.string().default('127.0.0.1'),
+  POSTGRES_PORT: z.coerce.number().int().positive().default(5432),
+  LAVIN_APP_DB_PASSWORD: z.string().min(1),
+  NATS_HOST: z.string().default('127.0.0.1'),
+  NATS_PORT: z.coerce.number().int().positive().default(4222),
+  NATS_PASSWORD: z.string().min(1),
+});
+
+export function loadConfig(env: NodeJS.ProcessEnv) {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) {
+    const names = parsed.error.issues.map((issue) => issue.path.join('.')).join(', ');
+    throw new Error(`invalid API environment: ${names} (see env.example)`);
+  }
+  const e = parsed.data;
+  const issuer = e.OIDC_ISSUER ?? `http://localhost:${e.KEYCLOAK_PORT}/realms/lavin`;
+  return {
+    listen: { host: e.API_HOST, port: e.API_PORT },
+    oidc: {
+      issuer,
+      audience: 'lavin-api',
+      jwksUrl: e.OIDC_JWKS_URL ?? `${issuer}/protocol/openid-connect/certs`,
+    },
+    database: {
+      host: e.POSTGRES_HOST,
+      port: e.POSTGRES_PORT,
+      user: 'lavin_app',
+      password: e.LAVIN_APP_DB_PASSWORD,
+      database: 'lavin',
+    },
+    nats: { servers: `${e.NATS_HOST}:${e.NATS_PORT}`, user: 'lavin', pass: e.NATS_PASSWORD },
+  };
+}

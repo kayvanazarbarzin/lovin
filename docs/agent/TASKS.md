@@ -74,11 +74,11 @@ Done when: Playwright: login → protected page → logout; token never present 
 Evidence:
 
 ### T-010 · API skeleton + JWT validation
-Status: todo · Size: S · Mode: single · Depends: T-002, T-008
+Status: done · Size: S · Mode: single · Depends: T-002, T-008
 Read: backend instructions
 Do: Fastify app with Zod type provider, JWT validation (iss/aud/exp, JWKS cache), correlation-id hook, problem+json error handler, health/readiness endpoints, OpenAPI served from Zod and diffed against `docs/api/openapi.yaml` in CI.
 Done when: request without token → 401 problem+json with `correlation_id`; `/health/ready` checks DB+NATS; OpenAPI diff job runs.
-Evidence:
+Evidence: `pnpm --filter @lavin/api test` 18/18: no token → 401 application/problem+json code AUTHN_REQUIRED with correlation_id (= X-Correlation-ID header, incoming UUID reused); valid token → /me tenant_id; expired / wrong iss / wrong aud / typ Refresh / no tenant_id / unknown key / not-a-JWT → 401; rotated key accepted after 1 JWKS refetch; JWKS down → 503; 404/500 problem+json without internals; route without permission refuses to register; OpenAPI served with x-permission. `test:integration` 3/3 (Testcontainers pg16 + NATS 2.10): ready 200 {database up, nats up}; NATS stopped → 503 nats down. `pnpm openapi:diff` → "1 implemented of 35 contract operations, 0 problem(s)" (CI step added to verify job). Smoke: real Keycloak 26.8 service-account token accepted by /me; issuer host mismatch → 401. lint, typecheck (21/21), test (21/21), license gate green; audit high clean (2 moderate in testcontainers dev chain).
 
 ### T-011 · Authz engine
 Status: todo · Size: M · Mode: single · Depends: T-006, T-010

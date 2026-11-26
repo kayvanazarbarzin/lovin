@@ -30,6 +30,8 @@ jobs:
       - run: corepack enable && pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: OpenAPI diff (generated from Zod vs docs/api/openapi.yaml)
+        run: pnpm openapi:diff
       - run: pnpm test
       - run: pnpm test:integration
 
