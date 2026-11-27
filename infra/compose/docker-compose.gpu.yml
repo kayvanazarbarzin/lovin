@@ -1,0 +1,5 @@
+# GPU override for the ai profile (ADR-004 profile M/L). Needs the NVIDIA container toolkit and
+# driver 550+ (Ollama 0.40). Usage: docker compose -f docker-compose.yml -f docker-compose.gpu.yml ...
+services:
+  ollama:
+    gpus: all

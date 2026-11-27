@@ -12,8 +12,10 @@
     "test:integration": "vitest run integration --testTimeout=120000 --hookTimeout=900000"
   },
   "dependencies": {
+    "@lavin/bpmn": "workspace:*",
     "@lavin/i18n": "workspace:*",
     "@lavin/ui": "workspace:*",
+    "@xyflow/react": "^13.0.2",
     "ioredis": "^6.0.0",
     "jose": "^6.2.18",
     "next": "^15.5.29",

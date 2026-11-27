@@ -1,0 +1,92 @@
+'use client';
+import { toBpmnXml, type Design, type NodeKind } from '@lavin/bpmn';
+import { t, type MessageKey } from '@lavin/i18n';
+import { Button } from '@lavin/ui';
+import { Background, Controls, ReactFlow } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { PropertiesPanel } from './PropertiesPanel.tsx';
+import { useDesigner } from './useDesigner.ts';
+
+const PALETTE: [NodeKind, MessageKey][] = [
+  ['userTask', 'bpm.designer.addUserTask'],
+  ['exclusiveGateway', 'bpm.designer.addGateway'],
+  ['timerBoundary', 'bpm.designer.addTimer'],
+  ['end', 'bpm.designer.addEnd'],
+];
+
+function download(name: string, xml: string) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([xml], { type: 'text/xml' }));
+  link.download = `${name}.bpmn20.xml`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+function Toolbar({ state }: { state: ReturnType<typeof useDesigner> }) {
+  const exportXml = async () => download(state.design.key, await toBpmnXml(state.design));
+  return (
+    <div className="flex flex-wrap gap-2 border-b border-line bg-surface p-2">
+      {PALETTE.map(([kind, label]) => (
+        <Button key={kind} size="sm" variant="secondary" onClick={() => state.add(kind, t(label))}>
+          {t(label)}
+        </Button>
+      ))}
+      <Button
+        size="sm"
+        className="ms-auto"
+        disabled={state.problems.length > 0}
+        onClick={exportXml}
+      >
+        {t('bpm.designer.export')}
+      </Button>
+    </div>
+  );
+}
+
+function Status({ problems }: { problems: string[] }) {
+  const text = problems.length
+    ? `${t('bpm.designer.problems', { count: problems.length })}: ${problems.join(' · ')}`
+    : t('bpm.designer.valid');
+  return (
+    <p
+      role="status"
+      className={`p-2 text-sm ${problems.length ? 'text-danger-600' : 'text-success-600'}`}
+    >
+      {text}
+    </p>
+  );
+}
+
+/** ADR-002 §6 option A: React Flow canvas over the @lavin/bpmn model; export is BPMN 2.0 + DI. */
+export function Designer({ initial }: { initial: Design }) {
+  const state = useDesigner(initial);
+  return (
+    <div className="flex h-[70vh] overflow-hidden rounded-control border border-line">
+      <div className="flex flex-1 flex-col">
+        <Toolbar state={state} />
+        <div dir="ltr" className="flex-1">
+          <ReactFlow
+            nodes={state.nodes}
+            edges={state.edges}
+            onNodesChange={state.onNodesChange}
+            onEdgesChange={state.onEdgesChange}
+            onConnect={state.connect}
+            onNodeClick={(_event, node) => state.select({ type: 'node', id: node.id })}
+            onEdgeClick={(_event, edge) => state.select({ type: 'edge', id: edge.id })}
+            onPaneClick={() => state.select(null)}
+            fitView
+          >
+            <Background />
+            <Controls />
+          </ReactFlow>
+        </div>
+        <Status problems={state.problems} />
+      </div>
+      <PropertiesPanel
+        selection={state.selection}
+        onNode={state.patchNode}
+        onEdge={state.patchEdge}
+      />
+    </div>
+  );
+}

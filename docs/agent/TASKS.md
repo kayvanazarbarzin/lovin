@@ -147,11 +147,11 @@ Done when: report `docs/poc/corteza.md` with the 5 ADR-001 criteria measured and
 Evidence: `CORTEZA_POC_RECORDS=100000 vitest run crm.integration` 4/4 on Corteza 2024.9.10 (100k leads loaded through the adapter at 1 135/s): p95 get 11 / text search 123 / team list 88 / create 27 / update 44 ms; custom field from Corteza shown without code change; team A agent → team B lead null (same as missing); projection lag max 416 ms, restart lost nothing. 2 000-record CI run 4/4; unit 5/5; lint, typecheck pass. Report `docs/poc/corteza.md` (GO with 5 conditions); ADR-001 status updated; compose profile `crm`.
 
 ### T-021 · PoC BPMN designer + Flowable
-Status: todo · Size: M · Mode: swarm · Depends: T-005
+Status: done · Size: M · Mode: swarm · Depends: T-005
 Read: ADR-002
 Do: Flowable 7 in `bpm` profile with event listener → outbox; option A: React Flow + bpmn-moddle mini designer (start, user task, exclusive gateway, timer boundary, end) exporting BPMN XML with DI; option B: Apache KIE standalone BPMN editor; deploy both outputs to Flowable.
 Done when: `docs/poc/bpmn-designer.md` compares A vs B (Flowable compatibility, RTL, bundle size, license) with a recommendation; a designed process deploys and creates a user task.
-Evidence:
+Evidence: `vitest run bpm.integration` 5/5 on Flowable 7.2 + outbox listener image: designer XML deploys, creates user task `review`, completes; timer PT2S fires → escalation task; events reach evnt.outbox exactly once via relay; listener in engine transaction (no outbox table → no instance); KIE sample refused by XSD, KIE hiring fails at start (jBPM Java scripts). bpmn unit 3/3, web unit 9/9, `next build` designer route 102 kB vs KIE BPMN editor 13.7 MB (3.27 MB gzip). Report `docs/poc/bpmn-designer.md` → option A; ADR-002 updated. Single-agent (swarm MCP unavailable).
 
 ### T-022 · PoC Bale bot webhook
 Status: blocked · Size: S · Mode: single · Depends: T-007

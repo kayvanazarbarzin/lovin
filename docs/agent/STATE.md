@@ -1,8 +1,8 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 
-**Updated:** 2026-11-27 after T-020
+**Updated:** 2026-11-27 after T-021
 **Phase:** Sprint 0
-**Active task:** none — next is T-024 (local LLM PoC). Blocked on owner approval: T-016/T-009 browser checks, T-018 observability; T-017 waits for T-009/T-016.
+**Active task:** T-024 (LLM benchmark; models downloading into Ollama, registry is slow from this network). Blocked on owner approval: T-016/T-009 browser checks, T-018 observability; T-017 waits for T-009/T-016.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -13,9 +13,9 @@
 - T-011 `packages/authz`: `loadAccess` (user/group/service bindings + org context) → `Access`; `hasPermission`/`requirePermission`, `scopeFilter` (parameterized WHERE), `applyFieldPolicy`; `createAuthorizer` (Valkey 30 s, per-tenant generation) + `onAuthzChanged` for `authz.changed.v1`; seed `pnpm authz:seed`. API guard: permission routes → `request.access` or 403 AUTHZ_DENIED; server wires Valkey + consumer `api-authz-cache`.
 - T-012 audit chain: `apps/api/src/modules/audit` (`writeAudit(tx, entry)`), migration 0003, `/audit/events`, startup + daily verify. T-013 `apps/api/src/modules/orgs`: profile upsert on first request per token (`loginAuthorizer`), migration 0004 (`directory_groups`, `directory_active`, `identity_observed_at`, `version`, `tenant.break_glass_sub`), `auth.group_role_mapping` for AD profiles, `/me` with `id`, `teams`, `permissions`; operator CLIs `pnpm org:install` (tenant row + break-glass → super_admin) and `pnpm org:sync` (LDAP full sync → profiles) via `packages/http` Keycloak admin adapter. AT-17 green.
 - T-015 `packages/settings` (CATALOG, `conf.value` versions, KEK envelope secrets, log redactor) + `modules/settings` (`/admin/settings*`, `/approve`, `/rollback`, `/admin/secrets/{name}`); migration 0005; `apps/api/src/db.ts` `transaction`, `deny.ts` `sendDenied` (audited 403/404). T-014 AT-01/AT-08 green (`rbac.integration.test.ts`); test-kit `createTestIssuer` + `createPerson(db, issuer, { tenantId, role, scope?, teams?, businessUnitId? })`.
-- T-016 (blocked part: Playwright/axe) `packages/i18n` (Jalali⇄UTC, formatters, `normalizePersian`, `t()`, fa.json/en.json) and `packages/ui` (Tailwind 4 tokens `styles.css`, Vazirmatn vendored, Radix-based primitives, JalaliDatePicker, Calendar).
-- T-009 (blocked part: Playwright) `apps/web` Next.js 15 BFF: `lib/auth/flow.ts` + `store.ts`, routes `/auth/*`, `lib/session.ts` (`requireSession`, `apiFetch`); `pnpm web:dev`. Realm back-channel URL `KEYCLOAK_WEB_BACKCHANNEL_URL`.
+- T-016 (blocked part: Playwright/axe) `packages/i18n` (Jalali⇄UTC, formatters, `normalizePersian`, `t()`, fa.json/en.json) and `packages/ui` (Tailwind 4 tokens `styles.css`, Vazirmatn vendored, Radix-based primitives, JalaliDatePicker, Calendar). T-009 (blocked part: Playwright) `apps/web` Next.js 15 BFF: `lib/auth/flow.ts` + `store.ts`, routes `/auth/*`, `lib/session.ts` (`requireSession`, `apiFetch`); `pnpm web:dev`. Realm back-channel URL `KEYCLOAK_WEB_BACKCHANNEL_URL`.
 - T-023 `services/cti-gateway` (AMI client + resync, call store with guarded transitions, `call.*.v1` events); test PBX image `infra/compose/asterisk`, profile `cti`; report `docs/poc/asterisk.md`. T-022 (blocked part: real Bale check) `services/channel-gateway` webhook + inbound/outbound idempotency, AT-03 green; `docs/poc/bale.md`. T-020 Corteza GO (`docs/poc/corteza.md`, 5 conditions): `services/crm-adapter` (client, `CrmRepository` with pushed-down scope, cursor projector into `sale.crm_record` — tables only in the PoC test DB until the F2 migration), profile `crm`.
+- T-021 option A: `packages/bpmn` (design model → BPMN XML), `apps/web` `/admin/bpm/designer` (React Flow), Flowable 7.2 + outbox listener (`infra/compose/flowable`, profile `bpm`), `services/workflow-facade` (REST client, relay); `docs/poc/bpmn-designer.md`.
 
 ## How to use authz (every module)
 - Every authenticated request gets `request.access` (also on `authenticated` routes); `/me` reads it.
@@ -41,7 +41,7 @@
 - Local installs need `CI=true`. keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 
 ## Next 3 tasks
-1. PoCs: T-024 LLM (S), T-021 BPMN (M).
+1. T-024 LLM benchmark (finish when models are pulled), then T-025 vertical slice (M).
 2. T-025 vertical slice after T-021/T-023; T-017 once T-009/T-016 are done.
 3. PoCs T-020 (Corteza), T-021 (BPMN, swarm), T-024 (LLM); T-022/T-023 by T-007.
 

@@ -15,6 +15,7 @@
 6. **طراح BPMN/DMN (بازنگری 2026-11-26: مالک watermark bpmn.io را نپذیرفت، پس bpmn-js/dmn-js استفاده نمی‌شوند):**
    - گزینه A (پیش‌فرض، کم‌ریسک): طراح خودی با **React Flow (MIT) + bpmn-moddle/dmn-moddle (MIT) + dagre (MIT)** فقط برای subset پشتیبانی‌شده؛ خروجی XML استاندارد BPMN 2.0 با DI.
    - گزینه B (PoC در Sprint 0): ویرایشگرهای standalone **Apache KIE** (Apache-2.0)؛ فقط اگر XML خروجی بدون تغییر روی Flowable deploy شود.
+   - **نتیجه PoC (2026-11-27، T-021): گزینه A انتخاب شد.** خروجی طراح لاوین روی Flowable 7.2 deploy و اجرا شد (user task، timer، gateway)؛ خروجی KIE بدون تغییر اجرا نشد (رد اعتبارسنجی XSD و script جاوای jBPM). گزارش: `docs/poc/bpmn-designer.md`.
    - DMN در MVP: ویرایشگر جدولی خودی (decision table) با خروجی DMN 1.3 از dmn-moddle.
    - (متن اولیه، منسوخ:) bpmn-js + dmn-js درون Next.js با properties panel سفارشی برای subset پشتیبانی‌شده (userTask، serviceTask→`lavin:action`، exclusive/parallel gateway، timer boundary، message start، call activity). Import/Export XML استاندارد. چرخه: Draft → Validate (lint + schema) → Simulate (اجرای خشک با داده نمونه) → Approve (`bpm.definition.deploy`) → Deploy → Rollback (deploy نسخه قبلی + migration instanceها اختیاری).
 7. **Service task**ها با `external worker` Flowable (REST pull) در `apps/worker` اجرا می‌شوند؛ هیچ JavaDelegate با منطق دامنه در Flowable نیست.
