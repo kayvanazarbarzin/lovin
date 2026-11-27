@@ -8,6 +8,7 @@ import { createTokenVerifier } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { databaseCheck, natsCheck } from './health.ts';
 import { createAuditStore, startAuditVerification } from './modules/audit/index.ts';
+import { loginAuthorizer } from './modules/orgs/index.ts';
 
 const config = loadConfig(process.env);
 const pool = new pg.Pool({ ...config.database, max: 10, connectionTimeoutMillis: 2_000 });
@@ -28,7 +29,7 @@ const authzEvents = await consume({
 });
 const app = await buildApp({
   verifyToken: createTokenVerifier(config.oidc),
-  authorizer,
+  authorizer: loginAuthorizer(pool, authorizer),
   audit: createAuditStore(pool),
   readiness: { database: databaseCheck(pool), nats: natsCheck(bus.connection) },
   issuer: config.oidc.issuer,

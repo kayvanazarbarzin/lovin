@@ -202,6 +202,28 @@ clientScopes:
           id.token.claim: 'true'
           userinfo.token.claim: 'true'
           introspection.token.claim: 'true'
+      - name: federation link
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-property-mapper
+        config:
+          user.attribute: federationLink
+          claim.name: federation_id
+          jsonType.label: String
+          access.token.claim: 'true'
+          id.token.claim: 'false'
+          userinfo.token.claim: 'false'
+      - name: directory group DNs
+        protocol: openid-connect
+        protocolMapper: oidc-usermodel-attribute-mapper
+        config:
+          user.attribute: distinguishedName
+          claim.name: directory_group_dns
+          multivalued: 'true'
+          aggregate.attrs: 'true'
+          jsonType.label: String
+          access.token.claim: 'true'
+          id.token.claim: 'false'
+          userinfo.token.claim: 'false'
       - name: groups
         protocol: openid-connect
         protocolMapper: oidc-group-membership-mapper
@@ -448,6 +470,7 @@ components:
               groups.dn: ['$(env:KEYCLOAK_LDAP_GROUPS_DN)']
               groups.ldap.filter: ['(cn=lavin-*)']
               group.name.ldap.attribute: [cn]
+              mapped.group.attributes: [distinguishedName]
               group.object.classes: [group]
               preserve.group.inheritance: ['false']
               ignore.missing.groups: ['true']

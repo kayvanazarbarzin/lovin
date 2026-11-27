@@ -1,13 +1,36 @@
-// GET /me — the caller as the token describes them. Teams and effective permissions join in T-013.
+import type { Access } from '@lavin/authz';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { problemSchema } from './problem.ts';
 
+const scopes = ['tenant', 'business_unit', 'team', 'assigned', 'own'] as const;
 const meSchema = z.object({
+  id: z.guid().optional(),
   display_name: z.string().optional(),
   locale: z.string(),
   tenant_id: z.guid(),
+  teams: z.array(z.guid()),
+  permissions: z.record(z.string(), z.enum(scopes)),
 });
+
+/** The UI contract has one scope per key. The API retains every restriction for scopeFilter. */
+function permissionScopes(access: Access) {
+  return Object.fromEntries(
+    Object.entries(access.grants)
+      .filter(([, grants]) => grants.length)
+      .map(([key, grants]) => {
+        const rank = grants.reduce(
+          (broadest, grant) =>
+            Math.min(
+              broadest,
+              grant.reduce((narrowest, rule) => Math.max(narrowest, scopes.indexOf(rule.scope)), 0),
+            ),
+          scopes.length - 1,
+        );
+        return [key, scopes[rank] ?? 'own'];
+      }),
+  );
+}
 
 export const meRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
@@ -22,11 +45,16 @@ export const meRoutes: FastifyPluginAsyncZod = async (app) => {
     },
     (request) => {
       const principal = request.principal;
-      if (!principal) throw new Error('authentication hook did not run');
+      const access = request.access;
+      if (!principal || !access) throw new Error('authentication hook did not run');
+      const displayName = access.profile?.displayName ?? principal.displayName;
       return {
-        ...(principal.displayName ? { display_name: principal.displayName } : {}),
-        locale: principal.locale ?? 'fa',
+        ...(access.userId ? { id: access.userId } : {}),
+        ...(displayName ? { display_name: displayName } : {}),
+        locale: (access.profile ? access.profile.locale : principal.locale) ?? 'fa',
         tenant_id: principal.tenantId,
+        teams: access.teamIds,
+        permissions: permissionScopes(access),
       };
     },
   );

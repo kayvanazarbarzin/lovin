@@ -645,6 +645,7 @@ components:
         correlation_id: { type: string, format: uuid }
     Me:
       type: object
+      required: [tenant_id, locale, teams, permissions]
       properties:
         id: { type: string, format: uuid }
         display_name: { type: string }

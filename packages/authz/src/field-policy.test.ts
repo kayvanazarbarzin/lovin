@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyFieldPolicy, type Access } from './index.ts';
 
 function access(redactions: Access['redactions']): Access {
-  return { tenantId: randomUUID(), userId: null, grants: {}, redactions };
+  return { tenantId: randomUUID(), userId: null, teamIds: [], grants: {}, redactions };
 }
 
 const contact = {

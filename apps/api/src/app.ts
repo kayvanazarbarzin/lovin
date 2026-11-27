@@ -2,7 +2,7 @@
 // OpenAPI generated from the route schemas. Dependencies are injected so tests use real ones.
 import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
-import { hasPermission, type Access, type Authorizer } from '@lavin/authz';
+import { hasPermission, type Access } from '@lavin/authz';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
   jsonSchemaTransform,
@@ -26,7 +26,7 @@ export type RoutePermission = 'public' | 'authenticated' | `${string}.${string}.
 declare module 'fastify' {
   interface FastifyRequest {
     principal?: Principal;
-    /** Set on routes guarded by a permission key; handlers pass it to scopeFilter/applyFieldPolicy. */
+    /** Authenticated caller's effective access, including the identity returned by /me. */
     access?: Access;
   }
   interface FastifyContextConfig {
@@ -36,7 +36,7 @@ declare module 'fastify' {
 
 export interface AppOptions {
   verifyToken: VerifyToken;
-  authorizer: Pick<Authorizer, 'access'>;
+  authorizer: { access(principal: Principal, correlationId: string): Promise<Access> };
   audit: AuditStore;
   readiness: Record<string, ReadinessCheck>;
   issuer: string;
@@ -100,8 +100,8 @@ function guard({ verifyToken, authorizer, audit }: AppOptions) {
       return sendProblem(request, reply, { status: 401, code: 'AUTHN_REQUIRED', detail });
     }
     request.principal = result.principal;
+    request.access = await authorizer.access(result.principal, request.id);
     if (permission === 'authenticated') return;
-    request.access = await authorizer.access(result.principal);
     if (!permission || !hasPermission(request.access, permission)) {
       await auditDenial(audit, request, result.principal, permission ?? 'undeclared');
       return sendProblem(request, reply, { status: 403, code: 'AUTHZ_DENIED' });

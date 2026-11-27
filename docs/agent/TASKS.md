@@ -95,12 +95,12 @@ Done when: tampering a row in a test DB is detected by the verifier; denied requ
 Evidence: `pnpm test:integration --filter=@lavin/api` 6/6 (signed-token 403, KPI-08 fields, tenant/team isolation, rollback, concurrent links, redaction, tamper detection); `pnpm db:test-migrations` 9/9; API + migration unit tests 73 passed; lint/typecheck passed; OpenAPI 2/35, zero drift. Local migration and chain verification passed.
 
 ### T-013 · Org & user sync
-Status: todo · Size: S · Mode: single · Depends: T-011
+Status: done · Size: S · Mode: single · Depends: T-011
 Read: migration `orgs` section, ADR-003 §AD mapping
 Do: upsert `orgs.user_profile` on login; AD group → role binding via `auth.group_role_mapping`; `/me` endpoint returning effective permissions.
 Done when: AT-17: change a user's AD group, run sync → new scope effective in API within 60 s (test).
 Amended 2026-11-27 (owner): also an idempotent install step that creates the `orgs.tenant` row for `LAVIN_TENANT_ID` and binds the break-glass user's profile to template role `super_admin` (tenant scope), emitting `authz.changed.v1`; test: break-glass token → granted, re-run changes nothing.
-Evidence:
+Evidence: `vitest run org.integration` 2/2 (concurrent + repeated install → 1 tenant/profile/binding/event/audit, break-glass token → `admin.audit.read` tenant + `/audit/events` 200; AT-17: Samba group change → `org:sync` → original token sees team scope + audit 403 within 60 s); authz integration 14/14; api audit+health integration 6/6; `db:test-migrations` 9/9; unit api 69, authz 44, http 1; lint, lint:deps, typecheck pass; OpenAPI 2/35, 0 drift. Local: `org:install` ×2 → already installed, `org:sync` → 0 changed.
 
 ### T-014 · RBAC acceptance tests
 Status: todo · Size: S · Mode: single · Depends: T-011, T-012

@@ -151,7 +151,13 @@ describe('authentication', () => {
   it('valid access token → /me with tenant_id', async () => {
     const response = await me(`Bearer ${await token()}`);
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ display_name: 'Sara Test', locale: 'fa', tenant_id: TENANT });
+    expect(response.json()).toEqual({
+      display_name: 'Sara Test',
+      locale: 'fa',
+      tenant_id: TENANT,
+      teams: [],
+      permissions: {},
+    });
   });
 
   it.each<[string, () => Promise<string>]>([

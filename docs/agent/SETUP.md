@@ -43,8 +43,10 @@ After installing, commit `skills-lock.json` so every agent restores the same set
 ```bash
 cp env.example .env                # fill only local dev values; never commit .env
 pnpm stack:up                      # docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core up -d --wait
-pnpm install && pnpm db:migrate && pnpm db:seed
-pnpm dev
+pnpm install && pnpm db:migrate && pnpm authz:seed && pnpm org:install
+pnpm api:dev
 ```
 Profiles: `core` (postgres, valkey, nats, keycloak, api, web, worker), `bpm` (flowable), `crm` (corteza), `cms` (payload), `cti` (asterisk test PBX), `ai` (ollama), `meet` (jitsi), `obs` (observability).
 One PostgreSQL instance hosts separate databases: `lavin`, `keycloak`, `flowable`, `corteza`, `payload`.
+
+`pnpm org:install` resolves the enabled local break-glass account in the configured realm and pins its subject to the tenant. Reruns preserve subsequent administrator decisions. Run `pnpm org:sync` on the Compose host after AD membership changes. It synchronizes the enabled LDAP provider, reads current realm memberships and updates the tenant's profiles. Both operator commands use the existing Keycloak admin credentials on the local loopback port.

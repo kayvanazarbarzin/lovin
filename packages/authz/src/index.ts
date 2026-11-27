@@ -24,6 +24,7 @@ export {
   type AuthorizerOptions,
 } from './authorizer.ts';
 export { applyFieldPolicy } from './field-policy.ts';
+export { bindBootstrapAdmin } from './bootstrap.ts';
 export { loadAccess, type Database } from './load.ts';
 export { parseMatrix, seedMatrix, TEMPLATE_ROLES, type Matrix, type SeedResult } from './matrix.ts';
 export {

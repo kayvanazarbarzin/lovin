@@ -27,6 +27,8 @@ export interface Access {
   tenantId: string;
   /** `orgs.user_profile.id`; null for service accounts and users without a profile. */
   userId: string | null;
+  teamIds: string[];
+  profile?: { displayName: string; locale: string | null };
   /** Allowed permissions only: denied and ungranted keys are absent (default deny). */
   grants: Record<string, Grant[]>;
   /** Fields this principal may not read: entity → field → mode. */
@@ -40,12 +42,14 @@ export interface AuthzPrincipal {
   tenantId: string;
   clientId?: string;
   groups: string[];
+  issuedAt?: number;
 }
 
 export interface OrgContext {
   userId: string;
   businessUnitId: string | null;
   teamIds: string[];
+  profile?: Access['profile'];
 }
 
 export interface PermissionRow {
@@ -98,11 +102,18 @@ export function buildAccess(input: AccessInput): Access {
     if (Object.hasOwn(grants, policy.requiredPermission)) continue;
     redactions[policy.entity] = { ...redactions[policy.entity], [policy.field]: policy.mode };
   }
-  return { tenantId: input.tenantId, userId: input.org?.userId ?? null, grants, redactions };
+  return {
+    tenantId: input.tenantId,
+    userId: input.org?.userId ?? null,
+    teamIds: input.org?.teamIds ?? [],
+    ...(input.org?.profile ? { profile: input.org.profile } : {}),
+    grants,
+    redactions,
+  };
 }
 
 export function emptyAccess(tenantId: string): Access {
-  return { tenantId, userId: null, grants: {}, redactions: {} };
+  return { tenantId, userId: null, teamIds: [], grants: {}, redactions: {} };
 }
 
 export function hasPermission(access: Access, permission: string): boolean {

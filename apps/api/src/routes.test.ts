@@ -36,6 +36,7 @@ const app = await buildApp({
           ok: true,
           principal: {
             kind: 'user',
+            issuedAt: Math.floor(Date.now() / 1000),
             subject: randomUUID(),
             tenantId: randomUUID(),
             roles: [],

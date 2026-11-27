@@ -18,7 +18,13 @@ const ALL_COLUMNS = {
 };
 
 function access(grants: Grant[] | undefined, userId: string | null = USER): Access {
-  return { tenantId: TENANT, userId, grants: grants ? { [LEAD]: grants } : {}, redactions: {} };
+  return {
+    tenantId: TENANT,
+    userId,
+    teamIds: [],
+    grants: grants ? { [LEAD]: grants } : {},
+    redactions: {},
+  };
 }
 
 describe('scopeFilter', () => {

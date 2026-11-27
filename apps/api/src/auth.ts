@@ -11,6 +11,12 @@ export interface Principal {
   /** Token `azp`: the client the token was issued to. */
   clientId?: string;
   displayName?: string;
+  username?: string;
+  email?: string;
+  federationId?: string;
+  groupDns?: string[];
+  issuedAt: number;
+  loginAt?: number;
   locale?: string;
   roles: string[];
   groups: string[];
@@ -38,6 +44,11 @@ const claimsSchema = z
     principal_type: z.literal('service').optional(),
     name: z.string().optional(),
     preferred_username: z.string().optional(),
+    email: z.string().optional(),
+    federation_id: z.string().min(1).optional(),
+    directory_group_dns: z.array(z.string()).optional(),
+    iat: z.int().nonnegative(),
+    auth_time: z.int().nonnegative().optional(),
     locale: z.string().optional(),
     realm_access: z.object({ roles: z.array(z.string()) }).optional(),
     groups: z.array(z.string()).optional(),
@@ -103,6 +114,14 @@ function toPrincipal(claims: z.infer<typeof claimsSchema>): Principal {
     tenantId: claims.tenant_id,
     ...(claims.azp ? { clientId: claims.azp } : {}),
     ...(displayName ? { displayName } : {}),
+    ...(claims.preferred_username ? { username: claims.preferred_username } : {}),
+    ...(claims.email ? { email: claims.email } : {}),
+    ...(claims.federation_id ? { federationId: claims.federation_id } : {}),
+    ...(claims.federation_id && claims.directory_group_dns
+      ? { groupDns: claims.directory_group_dns }
+      : {}),
+    issuedAt: claims.iat,
+    ...(claims.auth_time !== undefined ? { loginAt: claims.auth_time } : {}),
     ...(claims.locale ? { locale: claims.locale } : {}),
     roles: claims.realm_access?.roles ?? [],
     groups: claims.groups ?? [],

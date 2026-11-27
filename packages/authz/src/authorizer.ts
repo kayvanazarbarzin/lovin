@@ -18,7 +18,7 @@ export interface AuthorizerOptions {
 }
 
 export interface Authorizer {
-  access(principal: AuthzPrincipal): Promise<Access>;
+  access(principal: AuthzPrincipal, beforeLoad?: () => Promise<void>): Promise<Access>;
   invalidate(tenantId: string): Promise<void>;
 }
 
@@ -30,10 +30,11 @@ export function createAuthorizer(options: AuthorizerOptions): Authorizer {
     return null;
   };
   return {
-    async access(principal) {
+    async access(principal, beforeLoad) {
       const key = await cacheKey(cache, principal).catch(report);
       const cached = key ? await cache.get(key).catch(report) : null;
       if (cached) return JSON.parse(cached) as Access;
+      await beforeLoad?.();
       const access = await loadAccess(options.db, principal);
       if (key) await cache.set(key, JSON.stringify(access), 'EX', ttl).catch(report);
       return access;
@@ -52,7 +53,12 @@ export function onAuthzChanged(authorizer: Pick<Authorizer, 'invalidate'>): Even
 async function cacheKey(cache: Redis, principal: AuthzPrincipal): Promise<string> {
   const generation = (await cache.get(generationKey(principal.tenantId))) ?? '0';
   const id = principal.kind === 'service' ? principal.clientId : principal.subject;
-  const identity = JSON.stringify([principal.kind, id, [...principal.groups].sort()]);
+  const identity = JSON.stringify([
+    principal.kind,
+    id,
+    principal.issuedAt,
+    [...principal.groups].sort(),
+  ]);
   const digest = createHash('sha256').update(identity).digest('base64url');
   return `authz:${principal.tenantId}:${generation}:${digest}`;
 }
