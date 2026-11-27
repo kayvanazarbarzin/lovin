@@ -60,6 +60,15 @@ export const leadCreate = z
     source_ref: z.string().trim().max(200).optional(),
     campaign_id: z.guid().optional(),
     utm: utm.optional(),
+    consent: z
+      .strictObject({
+        marketing: z.boolean(),
+        evidence: z
+          .record(z.string(), z.unknown())
+          .refine((evidence) => Object.keys(evidence).length > 0, 'evidence is required')
+          .refine((evidence) => JSON.stringify(evidence).length <= 4000, 'evidence too large'),
+      })
+      .optional(),
   })
   .refine((input) => input.full_name || input.phone || input.email || input.company_name, {
     message: 'one of full_name, phone, email, company_name is required',
@@ -91,3 +100,4 @@ export const page = z.object({ items: z.array(lead), next_cursor: z.string().nul
 export const idParams = z.object({ id: z.guid() });
 /** `If-Match: "<version>"` (a weak tag is accepted too). */
 export const ifMatch = z.object({ 'if-match': z.string().regex(/^(W\/)?"?\d{1,10}"?$/) });
+export const intakeHeaders = z.object({ 'idempotency-key': z.string().min(1).max(128).optional() });

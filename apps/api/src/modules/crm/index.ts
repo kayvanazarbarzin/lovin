@@ -1,1 +1,2 @@
-export { crmRoutes, type CrmOptions } from './routes.ts';
+export type { CrmOptions } from './options.ts';
+export { crmRoutes } from './routes.ts';

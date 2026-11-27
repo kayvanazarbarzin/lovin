@@ -3,24 +3,26 @@
 // a stale one is 412. The Corteza write cannot share Lavin's transaction, so the audit row and
 // `lead.created.v1` are written right after it, together.
 import { hasPermission, type Access } from '@lavin/authz';
-import { CrmConflictError, recordIdOf, type CrmRepository } from '@lavin/crm-adapter';
-import { createEvent, writeOutbox } from '@lavin/events';
+import { CrmConflictError, recordIdOf } from '@lavin/crm-adapter';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
-import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
-import { writeAudit, type AuditStore } from '../audit/index.ts';
-import { createFields, patchFields, toLead } from './lead.ts';
-import { idParams, ifMatch, lead, leadCreate, leadPatch, listQuery, page } from './schema.ts';
-import type { Lead } from './schema.ts';
-
-export interface CrmOptions {
-  pool: Pool;
-  audit: AuditStore;
-  crm: CrmRepository;
-}
+import { writeAudit } from '../audit/index.ts';
+import { createLead } from './intake.ts';
+import type { CrmOptions } from './options.ts';
+import { patchFields, toLead } from './lead.ts';
+import {
+  idParams,
+  ifMatch,
+  intakeHeaders,
+  lead,
+  leadCreate,
+  leadPatch,
+  listQuery,
+  page,
+} from './schema.ts';
 
 const SORTS = {
   created_at: 'createdAt ASC',
@@ -28,54 +30,6 @@ const SORTS = {
   score: 'score ASC',
   '-score': 'score DESC',
 } as const;
-
-async function businessUnitOf(pool: Pool, access: Access, teamId: string | null) {
-  if (!teamId) return null;
-  const { rows } = await pool.query<{ business_unit_id: string }>(
-    'SELECT business_unit_id FROM orgs.team WHERE tenant_id = $1 AND id = $2',
-    [access.tenantId, teamId],
-  );
-  return rows[0]?.business_unit_id ?? null;
-}
-
-/** Audit row and `lead.created.v1` in one transaction (PII stays out of both). */
-async function recordCreation(pool: Pool, request: FastifyRequest, created: Lead) {
-  const access = request.access as Access;
-  const actor = { type: 'user' as const, id: access.userId ?? '' };
-  await transaction(pool, async (tx) => {
-    await writeAudit(tx, {
-      tenant_id: access.tenantId,
-      actor_type: 'user',
-      actor_id: actor.id,
-      action: 'crm.lead.create',
-      entity_type: 'lead',
-      entity_id: created.id,
-      changes: { source: created.source, team_id: created.team_id },
-      outcome: 'success',
-      correlation_id: request.id,
-    });
-    await writeOutbox(
-      tx,
-      createEvent({
-        tenant_id: access.tenantId,
-        event_type: 'lead.created.v1',
-        schema_version: 1,
-        aggregate_type: 'lead',
-        aggregate_id: created.id,
-        aggregate_version: created.version,
-        correlation_id: request.id,
-        actor,
-        payload: {
-          lead_id: created.id,
-          crm_ref: created.crm_ref,
-          source: created.source,
-          team_id: created.team_id,
-          owner_id: created.owner_id,
-        },
-      }),
-    );
-  });
-}
 
 const notFound = (
   options: CrmOptions,
@@ -127,28 +81,20 @@ function readRoutes(options: CrmOptions): FastifyPluginAsyncZod {
 
 function createRoute(options: CrmOptions): FastifyPluginAsyncZod {
   return async (app) => {
-    const create = { permission: 'crm.lead.create' as const };
-    app.post(
-      '/leads',
-      { config: create, schema: { tags: ['crm'], body: leadCreate, response: { 201: lead } } },
-      async (request, reply) => {
-        const access = request.access as Access;
-        const teamId = access.teamIds[0] ?? null;
-        const owner = {
-          teamId,
-          ownerUserId: access.userId ?? '',
-          businessUnitId: await businessUnitOf(options.pool, access, teamId),
-        };
-        const record = await options.crm.create(access, 'lead', createFields(request.body), owner);
-        if (!record)
-          return sendDenied(options.audit, request, reply, {
-            status: 403,
-            action: 'crm.lead.create',
-          });
-        const created = toLead(access, record);
-        await recordCreation(options.pool, request, created);
-        return reply.code(201).header('etag', `"${record.revision}"`).send(created);
-      },
+    const config = { permission: 'crm.lead.create' as const };
+    const schema = {
+      tags: ['crm'],
+      headers: intakeHeaders,
+      body: leadCreate,
+      response: { 201: lead },
+    };
+    app.post('/leads', { config, schema }, (request, reply) =>
+      createLead(options, {
+        request,
+        reply,
+        input: request.body,
+        key: request.headers['idempotency-key'],
+      }),
     );
   };
 }
