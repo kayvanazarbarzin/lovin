@@ -91,10 +91,15 @@ function diagram(moddle: Moddle, design: Design, process: Element, byId: Map<str
   return moddle.create('bpmndi:BPMNDiagram', { id: `${design.key}_diagram`, plane });
 }
 
-/** Serializes a valid design; throws with the validation problems otherwise. */
-export async function toBpmnXml(design: Design): Promise<string> {
-  const errors = validateDesign(design);
-  if (errors.length) throw new Error('invalid design: ' + errors.join('; '));
+/** Draft serialization preserves incomplete graphs for later validation. */
+export async function toBpmnXml(
+  design: Design,
+  options: { draft?: boolean } = {},
+): Promise<string> {
+  if (!options.draft) {
+    const errors = validateDesign(design);
+    if (errors.length) throw new Error('invalid design: ' + errors.join('; '));
+  }
   const moddle = new BpmnModdle();
   const byId = new Map<string, Element>();
   for (const node of design.nodes.filter((item) => item.kind !== 'timerBoundary'))

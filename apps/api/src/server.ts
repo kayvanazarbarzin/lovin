@@ -22,6 +22,7 @@ import { crmRoutes } from './modules/crm/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
 import { supportRoutes } from './modules/support/index.ts';
 import { tasksRoutes } from './modules/tasks/index.ts';
+import { workflowRoutes } from './modules/workflows/index.ts';
 import { flowableClient } from '@lavin/workflow-facade';
 
 const config = loadConfig(process.env);
@@ -60,6 +61,7 @@ const app = await buildApp({
   modules: [
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
     tasksRoutes({ pool, audit, engine }),
+    workflowRoutes({ pool, audit, engine: flowable }),
     supportRoutes({ pool, audit }),
     ctiRoutes({ pool, audit }),
     ...(crm ? [crmRoutes({ pool, audit, crm })] : []),

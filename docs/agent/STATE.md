@@ -1,8 +1,8 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 
-**Updated:** 2026-11-27 after T-108 (rule-based lead scoring)
+**Updated:** 2026-11-27 after testing the internal T-113 lifecycle
 **Phase:** F2 (CRM, BPM & Kanban, Support)
-**Active task:** none — next is T-113 (BPM definition lifecycle). Sprint 0 owner blocks: `docs/sprints/sprint-0.md` §2.
+**Active task:** T-113 blocked on public API approval. Draft save/list, migration 0008, and internal BPM validation/simulation/approval/rollback passed fresh-DB/Flowable tests. Next: wire the approved routes, designer submission, and HTTP acceptance tests. Sprint 0 owner blocks: `docs/sprints/sprint-0.md` §2.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -49,12 +49,12 @@
 - `.env` exists (gitignored): 11 stack passwords carried over from the old session file the stack was started with, plus realm/API variables (new secrets, new `LAVIN_TENANT_ID`). Values never go into chat/logs; `Read(./.env)` deny stays.
 - Scripts reading `.env` (`pnpm stack:up|db:migrate|authz:seed|api:dev`) need the sandbox disabled. Order: `db:migrate && authz:seed && org:install`. Local DB through 0006, seeded, tenant installed; `.secrets/lavin.kek` + `LAVIN_KEK_FILE` in `.env`; realm applied; API smoke green.
 
-## Open questions for the owner
+## Open questions for the owner (T-113: approve POST /workflows/definitions/{id}/validate, /simulate, /approve and /rollback?)
 - Approve `@playwright/test` + `@axe-core/playwright` (unblocks AT-11/axe in T-016, Playwright checks in T-009/T-017)?
 - Approve OpenTelemetry SDK + obs profile (collector, Prometheus, Jaeger, VictoriaLogs — Tempo/Loki are AGPL)? Unblocks T-018.
 - Bale bot token for T-022's real check: put `BALE_TEST_BOT_TOKEN` (+ `BALE_TEST_CHAT_ID`) in `.env`, never in chat.
 
 ## Known risks / follow-ups
-- Repo is public: gitleaks in CI. `/health/*` public, not rate-limited (probes only). pnpm audit: 2 moderate, dev-only. Commits not pushed since T-012: CI evidence pending. A broad API integration run hit the pre-existing E2E-02 SLA/Flowable timeout (3 `slice.integration.test.ts` failures); the isolated T-107 suite is 4/4.
+- Repo is public: gitleaks in CI. `/health/*` public, not rate-limited (probes only). Current pnpm audit reports 2 high in the existing Next.js→PostCSS path plus 4 moderate. Commits not pushed since T-012: CI evidence pending. A broad API integration run hit the pre-existing E2E-02 SLA/Flowable timeout (3 `slice.integration.test.ts` failures); the isolated T-107 suite is 4/4.
 - Break-glass login alerting not built (Keycloak keeps LOGIN events 90 days). AD scope changes reach the API only after `pnpm org:sync` (or the user's next token); no scheduled sync yet. Admin roles granted in the app still don't grant the Keycloak role (OTP switch).
 - Postgres RLS (ADR-003 second layer) not enabled yet; scopeFilter is the only row filter. Switching a running stack to `test-ad`: `pnpm stack:down` first. Samba test container was once unhealthy at start (passed on retry). Corteza has no Persian locale (T-020); no watermark-free BPMN designer (T-021); Rubika has no webhook signature.

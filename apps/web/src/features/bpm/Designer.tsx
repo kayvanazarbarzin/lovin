@@ -6,6 +6,7 @@ import { Background, Controls, ReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { PropertiesPanel } from './PropertiesPanel.tsx';
 import { useDesigner } from './useDesigner.ts';
+import { WorkflowActions } from './WorkflowActions.tsx';
 
 const PALETTE: [NodeKind, MessageKey][] = [
   ['userTask', 'bpm.designer.addUserTask'],
@@ -64,6 +65,7 @@ export function Designer({ initial }: { initial: Design }) {
     <div className="flex h-[70vh] overflow-hidden rounded-control border border-line">
       <div className="flex flex-1 flex-col">
         <Toolbar state={state} />
+        <WorkflowActions design={state.design} setKey={state.setKey} />
         <div dir="ltr" className="flex-1">
           <ReactFlow
             nodes={state.nodes}

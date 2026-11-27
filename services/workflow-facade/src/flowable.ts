@@ -48,6 +48,20 @@ const json = (method: string, body: unknown): RequestInit => ({
 
 type Send = <T>(path: string, init?: RequestInit) => Promise<T>;
 
+async function deployBpmn(send: Send, name: string, xml: string, tenantId?: string) {
+  const form = new FormData();
+  form.append('file', new Blob([xml], { type: 'text/xml' }), `${name}.bpmn20.xml`);
+  if (tenantId) form.append('tenantId', tenantId);
+  return send<{ id: string }>('/repository/deployments', { method: 'POST', body: form });
+}
+
+async function deployVersion(send: Send, input: { id: string; xml: string; tenantId: string }) {
+  const name = `lavin-definition-${input.id}`;
+  const query = new URLSearchParams({ name, tenantId: input.tenantId });
+  const { data } = await send<{ data: { id: string }[] }>('/repository/deployments?' + query);
+  return data[0] ?? deployBpmn(send, name, input.xml, input.tenantId);
+}
+
 /** Starts once per business key: an instance that already exists is returned instead. */
 async function startOnce(
   send: Send,
@@ -76,11 +90,18 @@ export function flowableClient(options: { baseUrl: string; username: string; pas
   const send = <T>(path: string, init?: RequestInit) => call<T>(connection, path, init);
   return {
     /** Deploys one BPMN file; Flowable validates it against the BPMN XSD. */
-    async deploy(name: string, xml: string) {
-      const form = new FormData();
-      form.append('file', new Blob([xml], { type: 'text/xml' }), `${name}.bpmn20.xml`);
-      return send<{ id: string }>('/repository/deployments', { method: 'POST', body: form });
-    },
+    deploy: (name: string, xml: string) => deployBpmn(send, name, xml),
+    deployVersion: (input: { id: string; xml: string; tenantId: string }) =>
+      deployVersion(send, input),
+    startInTenant: (tenantId: string, key: string, variables: Record<string, unknown> = {}) =>
+      send<{ id: string }>(
+        '/runtime/process-instances',
+        json('POST', {
+          tenantId,
+          processDefinitionKey: key,
+          variables: variablesOf(variables),
+        }),
+      ),
     start: (key: string, variables: Record<string, unknown> = {}, businessKey?: string) =>
       startOnce(send, { key, variables, ...(businessKey ? { businessKey } : {}) }),
     tasks: async (processInstanceId: string) =>

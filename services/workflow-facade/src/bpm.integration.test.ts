@@ -61,6 +61,30 @@ async function lavinEvents(processInstanceId: string) {
 }
 
 describe('option A: Lavin designer output on Flowable 7.2', () => {
+  it('deploys a version once per id and starts the latest version in its tenant', async () => {
+    const processKey = 'BPM-MANAGED-TEST';
+    const model = { ...complaintReview, key: processKey };
+    const xml = await toBpmnXml(model);
+    const initial = { id: randomUUID(), tenantId: tenant, xml };
+    const deployment = await flowable.deployVersion(initial);
+    expect(await flowable.deployVersion(initial)).toMatchObject({ id: deployment.id });
+
+    const latest = await toBpmnXml({
+      ...model,
+      nodes: model.nodes.map((node) =>
+        node.id === 'review' ? { ...node, name: 'نسخهٔ دوم' } : node,
+      ),
+    });
+    const existing = await flowable.startInTenant(tenant, processKey);
+    await flowable.deployVersion({ ...initial, id: randomUUID(), xml: latest });
+    const updated = await flowable.startInTenant(tenant, processKey);
+    expect((await flowable.tasks(updated.id))[0]).toMatchObject({ name: 'نسخهٔ دوم' });
+    expect((await flowable.tasks(existing.id))[0]).toMatchObject({ name: 'بررسی کارشناس' });
+    await expect(flowable.startInTenant(randomUUID(), processKey)).rejects.toBeInstanceOf(
+      FlowableError,
+    );
+  });
+
   it('deploys, creates the user task, completes; events reach evnt.outbox once', async () => {
     await flowable.deploy('complaint', await toBpmnXml(complaintReview));
     const instance = await flowable.start(complaintReview.key);

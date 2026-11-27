@@ -49,7 +49,8 @@ export function useDesigner(initial: Design) {
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(start.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(start.edges);
   const [selected, setSelected] = useState<Selected>(null);
-  const design = toDesign(initial, nodes, edges);
+  const [key, setKey] = useState(initial.key);
+  const design = toDesign({ ...initial, key }, nodes, edges);
   const isSelected = (id: string) => id === selected?.id;
   return {
     nodes,
@@ -57,6 +58,7 @@ export function useDesigner(initial: Design) {
     onNodesChange,
     onEdgesChange,
     design,
+    setKey,
     problems: validateDesign(design),
     selection: selectionOf(design, selected),
     select: setSelected,

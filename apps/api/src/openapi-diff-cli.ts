@@ -13,6 +13,7 @@ import { crmRoutes } from './modules/crm/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
 import { supportRoutes } from './modules/support/index.ts';
 import { tasksRoutes } from './modules/tasks/index.ts';
+import { workflowRoutes } from './modules/workflows/index.ts';
 import { buildApp } from './app.ts';
 import { diffOpenApi, type Paths } from './openapi-diff.ts';
 
@@ -31,6 +32,7 @@ const app = await buildApp({
   modules: [
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
     tasksRoutes({ pool, audit, engine: { complete: async () => undefined } }),
+    workflowRoutes({ pool, audit, engine: null }),
     supportRoutes({ pool, audit }),
     ctiRoutes({ pool, audit }),
     crmRoutes({

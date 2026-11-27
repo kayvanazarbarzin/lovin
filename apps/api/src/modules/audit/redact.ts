@@ -17,6 +17,9 @@ const STATUSES = new Set([
   'superseded',
   'failed',
   'rolled_back',
+  'validated',
+  'deployed',
+  'retired',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
