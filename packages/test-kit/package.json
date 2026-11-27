@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@testcontainers/postgresql": "^12.2.2",
+    "jose": "^6.2.18",
     "pg": "^8.23.1"
   },
   "devDependencies": {

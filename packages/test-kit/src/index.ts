@@ -1,5 +1,12 @@
 export { disableRyukOnWindows, freePort } from './docker.ts';
 export {
+  createPerson,
+  createTestIssuer,
+  type PersonSpec,
+  type TestIssuer,
+  type TestPerson,
+} from './people.ts';
+export {
   MIGRATIONS_DIR,
   POSTGRES_IMAGE,
   startLavinDatabase,

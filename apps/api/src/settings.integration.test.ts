@@ -14,14 +14,16 @@ import {
   type SettingDefinition,
 } from '@lavin/settings';
 import {
+  createPerson,
+  createTestIssuer,
   disableRyukOnWindows,
   MIGRATIONS_DIR,
   startLavinDatabase,
   withClient,
   type LavinDatabase,
+  type TestPerson as Person,
 } from '@lavin/test-kit';
 import type { FastifyInstance, InjectOptions } from 'fastify';
-import { generateKeyPair, SignJWT } from 'jose';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
@@ -32,8 +34,7 @@ import { settingsRoutes } from './modules/settings/index.ts';
 
 disableRyukOnWindows();
 const tenant = randomUUID();
-const issuer = 'https://issuer.test/realms/lavin';
-const keys = await generateKeyPair('RS256');
+const issuer = await createTestIssuer();
 const kek = kekFromBytes(randomBytes(32));
 const SECRET = 'Bale-' + randomBytes(12).toString('hex');
 const definitions: SettingDefinition[] = [
@@ -65,36 +66,9 @@ let pool: pg.Pool;
 let app: FastifyInstance;
 let people: Record<'system' | 'security' | 'superAdmin' | 'marketing', Person>;
 
-interface Person {
-  id: string;
-  headers: { authorization: string };
-}
-
-async function person(role: string, where: { tenantId?: string; team?: string } = {}) {
-  const tenantId = where.tenantId ?? tenant;
-  const subject = randomUUID();
-  const { rows } = await pool.query<{ id: string }>(
-    `INSERT INTO orgs.user_profile (tenant_id, keycloak_sub, username, display_name, source)
-     VALUES ($1, $2, $3, $3, 'local') RETURNING id`,
-    [tenantId, subject, role],
-  );
-  const id = rows[0]?.id ?? '';
-  await pool.query(
-    `INSERT INTO auth.role_binding
-       (tenant_id, principal_type, principal_id, role_id, scope_type, scope_id)
-     SELECT $1, 'user', $2, id, $4::auth.scope_type, $5 FROM auth.role
-      WHERE tenant_id IS NULL AND key = $3`,
-    [tenantId, id, role, where.team ? 'team' : 'tenant', where.team ?? null],
-  );
-  const token = await new SignJWT({ typ: 'Bearer', tenant_id: tenantId })
-    .setProtectedHeader({ alg: 'RS256' })
-    .setSubject(subject)
-    .setIssuer(issuer)
-    .setAudience('lavin-api')
-    .setExpirationTime('5m')
-    .setIssuedAt()
-    .sign(keys.privateKey);
-  return { id, headers: { authorization: 'Bearer ' + token } } satisfies Person;
+function person(role: string, where: { tenantId?: string; team?: string } = {}) {
+  const scope = where.team ? { scope: { type: 'team' as const, id: where.team } } : {};
+  return createPerson(pool, issuer, { tenantId: where.tenantId ?? tenant, role, ...scope });
 }
 
 async function call(who: Person, options: InjectOptions & { ifMatch?: string }) {
@@ -153,13 +127,13 @@ beforeAll(async () => {
   });
   app = await buildApp({
     verifyToken: createTokenVerifier(
-      { issuer, audience: 'lavin-api', jwksUrl: issuer },
-      async () => keys.publicKey,
+      { issuer: issuer.issuer, audience: 'lavin-api', jwksUrl: issuer.issuer },
+      async () => issuer.publicKey,
     ),
     authorizer: { access: (principal) => loadAccess(pool, principal) },
     audit,
     readiness: {},
-    issuer,
+    issuer: issuer.issuer,
     logger: { level: 'debug', stream },
     modules: [
       settingsRoutes({

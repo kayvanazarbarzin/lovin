@@ -1,8 +1,8 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 
-**Updated:** 2026-11-27 after T-015
+**Updated:** 2026-11-27 after T-014
 **Phase:** Sprint 0
-**Active task:** none — next is T-014 (RBAC acceptance tests; AT-08 now has the real secret route).
+**Active task:** none — next is T-018 (observability baseline).
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`.
@@ -17,6 +17,7 @@
 - T-012 audit chain: `apps/api/src/modules/audit` (`writeAudit(tx, entry)`), migration 0003, `/audit/events`, startup + daily verify.
 - T-013 `apps/api/src/modules/orgs`: profile upsert on first request per token (`loginAuthorizer`), migration 0004 (`directory_groups`, `directory_active`, `identity_observed_at`, `version`, `tenant.break_glass_sub`), `auth.group_role_mapping` for AD profiles, `/me` with `id`, `teams`, `permissions`; operator CLIs `pnpm org:install` (tenant row + break-glass → super_admin) and `pnpm org:sync` (LDAP full sync → profiles) via `packages/http` Keycloak admin adapter. AT-17 green.
 - T-015 `packages/settings` (CATALOG, `conf.value` versions, KEK envelope secrets, log redactor) + `modules/settings` (`/admin/settings*`, `/approve`, `/rollback`, `/admin/secrets/{name}`); migration 0005; `apps/api/src/db.ts` `transaction`, `deny.ts` `sendDenied` (audited 403/404).
+- T-014 AT-01/AT-08 green (`rbac.integration.test.ts`); test-kit `createTestIssuer` + `createPerson(db, issuer, { tenantId, role, scope?, teams?, businessUnitId? })`.
 
 ## How to use authz (every module)
 - Every authenticated request gets `request.access` (also on `authenticated` routes); `/me` reads it.
@@ -42,8 +43,8 @@
 - Local installs need `CI=true`. keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 
 ## Next 3 tasks
-1. T-014 RBAC acceptance tests (S): AT-01 (sample endpoint, 404 + audit), AT-08 (real `PUT /admin/secrets`); extract `person()` from settings.integration into test-kit.
-2. T-018 observability (S); T-016 design system (M); T-009 BFF session (M); T-017 after T-009/T-016.
+1. T-018 observability baseline (S).
+2. T-016 design system (M); T-009 BFF session (M); T-017 after T-009/T-016.
 3. PoCs T-020 (Corteza), T-021 (BPMN, swarm), T-024 (LLM); T-022/T-023 by T-007.
 
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
@@ -54,7 +55,6 @@
 - none
 
 ## Known risks / follow-ups
-- Repo is public: gitleaks in CI. `/health/*` public, not rate-limited: probes only. pnpm audit: 2 moderate, dev-only.
+- Repo is public: gitleaks in CI. `/health/*` public, not rate-limited (probes only). pnpm audit: 2 moderate, dev-only. Commits not pushed since T-012: CI evidence pending.
 - Break-glass login alerting not built (Keycloak keeps LOGIN events 90 days). AD scope changes reach the API only after `pnpm org:sync` (or the user's next token); no scheduled sync yet. Admin roles granted in the app still don't grant the Keycloak role (OTP switch).
-- Postgres RLS (ADR-003 second layer) not enabled yet; scopeFilter is the only row filter today.
-- Switching a running stack to `test-ad`: `pnpm stack:down` first. Samba test container was once unhealthy at start (passed on retry). Corteza has no Persian locale (T-020); no watermark-free BPMN designer (T-021); Rubika has no webhook signature.
+- Postgres RLS (ADR-003 second layer) not enabled yet; scopeFilter is the only row filter. Switching a running stack to `test-ad`: `pnpm stack:down` first. Samba test container was once unhealthy at start (passed on retry). Corteza has no Persian locale (T-020); no watermark-free BPMN designer (T-021); Rubika has no webhook signature.

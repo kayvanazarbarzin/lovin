@@ -103,11 +103,11 @@ Amended 2026-11-27 (owner): also an idempotent install step that creates the `or
 Evidence: `vitest run org.integration` 2/2 (concurrent + repeated install → 1 tenant/profile/binding/event/audit, break-glass token → `admin.audit.read` tenant + `/audit/events` 200; AT-17: Samba group change → `org:sync` → original token sees team scope + audit 403 within 60 s); authz integration 14/14; api audit+health integration 6/6; `db:test-migrations` 9/9; unit api 69, authz 44, http 1; lint, lint:deps, typecheck pass; OpenAPI 2/35, 0 drift. Local: `org:install` ×2 → already installed, `org:sync` → 0 changed.
 
 ### T-014 · RBAC acceptance tests
-Status: todo · Size: S · Mode: single · Depends: T-011, T-012
+Status: done · Size: S · Mode: single · Depends: T-011, T-012
 Read: PRD §18 AT-01, AT-08
 Do: test-kit helpers to mint users with roles/teams; AT-01 (team A agent reading team B lead → 404 + audit, no leak) on a sample endpoint; AT-08 (marketing manager calling secret rotation API → 403 even if UI bug).
 Done when: both tests pass in CI; evidence files `docs/acceptance-evidence/AT-01.md`, `AT-08.md`.
-Evidence:
+Evidence: `vitest run rbac.integration` 3/3: AT-01 (team A agent → team B lead 404 identical to missing lead, no title/team/assignee in body, audit denied row; manager team scope; foreign tenant 404) and AT-08 (marketing_manager PUT `/admin/secrets/call.pbx_ami_password` 403 + audit, still 403 with a mistaken system_admin binding, nothing stored). Helpers `createTestIssuer`/`createPerson` in test-kit (settings suite moved to them, 5/5). Lint, lint:deps, typecheck pass. Evidence files AT-01.md, AT-08.md. CI runs the same `pnpm test:integration` (not pushed yet).
 
 ### T-015 · Settings & secrets
 Status: done · Size: M · Mode: single · Depends: T-011, T-012
