@@ -44,13 +44,16 @@
 2. T-009 BFF session (M); T-012 audit writer (S, also `outcome=denied` rows for 403s); T-016 design system (M).
 3. PoCs T-020 (Corteza), T-021 (BPMN, swarm), T-024 (LLM); T-022/T-023 by T-007.
 
+## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
+- `.env` exists (gitignored): 11 stack passwords carried over from the old session file the stack was started with, plus realm/API variables (new secrets, new `LAVIN_TENANT_ID`). Values never go into chat/logs; `Read(./.env)` deny stays.
+- Scripts reading `.env` (`pnpm stack:up|db:migrate|authz:seed|api:dev`) need the sandbox disabled. Local DB migrated + seeded; realm applied; API smoke green.
+- No `orgs.tenant` row for `LAVIN_TENANT_ID` yet (T-013 install step).
+
 ## Open questions for the owner
-- Local `.env` needs the T-008/T-010 variables and now `VALKEY_PASSWORD` for `pnpm api:dev` (see `env.example`); the agent does not edit `.env`. Then `pnpm stack:up` (re-applies realm: new `principal_type` claim) and `pnpm authz:seed`.
 - Bootstrap: who gets the first `super_admin` binding (break-glass user)? Proposal for T-013: an install step binding the break-glass profile.
 
 ## Known risks / follow-ups
-- Repo is public: gitleaks in CI. `/health/*` public, not rate-limited: probes only.
-- pnpm audit: 2 moderate (glob, minimatch) via testcontainers, dev-only.
+- Repo is public: gitleaks in CI. `/health/*` public, not rate-limited: probes only. pnpm audit: 2 moderate, dev-only.
 - Break-glass login alerting not built (Keycloak keeps LOGIN events 90 days).
 - Postgres RLS (ADR-003 second layer) not enabled yet; scopeFilter is the only row filter today.
 - Switching a running stack to `test-ad`: `pnpm stack:down` first. Samba test container was once unhealthy at start (passed on retry).
