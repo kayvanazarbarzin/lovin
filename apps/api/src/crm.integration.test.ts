@@ -48,7 +48,7 @@ describe('T-104 /leads on Corteza', () => {
   it('GET /leads/{id} — AT-01: a team B lead is 404 + audit for team A; 403 without permission', async () => {
     const own = await call(people.managerA, `GET /leads/${String(leads['a']?.['id'])}`);
     expect(own.status).toBe(200);
-    expect(own.body['phone']).toBe('09121234567');
+    expect(own.body['phone']).toBe('+989121234567');
     const before = await denied(people.managerA, 'crm.lead.view');
     const other = await call(people.managerA, `GET /leads/${String(leads['b']?.['id'])}`);
     expect(other.status).toBe(404);
@@ -62,7 +62,7 @@ describe('T-104 /leads on Corteza', () => {
   it('field policy: a sales agent sees the phone masked', async () => {
     const masked = await call(people.agentA, `GET /leads/${String(leads['a']?.['id'])}`);
     expect(masked.status).toBe(200);
-    expect(masked.body['phone']).toBe('*******4567');
+    expect(masked.body['phone']).toBe('*********4567');
   });
 
   it('GET /leads: only the caller scope, filters and cursor; 403 without permission', async () => {

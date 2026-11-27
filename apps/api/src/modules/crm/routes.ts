@@ -10,7 +10,9 @@ import type { Pool } from 'pg';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { writeAudit } from '../audit/index.ts';
+import { duplicateCandidates } from './duplicates.ts';
 import { createLead } from './intake.ts';
+import { mergeRoutes } from './merge-routes.ts';
 import type { CrmOptions } from './options.ts';
 import { patchFields, toLead } from './lead.ts';
 import {
@@ -38,7 +40,7 @@ const notFound = (
   action: string,
 ) => sendDenied(options.audit, request, reply, { status: 404, action });
 
-function readRoutes(options: CrmOptions): FastifyPluginAsyncZod {
+function listRoute(options: CrmOptions): FastifyPluginAsyncZod {
   return async (app) => {
     const view = { permission: 'crm.lead.view' as const };
     app.get(
@@ -65,6 +67,12 @@ function readRoutes(options: CrmOptions): FastifyPluginAsyncZod {
         };
       },
     );
+  };
+}
+
+function readOneRoute(options: CrmOptions): FastifyPluginAsyncZod {
+  return async (app) => {
+    const view = { permission: 'crm.lead.view' as const };
     app.get(
       '/leads/:id',
       { config: view, schema: { tags: ['crm'], params: idParams, response: { 200: lead } } },
@@ -73,7 +81,9 @@ function readRoutes(options: CrmOptions): FastifyPluginAsyncZod {
         const recordId = recordIdOf(access.tenantId, 'lead', request.params.id);
         const record = recordId ? await options.crm.get(access, 'lead', recordId) : null;
         if (!record) return notFound(options, request, reply, 'crm.lead.view');
-        return reply.header('etag', `"${record.revision}"`).send(toLead(access, record));
+        const found = toLead(access, record);
+        found.duplicate_candidates = await duplicateCandidates(options.crm, access, record);
+        return reply.header('etag', `"${record.revision}"`).send(found);
       },
     );
   };
@@ -172,8 +182,10 @@ export function crmRoutes(options: CrmOptions): FastifyPluginAsyncZod {
       { parseAs: 'string' },
       app.getDefaultJsonParser('error', 'error'),
     );
-    await app.register(readRoutes(options));
+    await app.register(listRoute(options));
+    await app.register(readOneRoute(options));
     await app.register(createRoute(options));
     await app.register(patchRoute(options));
+    await app.register(mergeRoutes(options));
   };
 }

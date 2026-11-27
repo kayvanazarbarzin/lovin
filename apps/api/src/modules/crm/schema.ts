@@ -101,3 +101,14 @@ export const idParams = z.object({ id: z.guid() });
 /** `If-Match: "<version>"` (a weak tag is accepted too). */
 export const ifMatch = z.object({ 'if-match': z.string().regex(/^(W\/)?"?\d{1,10}"?$/) });
 export const intakeHeaders = z.object({ 'idempotency-key': z.string().min(1).max(128).optional() });
+export const mergeBody = z.strictObject({
+  duplicate_ids: z.array(z.guid()).min(1).max(10),
+  /** field name → id of the lead whose value the kept lead takes */
+  field_resolution: z.record(z.string().max(50), z.guid()),
+});
+export const mergeResult = z.object({ merge_id: z.guid(), lead });
+export const rollbackResult = z.object({
+  merge_id: z.guid(),
+  status: z.literal('rolled_back'),
+  lead,
+});

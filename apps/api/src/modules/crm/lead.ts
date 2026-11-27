@@ -2,7 +2,7 @@
 // (`recordAggregateId`), `crm_ref` the Corteza id. Text input is normalized at this boundary.
 import { applyFieldPolicy, type Access } from '@lavin/authz';
 import { recordAggregateId, type CrmRecord } from '@lavin/crm-adapter';
-import { normalizePersian, toLatinDigits } from '@lavin/i18n';
+import { normalizeIranPhone, normalizePersian } from '@lavin/i18n';
 import {
   LEAD_STATUSES,
   SOURCES,
@@ -23,8 +23,7 @@ const oneOf = <T extends string>(values: readonly T[], value: unknown, fallback:
 const integer = (value: unknown) => (typeof value === 'number' ? Math.round(value) : null);
 
 const name = (value: string | undefined) => (value ? normalizePersian(value) : undefined);
-const phone = (value: string | undefined) =>
-  value ? toLatinDigits(value).replace(/[\s()-]/g, '') : undefined;
+const phone = (value: string | undefined) => (value ? normalizeIranPhone(value) : undefined);
 
 function utmOf(fields: Record<string, unknown>) {
   const utm: Record<string, string> = {};

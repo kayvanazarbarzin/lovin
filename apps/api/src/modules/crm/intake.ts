@@ -12,6 +12,7 @@ import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { writeAudit } from '../audit/index.ts';
 import { recordConsent } from '../consent/index.ts';
+import { duplicateCandidates } from './duplicates.ts';
 import { claimKey, completeKey, releaseKey, requestHash, type KeyScope } from './idempotency.ts';
 import { createFields, toLead } from './lead.ts';
 import type { CrmOptions } from './options.ts';
@@ -143,6 +144,7 @@ export async function createLead(options: CrmOptions, intake: Intake) {
     return sendDenied(options.audit, request, reply, { status: 403, action: 'crm.lead.create' });
   }
   const created = toLead(access, record);
+  created.duplicate_candidates = await duplicateCandidates(options.crm, access, record);
   if (scope) await completeKey(options.pool, scope, { lead_id: created.id });
   await recordCreation(options.pool, request, created);
   return reply.code(201).header('etag', `"${record.revision}"`).send(created);

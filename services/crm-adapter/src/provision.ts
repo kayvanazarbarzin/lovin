@@ -27,7 +27,7 @@ export function serviceRules(namespaceId: string) {
     ...rules(`namespace/${ns}`, ['read', 'modules.search'], 'allow'),
     ...rules(`module/${ns}/*`, ['read', 'records.search', 'record.create'], 'allow'),
     ...rules(`module-field/${ns}/*/*`, ['record.value.read', 'record.value.update'], 'allow'),
-    ...rules(`record/${ns}/*/*`, ['read', 'update', 'delete'], 'allow'),
+    ...rules(`record/${ns}/*/*`, ['read', 'update', 'delete', 'undelete'], 'allow'),
   ];
 }
 

@@ -23,6 +23,23 @@ export function normalizePersian(text: string): string {
   ).trim();
 }
 
+/**
+ * Iranian phone numbers to E.164 (SALE-002): `09121234567`, `9121234567`, `00989121234567`,
+ * `+98 912 123 4567` and Persian digits all become `+989121234567`; landlines likewise
+ * (`021…` → `+9821…`). Other input is returned with separators removed.
+ */
+export function normalizeIranPhone(text: string): string {
+  const cleaned = toLatinDigits(text).replace(/[\s().-]/g, '');
+  let digits = cleaned.replace(/^(\+|00)/, '');
+  if (digits === cleaned && digits.startsWith('0')) digits = '98' + digits.slice(1);
+  else if (/^9\d{9}$/.test(digits)) digits = '98' + digits;
+  return /^98\d{10}$/.test(digits) ? '+' + digits : cleaned;
+}
+
+/** The national form (`09…`) of an Iranian E.164 number, for matching records stored before E.164. */
+export const nationalIranPhone = (e164: string) =>
+  e164.startsWith('+98') ? '0' + e164.slice(3) : e164;
+
 const tag = (locale: Locale) => (locale === 'fa' ? 'fa-IR' : 'en-US');
 
 export function formatNumber(value: number, locale: Locale = 'fa'): string {

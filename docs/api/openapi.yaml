@@ -120,8 +120,42 @@ paths:
                 duplicate_ids: { type: array, minItems: 1, maxItems: 10, items: { type: string, format: uuid } }
                 field_resolution: { type: object, additionalProperties: { type: string, format: uuid } }
       responses:
-        '200': { description: Merged; شامل merge_id برای rollback }
+        '200':
+          description: Merged; شامل merge_id برای rollback
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [merge_id, lead]
+                properties:
+                  merge_id: { type: string, format: uuid }
+                  lead: { $ref: '#/components/schemas/Lead' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /leads/merges/{id}/rollback:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [crm]
+      summary: برگرداندن ادغام — هر دو رکورد و پیوندهایشان بازمی‌گردند (SALE-002)
+      x-permission: crm.lead.merge
+      x-events: [lead.merge_rolled_back.v1]
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      responses:
+        '200':
+          description: Rolled back
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [merge_id, status, lead]
+                properties:
+                  merge_id: { type: string, format: uuid }
+                  status: { type: string, enum: [rolled_back] }
+                  lead: { $ref: '#/components/schemas/Lead' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /contacts/{id}/timeline:
     parameters: [ { $ref: '#/components/parameters/Id' } ]

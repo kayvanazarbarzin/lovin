@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  nationalIranPhone,
+  normalizeIranPhone,
   daysInJalaliMonth,
   englishKeys,
   formatDate,
@@ -87,5 +89,26 @@ describe('formatters and text', () => {
     expect(t('calendar.events', { count: 12 })).toBe('۱۲ رویداد');
     expect(t('calendar.events', { count: 12 }, 'en')).toBe('12 events');
     expect(englishKeys.sort()).toEqual([...messageKeys].sort());
+  });
+});
+
+describe('normalizeIranPhone', () => {
+  it('turns every Iranian mobile and landline form into E.164', () => {
+    for (const input of [
+      '09121234567',
+      '9121234567',
+      '00989121234567',
+      '+98 912 123 4567',
+      '۰۹۱۲-۱۲۳-۴۵۶۷',
+      '(0912) 123 4567',
+    ])
+      expect(normalizeIranPhone(input)).toBe('+989121234567');
+    expect(normalizeIranPhone('021 8877 6655')).toBe('+982188776655');
+    expect(nationalIranPhone('+989121234567')).toBe('09121234567');
+  });
+
+  it('leaves foreign and unknown numbers as cleaned input', () => {
+    expect(normalizeIranPhone('+1 (415) 555-2671')).toBe('+14155552671');
+    expect(normalizeIranPhone('123')).toBe('123');
   });
 });

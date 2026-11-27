@@ -19,4 +19,6 @@ export {
   toLatinDigits,
   type DateFormatOptions,
   type Locale,
+  nationalIranPhone,
+  normalizeIranPhone,
 } from './text.ts';

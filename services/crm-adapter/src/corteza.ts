@@ -99,6 +99,8 @@ export function cortezaClient(options: { baseUrl: string; token: Token }) {
       send<CortezaRecord>('GET', records(ns, module) + id),
     deleteRecord: (ns: string, module: string, id: string) =>
       send<unknown>('DELETE', records(ns, module) + id),
+    undeleteRecord: (ns: string, module: string, id: string) =>
+      send<unknown>('POST', records(ns, module) + id + '/undelete'),
     search: (ns: string, module: string, params: Record<string, string>) =>
       send<RecordPage>('GET', records(ns, module) + '?' + new URLSearchParams(params).toString()),
   };

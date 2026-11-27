@@ -37,7 +37,7 @@ describe('createFields', () => {
     expect(fields).toMatchObject({
       full_name: 'علی کریمی',
       title: 'علی کریمی',
-      phone: '09121234567',
+      phone: '+989121234567',
       email: 'ali@example.com',
       status: 'new',
       utm_source: 'google',

@@ -197,6 +197,29 @@ async function update(
   });
 }
 
+/** Soft delete (Corteza keeps the record; `restore` brings it back). Null = absent or out of scope. */
+async function remove(ctx: Context, access: Access, entity: CrmEntity, id: string) {
+  return ctx.lock(`crm:${entity}:${id}`, async () => {
+    const found = await readRaw(ctx, entity, id);
+    if (!found) return null;
+    const record = fromCorteza(found.module, found.raw);
+    if (!inScope(access, `crm.${entity}.edit`, record) || record.deletedAt) return null;
+    await ctx.client.deleteRecord(found.ns, found.module.moduleID, id);
+    return record;
+  });
+}
+
+async function restore(ctx: Context, access: Access, entity: CrmEntity, id: string) {
+  return ctx.lock(`crm:${entity}:${id}`, async () => {
+    const found = await readRaw(ctx, entity, id);
+    if (!found) return null;
+    const { ns, module } = found;
+    if (!inScope(access, `crm.${entity}.edit`, fromCorteza(module, found.raw))) return null;
+    if (found.raw.deletedAt) await ctx.client.undeleteRecord(ns, module.moduleID, id);
+    return fromCorteza(module, await ctx.client.getRecord(ns, module.moduleID, id));
+  });
+}
+
 export type CrmRepository = ReturnType<typeof cortezaCrm>;
 
 /** `lock` serializes updates per record; use `advisoryLock(pool)` when several replicas run. */
@@ -214,6 +237,8 @@ export function cortezaCrm(
     search: async (access: Access, entity: CrmEntity, input: SearchInput) =>
       (await list(ctx, access, entity, input)).items,
     list: (access: Access, entity: CrmEntity, input: ListInput) => list(ctx, access, entity, input),
+    remove: (access: Access, entity: CrmEntity, id: string) => remove(ctx, access, entity, id),
+    restore: (access: Access, entity: CrmEntity, id: string) => restore(ctx, access, entity, id),
     create: (
       access: Access,
       entity: CrmEntity,
