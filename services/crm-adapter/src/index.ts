@@ -11,7 +11,13 @@ export { recordAggregateId, recordIdOf } from './ids.ts';
 export { startProjector, syncEntity, type ProjectionTarget } from './projector.ts';
 export { provisionServiceAccount, serviceRules, SERVICE_CLIENT } from './provision.ts';
 export { reconcileEntity, type Reconciliation } from './reconcile.ts';
-export { cortezaCrm, type CrmEntity, type CrmRepository, type Ownership } from './repository.ts';
+export {
+  cortezaCrm,
+  type CrmEntity,
+  type CrmRepository,
+  type ListInput,
+  type Ownership,
+} from './repository.ts';
 export { CORE_MODULES, ensureCrmSchema } from './schema.ts';
 export { inScope, scopeQuery } from './scope.ts';
 export { clientCredentialsToken, CORTEZA_CLIENT_SECRET } from './token.ts';

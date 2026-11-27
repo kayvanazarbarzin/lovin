@@ -24,7 +24,24 @@ const envSchema = z.object({
   FLOWABLE_REST_URL: z.url().optional(),
   FLOWABLE_REST_USER: z.string().min(1).default('lavin-facade'),
   FLOWABLE_REST_PASSWORD: z.string().min(1).optional(),
+  // Corteza (profile crm): CRM routes only when URL and client id (pnpm crm:setup) are set; the
+  // client secret is read from conf.secret_ref of this installation's tenant.
+  CORTEZA_API_URL: z.url().optional(),
+  CORTEZA_CLIENT_ID: z.string().regex(/^\d+$/).optional(),
+  CORTEZA_NAMESPACE: z.string().min(1).default('lavin_crm'),
+  LAVIN_TENANT_ID: z.uuid().optional(),
 });
+
+function corteza(e: z.infer<typeof envSchema>) {
+  if (!e.CORTEZA_API_URL || !e.CORTEZA_CLIENT_ID) return null;
+  if (!e.LAVIN_TENANT_ID) throw new Error('invalid API environment: LAVIN_TENANT_ID');
+  return {
+    baseUrl: e.CORTEZA_API_URL,
+    clientId: e.CORTEZA_CLIENT_ID,
+    namespace: e.CORTEZA_NAMESPACE,
+    tenantId: e.LAVIN_TENANT_ID,
+  };
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = envSchema.safeParse(env);
@@ -59,5 +76,6 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
             password: e.FLOWABLE_REST_PASSWORD,
           }
         : null,
+    corteza: corteza(e),
   };
 }

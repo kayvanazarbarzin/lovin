@@ -10,6 +10,7 @@ export interface CrmRecord {
   revision: number;
   tenantId: string;
   teamId: string | null;
+  businessUnitId: string | null;
   ownerUserId: string | null;
   /** Business fields, typed by the Corteza field kind; ownership fields are top-level. */
   fields: Record<string, unknown>;
@@ -50,6 +51,7 @@ export function fromCorteza(module: CortezaModule, record: CortezaRecord): CrmRe
     revision: record.revision,
     tenantId: first('tenant_id') ?? '',
     teamId: first('team_id'),
+    businessUnitId: first('bu_id'),
     ownerUserId: first('owner_user_id'),
     fields,
     createdAt: record.createdAt,

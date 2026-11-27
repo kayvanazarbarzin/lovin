@@ -14,3 +14,4 @@ export {
   type LavinDatabase,
 } from './postgres.ts';
 export { startFlowable, type StartedFlowable } from './flowable.ts';
+export { startCorteza, type CortezaStack } from './corteza.ts';

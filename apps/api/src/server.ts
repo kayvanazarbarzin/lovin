@@ -1,7 +1,14 @@
 // Entry point. From repo root: pnpm api:dev (reads .env).
 import { AUTHZ_CHANGED_EVENT, createAuthorizer, onAuthzChanged } from '@lavin/authz';
 import { connectEventBus, consume } from '@lavin/events';
-import { CATALOG, loadKek, syncDefinitions } from '@lavin/settings';
+import {
+  advisoryLock,
+  clientCredentialsToken,
+  cortezaClient,
+  cortezaCrm,
+  CORTEZA_CLIENT_SECRET,
+} from '@lavin/crm-adapter';
+import { CATALOG, loadKek, readSecret, syncDefinitions } from '@lavin/settings';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import { buildApp } from './app.ts';
@@ -11,6 +18,7 @@ import { databaseCheck, natsCheck } from './health.ts';
 import { createAuditStore, startAuditVerification } from './modules/audit/index.ts';
 import { loginAuthorizer } from './modules/orgs/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
+import { crmRoutes } from './modules/crm/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
 import { supportRoutes } from './modules/support/index.ts';
 import { tasksRoutes } from './modules/tasks/index.ts';
@@ -40,6 +48,7 @@ const engine = flowable ?? {
   complete: () => Promise.reject(new Error('BPM engine not configured (FLOWABLE_REST_URL)')),
 };
 // Engine-event relays and the slice consumers run in apps/worker (backgroundConsumers).
+const crm = config.corteza ? crmRepository(config.corteza) : null;
 const audit = createAuditStore(pool);
 const app = await buildApp({
   verifyToken: createTokenVerifier(config.oidc),
@@ -53,6 +62,7 @@ const app = await buildApp({
     tasksRoutes({ pool, audit, engine }),
     supportRoutes({ pool, audit }),
     ctiRoutes({ pool, audit }),
+    ...(crm ? [crmRoutes({ pool, audit, crm })] : []),
   ],
 });
 const stopVerification = startAuditVerification(pool, app.log);
@@ -67,3 +77,19 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => void app.close());
 }
 await app.listen(config.listen);
+
+/** CRM on Corteza through the least-privilege service account (T-103). */
+function crmRepository(settings: NonNullable<typeof config.corteza>) {
+  const address = { tenantId: settings.tenantId, name: CORTEZA_CLIENT_SECRET };
+  const secret = async () => {
+    const value = await readSecret(pool, kek, address);
+    if (!value) throw new Error(`secret ${CORTEZA_CLIENT_SECRET} is not set (pnpm crm:setup)`);
+    return value;
+  };
+  const { baseUrl, clientId } = settings;
+  const client = cortezaClient({
+    baseUrl,
+    token: clientCredentialsToken({ baseUrl, clientId, secret }),
+  });
+  return cortezaCrm(client, { namespace: settings.namespace, lock: advisoryLock(pool) });
+}

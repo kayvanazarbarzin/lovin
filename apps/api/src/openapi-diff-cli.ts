@@ -6,8 +6,10 @@ import { emptyAccess } from '@lavin/authz';
 import { CATALOG, kekFromBytes } from '@lavin/settings';
 import { parse } from 'yaml';
 import pg from 'pg';
+import { cortezaClient, cortezaCrm } from '@lavin/crm-adapter';
 import { createAuditStore } from './modules/audit/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
+import { crmRoutes } from './modules/crm/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
 import { supportRoutes } from './modules/support/index.ts';
 import { tasksRoutes } from './modules/tasks/index.ts';
@@ -31,6 +33,13 @@ const app = await buildApp({
     tasksRoutes({ pool, audit, engine: { complete: async () => undefined } }),
     supportRoutes({ pool, audit }),
     ctiRoutes({ pool, audit }),
+    crmRoutes({
+      pool,
+      audit,
+      crm: cortezaCrm(cortezaClient({ baseUrl: 'http://127.0.0.1:9', token: () => '' }), {
+        namespace: 'lavin_crm',
+      }),
+    }),
   ],
   issuer: 'https://sso.example.internal/realms/lavin',
 });

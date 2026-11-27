@@ -40,7 +40,8 @@ export function scopeQuery(access: Access, permission: string): string | null {
 function restrictionAllows(restriction: Restriction, access: Access, record: CrmRecord): boolean {
   if (restriction.scope === 'team')
     return record.teamId !== null && restriction.ids.includes(record.teamId);
-  if (restriction.scope === 'business_unit') return false; // PoC records have no BU check here
+  if (restriction.scope === 'business_unit')
+    return record.businessUnitId !== null && restriction.ids.includes(record.businessUnitId);
   return access.userId !== null && record.ownerUserId === access.userId;
 }
 

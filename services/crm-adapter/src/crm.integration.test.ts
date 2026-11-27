@@ -144,26 +144,23 @@ describe(`Corteza gate on ${RECORDS} leads`, () => {
     await cortezaAdmin.request('POST', `/compose/namespace/${ns}/module/${module.moduleID}`, {
       name: module.name,
       handle: module.handle,
-      fields: [...module.fields, { name: 'utm_campaign', kind: 'String', label: 'UTM campaign' }],
+      fields: [...module.fields, { name: 'region', kind: 'String', label: 'Region' }],
     });
     await vi.waitFor(
       async () => {
         const record = await crm.create(
           admin,
           'lead',
-          { title: 'نوروز', utm_campaign: 'nowruz-1405' },
+          { title: 'نوروز', region: 'tehran-1405' },
           { teamId: teamA, ownerUserId: admin.userId ?? '' },
         );
-        expect((await crm.get(admin, 'lead', record?.id ?? ''))?.fields['utm_campaign']).toBe(
-          'nowruz-1405',
+        expect((await crm.get(admin, 'lead', record?.id ?? ''))?.fields['region']).toBe(
+          'tehran-1405',
         );
       },
       { timeout: 10_000, interval: 500 },
     );
-    expect((await crm.get(admin, 'lead', ids.a[0] ?? ''))?.fields).toHaveProperty(
-      'utm_campaign',
-      null,
-    );
+    expect((await crm.get(admin, 'lead', ids.a[0] ?? ''))?.fields).toHaveProperty('region', null);
   });
 
   it('gate 3 (AT-01): a team A agent cannot see team B leads; same answer as a missing lead', async () => {

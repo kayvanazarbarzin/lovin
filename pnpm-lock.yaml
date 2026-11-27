@@ -50,6 +50,9 @@ importers:
       '@lavin/authz':
         specifier: workspace:*
         version: link:../../packages/authz
+      '@lavin/crm-adapter':
+        specifier: workspace:*
+        version: link:../../services/crm-adapter
       '@lavin/events':
         specifier: workspace:*
         version: link:../../packages/events

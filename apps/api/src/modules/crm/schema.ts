@@ -1,0 +1,93 @@
+// Lead contract (docs/api/openapi.yaml: Lead, LeadCreate, LeadPatch). Contact fields are optional
+// in responses because field policies (`crm.contact`) may hide them.
+import { z } from 'zod';
+
+export const LEAD_STATUSES = [
+  'new',
+  'contacted',
+  'qualified',
+  'disqualified',
+  'converted',
+] as const;
+export const SOURCES = [
+  'website',
+  'webchat',
+  'form',
+  'bale',
+  'rubika',
+  'telegram',
+  'phone',
+  'email',
+  'manual',
+  'api',
+  'import',
+] as const;
+export const UTM_PARTS = ['source', 'medium', 'campaign', 'term', 'content'] as const;
+
+const utm = z.strictObject(
+  Object.fromEntries(UTM_PARTS.map((part) => [part, z.string().trim().max(200).optional()])),
+);
+
+export const lead = z.object({
+  id: z.guid(),
+  crm_ref: z.string(),
+  full_name: z.string().optional(),
+  phone: z.string().optional(),
+  email: z.string().optional(),
+  company_name: z.string().optional(),
+  status: z.enum(LEAD_STATUSES),
+  source: z.enum(SOURCES),
+  campaign_id: z.guid().nullable(),
+  utm: z.record(z.string(), z.string()),
+  score: z.int().min(0).max(100),
+  score_override: z.int().nullable(),
+  owner_id: z.guid().nullable(),
+  team_id: z.guid().nullable(),
+  consent_id: z.guid().nullable(),
+  duplicate_candidates: z.array(z.object({ id: z.string(), confidence: z.number() })),
+  version: z.int(),
+  created_at: z.string(),
+});
+export type Lead = z.infer<typeof lead>;
+
+export const leadCreate = z
+  .strictObject({
+    full_name: z.string().trim().min(1).max(200).optional(),
+    phone: z.string().trim().min(3).max(32).optional(),
+    email: z.email().max(200).optional(),
+    company_name: z.string().trim().min(1).max(200).optional(),
+    source: z.enum(SOURCES),
+    source_ref: z.string().trim().max(200).optional(),
+    campaign_id: z.guid().optional(),
+    utm: utm.optional(),
+  })
+  .refine((input) => input.full_name || input.phone || input.email || input.company_name, {
+    message: 'one of full_name, phone, email, company_name is required',
+  });
+export type LeadCreate = z.infer<typeof leadCreate>;
+
+export const leadPatch = z
+  .strictObject({
+    full_name: z.string().trim().min(1).max(200).optional(),
+    status: z.enum(LEAD_STATUSES).optional(),
+    score_override: z.int().min(0).max(100).nullable().optional(),
+    owner_id: z.guid().optional(),
+  })
+  .refine((input) => Object.keys(input).length > 0, { message: 'empty patch' });
+export type LeadPatch = z.infer<typeof leadPatch>;
+
+export const listQuery = z.strictObject({
+  cursor: z.string().max(2000).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  sort: z.enum(['created_at', '-created_at', 'score', '-score']).default('-created_at'),
+  q: z.string().max(200).optional(),
+  status: z.enum(LEAD_STATUSES).optional(),
+  source: z.enum(SOURCES).optional(),
+  campaign_id: z.guid().optional(),
+  owner_id: z.guid().optional(),
+});
+
+export const page = z.object({ items: z.array(lead), next_cursor: z.string().nullable() });
+export const idParams = z.object({ id: z.guid() });
+/** `If-Match: "<version>"` (a weak tag is accepted too). */
+export const ifMatch = z.object({ 'if-match': z.string().regex(/^(W\/)?"?\d{1,10}"?$/) });

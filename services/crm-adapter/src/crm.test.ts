@@ -20,11 +20,16 @@ const access = (grants: Access['grants']): Access => ({
   grants,
   redactions: {},
 });
-const record = (teamId: string, ownerUserId = randomUUID()): CrmRecord => ({
+const record = (
+  teamId: string,
+  ownerUserId = randomUUID(),
+  businessUnitId: string | null = null,
+): CrmRecord => ({
   id: '1',
   revision: 1,
   tenantId: tenant,
   teamId,
+  businessUnitId,
   ownerUserId,
   fields: {},
   createdAt: '',
@@ -116,5 +121,19 @@ describe('Corteza mapping', () => {
     ]);
     expect(() => toCorteza(module, { nope: 1 })).toThrow(/unknown/);
     expect(() => toCorteza(module, { team_id: teamB })).toThrow(/reserved/);
+  });
+});
+
+describe('business unit scope', () => {
+  it('a business-unit grant matches records of that unit only', () => {
+    const unit = randomUUID();
+    const marketing = access({ 'crm.lead.view': [[{ scope: 'business_unit', ids: [unit] }]] });
+    expect(inScope(marketing, 'crm.lead.view', record(randomUUID(), randomUUID(), unit))).toBe(
+      true,
+    );
+    expect(
+      inScope(marketing, 'crm.lead.view', record(randomUUID(), randomUUID(), randomUUID())),
+    ).toBe(false);
+    expect(inScope(marketing, 'crm.lead.view', record(randomUUID()))).toBe(false);
   });
 });

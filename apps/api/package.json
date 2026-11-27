@@ -15,6 +15,7 @@
   "dependencies": {
     "@fastify/swagger": "^9.9.5",
     "@lavin/authz": "workspace:*",
+    "@lavin/crm-adapter": "workspace:*",
     "@lavin/events": "workspace:*",
     "@lavin/i18n": "workspace:*",
     "@lavin/settings": "workspace:*",

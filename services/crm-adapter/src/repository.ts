@@ -9,9 +9,22 @@ import { inScope, scopeQuery } from './scope.ts';
 
 export type CrmEntity = 'lead' | 'account' | 'contact' | 'deal';
 export interface Ownership {
-  teamId: string;
+  teamId: string | null;
   ownerUserId: string;
+  businessUnitId?: string | null;
 }
+
+const ownershipValues = (record: {
+  tenantId: string;
+  teamId: string | null;
+  businessUnitId: string | null;
+  ownerUserId: string | null;
+}) => [
+  { name: 'tenant_id', value: record.tenantId },
+  ...(record.teamId ? [{ name: 'team_id', value: record.teamId }] : []),
+  ...(record.businessUnitId ? [{ name: 'bu_id', value: record.businessUnitId }] : []),
+  ...(record.ownerUserId ? [{ name: 'owner_user_id', value: record.ownerUserId }] : []),
+];
 export interface SearchInput {
   text?: string;
   field?: string;
@@ -77,21 +90,51 @@ async function read(
   return inScope(access, permission, record) && !record.deletedAt ? record : null;
 }
 
-async function search(ctx: Context, access: Access, entity: CrmEntity, input: SearchInput) {
-  const permission = `crm.${entity}.view`;
-  const scope = scopeQuery(access, permission);
-  if (!scope) return [];
-  const { ns, module } = await ctx.meta(entity);
+export interface ListInput extends SearchInput {
+  /** Exact matches on business or ownership fields; values are enum codes or UUIDs. */
+  filters?: Record<string, string>;
+  /** Corteza sort, e.g. `createdAt DESC`. */
+  sort?: string;
+  cursor?: string;
+}
+
+const SAFE_VALUE = /^[\w.@+-]{1,100}$/;
+const SORT = /^(createdAt|updatedAt|[a-z_]+) (ASC|DESC)$/;
+
+function listQuery(module: CortezaModule, scope: string, input: ListInput) {
+  const parts = [scope];
+  for (const [name, value] of Object.entries(input.filters ?? {})) {
+    const known = module.fields.some((field) => field.name === name) || name === 'owner_user_id';
+    if (!known || !SAFE_VALUE.test(value)) throw new Error(`invalid filter: ${name}`);
+    parts.push(`${name} = '${value}'`);
+  }
   const text = (input.text ?? '').replace(SAFE_TEXT, '').trim();
   const field = input.field ?? 'title';
   if (text && !module.fields.some((item) => item.name === field))
     throw new Error('unknown search field');
-  const query = text ? `${scope} AND ${field} LIKE '%${text}%'` : scope;
-  const params = { query, limit: String(input.limit ?? 20), sort: 'createdAt DESC' };
+  if (text) parts.push(`${field} LIKE '%${text}%'`);
+  return parts.join(' AND ');
+}
+
+/** One page of records in the caller's scope; `nextCursor` is Corteza's opaque page cursor. */
+async function list(ctx: Context, access: Access, entity: CrmEntity, input: ListInput) {
+  const permission = `crm.${entity}.view`;
+  const scope = scopeQuery(access, permission);
+  if (!scope) return { items: [], nextCursor: null };
+  const { ns, module } = await ctx.meta(entity);
+  const sort = input.sort ?? 'createdAt DESC';
+  if (!SORT.test(sort)) throw new Error('invalid sort');
+  const params: Record<string, string> = {
+    query: listQuery(module, scope, input),
+    limit: String(input.limit ?? 20),
+    sort,
+    ...(input.cursor ? { pageCursor: input.cursor } : {}),
+  };
   const page = await ctx.client.search(ns, module.moduleID, params);
-  return page.set
+  const items = page.set
     .map((record) => fromCorteza(module, record))
     .filter((record) => inScope(access, permission, record));
+  return { items, nextCursor: page.filter.nextPage ?? null };
 }
 
 async function create(
@@ -107,6 +150,7 @@ async function create(
     revision: 0,
     tenantId: access.tenantId,
     teamId,
+    businessUnitId: input.owner.businessUnitId ?? null,
     ownerUserId,
     fields: input.fields,
     createdAt: '',
@@ -114,12 +158,7 @@ async function create(
     deletedAt: null,
   };
   if (!inScope(access, `crm.${entity}.create`, draft)) return null;
-  const values = [
-    ...toCorteza(module, input.fields),
-    { name: 'tenant_id', value: access.tenantId },
-    { name: 'team_id', value: teamId },
-    { name: 'owner_user_id', value: ownerUserId },
-  ];
+  const values = [...toCorteza(module, input.fields), ...ownershipValues(draft)];
   return fromCorteza(module, await ctx.client.createRecord(ns, module.moduleID, values));
 }
 
@@ -133,7 +172,7 @@ async function update(
   ctx: Context,
   access: Access,
   entity: CrmEntity,
-  input: { id: string; fields: Record<string, unknown>; revision: number },
+  input: { id: string; fields: Record<string, unknown>; revision: number; ownerUserId?: string },
 ) {
   return ctx.lock(`crm:${entity}:${input.id}`, async () => {
     const found = await readRaw(ctx, entity, input.id);
@@ -144,9 +183,7 @@ async function update(
     if (current.revision !== input.revision) throw new CrmConflictError();
     const values = [
       ...toCorteza(module, { ...current.fields, ...input.fields }),
-      { name: 'tenant_id', value: current.tenantId },
-      ...(current.teamId ? [{ name: 'team_id', value: current.teamId }] : []),
-      ...(current.ownerUserId ? [{ name: 'owner_user_id', value: current.ownerUserId }] : []),
+      ...ownershipValues({ ...current, ownerUserId: input.ownerUserId ?? current.ownerUserId }),
     ];
     const write = { values, ownedBy: raw.ownedBy, updatedAt: raw.updatedAt };
     const saved = await ctx.client
@@ -174,8 +211,9 @@ export function cortezaCrm(
     refresh: modules.refresh,
     get: (access: Access, entity: CrmEntity, id: string) =>
       read(ctx, access, { entity, id, action: 'view' }),
-    search: (access: Access, entity: CrmEntity, input: SearchInput) =>
-      search(ctx, access, entity, input),
+    search: async (access: Access, entity: CrmEntity, input: SearchInput) =>
+      (await list(ctx, access, entity, input)).items,
+    list: (access: Access, entity: CrmEntity, input: ListInput) => list(ctx, access, entity, input),
     create: (
       access: Access,
       entity: CrmEntity,
@@ -186,7 +224,7 @@ export function cortezaCrm(
       access: Access,
       entity: CrmEntity,
       id: string,
-      change: { fields: Record<string, unknown>; revision: number },
+      change: { fields: Record<string, unknown>; revision: number; ownerUserId?: string },
     ) => update(ctx, access, entity, { id, ...change }),
   };
 }
