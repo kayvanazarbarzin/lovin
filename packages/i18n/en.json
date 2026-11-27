@@ -17,5 +17,11 @@
   "datepicker.open": "Choose a date",
   "datepicker.invalid": "Invalid date; example: 1403/01/15",
   "table.empty": "Nothing to show.",
-  "toast.dismiss": "Dismiss message"
+  "toast.dismiss": "Dismiss message",
+  "app.title": "Lavin",
+  "auth.signOut": "Sign out",
+  "auth.loginFailed": "Sign-in failed. Please try again.",
+  "home.greeting": "Hello {name}",
+  "home.permissions": "{count} active permissions",
+  "auth.signIn": "Sign in"
 }

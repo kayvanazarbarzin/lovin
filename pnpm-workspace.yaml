@@ -14,3 +14,8 @@ blockExoticSubdeps: true
 # undici-types@6.21.0 — published 2024-11-13 by Node.js core maintainer, pre-provenance 6.x line.
 trustPolicyExclude:
   - undici-types@6.21.0
+
+# Next.js lists sharp (libvips, LGPL-3.0) as optional for image optimization. Lavin serves images
+# unoptimized (apps/web/next.config.ts), so sharp is never installed and the license gate stays strict.
+ignoredOptionalDependencies:
+  - sharp

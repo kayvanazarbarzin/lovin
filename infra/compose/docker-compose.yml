@@ -85,6 +85,8 @@ services:
     ports: ['127.0.0.1:${KEYCLOAK_PORT:-8080}:8080']
     # Dev mode for local/PoC; production uses `start` with TLS + hostname (hardening epic).
     command: ['start-dev']
+    # Back-channel logout reaches the web BFF on the host (Docker Desktop has this name built in).
+    extra_hosts: ['host.docker.internal:host-gateway']
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
@@ -132,6 +134,7 @@ services:
       IMPORT_VARSUBSTITUTION_ENABLED: 'true'
       LAVIN_TENANT_ID: ${LAVIN_TENANT_ID:?set in .env}
       LAVIN_WEB_URL: ${LAVIN_WEB_URL:-http://localhost:3000}
+      KEYCLOAK_WEB_BACKCHANNEL_URL: ${KEYCLOAK_WEB_BACKCHANNEL_URL:-http://host.docker.internal:3000/auth/backchannel-logout}
       KEYCLOAK_WEB_CLIENT_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET:?set in .env}
       KEYCLOAK_WORKER_CLIENT_SECRET: ${KEYCLOAK_WORKER_CLIENT_SECRET:?set in .env}
       KEYCLOAK_CHANNEL_GATEWAY_CLIENT_SECRET: ${KEYCLOAK_CHANNEL_GATEWAY_CLIENT_SECRET:?set in .env}

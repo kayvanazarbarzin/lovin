@@ -302,6 +302,9 @@ clients:
       pkce.code.challenge.method: S256
       post.logout.redirect.uris: '$(env:LAVIN_WEB_URL)/'
       backchannel.logout.session.required: 'true'
+      # Server-to-server URL Keycloak can reach (web on the host: host.docker.internal).
+      backchannel.logout.url: '$(env:KEYCLOAK_WEB_BACKCHANNEL_URL)'
+      backchannel.logout.revoke.offline.tokens: 'false'
     defaultClientScopes: [basic, acr, profile, email, roles, lavin-user]
     optionalClientScopes: []
   # Resource server only: no flow can obtain a token for it; tokens carry aud=lavin-api.

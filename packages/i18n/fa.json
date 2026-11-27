@@ -17,5 +17,11 @@
   "datepicker.open": "انتخاب تاریخ",
   "datepicker.invalid": "تاریخ معتبر نیست؛ مثال: ۱۴۰۳/۰۱/۱۵",
   "table.empty": "موردی برای نمایش نیست.",
-  "toast.dismiss": "بستن پیام"
+  "toast.dismiss": "بستن پیام",
+  "app.title": "لاوین",
+  "auth.signOut": "خروج",
+  "auth.loginFailed": "ورود انجام نشد. دوباره تلاش کنید.",
+  "home.greeting": "سلام {name}",
+  "home.permissions": "{count} مجوز فعال",
+  "auth.signIn": "ورود"
 }

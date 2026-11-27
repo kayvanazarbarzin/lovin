@@ -44,7 +44,8 @@ After installing, commit `skills-lock.json` so every agent restores the same set
 cp env.example .env                # fill only local dev values; never commit .env
 pnpm stack:up                      # docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core up -d --wait
 pnpm install && pnpm db:migrate && pnpm authz:seed && pnpm org:install
-pnpm api:dev
+pnpm api:dev                       # API on :3001 (needs LAVIN_KEK_FILE, see env.example)
+pnpm web:dev                       # web BFF on http://localhost:3000 (sign in as breakglass or an AD user)
 ```
 Profiles: `core` (postgres, valkey, nats, keycloak, api, web, worker), `bpm` (flowable), `crm` (corteza), `cms` (payload), `cti` (asterisk test PBX), `ai` (ollama), `meet` (jitsi), `obs` (observability).
 One PostgreSQL instance hosts separate databases: `lavin`, `keycloak`, `flowable`, `corteza`, `payload`.

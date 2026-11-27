@@ -29,7 +29,7 @@ export type LoginOutcome =
   | { kind: 'otp-required' }
   | { kind: 'failed'; html: string };
 
-type Step = { code: string } | { html: string };
+type Step = { code: string; callback: string } | { html: string };
 type Reply = { formId: string; action: string; fields: URLSearchParams } | LoginOutcome;
 type CookieJar = Map<string, string>;
 
@@ -53,6 +53,25 @@ export async function browserLogin(client: OidcClient, input: LoginInput): Promi
   return enrolledSecret
     ? { kind: 'tokens', accessToken, totpSecret: enrolledSecret }
     : { kind: 'tokens', accessToken };
+}
+
+/** Drives Keycloak from an authorization URL the caller built; returns the full callback URL. */
+export async function followLogin(
+  authorizationUrl: string,
+  redirectUri: string,
+  input: LoginInput,
+): Promise<string> {
+  const jar: CookieJar = new Map();
+  let step = await navigate(jar, redirectUri, authorizationUrl);
+  const answered = new Set<string>();
+  while ('html' in step) {
+    const reply = replyTo(step.html, input);
+    if ('kind' in reply || answered.has(reply.formId))
+      throw new Error('Keycloak login did not finish');
+    answered.add(reply.formId);
+    step = await navigate(jar, redirectUri, reply.action, reply.fields);
+  }
+  return step.callback;
 }
 
 export async function openLoginPage(client: OidcClient): Promise<string> {
@@ -132,7 +151,7 @@ async function navigate(
     next = new URL(location, next).toString();
     if (next.startsWith(redirectUri)) {
       const code = new URL(next).searchParams.get('code');
-      return code ? { code } : { html: next };
+      return code ? { code, callback: next } : { html: next };
     }
     init = {};
   }

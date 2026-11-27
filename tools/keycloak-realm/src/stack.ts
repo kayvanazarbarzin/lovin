@@ -44,7 +44,7 @@ export function secret(): string {
   return `${randomBytes(18).toString('base64url')}Aa1-`;
 }
 
-export async function startRealmStack(): Promise<RealmStack> {
+export async function startRealmStack(overrides: Record<string, string> = {}): Promise<RealmStack> {
   const network = await new Network().start();
   const secrets: StackSecrets = {
     adminPassword: secret(),
@@ -58,8 +58,12 @@ export async function startRealmStack(): Promise<RealmStack> {
   const samba = await startSamba(network, secrets);
   const caPem = (await samba.exec(['cat', '/var/lib/samba/private/tls/ca.pem'])).output;
   const keycloak = await startKeycloak(network, caPem, secrets.adminPassword);
-  const apply = (overrides: Record<string, string> = {}) =>
-    applyRealm(network, secrets.adminPassword, { ...realmEnvironment(secrets), ...overrides });
+  const apply = (changes: Record<string, string> = {}) =>
+    applyRealm(network, secrets.adminPassword, {
+      ...realmEnvironment(secrets),
+      ...overrides,
+      ...changes,
+    });
   await apply();
   return {
     keycloakUrl: `http://${keycloak.getHost()}:${keycloak.getMappedPort(8080)}`,
@@ -94,24 +98,28 @@ async function startSamba(network: StartedNetwork, secrets: StackSecrets) {
 }
 
 async function startKeycloak(network: StartedNetwork, caPem: string, adminPassword: string) {
-  return new GenericContainer(KEYCLOAK_IMAGE)
-    .withNetwork(network)
-    .withNetworkAliases('keycloak')
-    .withCommand(['start-dev'])
-    .withEnvironment({
-      KC_BOOTSTRAP_ADMIN_USERNAME: 'admin',
-      KC_BOOTSTRAP_ADMIN_PASSWORD: adminPassword,
-    })
-    .withCopyDirectoriesToContainer([
-      { source: resolve(INFRA, 'keycloak/themes/lavin'), target: '/opt/keycloak/themes/lavin' },
-    ])
-    .withCopyContentToContainer([
-      { content: caPem, target: '/opt/keycloak/conf/truststores/samba-ad-ca.pem' },
-    ])
-    .withExposedPorts({ container: 8080, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/started in/))
-    .withStartupTimeout(STARTUP_MS)
-    .start();
+  return (
+    new GenericContainer(KEYCLOAK_IMAGE)
+      .withNetwork(network)
+      .withNetworkAliases('keycloak')
+      // Lets back-channel logout reach a test server on the host (Docker Desktop and Linux).
+      .withExtraHosts([{ host: 'host.docker.internal', ipAddress: 'host-gateway' }])
+      .withCommand(['start-dev'])
+      .withEnvironment({
+        KC_BOOTSTRAP_ADMIN_USERNAME: 'admin',
+        KC_BOOTSTRAP_ADMIN_PASSWORD: adminPassword,
+      })
+      .withCopyDirectoriesToContainer([
+        { source: resolve(INFRA, 'keycloak/themes/lavin'), target: '/opt/keycloak/themes/lavin' },
+      ])
+      .withCopyContentToContainer([
+        { content: caPem, target: '/opt/keycloak/conf/truststores/samba-ad-ca.pem' },
+      ])
+      .withExposedPorts({ container: 8080, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/started in/))
+      .withStartupTimeout(STARTUP_MS)
+      .start()
+  );
 }
 
 async function applyRealm(
@@ -144,6 +152,7 @@ function realmEnvironment(secrets: StackSecrets): Record<string, string> {
   return {
     LAVIN_TENANT_ID: secrets.tenantId,
     LAVIN_WEB_URL: 'http://localhost:3000',
+    KEYCLOAK_WEB_BACKCHANNEL_URL: 'http://localhost:3000/auth/backchannel-logout',
     KEYCLOAK_WEB_CLIENT_SECRET: secrets.webClientSecret,
     KEYCLOAK_WORKER_CLIENT_SECRET: secrets.workerClientSecret,
     KEYCLOAK_CHANNEL_GATEWAY_CLIENT_SECRET: secret(),

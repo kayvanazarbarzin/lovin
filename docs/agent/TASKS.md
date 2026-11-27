@@ -67,11 +67,11 @@ Amended 2026-11-27 (owner): OTP voluntary for everyone; mandatory for admin role
 Evidence: `pnpm --filter @lavin/keycloak-realm test:integration` → 8/8 passed (80 s): RTL fa login page; AD user token tenant_id+groups+aud lavin-api; local user token tenant_id; default: system_admin w/o OTP logs in, password grant unauthorized_client (lavin-web, admin-cli); user opt-in OTP then enforced; service account tenant_id; switch CONDITIONAL: admin w/o OTP → enrolment, enrolled admin asked once; AT-02 Samba stopped → AD login fails, break-glass enrol→token(super_admin), password-only → OTP page, +TOTP → token, 2 LOGIN events, OTP survives realm re-apply. `docs/acceptance-evidence/AT-02.md`. Compose `test-ad` stack verified earlier (AD + break-glass logins). lint, typecheck, unit tests, events/db-migrate integration, license gate green.
 
 ### T-009 · BFF session in web app
-Status: todo · Size: M · Mode: single · Depends: T-008, T-002
+Status: blocked · Size: M · Mode: single · Depends: T-008, T-002
 Read: ADR-003 items 5–7, frontend instructions
 Do: Next.js auth routes (login/callback/logout), server session in Valkey, `__Host-` cookie, refresh rotation, back-channel logout endpoint, CSRF protection for mutations, BFF API client that forwards the access token server-side.
 Done when: Playwright: login → protected page → logout; token never present in browser JS (`document.cookie`/storage check); back-channel logout kills session within 60 s.
-Evidence:
+Evidence: `apps/web` Next.js 15 BFF (login/callback/logout/back-channel routes, Valkey sessions, `__Host-` cookies, refresh rotation under lock, CSRF, `apiFetch`). `vitest run auth.integration` 5/5 on the production realm + Valkey: opaque 43-char session cookie, tokens only server-side, one-use login record, refresh rotation (concurrent calls share one refresh; old refresh token rejected), CSRF origin+token, Keycloak back-channel logout removes the session < 60 s and forged tokens are refused, RP logout → end-session URL. Web unit 7/7; lint, typecheck, `next build`, license gate (sharp excluded) pass. Local smoke: `/` → 307 login, `/auth/login` → 303 Keycloak (PKCE S256, state, nonce) + `__Host-lavin-login` HttpOnly Secure SameSite=Lax, logout w/o CSRF 403, forged back-channel 400. BLOCKED: Playwright login → page → logout and the document.cookie/storage check need `@playwright/test` (not approved).
 
 ### T-010 · API skeleton + JWT validation
 Status: done · Size: S · Mode: single · Depends: T-002, T-008
