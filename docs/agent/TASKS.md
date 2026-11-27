@@ -99,6 +99,7 @@ Status: todo · Size: S · Mode: single · Depends: T-011
 Read: migration `orgs` section, ADR-003 §AD mapping
 Do: upsert `orgs.user_profile` on login; AD group → role binding via `auth.group_role_mapping`; `/me` endpoint returning effective permissions.
 Done when: AT-17: change a user's AD group, run sync → new scope effective in API within 60 s (test).
+Amended 2026-11-27 (owner): also an idempotent install step that creates the `orgs.tenant` row for `LAVIN_TENANT_ID` and binds the break-glass user's profile to template role `super_admin` (tenant scope), emitting `authz.changed.v1`; test: break-glass token → granted, re-run changes nothing.
 Evidence:
 
 ### T-014 · RBAC acceptance tests

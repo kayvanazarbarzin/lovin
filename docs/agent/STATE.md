@@ -40,17 +40,17 @@
 - No TS parameter properties/enums (Node type stripping; `erasableSyntaxOnly` enforces it).
 
 ## Next 3 tasks
-1. T-013 org & user sync (S): profiles on login, group_role_mapping → bindings, `/me` with effective permissions, AT-17 test.
+1. T-013 org & user sync (S): profiles on login, group_role_mapping → bindings, `/me` with effective permissions, AT-17 test, install step tenant row + break-glass → super_admin (owner approved).
 2. T-009 BFF session (M); T-012 audit writer (S, also `outcome=denied` rows for 403s); T-016 design system (M).
 3. PoCs T-020 (Corteza), T-021 (BPMN, swarm), T-024 (LLM); T-022/T-023 by T-007.
 
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
 - `.env` exists (gitignored): 11 stack passwords carried over from the old session file the stack was started with, plus realm/API variables (new secrets, new `LAVIN_TENANT_ID`). Values never go into chat/logs; `Read(./.env)` deny stays.
 - Scripts reading `.env` (`pnpm stack:up|db:migrate|authz:seed|api:dev`) need the sandbox disabled. Local DB migrated + seeded; realm applied; API smoke green.
-- No `orgs.tenant` row for `LAVIN_TENANT_ID` yet (T-013 install step).
+- No `orgs.tenant` row for `LAVIN_TENANT_ID` yet (T-013 install step). Old session file `stack.env` deleted.
 
 ## Open questions for the owner
-- Bootstrap: who gets the first `super_admin` binding (break-glass user)? Proposal for T-013: an install step binding the break-glass profile.
+- none
 
 ## Known risks / follow-ups
 - Repo is public: gitleaks in CI. `/health/*` public, not rate-limited: probes only. pnpm audit: 2 moderate, dev-only.
