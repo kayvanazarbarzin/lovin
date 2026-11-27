@@ -1,8 +1,8 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 
-**Updated:** 2026-11-27 after T-013
+**Updated:** 2026-11-27 after T-015
 **Phase:** Sprint 0
-**Active task:** none — next is T-014 (RBAC acceptance tests).
+**Active task:** none — next is T-014 (RBAC acceptance tests; AT-08 now has the real secret route).
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`.
@@ -16,10 +16,12 @@
 - T-011 `packages/authz`: `loadAccess` (user/group/service bindings + org context) → `Access`; `hasPermission`/`requirePermission`, `scopeFilter` (parameterized WHERE), `applyFieldPolicy`; `createAuthorizer` (Valkey 30 s, per-tenant generation) + `onAuthzChanged` for `authz.changed.v1`; seed `pnpm authz:seed`. API guard: permission routes → `request.access` or 403 AUTHZ_DENIED; server wires Valkey + consumer `api-authz-cache`.
 - T-012 audit chain: `apps/api/src/modules/audit` (`writeAudit(tx, entry)`), migration 0003, `/audit/events`, startup + daily verify.
 - T-013 `apps/api/src/modules/orgs`: profile upsert on first request per token (`loginAuthorizer`), migration 0004 (`directory_groups`, `directory_active`, `identity_observed_at`, `version`, `tenant.break_glass_sub`), `auth.group_role_mapping` for AD profiles, `/me` with `id`, `teams`, `permissions`; operator CLIs `pnpm org:install` (tenant row + break-glass → super_admin) and `pnpm org:sync` (LDAP full sync → profiles) via `packages/http` Keycloak admin adapter. AT-17 green.
+- T-015 `packages/settings` (CATALOG, `conf.value` versions, KEK envelope secrets, log redactor) + `modules/settings` (`/admin/settings*`, `/approve`, `/rollback`, `/admin/secrets/{name}`); migration 0005; `apps/api/src/db.ts` `transaction`, `deny.ts` `sendDenied` (audited 403/404).
 
 ## How to use authz (every module)
 - Every authenticated request gets `request.access` (also on `authenticated` routes); `/me` reads it.
-- Audit: `writeAudit(tx, entry)` from `modules/audit/index.ts` inside the same transaction as the change.
+- Audit: `writeAudit(tx, entry)` from `modules/audit/index.ts` inside the same transaction as the change. Out-of-scope/denied in a handler: `sendDenied(audit, request, reply, { status: 403|404, action })`.
+- New setting: add a `SettingDefinition` to CATALOG; secrets: `storeSecret`/`readSecret` with the KEK (`LAVIN_KEK_FILE`).
 - Route: `config: { permission: '<key>' }` → guard runs; handler uses `request.access`.
 - Repo: `scopeFilter(access, key, { columns: { tenant, businessUnit?, team?, assignee?, owner? }, firstParameter? })` → `{ text, values }`; out-of-scope → 404.
 - Response: `applyFieldPolicy(access, 'crm.contact', record)`; redactable fields optional in Zod.
@@ -37,17 +39,16 @@
 - Node 22 (`.nvmrc`), pnpm 10.34.9; `minimumReleaseAge` 7 days, `trustPolicy: no-downgrade`, `blockExoticSubdeps`; images ≥7 days old.
 - New deps: only if named in the task's `Do:`; otherwise ask. @types/node@22 pre-approved. Missing peers → declare explicitly.
 - `@lavin/test-kit`: `freePort`, `disableRyukOnWindows`, `startLavinDatabase` + `withClient` + `MIGRATIONS_DIR` (Testcontainers pg16, roles as compose).
-- Local installs need `CI=true`. keycloak-config-cli substitutes `$(env:X)` even in YAML comments.
-- No TS parameter properties/enums (Node type stripping; `erasableSyntaxOnly` enforces it).
+- Local installs need `CI=true`. keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 
 ## Next 3 tasks
-1. T-014 RBAC acceptance tests (S): AT-01, AT-08; test-kit helpers to mint users with roles/teams.
-2. T-009 BFF session (M, plan mode); T-015 settings & secrets (M); T-016 design system (M).
+1. T-014 RBAC acceptance tests (S): AT-01 (sample endpoint, 404 + audit), AT-08 (real `PUT /admin/secrets`); extract `person()` from settings.integration into test-kit.
+2. T-018 observability (S); T-016 design system (M); T-009 BFF session (M); T-017 after T-009/T-016.
 3. PoCs T-020 (Corteza), T-021 (BPMN, swarm), T-024 (LLM); T-022/T-023 by T-007.
 
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
 - `.env` exists (gitignored): 11 stack passwords carried over from the old session file the stack was started with, plus realm/API variables (new secrets, new `LAVIN_TENANT_ID`). Values never go into chat/logs; `Read(./.env)` deny stays.
-- Scripts reading `.env` (`pnpm stack:up|db:migrate|authz:seed|api:dev`) need the sandbox disabled. Order: `db:migrate && authz:seed && org:install`. Local DB through 0004, seeded, tenant installed; realm applied; API smoke green.
+- Scripts reading `.env` (`pnpm stack:up|db:migrate|authz:seed|api:dev`) need the sandbox disabled. Order: `db:migrate && authz:seed && org:install`. Local DB through 0005, seeded, tenant installed; `.secrets/lavin.kek` + `LAVIN_KEK_FILE` in `.env`; realm applied; API smoke green.
 
 ## Open questions for the owner
 - none

@@ -509,14 +509,17 @@ paths:
       x-permission: admin.settings.view
       parameters:
         - { name: namespace, in: query, schema: { type: string } }
+        - { name: environment, in: query, schema: { type: string, enum: [dev, stage, prod], default: prod } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Setting' } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /admin/settings/{key}:
     parameters: [ { name: key, in: path, required: true, schema: { type: string } } ]
     put:
       tags: [admin]
       summary: ثبت نسخه جدید → validate → test (در صورت تعریف) → approval برای critical → active
+      description: If-Match = نسخهٔ فعال فعلی ("0" اگر هرگز تنظیم نشده). شکست test نسخهٔ فعال را دست نمی‌زند (422 SETTING_TEST_FAILED، AT-14).
       x-permission: admin.settings.change
       x-events: [setting.changed.v1]
       parameters: [ { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/CorrelationId' } ]
@@ -532,20 +535,47 @@ paths:
                 environment: { type: string, enum: [dev, stage, prod], default: prod }
                 reason: { type: string }
       responses:
-        '200': { description: Applied }
-        '202': { description: در انتظار تأیید دوم }
+        '200': { description: Applied, content: { application/json: { schema: { $ref: '#/components/schemas/SettingChange' } } } }
+        '202': { description: در انتظار تأیید دوم, content: { application/json: { schema: { $ref: '#/components/schemas/SettingChange' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Validation' }
+
+  /admin/settings/{key}/approve:
+    parameters: [ { name: key, in: path, required: true, schema: { type: string } } ]
+    post:
+      tags: [admin]
+      summary: تأیید دوم نسخهٔ critical؛ تأییدکننده نباید ثبت‌کنندهٔ همان نسخه باشد (403 SECOND_APPROVER_REQUIRED)
+      x-permission: admin.settings.approve
+      x-events: [setting.changed.v1]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [version], properties: { version: { type: integer }, environment: { type: string, enum: [dev, stage, prod], default: prod } } } } }
+      responses:
+        '200': { description: Approved and active, content: { application/json: { schema: { $ref: '#/components/schemas/SettingChange' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /admin/settings/{key}/rollback:
     parameters: [ { name: key, in: path, required: true, schema: { type: string } } ]
     post:
       tags: [admin]
+      summary: مقدار یک نسخهٔ قبلاً فعال را به‌عنوان نسخهٔ جدید ثبت می‌کند؛ critical همچنان تأیید دوم می‌خواهد
       x-permission: admin.settings.change
+      x-events: [setting.changed.v1]
       requestBody:
         required: true
-        content: { application/json: { schema: { type: object, required: [to_version], properties: { to_version: { type: integer } } } } }
+        content: { application/json: { schema: { type: object, required: [to_version], properties: { to_version: { type: integer }, environment: { type: string, enum: [dev, stage, prod], default: prod } } } } }
       responses:
-        '200': { description: Rolled back }
+        '200': { description: Rolled back, content: { application/json: { schema: { $ref: '#/components/schemas/SettingChange' } } } }
+        '202': { description: در انتظار تأیید دوم, content: { application/json: { schema: { $ref: '#/components/schemas/SettingChange' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
 
   /admin/secrets/{name}:
     parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
@@ -818,10 +848,20 @@ components:
         progress: { type: object, properties: { done: { type: integer }, total: { type: integer } } }
     Setting:
       type: object
+      required: [key, label_fa, value_type, value, version, sensitivity, requires_restart]
       properties:
         key: { type: string }
         label_fa: { type: string }
+        value_type: { type: string, enum: [string, int, bool, json, duration, url, secret_ref, enum] }
+        options: { type: array, items: { type: string } }
         value: { description: برای secret_ref فقط fingerprint }
-        version: { type: integer }
+        version: { type: integer, description: نسخهٔ فعال (0 = مقدار پیش‌فرض)؛ همان If-Match تغییر بعدی }
         sensitivity: { type: string, enum: [normal, sensitive, critical] }
         requires_restart: { type: boolean }
+    SettingChange:
+      type: object
+      required: [key, version, status]
+      properties:
+        key: { type: string }
+        version: { type: integer }
+        status: { type: string, enum: [active, pending_approval] }

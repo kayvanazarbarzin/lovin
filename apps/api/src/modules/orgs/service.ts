@@ -3,14 +3,9 @@ import { AUTHZ_CHANGED_EVENT, bindBootstrapAdmin, type Authorizer } from '@lavin
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { Pool, PoolClient } from 'pg';
 import type { Principal } from '../../auth.ts';
+import { transaction } from '../../db.ts';
 import { writeAudit } from '../audit/index.ts';
-import {
-  installedSubject,
-  pinBreakGlass,
-  saveIdentity,
-  transaction,
-  type Identity,
-} from './repo.ts';
+import { installedSubject, pinBreakGlass, saveIdentity, type Identity } from './repo.ts';
 
 interface Change {
   action: 'org.profile.sync' | 'iam.role.bootstrap';

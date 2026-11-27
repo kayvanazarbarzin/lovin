@@ -1,21 +1,29 @@
 // CI step: pnpm --filter @lavin/api openapi:diff  (exit 1 when the API drifts from the contract)
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { emptyAccess } from '@lavin/authz';
+import { CATALOG, kekFromBytes } from '@lavin/settings';
 import { parse } from 'yaml';
 import pg from 'pg';
 import { createAuditStore } from './modules/audit/index.ts';
+import { settingsRoutes } from './modules/settings/index.ts';
 import { buildApp } from './app.ts';
 import { diffOpenApi, type Paths } from './openapi-diff.ts';
 
 const CONTRACT = resolve(import.meta.dirname, '../../../docs/api/openapi.yaml');
 
 const contract = parse(await readFile(CONTRACT, 'utf8')) as { paths: Paths };
+// Nothing is stored: the pool never connects and the throwaway KEK never encrypts.
+const pool = new pg.Pool();
+const audit = createAuditStore(pool);
+const kek = kekFromBytes(randomBytes(32));
 const app = await buildApp({
   verifyToken: async () => ({ ok: false, reason: 'invalid' }),
   authorizer: { access: async (principal) => emptyAccess(principal.tenantId) },
   readiness: {},
-  audit: createAuditStore(new pg.Pool()),
+  audit,
+  modules: [settingsRoutes({ pool, audit, kek, definitions: CATALOG })],
   issuer: 'https://sso.example.internal/realms/lavin',
 });
 await app.ready();

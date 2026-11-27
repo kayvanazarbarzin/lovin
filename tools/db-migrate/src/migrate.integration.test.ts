@@ -78,6 +78,7 @@ describe('db:test-migrations', () => {
       '0002_grant_app_role.sql',
       '0003_link_audit_events.sql',
       '0004_track_directory_identity.sql',
+      '0005_track_setting_activation.sql',
     ]);
     const again = await withClient(connect('lavin_migrator', migratorPassword), (c) =>
       migrate(c, MIGRATIONS),

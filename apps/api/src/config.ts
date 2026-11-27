@@ -18,6 +18,8 @@ const envSchema = z.object({
   VALKEY_HOST: z.string().default('127.0.0.1'),
   VALKEY_PORT: z.coerce.number().int().positive().default(6379),
   VALKEY_PASSWORD: z.string().min(1),
+  // File with the base64 key-encryption key for conf.secret_ref, mounted read-only in containers.
+  LAVIN_KEK_FILE: z.string().min(1),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv) {
@@ -44,5 +46,6 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     },
     nats: { servers: `${e.NATS_HOST}:${e.NATS_PORT}`, user: 'lavin', pass: e.NATS_PASSWORD },
     valkey: { host: e.VALKEY_HOST, port: e.VALKEY_PORT, password: e.VALKEY_PASSWORD },
+    kekFile: e.LAVIN_KEK_FILE,
   };
 }

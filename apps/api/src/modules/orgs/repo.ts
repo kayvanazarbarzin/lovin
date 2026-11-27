@@ -37,21 +37,6 @@ export async function knownIdentities(pool: Pool, tenantId: string) {
   return new Map(rows.map((row) => [row.keycloak_sub, row]));
 }
 
-export async function transaction<T>(pool: Pool, work: (tx: PoolClient) => Promise<T>) {
-  const tx = await pool.connect();
-  try {
-    await tx.query('BEGIN');
-    const result = await work(tx);
-    await tx.query('COMMIT');
-    return result;
-  } catch (error) {
-    await tx.query('ROLLBACK');
-    throw error;
-  } finally {
-    tx.release();
-  }
-}
-
 export async function saveIdentity(tx: PoolClient, identity: Identity) {
   const displayName = identity.display_name
     .normalize('NFC')

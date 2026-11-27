@@ -2,6 +2,7 @@ export {
   AuthzDeniedError,
   buildAccess,
   emptyAccess,
+  grantsOf,
   hasPermission,
   requirePermission,
   SCOPE_TYPES,

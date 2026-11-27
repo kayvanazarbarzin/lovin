@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
 import { hasPermission, type Access } from '@lavin/authz';
+import { redactLogObject, redactUrl } from '@lavin/settings';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
   jsonSchemaTransform,
@@ -12,6 +13,7 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import { bearerToken, type Principal, type VerifyToken } from './auth.ts';
+import { auditDenial } from './deny.ts';
 import { healthRoutes, type ReadinessCheck } from './health.ts';
 import { meRoutes } from './me.ts';
 import { auditRoutes, type AuditStore } from './modules/audit/index.ts';
@@ -19,6 +21,9 @@ import { registerProblemHandlers, sendProblem } from './problem.ts';
 
 export const API_PREFIX = '/api/v1';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** `true`: info level to stdout. Tests pass a stream to inspect what is logged. */
+export type LoggerSettings = true | { level?: string; stream?: NodeJS.WritableStream };
 
 /** `public`, `authenticated`, or a permission key from docs/security/permission-matrix.csv. */
 export type RoutePermission = 'public' | 'authenticated' | `${string}.${string}.${string}`;
@@ -40,14 +45,14 @@ export interface AppOptions {
   audit: AuditStore;
   readiness: Record<string, ReadinessCheck>;
   issuer: string;
-  logger?: boolean;
+  logger?: LoggerSettings;
   /** Feature routes, registered under /api/v1 behind authentication and the permission guard. */
   modules?: FastifyPluginAsyncZod[];
 }
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: options.logger ?? false,
+    logger: options.logger ? loggerOptions(options.logger) : false,
     // request.id is the correlation id (logged as reqId); taken from a valid X-Correlation-ID.
     requestIdHeader: false,
     genReqId: (request) => {
@@ -103,32 +108,28 @@ function guard({ verifyToken, authorizer, audit }: AppOptions) {
     request.access = await authorizer.access(result.principal, request.id);
     if (permission === 'authenticated') return;
     if (!permission || !hasPermission(request.access, permission)) {
-      await auditDenial(audit, request, result.principal, permission ?? 'undeclared');
+      await auditDenial(audit, request, permission ?? 'undeclared');
       return sendProblem(request, reply, { status: 403, code: 'AUTHZ_DENIED' });
     }
   };
 }
 
-async function auditDenial(
-  store: AuditStore,
-  request: FastifyRequest,
-  principal: Principal,
-  action: string,
-) {
-  const id = (request.params as { id?: unknown } | undefined)?.id;
-  await store.write({
-    tenant_id: principal.tenantId,
-    actor_type: principal.kind,
-    actor_id:
-      (principal.kind === 'service' ? principal.clientId : request.access?.userId) ??
-      principal.subject,
-    action,
-    entity_type: action.split('.').slice(0, -1).join('.'),
-    entity_id: typeof id === 'string' && UUID.test(id) ? id : null,
-    changes: {},
-    outcome: 'denied',
-    correlation_id: request.id,
-  });
+/** Log lines pass the redactor; request URLs lose secret-like query values. */
+function loggerOptions(settings: LoggerSettings) {
+  const custom = settings === true ? {} : settings;
+  return {
+    level: custom.level ?? 'info',
+    ...(custom.stream ? { stream: custom.stream } : {}),
+    formatters: { log: redactLogObject },
+    serializers: {
+      req: (request: FastifyRequest) => ({
+        method: request.method,
+        url: redactUrl(request.url),
+        host: request.host,
+        remoteAddress: request.ip,
+      }),
+    },
+  };
 }
 
 function openApiOptions(issuer: string) {

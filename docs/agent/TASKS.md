@@ -110,11 +110,11 @@ Done when: both tests pass in CI; evidence files `docs/acceptance-evidence/AT-01
 Evidence:
 
 ### T-015 · Settings & secrets
-Status: todo · Size: M · Mode: single · Depends: T-011, T-012
+Status: done · Size: M · Mode: single · Depends: T-011, T-012
 Read: PRD §13 (search "Configuration Control Plane"), migration `conf` section, openapi `/admin/*`
 Do: `packages/settings`: definitions registry, versioned values (draft → testing → pending_approval → active → rollback), test-action hook, dual approval for `critical`; secret store with AES-256-GCM envelope encryption (KEK from file mounted read-only), write-only API returning fingerprint; log redactor.
 Done when: AT-14 at settings level (failed test keeps previous active version + audit); no API returns a secret value (test greps responses and logs).
-Evidence:
+Evidence: `vitest run settings.integration` 5/5 (AT-14: failed `channels.test_connection` → 422 SETTING_TEST_FAILED, v1 stays active, audit testing→failed outcome error, one setting.changed.v1; stale If-Match 412; rollback → new version, old one rolled_back; critical → 202, author approve 403 audited, security_admin approves; marketing/team-scoped admin 403; foreign tenant sees default; secret PUT returns only `hmac:` fingerprint, value absent from all responses, log lines, audit rows, outbox and ciphertext; `?access_token=` redacted in logs); settings unit 12; api unit 70; authz unit 44 + integration 14; api audit/health 6; org/AT-17 2 (retry after Samba start flake); `db:test-migrations` 9/9; lint, lint:deps, typecheck pass; OpenAPI 7/36, 0 drift. Local: 0005 applied, API boots (ready 200, settings 401 without token).
 
 ### T-016 · Persian design system
 Status: todo · Size: M · Mode: single · Depends: T-002

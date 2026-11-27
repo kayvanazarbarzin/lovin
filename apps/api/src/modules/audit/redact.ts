@@ -9,6 +9,12 @@ const STATUSES = new Set([
   'rejected',
   'applied',
   'expired',
+  'draft',
+  'testing',
+  'pending_approval',
+  'superseded',
+  'failed',
+  'rolled_back',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
