@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions id="Definitions_workflow" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    targetNamespace="urn:lavin:bpmn:design">
+  <bpmn:process id="Lavin_workflow_Design" name="طراحی و فعال‌سازی گردش کار" isExecutable="false">
+    <bpmn:documentation>Target process design for customer communication. Sources: PRD §10.1, §10.4; ADR-002 (definition lifecycle, events); backlog E08.</bpmn:documentation>
+    <bpmn:startEvent id="Need" name="نیاز به گردش کار">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Design" name="طراحی مسیر و قواعد">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Simulate" name="اعتبارسنجی و اجرای آزمایشی">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Ready" name="آمادهٔ انتشار است؟" gatewayDirection="Diverging">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Deploy" name="تأیید مسئول و انتشار نسخه">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Trigger" name="شروع فرایند با رویداد کاری">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Active" name="فرایند فعال شد">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Revise" name="اصلاح طرح">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Need" targetRef="Design" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Design" targetRef="Simulate" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Simulate" targetRef="Ready" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Ready" targetRef="Deploy" name="بله" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Ready" targetRef="Revise" name="خیر" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Revise" targetRef="Simulate" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Deploy" targetRef="Trigger" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Trigger" targetRef="Active" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Lavin_workflow_Design">
+      <bpmndi:BPMNShape id="Need_di" bpmnElement="Need">
+        <dc:Bounds x="1232" y="176" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1149" y="217" width="202" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Design_di" bpmnElement="Design">
+        <dc:Bounds x="998" y="155" width="176" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Simulate_di" bpmnElement="Simulate">
+        <dc:Bounds x="786" y="155" width="178" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Ready_di" bpmnElement="Ready" isMarkerVisible="true">
+        <dc:Bounds x="668" y="168" width="52" height="52" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="581" y="107" width="226" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Deploy_di" bpmnElement="Deploy">
+        <dc:Bounds x="405" y="155" width="180" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Trigger_di" bpmnElement="Trigger">
+        <dc:Bounds x="186" y="155" width="180" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Active_di" bpmnElement="Active">
+        <dc:Bounds x="72.5" y="176.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1" y="217" width="178" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Revise_di" bpmnElement="Revise">
+        <dc:Bounds x="786" y="289" width="178" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="1232" y="194" />
+        <di:waypoint x="1174" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="998" y="194" />
+        <di:waypoint x="964" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="786" y="194" />
+        <di:waypoint x="720" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="668" y="194" />
+        <di:waypoint x="585" y="194" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="604" y="145" width="46" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="694" y="220" />
+        <di:waypoint x="694" y="328" />
+        <di:waypoint x="786" y="328" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="704" y="283" width="46" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="875" y="289" />
+        <di:waypoint x="875" y="233" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="405" y="194" />
+        <di:waypoint x="366" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="186" y="194" />
+        <di:waypoint x="107.5" y="194" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

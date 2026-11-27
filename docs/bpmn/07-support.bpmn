@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions id="Definitions_support" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    targetNamespace="urn:lavin:bpmn:design">
+  <bpmn:process id="Lavin_support_Design" name="رسیدگی به شکایت و درخواست پشتیبانی" isExecutable="false">
+    <bpmn:documentation>Target process design for customer communication. Sources: PRD §§10.3, 17 (BPM-COMPLAINT-01, E2E-02); ADR-002 (SLA/escalation); backlog E09; T-025.</bpmn:documentation>
+    <bpmn:startEvent id="Request" name="شکایت مشتری">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="SetDeadline" name="ثبت پرونده و تعیین مهلت">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Assign" name="ارجاع به کارشناس">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Investigate" name="بررسی و تهیهٔ پاسخ">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Deadline" name="مهلت گذشت" attachedToRef="Investigate" cancelActivity="false">
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDate>slaDeadline</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="Respond" name="تأیید سرپرست و ارسال پاسخ">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Close" name="تأیید مشتری و بستن پرونده">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Closed" name="پرونده بسته شد">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Escalate" name="اطلاع به سرپرست">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Escalated" name="هشدار ارسال شد">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Request" targetRef="SetDeadline" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="SetDeadline" targetRef="Assign" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Assign" targetRef="Investigate" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Investigate" targetRef="Respond" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Respond" targetRef="Close" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Close" targetRef="Closed" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Deadline" targetRef="Escalate" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Escalate" targetRef="Escalated" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Lavin_support_Design">
+      <bpmndi:BPMNShape id="Request_di" bpmnElement="Request">
+        <dc:Bounds x="1240" y="176" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1187" y="217" width="142" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SetDeadline_di" bpmnElement="SetDeadline">
+        <dc:Bounds x="1018" y="155" width="168" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Assign_di" bpmnElement="Assign">
+        <dc:Bounds x="833" y="155" width="154" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Investigate_di" bpmnElement="Investigate">
+        <dc:Bounds x="632" y="155" width="168" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Deadline_di" bpmnElement="Deadline">
+        <dc:Bounds x="770" y="218" width="30" height="30" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="793" y="255" width="118" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Respond_di" bpmnElement="Respond">
+        <dc:Bounds x="432" y="155" width="172" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Close_di" bpmnElement="Close">
+        <dc:Bounds x="229" y="155" width="172" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Closed_di" bpmnElement="Closed">
+        <dc:Bounds x="82.5" y="176.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="11" y="217" width="178" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Escalate_di" bpmnElement="Escalate">
+        <dc:Bounds x="432" y="293" width="172" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Escalated_di" bpmnElement="Escalated">
+        <dc:Bounds x="297.5" y="314.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="226" y="355" width="178" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="1240" y="194" />
+        <di:waypoint x="1186" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="1018" y="194" />
+        <di:waypoint x="987" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="833" y="194" />
+        <di:waypoint x="800" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="632" y="194" />
+        <di:waypoint x="604" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="432" y="194" />
+        <di:waypoint x="401" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="229" y="194" />
+        <di:waypoint x="117.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="785" y="248" />
+        <di:waypoint x="785" y="332" />
+        <di:waypoint x="604" y="332" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="432" y="332" />
+        <di:waypoint x="332.5" y="332" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

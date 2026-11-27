@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions id="Definitions_settings" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    targetNamespace="urn:lavin:bpmn:design">
+  <bpmn:process id="Lavin_settings_Design" name="تنظیمات مدیر و اتصال‌ها" isExecutable="false">
+    <bpmn:documentation>Target process design for customer communication. Sources: PRD §§13, 17 E2E-05; ADR-005 (connection changes); backlog E04; AT-14.</bpmn:documentation>
+    <bpmn:startEvent id="Change" name="درخواست تغییر">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Draft" name="ثبت نسخهٔ پیشنهادی">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Test" name="اعتبارسنجی و آزمون اتصال">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Passed" name="آزمون موفق بود؟" gatewayDirection="Diverging">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Apply" name="تأیید و فعال‌سازی نسخهٔ تازه">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Active" name="نسخه فعال شد">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Reject" name="ثبت خطا و ادامه با نسخهٔ قبلی">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Recorded" name="خطا ثبت شد">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Change" targetRef="Draft" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Draft" targetRef="Test" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Test" targetRef="Passed" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Passed" targetRef="Apply" name="بله" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Passed" targetRef="Reject" name="خیر" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Apply" targetRef="Active" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Reject" targetRef="Recorded" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Lavin_settings_Design">
+      <bpmndi:BPMNShape id="Change_di" bpmnElement="Change">
+        <dc:Bounds x="1233" y="176" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1168" y="217" width="166" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Draft_di" bpmnElement="Draft">
+        <dc:Bounds x="962" y="155" width="182" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Test_di" bpmnElement="Test">
+        <dc:Bounds x="729" y="155" width="188" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Passed_di" bpmnElement="Passed" isMarkerVisible="true">
+        <dc:Bounds x="592" y="168" width="52" height="52" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="523" y="107" width="190" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Apply_di" bpmnElement="Apply">
+        <dc:Bounds x="267.5" y="155" width="203" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Active_di" bpmnElement="Active">
+        <dc:Bounds x="87.5" y="176.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="28" y="217" width="154" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Reject_di" bpmnElement="Reject">
+        <dc:Bounds x="267.5" y="290" width="203" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Recorded_di" bpmnElement="Recorded">
+        <dc:Bounds x="87.5" y="311.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="40" y="352" width="130" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="1233" y="194" />
+        <di:waypoint x="1144" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="962" y="194" />
+        <di:waypoint x="917" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="729" y="194" />
+        <di:waypoint x="644" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="592" y="194" />
+        <di:waypoint x="470.5" y="194" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="515" y="147" width="46" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="618" y="220" />
+        <di:waypoint x="618" y="329" />
+        <di:waypoint x="470.5" y="329" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="556" y="283" width="46" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="267.5" y="194" />
+        <di:waypoint x="122.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="267.5" y="329" />
+        <di:waypoint x="122.5" y="329" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

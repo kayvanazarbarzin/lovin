@@ -1,6 +1,6 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 
-**Updated:** 2026-11-27 after T-021
+**Updated:** 2026-11-27 after T-026
 **Phase:** Sprint 0
 **Active task:** T-024 (LLM benchmark; models downloading into Ollama, registry is slow from this network). Blocked on owner approval: T-016/T-009 browser checks, T-018 observability; T-017 waits for T-009/T-016.
 
@@ -16,6 +16,7 @@
 - T-016 (blocked part: Playwright/axe) `packages/i18n` (Jalali⇄UTC, formatters, `normalizePersian`, `t()`, fa.json/en.json) and `packages/ui` (Tailwind 4 tokens `styles.css`, Vazirmatn vendored, Radix-based primitives, JalaliDatePicker, Calendar). T-009 (blocked part: Playwright) `apps/web` Next.js 15 BFF: `lib/auth/flow.ts` + `store.ts`, routes `/auth/*`, `lib/session.ts` (`requireSession`, `apiFetch`); `pnpm web:dev`. Realm back-channel URL `KEYCLOAK_WEB_BACKCHANNEL_URL`.
 - T-023 `services/cti-gateway` (AMI client + resync, call store with guarded transitions, `call.*.v1` events); test PBX image `infra/compose/asterisk`, profile `cti`; report `docs/poc/asterisk.md`. T-022 (blocked part: real Bale check) `services/channel-gateway` webhook + inbound/outbound idempotency, AT-03 green; `docs/poc/bale.md`. T-020 Corteza GO (`docs/poc/corteza.md`, 5 conditions): `services/crm-adapter` (client, `CrmRepository` with pushed-down scope, cursor projector into `sale.crm_record` — tables only in the PoC test DB until the F2 migration), profile `crm`.
 - T-021 option A: `packages/bpmn` (design model → BPMN XML), `apps/web` `/admin/bpm/designer` (React Flow), Flowable 7.2 + outbox listener (`infra/compose/flowable`, profile `bpm`), `services/workflow-facade` (REST client, relay); `docs/poc/bpmn-designer.md`.
+- T-026: `docs/bpmn` contains the end-to-end customer journey, 20 subsystem designs, a source catalog, and the Persian presentation. All 21 BPMN files passed schema and import checks. The PNG and source bundle is in `output/bpmn/lavin-bpmn-assets.zip`.
 
 ## How to use authz (every module)
 - Every authenticated request gets `request.access` (also on `authenticated` routes); `/me` reads it.
@@ -40,10 +41,9 @@
 - `@lavin/test-kit`: `freePort`, `disableRyukOnWindows`, `startLavinDatabase` + `withClient` + `MIGRATIONS_DIR` (Testcontainers pg16, roles as compose).
 - Local installs need `CI=true`. keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 
-## Next 3 tasks
+## Next tasks
 1. T-024 LLM benchmark (finish when models are pulled), then T-025 vertical slice (M).
 2. T-025 vertical slice after T-021/T-023; T-017 once T-009/T-016 are done.
-3. PoCs T-020 (Corteza), T-021 (BPMN, swarm), T-024 (LLM); T-022/T-023 by T-007.
 
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
 - `.env` exists (gitignored): 11 stack passwords carried over from the old session file the stack was started with, plus realm/API variables (new secrets, new `LAVIN_TENANT_ID`). Values never go into chat/logs; `Read(./.env)` deny stays.

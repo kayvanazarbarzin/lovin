@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions id="Definitions_access" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    targetNamespace="urn:lavin:bpmn:design">
+  <bpmn:process id="Lavin_access_Design" name="ورود و دسترسی به داده‌ها" isExecutable="false">
+    <bpmn:documentation>Target process design for customer communication. Sources: PRD §§14.1–14.2, 17 E2E-05; backlog E02–E03.</bpmn:documentation>
+    <bpmn:startEvent id="Login" name="درخواست ورود">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Account" name="ورود سازمانی یا حساب محلی">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Validate" name="بررسی هویت و دامنهٔ دسترسی">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Allowed" name="دسترسی مجاز است؟" gatewayDirection="Diverging">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Grant" name="نمایش داده‌های مجاز">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Open" name="دسترسی برقرار شد">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Deny" name="رد درخواست و ثبت رویداد">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Denied" name="درخواست رد شد">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Login" targetRef="Account" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Account" targetRef="Validate" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Validate" targetRef="Allowed" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Allowed" targetRef="Grant" name="بله" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Allowed" targetRef="Deny" name="خیر" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Grant" targetRef="Open" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Deny" targetRef="Denied" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Lavin_access_Design">
+      <bpmndi:BPMNShape id="Login_di" bpmnElement="Login">
+        <dc:Bounds x="1234" y="176" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1175" y="217" width="154" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Account_di" bpmnElement="Account">
+        <dc:Bounds x="965" y="155" width="188" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Validate_di" bpmnElement="Validate">
+        <dc:Bounds x="732.5" y="155" width="189" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Allowed_di" bpmnElement="Allowed" isMarkerVisible="true">
+        <dc:Bounds x="600" y="168" width="52" height="52" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="525" y="107" width="202" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Grant_di" bpmnElement="Grant">
+        <dc:Bounds x="268.5" y="155" width="191" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Open_di" bpmnElement="Open">
+        <dc:Bounds x="87.5" y="176.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4" y="217" width="202" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Deny_di" bpmnElement="Deny">
+        <dc:Bounds x="268.5" y="289" width="191" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Denied_di" bpmnElement="Denied">
+        <dc:Bounds x="87.5" y="310.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="22" y="351" width="166" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="1234" y="194" />
+        <di:waypoint x="1153" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="965" y="194" />
+        <di:waypoint x="921.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="732.5" y="194" />
+        <di:waypoint x="652" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="600" y="194" />
+        <di:waypoint x="459.5" y="194" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="523" y="147" width="46" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="626" y="220" />
+        <di:waypoint x="626" y="328" />
+        <di:waypoint x="459.5" y="328" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="559" y="280" width="46" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="268.5" y="194" />
+        <di:waypoint x="122.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="268.5" y="328" />
+        <di:waypoint x="122.5" y="328" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

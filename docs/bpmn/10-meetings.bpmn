@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions id="Definitions_meetings" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    targetNamespace="urn:lavin:bpmn:design">
+  <bpmn:process id="Lavin_meetings_Design" name="جلسه با مشتری" isExecutable="false">
+    <bpmn:documentation>Target process design for customer communication. Sources: PRD §5 (SALE-007), §10.3 BPM-LEAD-01, §17 E2E-01; backlog E17.</bpmn:documentation>
+    <bpmn:startEvent id="Need" name="درخواست جلسه">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Schedule" name="زمان‌بندی و ساخت اتاق جلسه">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Invite" name="ارسال دعوت و ثبت لینک در CRM">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Meet" name="برگزاری جلسه و ثبت نتیجه">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Follow" name="تعیین اقدام بعدی فروش">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Recorded" name="نتیجه ثبت شد">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Need" targetRef="Schedule" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Schedule" targetRef="Invite" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Invite" targetRef="Meet" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Meet" targetRef="Follow" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Follow" targetRef="Recorded" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Lavin_meetings_Design">
+      <bpmndi:BPMNShape id="Need_di" bpmnElement="Need">
+        <dc:Bounds x="1224" y="176" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1165" y="217" width="154" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Schedule_di" bpmnElement="Schedule">
+        <dc:Bounds x="958.5" y="155" width="191" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Invite_di" bpmnElement="Invite">
+        <dc:Bounds x="701" y="155" width="198" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Meet_di" bpmnElement="Meet">
+        <dc:Bounds x="448.5" y="155" width="191" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Follow_di" bpmnElement="Follow">
+        <dc:Bounds x="194.5" y="155" width="191" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Recorded_di" bpmnElement="Recorded">
+        <dc:Bounds x="70.5" y="176.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="11" y="217" width="154" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="1224" y="194" />
+        <di:waypoint x="1149.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="958.5" y="194" />
+        <di:waypoint x="899" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="701" y="194" />
+        <di:waypoint x="639.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="448.5" y="194" />
+        <di:waypoint x="385.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="194.5" y="194" />
+        <di:waypoint x="105.5" y="194" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

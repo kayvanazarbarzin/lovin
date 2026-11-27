@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions id="Definitions_overview" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    targetNamespace="urn:lavin:bpmn:design">
+  <bpmn:message id="Message_Call" name="تماس ورودی" />
+  <bpmn:message id="Message_Chat" name="درخواست چت‌بات" />
+  <bpmn:message id="Message_Form" name="فرم کمپین" />
+  <bpmn:process id="Lavin_overview_Design" name="از اولین درخواست تا ثبت نتیجه" isExecutable="false">
+    <bpmn:documentation>Target process design for customer communication. Sources: PRD §§5, 8–11, 17 (E2E-01 and E2E-02); ADR-002; ADR-005.</bpmn:documentation>
+    <bpmn:laneSet id="Lanes">
+      <bpmn:lane id="IntakeLane" name="ورودی‌ها">
+        <bpmn:flowNodeRef>Call</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Chat</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Form</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Intake</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="RoutingLane" name="شناخت مشتری و مسیردهی">
+        <bpmn:flowNodeRef>Customer</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Intent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Lead</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Case</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Route</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="WorkLane" name="گردش کار و کانبان">
+        <bpmn:flowNodeRef>Assign</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Follow</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="HistoryLane" name="نتیجه">
+        <bpmn:flowNodeRef>Result</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Done</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+    <bpmn:startEvent id="Call" name="تماس ورودی">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_Call" />
+    </bpmn:startEvent>
+    <bpmn:startEvent id="Chat" name="درخواست چت‌بات">
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_Chat" />
+    </bpmn:startEvent>
+    <bpmn:startEvent id="Form" name="فرم کمپین">
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_Form" />
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Intake" gatewayDirection="Converging">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Customer" name="تطبیق با سابقهٔ مشتری در CRM">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Intent" name="موضوع درخواست؟" gatewayDirection="Diverging">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Lead" name="ثبت یا تطبیق لید فروش با رضایت">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Case" name="ثبت پروندهٔ مرتبط با مشتری">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Route" gatewayDirection="Converging">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Assign" name="تعیین مسئول و مهلت">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Follow" name="انجام پیگیری در کانبان">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Result" name="ثبت نتیجه در سابقهٔ مشتری">
+      <bpmn:incoming>Flow_12</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Done" name="نتیجه ثبت شد">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Call" targetRef="Intake" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Chat" targetRef="Intake" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Form" targetRef="Intake" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Intake" targetRef="Customer" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Customer" targetRef="Intent" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Intent" targetRef="Lead" name="فروش" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Intent" targetRef="Case" name="پشتیبانی" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Lead" targetRef="Route" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Case" targetRef="Route" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Route" targetRef="Assign" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Assign" targetRef="Follow" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Follow" targetRef="Result" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Result" targetRef="Done" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Lavin_overview_Design">
+      <bpmndi:BPMNShape id="IntakeLane_di" bpmnElement="IntakeLane" isHorizontal="false">
+        <dc:Bounds x="1091" y="6" width="239" height="413" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RoutingLane_di" bpmnElement="RoutingLane" isHorizontal="false">
+        <dc:Bounds x="529" y="6" width="562" height="413" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="WorkLane_di" bpmnElement="WorkLane" isHorizontal="false">
+        <dc:Bounds x="150" y="6" width="379" height="413" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="HistoryLane_di" bpmnElement="HistoryLane" isHorizontal="false">
+        <dc:Bounds x="6" y="6" width="144" height="413" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Call_di" bpmnElement="Call">
+        <dc:Bounds x="1224" y="106" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1177" y="147" width="130" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Chat_di" bpmnElement="Chat">
+        <dc:Bounds x="1224" y="228" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1153" y="269" width="178" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Form_di" bpmnElement="Form">
+        <dc:Bounds x="1224" y="340" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1183" y="381" width="118" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Intake_di" bpmnElement="Intake" isMarkerVisible="true">
+        <dc:Bounds x="1099" y="220" width="52" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Customer_di" bpmnElement="Customer">
+        <dc:Bounds x="919" y="207" width="156" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Intent_di" bpmnElement="Intent" isMarkerVisible="true">
+        <dc:Bounds x="835" y="220" width="52" height="52" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="865" y="146" width="178" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lead_di" bpmnElement="Lead">
+        <dc:Bounds x="627" y="96" width="168" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Case_di" bpmnElement="Case">
+        <dc:Bounds x="627" y="305" width="168" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Route_di" bpmnElement="Route" isMarkerVisible="true">
+        <dc:Bounds x="533" y="220" width="52" height="52" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Assign_di" bpmnElement="Assign">
+        <dc:Bounds x="347" y="207" width="158" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Follow_di" bpmnElement="Follow">
+        <dc:Bounds x="170" y="207" width="152" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Result_di" bpmnElement="Result">
+        <dc:Bounds x="15" y="207" width="132" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Done_di" bpmnElement="Done">
+        <dc:Bounds x="63.5" y="335.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="4" y="376" width="154" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="1224" y="124" />
+        <di:waypoint x="1125" y="124" />
+        <di:waypoint x="1125" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="1224" y="246" />
+        <di:waypoint x="1151" y="246" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="1224" y="358" />
+        <di:waypoint x="1125" y="358" />
+        <di:waypoint x="1125" y="272" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="1099" y="246" />
+        <di:waypoint x="1075" y="246" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="919" y="246" />
+        <di:waypoint x="887" y="246" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="861" y="220" />
+        <di:waypoint x="861" y="135" />
+        <di:waypoint x="795" y="135" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="802" y="87" width="58" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="861" y="272" />
+        <di:waypoint x="861" y="344" />
+        <di:waypoint x="795" y="344" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="856" y="301" width="106" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="627" y="135" />
+        <di:waypoint x="559" y="135" />
+        <di:waypoint x="559" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="627" y="344" />
+        <di:waypoint x="559" y="344" />
+        <di:waypoint x="559" y="272" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="533" y="246" />
+        <di:waypoint x="505" y="246" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="347" y="246" />
+        <di:waypoint x="322" y="246" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
+        <di:waypoint x="170" y="246" />
+        <di:waypoint x="147" y="246" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="81" y="285" />
+        <di:waypoint x="81" y="335.5" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

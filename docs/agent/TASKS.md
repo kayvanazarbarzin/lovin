@@ -182,6 +182,15 @@ Done when: AT-06 and AT-07 pass; slice demo recorded in `docs/acceptance-evidenc
 Evidence:
 
 ---
+## Customer process documentation
+
+### T-026 · Customer-facing BPMN process maps
+Status: done · Size: S · Mode: single · Depends: T-001
+Read: PRD §§2, 3.2, 4–14, 16–17, ADR-002, ADR-004, ADR-005, backlog E07–E18.
+Do: Create one simplified customer journey across channels, CRM, support, and Kanban plus one representative BPMN per subsystem. Deliver a Persian presentation and standalone images with editable BPMN sources.
+Done when: the 21 files pass BPMN 2.0.2 schema and diagram import checks, each branch has an outcome, and the PDF and image bundle pass visual and integrity checks.
+Evidence: 21/21 OMG schema and bpmn-moddle imports with zero warnings. Reachability and arrow routing passed. 23 rendered PDF pages visually reviewed. ZIP integrity and 22 PNGs at 2880 × 1620 verified.
+
 ## Phase F2–F6 — epics (expand each into T-tasks when its phase starts)
 
 ### T-100 · EXPAND F2: CRM (E07), BPM & Kanban (E08), Support (E09), Meetings basic (E17)

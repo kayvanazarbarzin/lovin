@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions id="Definitions_campaigns" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    targetNamespace="urn:lavin:bpmn:design">
+  <bpmn:process id="Lavin_campaigns_Design" name="بازاریابی و کمپین" isExecutable="false">
+    <bpmn:documentation>Target process design for customer communication. Sources: PRD §6 (MKT-001–007, MKT-012), §5 (SALE-001); backlog E13.</bpmn:documentation>
+    <bpmn:startEvent id="Goal" name="هدف کمپین">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Plan" name="تعیین هدف و بودجه">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Segment" name="انتخاب مخاطبان دارای رضایت">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Creative" name="آماده‌سازی و تأیید محتوا">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Launch" name="زمان‌بندی و اجرا">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Measure" name="سنجش لیدها و تبدیل">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Measured" name="عملکرد ثبت شد">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Goal" targetRef="Plan" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Plan" targetRef="Segment" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Segment" targetRef="Creative" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Creative" targetRef="Launch" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Launch" targetRef="Measure" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Measure" targetRef="Measured" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Lavin_campaigns_Design">
+      <bpmndi:BPMNShape id="Goal_di" bpmnElement="Goal">
+        <dc:Bounds x="1237" y="176" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1196" y="217" width="118" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Plan_di" bpmnElement="Plan">
+        <dc:Bounds x="1015" y="155" width="170" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Segment_di" bpmnElement="Segment">
+        <dc:Bounds x="810.5" y="155" width="173" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Creative_di" bpmnElement="Creative">
+        <dc:Bounds x="610.5" y="155" width="175" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Launch_di" bpmnElement="Launch">
+        <dc:Bounds x="407.5" y="155" width="175" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Measure_di" bpmnElement="Measure">
+        <dc:Bounds x="199" y="155" width="170" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Measured_di" bpmnElement="Measured">
+        <dc:Bounds x="75.5" y="176.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="10" y="217" width="166" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="1237" y="194" />
+        <di:waypoint x="1185" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="1015" y="194" />
+        <di:waypoint x="983.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="810.5" y="194" />
+        <di:waypoint x="785.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="610.5" y="194" />
+        <di:waypoint x="582.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="407.5" y="194" />
+        <di:waypoint x="369" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="199" y="194" />
+        <di:waypoint x="110.5" y="194" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

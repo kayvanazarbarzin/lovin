@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions id="Definitions_monitoring" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    targetNamespace="urn:lavin:bpmn:design">
+  <bpmn:process id="Lavin_monitoring_Design" name="پایش و رسیدگی به اختلال" isExecutable="false">
+    <bpmn:documentation>Target process design for customer communication. Sources: PRD §§13, 16 (monitoring and incidents); backlog E18.F1 and E18.F5.</bpmn:documentation>
+    <bpmn:startEvent id="Signal" name="نشانهٔ اختلال">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Detect" name="شناسایی سرویس و ثبت هشدار">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Notify" name="اطلاع به تیم مسئول">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Investigate" name="بررسی و رفع اختلال">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Verify" name="تأیید سلامت و ثبت نتیجه">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Recorded" name="رسیدگی ثبت شد">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Signal" targetRef="Detect" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Detect" targetRef="Notify" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Notify" targetRef="Investigate" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Investigate" targetRef="Verify" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Verify" targetRef="Recorded" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Lavin_monitoring_Design">
+      <bpmndi:BPMNShape id="Signal_di" bpmnElement="Signal">
+        <dc:Bounds x="1228" y="176" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1163" y="217" width="166" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Detect_di" bpmnElement="Detect">
+        <dc:Bounds x="949.5" y="155" width="199" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Notify_di" bpmnElement="Notify">
+        <dc:Bounds x="700.5" y="155" width="193" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Investigate_di" bpmnElement="Investigate">
+        <dc:Bounds x="449.5" y="155" width="193" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Verify_di" bpmnElement="Verify">
+        <dc:Bounds x="190" y="155" width="196" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Recorded_di" bpmnElement="Recorded">
+        <dc:Bounds x="71.5" y="176.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="6" y="217" width="166" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="1228" y="194" />
+        <di:waypoint x="1148.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="949.5" y="194" />
+        <di:waypoint x="893.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="700.5" y="194" />
+        <di:waypoint x="642.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="449.5" y="194" />
+        <di:waypoint x="386" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="190" y="194" />
+        <di:waypoint x="106.5" y="194" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions id="Definitions_recovery" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    targetNamespace="urn:lavin:bpmn:design">
+  <bpmn:process id="Lavin_recovery_Design" name="پشتیبان‌گیری و آزمون بازیابی" isExecutable="false">
+    <bpmn:documentation>Target process design for customer communication. Sources: PRD §§13, 16.1 and AT-19; backlog E18.F2.</bpmn:documentation>
+    <bpmn:startEvent id="Schedule" name="موعد پشتیبان‌گیری">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Copy" name="تهیهٔ نسخهٔ رمزگذاری‌شده">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Restore" name="بازیابی آزمایشی در محیط جدا">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Check" name="بررسی داده، فایل و ورود کاربران">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Record" name="ثبت نتیجهٔ آزمون بازیابی">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="Tested" name="نتیجه ثبت شد">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Schedule" targetRef="Copy" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Copy" targetRef="Restore" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Restore" targetRef="Check" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Check" targetRef="Record" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Record" targetRef="Tested" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Lavin_recovery_Design">
+      <bpmndi:BPMNShape id="Schedule_di" bpmnElement="Schedule">
+        <dc:Bounds x="1228" y="176" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1139" y="217" width="214" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Copy_di" bpmnElement="Copy">
+        <dc:Bounds x="954" y="155" width="196" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Restore_di" bpmnElement="Restore">
+        <dc:Bounds x="707" y="155" width="192" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Check_di" bpmnElement="Check">
+        <dc:Bounds x="455" y="155" width="194" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Record_di" bpmnElement="Record">
+        <dc:Bounds x="190" y="155" width="200" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Tested_di" bpmnElement="Tested">
+        <dc:Bounds x="71.5" y="176.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="12" y="217" width="154" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="1228" y="194" />
+        <di:waypoint x="1150" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="954" y="194" />
+        <di:waypoint x="899" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="707" y="194" />
+        <di:waypoint x="649" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="455" y="194" />
+        <di:waypoint x="390" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="190" y="194" />
+        <di:waypoint x="106.5" y="194" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions id="Definitions_contacts" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    targetNamespace="urn:lavin:bpmn:design">
+  <bpmn:message id="Message_Interaction" name="تماس یا پیام" />
+  <bpmn:process id="Lavin_contacts_Design" name="پروندهٔ مشتری و سابقهٔ تعامل" isExecutable="false">
+    <bpmn:documentation>Target process design for customer communication. Sources: PRD §§3.2, 5 (SALE-002/003); ADR-005 §§Channel (identity resolution), CTI (screen pop).</bpmn:documentation>
+    <bpmn:startEvent id="Interaction" name="تماس یا پیام">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_Interaction" />
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Find" name="یافتن مخاطب‌های احتمالی">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Verify" name="بررسی تطبیق هویت">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Match" name="تطبیق تأیید شد؟" gatewayDirection="Diverging">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Connect" name="افزودن تعامل به سابقهٔ مشتری">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Linked" name="سابقه تکمیل شد">
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Hold" name="ثبت مورد برای بررسی">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Pending" name="در انتظار بررسی">
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Interaction" targetRef="Find" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Find" targetRef="Verify" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Verify" targetRef="Match" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Match" targetRef="Connect" name="بله" />
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Match" targetRef="Hold" name="خیر" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Connect" targetRef="Linked" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Hold" targetRef="Pending" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="Lavin_contacts_Design">
+      <bpmndi:BPMNShape id="Interaction_di" bpmnElement="Interaction">
+        <dc:Bounds x="1234" y="176" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1175" y="217" width="154" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Find_di" bpmnElement="Find">
+        <dc:Bounds x="966.5" y="155" width="185" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Verify_di" bpmnElement="Verify">
+        <dc:Bounds x="738.5" y="155" width="183" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Match_di" bpmnElement="Match" isMarkerVisible="true">
+        <dc:Bounds x="614" y="168" width="52" height="52" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="545" y="107" width="190" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Connect_di" bpmnElement="Connect">
+        <dc:Bounds x="305" y="155" width="190" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Linked_di" bpmnElement="Linked">
+        <dc:Bounds x="103.5" y="176.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="32" y="217" width="178" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Hold_di" bpmnElement="Hold">
+        <dc:Bounds x="305" y="288" width="190" height="78" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Pending_di" bpmnElement="Pending">
+        <dc:Bounds x="103.5" y="309.5" width="35" height="35" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="26" y="350" width="190" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="1234" y="194" />
+        <di:waypoint x="1151.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="966.5" y="194" />
+        <di:waypoint x="921.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="738.5" y="194" />
+        <di:waypoint x="666" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="614" y="194" />
+        <di:waypoint x="495" y="194" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="545" y="147" width="46" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="640" y="220" />
+        <di:waypoint x="640" y="327" />
+        <di:waypoint x="495" y="327" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="577" y="279" width="46" height="24" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="305" y="194" />
+        <di:waypoint x="138.5" y="194" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="305" y="327" />
+        <di:waypoint x="138.5" y="327" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
