@@ -91,6 +91,7 @@ describe('realm lavin', () => {
     const token = claims(await browserLogin(web, agent));
     expect(token['tenant_id']).toBe(tenantId);
     expect(token['preferred_username']).toBe('local.agent');
+    expect(token['principal_type']).toBeUndefined();
   });
 
   it('OTP is voluntary by default: an admin without OTP logs in; password grant stays refused', async () => {
@@ -123,7 +124,7 @@ describe('realm lavin', () => {
     await expectOtpEnforced(agent, enrolment);
   });
 
-  it('service account token carries tenant_id and audience lavin-api', async () => {
+  it('service account token carries tenant_id, principal_type and audience lavin-api', async () => {
     const response = await tokenRequest({
       grant_type: 'client_credentials',
       client_id: 'lavin-worker',
@@ -131,6 +132,8 @@ describe('realm lavin', () => {
     });
     const token = decodeJwt(response['access_token'] ?? '');
     expect(token['tenant_id']).toBe(stack.secrets.tenantId);
+    expect(token['principal_type']).toBe('service');
+    expect(token['azp']).toBe('lavin-worker');
     expect([token['aud']].flat()).toContain('lavin-api');
   });
 

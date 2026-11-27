@@ -352,6 +352,7 @@ paths:
       tags: [channels]
       summary: Webhook ورودی — secret path/header، schema، ذخیره dedupe و ack سریع (AT-03)
       security: []
+      x-permission: public
       x-auth: secret alias + provider secret header (در صورت پشتیبانی)
       requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
       responses:

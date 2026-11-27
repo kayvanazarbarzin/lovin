@@ -2,11 +2,13 @@
 // OpenAPI generated from the route schemas. Dependencies are injected so tests use real ones.
 import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
+import { hasPermission, type Access, type Authorizer } from '@lavin/authz';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
   jsonSchemaTransform,
   serializerCompiler,
   validatorCompiler,
+  type FastifyPluginAsyncZod,
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 import { bearerToken, type Principal, type VerifyToken } from './auth.ts';
@@ -23,6 +25,8 @@ export type RoutePermission = 'public' | 'authenticated' | `${string}.${string}.
 declare module 'fastify' {
   interface FastifyRequest {
     principal?: Principal;
+    /** Set on routes guarded by a permission key; handlers pass it to scopeFilter/applyFieldPolicy. */
+    access?: Access;
   }
   interface FastifyContextConfig {
     permission?: RoutePermission;
@@ -31,9 +35,12 @@ declare module 'fastify' {
 
 export interface AppOptions {
   verifyToken: VerifyToken;
+  authorizer: Pick<Authorizer, 'access'>;
   readiness: Record<string, ReadinessCheck>;
   issuer: string;
   logger?: boolean;
+  /** Feature routes, registered under /api/v1 behind authentication and the permission guard. */
+  modules?: FastifyPluginAsyncZod[];
 }
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
@@ -60,8 +67,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(healthRoutes(options.readiness));
   await app.register(
     async (api) => {
-      api.addHook('onRequest', authenticate(options.verifyToken));
+      api.addHook('onRequest', guard(options));
       await api.register(meRoutes);
+      for (const module of options.modules ?? []) await api.register(module);
       api.get(
         '/openapi.json',
         { config: { permission: 'authenticated' }, schema: { hide: true } },
@@ -73,7 +81,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   return app;
 }
 
-function authenticate(verifyToken: VerifyToken) {
+/** Authentication, then the route's permission (ADR-003 §Authorization 5, endpoint guard). */
+function guard({ verifyToken, authorizer }: AppOptions) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const permission = request.routeOptions.config.permission;
     if (permission === 'public') return;
@@ -88,8 +97,9 @@ function authenticate(verifyToken: VerifyToken) {
       return sendProblem(request, reply, { status: 401, code: 'AUTHN_REQUIRED', detail });
     }
     request.principal = result.principal;
-    // Fine-grained permissions need the authz engine (T-011); until then they are denied.
-    if (permission !== 'authenticated') {
+    if (permission === 'authenticated') return;
+    request.access = await authorizer.access(result.principal);
+    if (!permission || !hasPermission(request.access, permission)) {
       return sendProblem(request, reply, { status: 403, code: 'AUTHZ_DENIED' });
     }
   };

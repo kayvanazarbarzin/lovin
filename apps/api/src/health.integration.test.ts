@@ -1,4 +1,5 @@
 // @integration — needs Docker. /health/ready against real PostgreSQL and NATS (compose images).
+import { emptyAccess } from '@lavin/authz';
 import { connect, type NatsConnection } from '@nats-io/transport-node';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
@@ -43,6 +44,7 @@ beforeAll(async () => {
   });
   app = await buildApp({
     verifyToken: async () => ({ ok: false, reason: 'invalid' }),
+    authorizer: { access: async (principal) => emptyAccess(principal.tenantId) },
     readiness: { database: databaseCheck(pool), nats: natsCheck(nats) },
     issuer: 'http://keycloak.test/realms/lavin',
   });

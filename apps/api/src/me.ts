@@ -1,4 +1,4 @@
-// GET /me — the caller as the token describes them. Teams and effective permissions join in T-011.
+// GET /me — the caller as the token describes them. Teams and effective permissions join in T-013.
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { problemSchema } from './problem.ts';

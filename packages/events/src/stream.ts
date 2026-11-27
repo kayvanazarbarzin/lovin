@@ -15,6 +15,9 @@ export interface NatsSettings {
   servers: string;
   user?: string;
   pass?: string;
+  name?: string;
+  /** -1 = reconnect forever (long-running services). */
+  maxReconnectAttempts?: number;
 }
 
 export interface EventBus {

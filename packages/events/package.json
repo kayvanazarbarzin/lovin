@@ -20,7 +20,6 @@
   "devDependencies": {
     "@lavin/db-migrate": "workspace:*",
     "@lavin/test-kit": "workspace:*",
-    "@testcontainers/postgresql": "^12.2.2",
     "@types/pg": "^8.23.1",
     "testcontainers": "^12.2.2"
   }

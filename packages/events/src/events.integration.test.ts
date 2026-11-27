@@ -1,9 +1,14 @@
 // @integration — needs Docker. Real PostgreSQL (migrated) + NATS JetStream; app runs as lavin_app.
-import { randomBytes, randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { migrate } from '@lavin/db-migrate';
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
+import {
+  disableRyukOnWindows,
+  freePort,
+  MIGRATIONS_DIR,
+  startLavinDatabase,
+  withClient,
+  type LavinDatabase,
+} from '@lavin/test-kit';
 import pg from 'pg';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,56 +26,24 @@ import {
 
 disableRyukOnWindows();
 
-const PG_IMAGE =
-  'pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f';
 const NATS_IMAGE =
   'nats:2.10.29-alpine@sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927';
-const MIGRATIONS = resolve(import.meta.dirname, '../../../database/migrations');
-const migratorPassword = randomBytes(16).toString('hex');
-const appPassword = randomBytes(16).toString('hex');
 const FAST = { maxAttempts: 3, backoff: { baseMs: 20, capMs: 100 } };
 
-let pgContainer: StartedPostgreSqlContainer;
+let database: LavinDatabase;
 let natsContainer: StartedTestContainer;
 let appPool: pg.Pool;
 let bus: EventBus;
 
-function lavinClient(user: string, password: string): pg.ClientConfig {
-  return {
-    host: pgContainer.getHost(),
-    port: pgContainer.getPort(),
-    user,
-    password,
-    database: 'lavin',
-  };
-}
-
 async function preparePostgres(): Promise<void> {
-  pgContainer = await new PostgreSqlContainer(PG_IMAGE)
-    .withExposedPorts({ container: 5432, host: await freePort() })
-    .start();
-  const admin = new pg.Client({ connectionString: pgContainer.getConnectionUri() });
-  await admin.connect();
-  await admin.query(`CREATE ROLE lavin_migrator LOGIN PASSWORD '${migratorPassword}'`);
-  await admin.query(`CREATE ROLE lavin_app LOGIN PASSWORD '${appPassword}'`);
-  await admin.query('CREATE DATABASE lavin OWNER lavin_migrator');
-  await admin.end();
-  const lavinAdmin = new pg.Client({
-    connectionString: pgContainer.getConnectionUri().replace(/\/[^/]+$/, '/lavin'),
+  database = await startLavinDatabase();
+  await withClient(database.migrator, async (migrator) => {
+    await migrate(migrator, MIGRATIONS_DIR);
+    // Test-only side-effect table; default privileges give lavin_app DML on it.
+    await migrator.query(
+      'CREATE TABLE task.test_side_effect (consumer text NOT NULL, event_id uuid NOT NULL)',
+    );
   });
-  await lavinAdmin.connect();
-  await lavinAdmin.query(
-    'CREATE EXTENSION pgcrypto; CREATE EXTENSION vector; GRANT CONNECT ON DATABASE lavin TO lavin_app',
-  );
-  await lavinAdmin.end();
-  const migrator = new pg.Client(lavinClient('lavin_migrator', migratorPassword));
-  await migrator.connect();
-  await migrate(migrator, MIGRATIONS);
-  // Test-only side-effect table; default privileges give lavin_app DML on it.
-  await migrator.query(
-    'CREATE TABLE task.test_side_effect (consumer text NOT NULL, event_id uuid NOT NULL)',
-  );
-  await migrator.end();
 }
 
 async function prepareNats(): Promise<void> {
@@ -86,13 +59,13 @@ async function prepareNats(): Promise<void> {
 
 beforeAll(async () => {
   await Promise.all([preparePostgres(), prepareNats()]);
-  appPool = new pg.Pool(lavinClient('lavin_app', appPassword));
+  appPool = new pg.Pool(database.app);
 }, 240_000);
 
 afterAll(async () => {
   await bus?.connection.drain();
   await appPool?.end();
-  await Promise.all([pgContainer?.stop(), natsContainer?.stop()]);
+  await Promise.all([database?.container.stop(), natsContainer?.stop()]);
 }, 60_000);
 
 /** Polls a condition instead of sleeping (tests.instructions.md). */
@@ -170,11 +143,11 @@ describe('events: outbox → JetStream → inbox', { timeout: 60_000 }, () => {
     tx.release();
 
     // Crash: after 5 sends the relay process dies; its DB session ends mid-transaction.
-    const doomed = new pg.Client(lavinClient('lavin_app', appPassword));
+    const doomed = new pg.Client(database.app);
     await doomed.connect();
     doomed.on('error', () => undefined);
     const { rows } = await doomed.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
-    const killer = new pg.Client({ connectionString: pgContainer.getConnectionUri() });
+    const killer = new pg.Client({ connectionString: database.container.getConnectionUri() });
     await killer.connect();
     let sent = 0;
     const real = jetStreamPublisher(bus.js);

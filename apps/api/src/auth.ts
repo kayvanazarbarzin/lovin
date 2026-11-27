@@ -4,8 +4,12 @@ import { createRemoteJWKSet, errors, jwtVerify, type JWTVerifyGetKey } from 'jos
 import { z } from 'zod';
 
 export interface Principal {
+  /** `service` only with the `principal_type` claim of Keycloak scope `lavin-service`. */
+  kind: 'user' | 'service';
   subject: string;
   tenantId: string;
+  /** Token `azp`: the client the token was issued to. */
+  clientId?: string;
   displayName?: string;
   locale?: string;
   roles: string[];
@@ -25,16 +29,22 @@ export interface OidcSettings {
   jwksCooldownMs?: number;
 }
 
-const claimsSchema = z.object({
-  sub: z.string().min(1),
-  typ: z.literal('Bearer'),
-  tenant_id: z.guid(),
-  name: z.string().optional(),
-  preferred_username: z.string().optional(),
-  locale: z.string().optional(),
-  realm_access: z.object({ roles: z.array(z.string()) }).optional(),
-  groups: z.array(z.string()).optional(),
-});
+const claimsSchema = z
+  .object({
+    sub: z.string().min(1),
+    typ: z.literal('Bearer'),
+    tenant_id: z.guid(),
+    azp: z.string().min(1).optional(),
+    principal_type: z.literal('service').optional(),
+    name: z.string().optional(),
+    preferred_username: z.string().optional(),
+    locale: z.string().optional(),
+    realm_access: z.object({ roles: z.array(z.string()) }).optional(),
+    groups: z.array(z.string()).optional(),
+  })
+  .refine((claims) => claims.principal_type !== 'service' || Boolean(claims.azp), {
+    message: 'service tokens must name their client (azp)',
+  });
 
 // Errors that mean "this token is not acceptable"; anything else (JWKS down) is our problem.
 const TOKEN_ERRORS = [
@@ -88,8 +98,10 @@ function invalid(): Verification {
 function toPrincipal(claims: z.infer<typeof claimsSchema>): Principal {
   const displayName = claims.name ?? claims.preferred_username;
   return {
+    kind: claims.principal_type ?? 'user',
     subject: claims.sub,
     tenantId: claims.tenant_id,
+    ...(claims.azp ? { clientId: claims.azp } : {}),
     ...(displayName ? { displayName } : {}),
     ...(claims.locale ? { locale: claims.locale } : {}),
     roles: claims.realm_access?.roles ?? [],

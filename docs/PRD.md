@@ -428,7 +428,7 @@ Gateway باید قابلیت اتصال به چند instance مستقل Issabel
 | `support` | `support.case.view/create/assign/escalate/close`, `support.sla.manage` |
 | `ai` | `ai.chat.use`, `ai.prompt.view/edit/publish`, `ai.model.configure`, `ai.knowledge.ingest/view/delete`, `ai.tool.execute` |
 | `eval` | `eval.suite.view/edit`, `eval.run.start/view/cancel`, `eval.rubric.manage`, `eval.release.approve` |
-| `analytics` | `analytics.dashboard.view/configure`, `analytics.export`, `analytics.financial.view` |
+| `analytics` | `analytics.dashboard.view/configure`, `analytics.data.export`, `analytics.financial.view` |
 | `meetings` | `meeting.room.create/join/manage/record`, `meeting.recording.view` |
 
 ### 14.3 نقش‌های پایه (Template؛ قابل ویرایش)

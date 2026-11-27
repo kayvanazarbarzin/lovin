@@ -15,6 +15,9 @@ const envSchema = z.object({
   NATS_HOST: z.string().default('127.0.0.1'),
   NATS_PORT: z.coerce.number().int().positive().default(4222),
   NATS_PASSWORD: z.string().min(1),
+  VALKEY_HOST: z.string().default('127.0.0.1'),
+  VALKEY_PORT: z.coerce.number().int().positive().default(6379),
+  VALKEY_PASSWORD: z.string().min(1),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv) {
@@ -40,5 +43,6 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
       database: 'lavin',
     },
     nats: { servers: `${e.NATS_HOST}:${e.NATS_PORT}`, user: 'lavin', pass: e.NATS_PASSWORD },
+    valkey: { host: e.VALKEY_HOST, port: e.VALKEY_PORT, password: e.VALKEY_PASSWORD },
   };
 }

@@ -123,7 +123,7 @@ eval.rubric.manage,eval,no,T,,,,,,,,,,,,T,,,
 eval.release.approve,eval,yes,T,,,,,,,,,,,,T,,,
 analytics.dashboard.view,analytics,no,T,,,,M,,B,,,M,,,T,B,M,
 analytics.dashboard.configure,analytics,no,T,,,,,,B,,,,,,,B,,
-analytics.export,analytics,yes,T,,,,M,,B,,,,,,,B,,
+analytics.data.export,analytics,yes,T,,,,M,,B,,,,,,,B,,
 analytics.financial.view,analytics,yes,T,,,,M,,B,,,,,,,,,
 meeting.room.create,meeting,no,T,,,,M,M,B,,,M,M,,,,,
 meeting.room.join,meeting,no,M,M,M,M,M,M,M,M,M,M,M,M,M,M,M,O

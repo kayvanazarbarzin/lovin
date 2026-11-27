@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { buildAccess, type AuthzPrincipal, type PermissionRow } from '@lavin/authz';
 import type { FastifyInstance } from 'fastify';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWK } from 'jose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
@@ -22,6 +24,36 @@ interface SigningKey {
 
 let keys: SigningKey[] = [];
 let jwksRequests = 0;
+let grantRows: PermissionRow[] = [];
+let lastPrincipal: AuthzPrincipal | undefined;
+
+/** Real authz decision logic over in-memory binding rows. */
+const authorizer = {
+  access: async (principal: AuthzPrincipal) => {
+    lastPrincipal = principal;
+    return buildAccess({
+      tenantId: principal.tenantId,
+      org: null,
+      rows: grantRows,
+      fieldPolicies: [],
+    });
+  },
+};
+
+const leadRoutes: FastifyPluginAsyncZod = async (api) => {
+  api.get('/leads', { config: { permission: 'crm.lead.view' } }, () => ({ leads: [] }));
+};
+
+function grantRow(effect: 'allow' | 'deny'): PermissionRow {
+  return {
+    permission: 'crm.lead.view',
+    effect,
+    permissionScope: 'tenant',
+    maxScope: 'global',
+    bindingScope: 'tenant',
+    bindingScopeId: null,
+  };
+}
 let jwksServer: Server;
 let app: FastifyInstance;
 
@@ -77,7 +109,13 @@ beforeAll(async () => {
     jwksUrl: `http://127.0.0.1:${port}/certs`,
     jwksCooldownMs: 0,
   });
-  app = await buildApp({ verifyToken, readiness: {}, issuer: ISSUER });
+  app = await buildApp({
+    verifyToken,
+    authorizer,
+    readiness: {},
+    issuer: ISSUER,
+    modules: [leadRoutes],
+  });
   app.get('/boom', { config: { permission: 'public' } }, () => {
     throw new Error('secret internals');
   });
@@ -137,6 +175,7 @@ describe('authentication', () => {
         audience: 'lavin-api',
         jwksUrl: 'http://127.0.0.1:9/certs',
       }),
+      authorizer,
       readiness: {},
       issuer: ISSUER,
     });
@@ -147,6 +186,61 @@ describe('authentication', () => {
     await offline.close();
     expect(response.statusCode).toBe(503);
     expect(response.json().code).toBe('AUTHN_UNAVAILABLE');
+  });
+});
+
+describe('authorization (permission guard)', () => {
+  const leads = async (claims: Record<string, unknown> = {}) =>
+    app.inject({
+      url: '/api/v1/leads',
+      headers: { authorization: `Bearer ${await token({ claims })}` },
+    });
+
+  it('no token → 401 before any authorization', async () => {
+    expect((await app.inject({ url: '/api/v1/leads' })).statusCode).toBe(401);
+  });
+
+  it('valid token without the permission → 403 AUTHZ_DENIED problem+json', async () => {
+    grantRows = [];
+    const response = await leads();
+    expect(response.statusCode).toBe(403);
+    expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
+    expect(response.json()).toMatchObject({ code: 'AUTHZ_DENIED', status: 403 });
+    expect(response.json().correlation_id).toMatch(UUID);
+  });
+
+  it('granted permission → handler runs', async () => {
+    grantRows = [grantRow('allow')];
+    const response = await leads();
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ leads: [] });
+  });
+
+  it('explicit deny beats the allow → 403', async () => {
+    grantRows = [grantRow('allow'), grantRow('deny')];
+    expect((await leads()).statusCode).toBe(403);
+  });
+
+  it('user tokens are user principals with their client id', async () => {
+    grantRows = [grantRow('allow')];
+    await leads({ azp: 'lavin-web', groups: ['lavin-sales'] });
+    expect(lastPrincipal).toMatchObject({
+      kind: 'user',
+      clientId: 'lavin-web',
+      groups: ['lavin-sales'],
+    });
+  });
+
+  it('principal_type service (Keycloak scope lavin-service) → service principal', async () => {
+    await leads({ azp: 'lavin-worker', principal_type: 'service' });
+    expect(lastPrincipal).toMatchObject({ kind: 'service', clientId: 'lavin-worker' });
+  });
+
+  it.each([
+    ['service without azp', { principal_type: 'service' }],
+    ['unknown principal_type', { azp: 'lavin-web', principal_type: 'admin' }],
+  ])('rejects %s → 401', async (_case, claims) => {
+    expect((await leads(claims)).statusCode).toBe(401);
   });
 });
 
@@ -174,6 +268,7 @@ describe('correlation id and errors', () => {
   it('refuses to register a route that declares no permission (default deny)', async () => {
     const fresh = await buildApp({
       verifyToken: async () => ({ ok: false, reason: 'invalid' }),
+      authorizer,
       readiness: {},
       issuer: ISSUER,
     });

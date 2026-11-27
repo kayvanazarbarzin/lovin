@@ -21,6 +21,7 @@
     "stack:down": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile test-ad down",
     "db:migrate": "node --env-file=.env tools/db-migrate/src/cli.ts",
     "db:test-migrations": "pnpm --filter @lavin/db-migrate test:integration",
+    "authz:seed": "node --env-file=.env packages/authz/src/seed-cli.ts",
     "events:replay": "node --env-file=.env packages/events/src/cli.ts",
     "api:dev": "node --env-file=.env apps/api/src/server.ts"
   },

@@ -221,12 +221,25 @@ clientScopes:
           id.token.claim: 'false'
           introspection.token.claim: 'true'
   - name: lavin-service
-    description: Lavin claims for service accounts (fixed tenant_id, audience lavin-api)
+    description: Lavin claims for service accounts (fixed tenant_id, principal_type, audience lavin-api)
     protocol: openid-connect
     attributes:
       include.in.token.scope: 'false'
       display.on.consent.screen: 'false'
     protocolMappers:
+      # Tells packages/authz to match `service` role bindings by client id (azp). Only service
+      # clients have this scope, so a user token can never carry the claim.
+      - name: principal_type
+        protocol: openid-connect
+        protocolMapper: oidc-hardcoded-claim-mapper
+        config:
+          claim.name: principal_type
+          claim.value: service
+          jsonType.label: String
+          access.token.claim: 'true'
+          id.token.claim: 'false'
+          userinfo.token.claim: 'false'
+          introspection.token.claim: 'true'
       - name: tenant_id
         protocol: openid-connect
         protocolMapper: oidc-hardcoded-claim-mapper
