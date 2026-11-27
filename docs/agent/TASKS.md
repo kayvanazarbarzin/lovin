@@ -154,11 +154,11 @@ Done when: `docs/poc/bpmn-designer.md` compares A vs B (Flowable compatibility, 
 Evidence:
 
 ### T-022 · PoC Bale bot webhook
-Status: todo · Size: S · Mode: single · Depends: T-007
+Status: blocked · Size: S · Mode: single · Depends: T-007
 Read: ADR-005 §Channel items 1–4
 Do: minimal Bale connector: setWebhook with secret token, receive, dedupe, send text, real capability test.
 Done when: AT-03 test (two identical webhooks in parallel → one message, one event); `docs/poc/bale.md` lists verified capabilities.
-Evidence:
+Evidence: `services/channel-gateway` (Bale Bot API client, webhook with secret path + constant-time secret header before parsing, idempotent inbound store + `message.received.v1`, idempotent outbound with real receipts, `pnpm bale:check`). `vitest run bale.integration` 4/4: AT-03 10 identical parallel webhooks → 1 message, 1 conversation, 1 event; 404/401/400 refusals store nothing; p95 10.8 ms; one Bot API call per client_msg_id, failed receipt without token. Unit 2/2; lint, typecheck pass. Report `docs/poc/bale.md`. BLOCKED: real capability test needs `BALE_TEST_BOT_TOKEN` (+ chat id / public webhook URL) from the owner.
 
 ### T-023 · PoC Asterisk AMI
 Status: done · Size: S · Mode: single · Depends: T-007
