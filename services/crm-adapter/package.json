@@ -8,6 +8,16 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration --testTimeout=1800000 --hookTimeout=900000"
+  },
+  "dependencies": {
+    "@lavin/authz": "workspace:*",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@lavin/test-kit": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "testcontainers": "^12.2.2"
   }
 }

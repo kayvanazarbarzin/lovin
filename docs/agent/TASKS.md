@@ -140,11 +140,11 @@ Evidence:
 ## Sprint 0 PoCs (can run in parallel after T-005)
 
 ### T-020 · PoC Corteza CRM gate
-Status: todo · Size: M · Mode: single · Depends: T-005
+Status: done · Size: M · Mode: single · Depends: T-005
 Read: ADR-001 (whole, it is short)
 Do: `crm` compose profile; namespace `lavin_crm` with Lead/Account/Contact/Deal; minimal `crm-adapter` CRUD + search; custom field added in Corteza appears in adapter output; webhook → outbox; load 100k synthetic records.
 Done when: report `docs/poc/corteza.md` with the 5 ADR-001 criteria measured and a go/no-go; update ADR-001 status.
-Evidence:
+Evidence: `CORTEZA_POC_RECORDS=100000 vitest run crm.integration` 4/4 on Corteza 2024.9.10 (100k leads loaded through the adapter at 1 135/s): p95 get 11 / text search 123 / team list 88 / create 27 / update 44 ms; custom field from Corteza shown without code change; team A agent → team B lead null (same as missing); projection lag max 416 ms, restart lost nothing. 2 000-record CI run 4/4; unit 5/5; lint, typecheck pass. Report `docs/poc/corteza.md` (GO with 5 conditions); ADR-001 status updated; compose profile `crm`.
 
 ### T-021 · PoC BPMN designer + Flowable
 Status: todo · Size: M · Mode: swarm · Depends: T-005

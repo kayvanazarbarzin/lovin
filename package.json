@@ -28,7 +28,8 @@
     "api:dev": "node --env-file=.env apps/api/src/server.ts",
     "web:dev": "node --env-file=.env apps/web/node_modules/next/dist/bin/next dev apps/web -p 3000",
     "web:build": "pnpm --filter @lavin/web build",
-    "stack:up:cti": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile cti up -d --build"
+    "stack:up:cti": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile cti up -d --build",
+    "stack:up:crm": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile crm up -d --wait"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
