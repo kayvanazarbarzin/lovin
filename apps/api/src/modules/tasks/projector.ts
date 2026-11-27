@@ -1,0 +1,78 @@
+// Projects Flowable user tasks onto kanban boards (ADR-002 §3, kind = 'bpm'). Runs as an
+// inbox-deduplicated consumer (`handleOnce`/`consume`), so a redelivered engine event inserts
+// nothing; `flowable_task_id` is unique as a second guard. Team and related record come from the
+// process variables the listener copied into the event (lavinTeamId/RelatedType/RelatedId).
+import { createEvent, writeOutbox, type EventEnvelope, type EventHandler } from '@lavin/events';
+import type { ClientBase } from 'pg';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+
+async function firstColumn(tx: ClientBase, tenantId: string, boardKey: string) {
+  const { rows } = await tx.query<{ board_id: string; column_id: string }>(
+    `SELECT b.id AS board_id, c.id AS column_id FROM task.board b
+       JOIN task.board_column c ON c.board_id = b.id
+      WHERE b.tenant_id = $1 AND b.key = $2 ORDER BY c.position LIMIT 1`,
+    [tenantId, boardKey],
+  );
+  return rows[0];
+}
+
+async function insertTask(
+  tx: ClientBase,
+  event: EventEnvelope,
+  place: { board_id: string; column_id: string },
+) {
+  const payload = event.payload;
+  const team = text(payload['team_id']);
+  const { rows } = await tx.query<{ id: string }>(
+    `INSERT INTO task.task (tenant_id, board_id, column_id, kind, flowable_task_id, process_instance_id, title,
+       team_id, related_type, related_id)
+     VALUES ($1, $2, $3, 'bpm', $4, $5, $6, $7, $8, $9) ON CONFLICT (flowable_task_id) DO NOTHING RETURNING id`,
+    [
+      event.tenant_id,
+      place.board_id,
+      place.column_id,
+      text(payload['task_id']),
+      text(payload['process_instance_id']),
+      text(payload['task_name']) ?? 'Task',
+      team && UUID.test(team) ? team : null,
+      text(payload['related_type']),
+      text(payload['related_id']),
+    ],
+  );
+  return rows[0]?.id;
+}
+
+/** `boards` maps a BPMN process key to the board key its user tasks appear on. */
+export function taskProjector(boards: Record<string, string>): EventHandler {
+  return async (event, tx) => {
+    if (event.event_type !== 'bpm.task.created.v1') return;
+    const processKey = (text(event.payload['process_definition_id']) ?? '').split(':')[0] ?? '';
+    const boardKey = boards[processKey];
+    if (!boardKey) return;
+    const place = await firstColumn(tx, event.tenant_id, boardKey);
+    if (!place) return;
+    const id = await insertTask(tx, event, place);
+    if (!id) return;
+    await writeOutbox(
+      tx,
+      createEvent({
+        tenant_id: event.tenant_id,
+        event_type: 'task.created.v1',
+        schema_version: 1,
+        aggregate_type: 'task',
+        aggregate_id: id,
+        aggregate_version: 1,
+        correlation_id: event.correlation_id,
+        causation_id: event.event_id,
+        actor: { type: 'service', id: 'task-projector' },
+        payload: {
+          board_id: place.board_id,
+          column_id: place.column_id,
+          title: text(event.payload['task_name']),
+        },
+      }),
+    );
+  };
+}

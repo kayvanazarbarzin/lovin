@@ -175,11 +175,11 @@ Done when: `docs/poc/llm.md` with a recommended default model for CPU and for GP
 Evidence: `bench:llm` on CPU (i7-12700H, Ollama 0.40.16), 50 Persian questions each: qwen2.5:7b 98% (TTFT p50 2.0 s, answer p50 3.1 s, 10 tok/s), qwen3:8b 90% (2.5 s / 3.8 s, 9 tok/s), phi4-mini 90% (0.6 s / 1.1 s, 18 tok/s, weak arithmetic, one stray Chinese character); all refused 5/5 out-of-context; bge-m3 recall@1 0.90 / @3 1.0, 85 ms/text. GPU not measurable (driver 546 < 550). Report `docs/poc/llm.md`: CPU default qwen2.5:7b, fast tier phi4-mini, embeddings bge-m3; GPU choice pending target hardware. Compose profile `ai` (+ gpu override). Unit 5/5.
 
 ### T-025 · Vertical slice E2E-02 (call → ticket → BPM → kanban)
-Status: todo · Size: M · Mode: swarm · Depends: T-011, T-012, T-021, T-023
+Status: done · Size: M · Mode: swarm · Depends: T-011, T-012, T-021, T-023
 Read: PRD §17 E2E-02, ADR-002, ADR-005 §CTI
 Do: inbound test call → screen-pop event → "create ticket" → `care.ticket` + outbox → Flowable BPM-COMPLAINT-01 (severity rule, SLA timer) → task appears on support board via SSE → escalation notification → audit trail.
 Done when: AT-06 and AT-07 pass; slice demo recorded in `docs/acceptance-evidence/E2E-02.md`; Sprint 0 report written (`docs/sprints/sprint-0.md`: done / evidence / risks / deviations / next).
-Evidence:
+Evidence: `vitest run slice.integration` 6/6 on Lavin DB + Flowable 7.2 (listener) + API over HTTP, each event delivered twice: screen pop (`GET /cti/calls/{id}`, other agent 404); `POST /cases` → `case.created.v1` → complaint process → card on support board via SSE; AT-07 PT1M SLA → ticket awaiting_supervisor, exactly 1 notification + 1 escalation audit; supervisor drag → 200 and Flowable task completed; AT-06 drag to published → 409 TRANSITION_REJECTED (engine refused), card unchanged, stale version 412, approved → 200; audit trail complete. Regressions: BPM 5/5, API audit/health/rbac/settings 14/14, unit api 70, events 4, bpmn 4, facade 2; lint, typecheck; OpenAPI 12/36, 0 drift. `docs/acceptance-evidence/E2E-02.md`, `docs/sprints/sprint-0.md`. Single-agent (swarm MCP unavailable).
 
 ---
 ## Customer process documentation

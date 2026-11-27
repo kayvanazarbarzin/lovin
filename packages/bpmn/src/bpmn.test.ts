@@ -51,3 +51,13 @@ describe('BPMN designer model', () => {
     ).rejects.toThrow(/exactly one start/);
   });
 });
+
+describe('slice processes', () => {
+  it('support complaint and content approval are valid and export', async () => {
+    const { contentApproval, supportComplaint } = await import('./index.ts');
+    for (const design of [supportComplaint('PT1M'), contentApproval]) {
+      expect(validateDesign(design)).toEqual([]);
+      expect(await toBpmnXml(design)).toContain(`id="${design.key}"`);
+    }
+  });
+});

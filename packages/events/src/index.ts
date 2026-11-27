@@ -1,5 +1,5 @@
 export { backoffDelay, DEFAULT_BACKOFF, type BackoffOptions } from './backoff.ts';
-export { consume, type ConsumeOptions, type EventHandler } from './consumer.ts';
+export { consume, handleOnce, type ConsumeOptions, type EventHandler } from './consumer.ts';
 export {
   createEvent,
   eventEnvelopeSchema,

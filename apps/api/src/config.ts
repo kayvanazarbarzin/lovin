@@ -20,6 +20,10 @@ const envSchema = z.object({
   VALKEY_PASSWORD: z.string().min(1),
   // File with the base64 key-encryption key for conf.secret_ref, mounted read-only in containers.
   LAVIN_KEK_FILE: z.string().min(1),
+  // Flowable REST (profile bpm); without it BPM features stay off.
+  FLOWABLE_REST_URL: z.url().optional(),
+  FLOWABLE_REST_USER: z.string().min(1).default('lavin-facade'),
+  FLOWABLE_REST_PASSWORD: z.string().min(1).optional(),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv) {
@@ -47,5 +51,13 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     nats: { servers: `${e.NATS_HOST}:${e.NATS_PORT}`, user: 'lavin', pass: e.NATS_PASSWORD },
     valkey: { host: e.VALKEY_HOST, port: e.VALKEY_PORT, password: e.VALKEY_PASSWORD },
     kekFile: e.LAVIN_KEK_FILE,
+    flowable:
+      e.FLOWABLE_REST_URL && e.FLOWABLE_REST_PASSWORD
+        ? {
+            baseUrl: e.FLOWABLE_REST_URL,
+            username: e.FLOWABLE_REST_USER,
+            password: e.FLOWABLE_REST_PASSWORD,
+          }
+        : null,
   };
 }

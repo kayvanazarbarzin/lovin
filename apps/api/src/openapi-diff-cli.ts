@@ -8,6 +8,9 @@ import { parse } from 'yaml';
 import pg from 'pg';
 import { createAuditStore } from './modules/audit/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
+import { ctiRoutes } from './modules/cti/index.ts';
+import { supportRoutes } from './modules/support/index.ts';
+import { tasksRoutes } from './modules/tasks/index.ts';
 import { buildApp } from './app.ts';
 import { diffOpenApi, type Paths } from './openapi-diff.ts';
 
@@ -23,7 +26,12 @@ const app = await buildApp({
   authorizer: { access: async (principal) => emptyAccess(principal.tenantId) },
   readiness: {},
   audit,
-  modules: [settingsRoutes({ pool, audit, kek, definitions: CATALOG })],
+  modules: [
+    settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
+    tasksRoutes({ pool, audit, engine: { complete: async () => undefined } }),
+    supportRoutes({ pool, audit }),
+    ctiRoutes({ pool, audit }),
+  ],
   issuer: 'https://sso.example.internal/realms/lavin',
 });
 await app.ready();

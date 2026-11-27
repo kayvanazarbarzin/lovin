@@ -46,6 +46,27 @@ const json = (method: string, body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
+type Send = <T>(path: string, init?: RequestInit) => Promise<T>;
+
+/** Starts once per business key: an instance that already exists is returned instead. */
+async function startOnce(
+  send: Send,
+  input: { key: string; variables: Record<string, unknown>; businessKey?: string },
+) {
+  const { key, businessKey } = input;
+  if (businessKey) {
+    const query = `?processDefinitionKey=${encodeURIComponent(key)}&businessKey=${encodeURIComponent(businessKey)}`;
+    const existing = await send<{ data: { id: string }[] }>('/runtime/process-instances' + query);
+    if (existing.data[0]) return existing.data[0];
+  }
+  const body = {
+    processDefinitionKey: key,
+    variables: variablesOf(input.variables),
+    ...(businessKey ? { businessKey } : {}),
+  };
+  return send<{ id: string }>('/runtime/process-instances', json('POST', body));
+}
+
 export function flowableClient(options: { baseUrl: string; username: string; password: string }) {
   const connection: Connection = {
     base: options.baseUrl.replace(/\/$/, '') + '/service',
@@ -60,14 +81,8 @@ export function flowableClient(options: { baseUrl: string; username: string; pas
       form.append('file', new Blob([xml], { type: 'text/xml' }), `${name}.bpmn20.xml`);
       return send<{ id: string }>('/repository/deployments', { method: 'POST', body: form });
     },
-    start: (key: string, variables: Record<string, unknown> = {}) =>
-      send<{ id: string }>(
-        '/runtime/process-instances',
-        json('POST', {
-          processDefinitionKey: key,
-          variables: variablesOf(variables),
-        }),
-      ),
+    start: (key: string, variables: Record<string, unknown> = {}, businessKey?: string) =>
+      startOnce(send, { key, variables, ...(businessKey ? { businessKey } : {}) }),
     tasks: async (processInstanceId: string) =>
       (
         await send<{ data: FlowableTask[] }>(

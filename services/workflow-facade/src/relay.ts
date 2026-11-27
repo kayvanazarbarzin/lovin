@@ -14,6 +14,9 @@ interface EngineEvent {
   task_id: string | null;
   task_key: string | null;
   task_name: string | null;
+  team_id: string | null;
+  related_type: string | null;
+  related_id: string | null;
   occurred_at: Date;
 }
 
@@ -37,6 +40,9 @@ function envelope(tenantId: string, row: EngineEvent) {
         task_id: row.task_id,
         task_key: row.task_key,
         task_name: row.task_name,
+        team_id: row.team_id,
+        related_type: row.related_type,
+        related_id: row.related_id,
       },
     }),
     event_id: row.id,
@@ -47,7 +53,7 @@ function envelope(tenantId: string, row: EngineEvent) {
 /** One batch; returns the number of events relayed. */
 export async function relayEngineEvents(engine: Pool, lavin: Pool, tenantId: string, batch = 100) {
   const { rows } = await engine.query<EngineEvent>(
-    `SELECT id::text, event_type, process_instance_id, process_definition_id, task_id, task_key, task_name, occurred_at
+    `SELECT id::text, event_type, process_instance_id, process_definition_id, task_id, task_key, task_name, team_id, related_type, related_id, occurred_at
        FROM lavin_outbox WHERE relayed_at IS NULL ORDER BY occurred_at LIMIT $1`,
     [batch],
   );

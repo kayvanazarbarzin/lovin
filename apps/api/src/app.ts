@@ -53,6 +53,8 @@ export interface AppOptions {
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger: options.logger ? loggerOptions(options.logger) : false,
+    // SSE connections never go idle; close them on shutdown instead of hanging (SIGTERM).
+    forceCloseConnections: true,
     // request.id is the correlation id (logged as reqId); taken from a valid X-Correlation-ID.
     requestIdHeader: false,
     genReqId: (request) => {

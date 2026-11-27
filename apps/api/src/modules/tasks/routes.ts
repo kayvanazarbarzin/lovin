@@ -1,0 +1,103 @@
+// /tasks/boards/{id}, /tasks/boards/{id}/stream (SSE) and /tasks/{id}/transition.
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { Pool } from 'pg';
+import { sendDenied } from '../../deny.ts';
+import { sendProblem } from '../../problem.ts';
+import type { AuditStore } from '../audit/index.ts';
+import { boardWithTasks } from './repo.ts';
+import * as schema from './schema.ts';
+import { streamBoard } from './stream.ts';
+import { transitionTask, type BpmEngine } from './transition.ts';
+
+export interface TasksOptions {
+  pool: Pool;
+  audit: AuditStore;
+  engine: BpmEngine;
+}
+
+type App = Parameters<FastifyPluginAsyncZod>[0];
+
+function boardRoutes(app: App, options: TasksOptions) {
+  const config = { permission: 'tasks.board.view' as const };
+  app.get(
+    '/tasks/boards/:boardId',
+    {
+      config,
+      schema: { tags: ['tasks'], params: schema.boardParams, response: { 200: schema.board } },
+    },
+    async (request, reply) => {
+      if (!request.access) throw new Error('permission guard did not run');
+      const board = await boardWithTasks(options.pool, request.access, request.params.boardId);
+      if (!board)
+        return sendDenied(options.audit, request, reply, {
+          status: 404,
+          action: 'tasks.board.view',
+        });
+      return board;
+    },
+  );
+  app.get(
+    '/tasks/boards/:boardId/stream',
+    { config, schema: { tags: ['tasks'], params: schema.boardParams } },
+    async (request, reply) => {
+      const access = request.access;
+      if (!access) throw new Error('permission guard did not run');
+      if (!(await boardWithTasks(options.pool, access, request.params.boardId))) {
+        return sendDenied(options.audit, request, reply, {
+          status: 404,
+          action: 'tasks.board.view',
+        });
+      }
+      await streamBoard(options.pool, request, reply, { access, boardId: request.params.boardId });
+      return reply;
+    },
+  );
+}
+
+function transitionRoute(app: App, options: TasksOptions) {
+  const routeSchema = {
+    tags: ['tasks'],
+    params: schema.taskParams,
+    body: schema.transitionBody,
+    response: { 200: schema.task },
+  };
+  const config = { permission: 'tasks.task.transition' as const };
+  app.post('/tasks/:id/transition', { config, schema: routeSchema }, async (request, reply) => {
+    const access = request.access;
+    if (!access?.userId)
+      return sendDenied(options.audit, request, reply, {
+        status: 403,
+        action: 'tasks.task.transition',
+      });
+    const outcome = await transitionTask(
+      options,
+      { access, actorId: access.userId, correlationId: request.id },
+      {
+        id: request.params.id,
+        targetColumnId: request.body.target_column_id,
+        expectedVersion: request.body.expected_version,
+        ...(request.body.form_data ? { formData: request.body.form_data } : {}),
+      },
+    );
+    if (outcome.kind === 'done') return outcome.task;
+    if (outcome.kind === 'not_found')
+      return sendDenied(options.audit, request, reply, {
+        status: 404,
+        action: 'tasks.task.transition',
+      });
+    if (outcome.kind === 'precondition')
+      return sendProblem(request, reply, { status: 412, code: 'VERSION_CONFLICT' });
+    return sendProblem(request, reply, {
+      status: 409,
+      code: 'TRANSITION_REJECTED',
+      detail: outcome.reason,
+    });
+  });
+}
+
+export function tasksRoutes(options: TasksOptions): FastifyPluginAsyncZod {
+  return async (app) => {
+    boardRoutes(app, options);
+    transitionRoute(app, options);
+  };
+}

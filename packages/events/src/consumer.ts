@@ -67,7 +67,18 @@ async function handleMessage(message: JsMsg, options: ConsumeOptions): Promise<v
   }
 }
 
-async function processOnce(options: ConsumeOptions, event: EventEnvelope): Promise<void> {
+/** Runs `handler` for an event at most once per consumer (inbox dedupe in the handler's transaction). */
+export async function handleOnce(
+  options: Pick<ConsumeOptions, 'pool' | 'consumer' | 'handler'>,
+  event: EventEnvelope,
+): Promise<boolean> {
+  return processOnce(options, event);
+}
+
+async function processOnce(
+  options: Pick<ConsumeOptions, 'pool' | 'consumer' | 'handler'>,
+  event: EventEnvelope,
+): Promise<boolean> {
   const client = await options.pool.connect();
   try {
     await client.query('BEGIN');
@@ -77,6 +88,7 @@ async function processOnce(options: ConsumeOptions, event: EventEnvelope): Promi
     );
     if (inbox.rowCount === 1) await options.handler(event, client); // 0 rows = duplicate delivery
     await client.query('COMMIT');
+    return inbox.rowCount === 1;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;
