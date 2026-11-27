@@ -10,3 +10,22 @@ export { toBpmnXml } from './xml.ts';
 export { fromWorkflowXml } from './import.ts';
 export { simulateWorkflow } from './simulate.ts';
 export type { SampleVariables } from './conditions.ts';
+export {
+  toDmnXml,
+  validateDecisionTable,
+  type DecisionInput,
+  type DecisionOutput,
+  type DecisionRule,
+  type DecisionTable,
+  type HitPolicy,
+  type ValueType,
+} from './dmn.ts';
+export { evaluateDecision, type DecisionResult } from './dmn-evaluate.ts';
+export { fromDmnXml } from './dmn-import.ts';
+export {
+  complaintSeverity,
+  DEFAULT_COMPLAINT_SLAS,
+  discountApproval,
+  leadRouting,
+  type ComplaintSlas,
+} from './decisions.ts';

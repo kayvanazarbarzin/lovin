@@ -1,13 +1,22 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { toBpmnXml, type Design, type SampleVariables } from '@lavin/bpmn';
+import type { SampleVariables } from '@lavin/bpmn';
 import { t, type MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { saveWorkflowDraft, submitWorkflowDraft } from '../../app/admin/bpm/designer/actions.ts';
 
+/** What is saved: a BPMN process from the designer or a DMN table from the table editor. */
+export interface WorkflowSource {
+  key: string;
+  kind: 'bpmn' | 'dmn';
+  xml: () => Promise<string>;
+  /** Initial sample variables for the simulate step, as JSON. */
+  samples: string;
+}
+
 interface Props {
-  design: Design;
+  source: WorkflowSource;
   setKey: (key: string) => void;
   canSubmit: boolean;
   hasProblems: boolean;
@@ -33,19 +42,19 @@ function readVariables(source: string): SampleVariables | null {
   }
 }
 
-function useSubmission(design: Design) {
+function useSubmission(source: WorkflowSource) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<MessageKey>();
-  const [variables, setVariables] = useState('{"approved":true}');
+  const [variables, setVariables] = useState(source.samples);
   const [saved, setSaved] = useState<{ xml: string; id: string }>();
   const run = (submit: boolean) =>
     startTransition(async () => {
       const samples = submit ? readVariables(variables) : null;
       if (submit && !samples) return setMessage('bpm.designer.invalidSamples');
       try {
-        const xml = await toBpmnXml(design, { draft: true });
-        const id =
-          saved?.xml === xml ? saved.id : await saveWorkflowDraft({ key: design.key, xml });
+        const xml = await source.xml();
+        const draft = { key: source.key, xml, kind: source.kind };
+        const id = saved?.xml === xml ? saved.id : await saveWorkflowDraft(draft);
         if (!id) return setMessage('bpm.designer.saveFailed');
         setSaved({ id, xml });
         if (!samples) return setMessage('bpm.designer.saved');
@@ -58,14 +67,14 @@ function useSubmission(design: Design) {
   return { pending, message, run, variables, setVariables };
 }
 
-export function WorkflowActions({ design, setKey, canSubmit, hasProblems }: Props) {
-  const state = useSubmission(design);
-  const disabled = state.pending || !/^[A-Z]+-[A-Z0-9-]+$/.test(design.key);
+export function WorkflowActions({ source, setKey, canSubmit, hasProblems }: Props) {
+  const state = useSubmission(source);
+  const disabled = state.pending || !/^[A-Z]+-[A-Z0-9-]+$/.test(source.key);
   return (
     <div className="flex flex-wrap items-end gap-2 border-b border-line bg-surface p-2">
       <Input
         label={t('bpm.designer.key')}
-        value={design.key}
+        value={source.key}
         dir="ltr"
         maxLength={120}
         onChange={(event) => setKey(event.target.value)}

@@ -5,13 +5,14 @@ import { apiFetch, currentSession } from '../../../../lib/session.ts';
 
 const DEFINITIONS = '/workflows/definitions';
 
-export async function saveWorkflowDraft(input: { key: string; xml: string }) {
+export async function saveWorkflowDraft(input: { key: string; xml: string; kind: 'bpmn' | 'dmn' }) {
+  if (input.kind !== 'bpmn' && input.kind !== 'dmn') return null;
   const session = await currentSession();
   if (!session) return null;
   const response = await apiFetch(session, DEFINITIONS, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ key: input.key, kind: 'bpmn', xml: input.xml }),
+    body: JSON.stringify({ key: input.key, kind: input.kind, xml: input.xml }),
   });
   if (!response.ok) return null;
   const { id } = (await response.json()) as { id: string };

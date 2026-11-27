@@ -42,4 +42,4 @@ The KIE fixtures are unmodified files from apache/incubator-kie-tools (Apache-2.
 - T-113 implemented Draft → Validate → Simulate → Approval request → Deploy for the supported BPMN subset, with audit and rollback by redeployment. The designer saves drafts and submits them through the BFF. A separate authorized user approves through the workflow API.
 - Column→outcome mapping (`lavin:columnOutcome`) for the kanban transition rule (ADR-002 §4), and an external worker for service tasks (ADR-002 §7).
 - Relay as a long-running worker in `apps/worker`, plus the task projection into `task.task` from these events.
-- DMN decision-table editor (dmn-moddle), in MVP scope per ADR-002.
+- DMN decision-table editor (dmn-moddle), in MVP scope per ADR-002 — done in T-114 (`/admin/bpm/decisions`).

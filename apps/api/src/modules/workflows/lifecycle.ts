@@ -1,5 +1,14 @@
 import { grantsOf, type Access } from '@lavin/authz';
-import { fromWorkflowXml, simulateWorkflow, toBpmnXml, type SampleVariables } from '@lavin/bpmn';
+import {
+  evaluateDecision,
+  fromDmnXml,
+  fromWorkflowXml,
+  simulateWorkflow,
+  toBpmnXml,
+  toDmnXml,
+  validateDecisionTable,
+  type SampleVariables,
+} from '@lavin/bpmn';
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from '../../db.ts';
 import { writeAudit } from '../audit/index.ts';
@@ -73,16 +82,33 @@ export function saveDraft(pool: Pool, caller: Caller, input: DraftInput) {
   });
 }
 
+/** The normalized XML that will be deployed, or null when the source is invalid or unsupported. */
+async function executableXml(row: repo.DefinitionRow): Promise<string | null> {
+  if (row.kind === 'dmn') {
+    const table = await fromDmnXml(row.xml).catch(() => null);
+    return table && !validateDecisionTable(table).length ? toDmnXml(table) : null;
+  }
+  return fromWorkflowXml(row.xml, row.key)
+    .then((design) => toBpmnXml(design))
+    .catch(() => null);
+}
+
+/** BPMN: the path through the process; DMN: the decision key and the rule that matches. */
+async function simulatedPath(row: Definition, xml: string, variables: SampleVariables) {
+  if (row.kind === 'dmn') {
+    const table = await fromDmnXml(xml);
+    return [table.key, evaluateDecision(table, variables)?.rule ?? 'no_rule'];
+  }
+  return simulateWorkflow(await fromWorkflowXml(xml, row.key), variables);
+}
+
 export function validateDraft(pool: Pool, caller: Caller, target: Target) {
   return transaction(pool, async (tx) => {
     const row = await lockedDefinition(tx, caller, target);
     if (row.status !== 'draft' && row.status !== 'validated') conflict();
-    if (row.kind !== 'bpmn')
-      return invalid(tx, caller, { row, action: 'validate', code: 'UNSUPPORTED_DEFINITION_KIND' });
-    const xml = await fromWorkflowXml(row.xml, row.key)
-      .then((design) => toBpmnXml(design))
-      .catch(() => null);
-    if (!xml) return invalid(tx, caller, { row, action: 'validate', code: 'INVALID_BPMN' });
+    const xml = await executableXml(row);
+    const code = row.kind === 'dmn' ? 'INVALID_DMN' : 'INVALID_BPMN';
+    if (!xml) return invalid(tx, caller, { row, action: 'validate', code });
     await repo.validateStored(tx, caller.access.tenantId, row.id, xml);
     const version = { ...row, status: 'validated' } as const;
     await audit(tx, caller, version, { name: 'validate' });
@@ -108,10 +134,9 @@ export function simulateDraft(
   return transaction(pool, async (tx) => {
     const row = await lockedDefinition(tx, caller, target);
     if (row.status !== 'validated' || !row.executable_xml) return conflict();
-    const design = await fromWorkflowXml(row.executable_xml, row.key);
     let path: string[];
     try {
-      path = simulateWorkflow(design, variables);
+      path = await simulatedPath(row, row.executable_xml, variables);
     } catch {
       return invalid(tx, caller, { row, action: 'simulate', code: 'INVALID_SIMULATION' });
     }

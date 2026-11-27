@@ -26,6 +26,8 @@ const body = z.strictObject({
   source_ref: z.string().max(200).optional(),
   crm_contact_id: z.string().max(100).optional(),
   consent_id: z.guid().optional(),
+  /** Drives the SLA through the `complaint-severity` decision (T-114); default medium. */
+  severity: z.enum(['critical', 'high', 'medium', 'low']).optional(),
 });
 const created = z.object({ id: z.guid(), number: z.int(), status: z.string() });
 
@@ -39,8 +41,8 @@ interface Creator {
 async function insertCase(tx: PoolClient, creator: Creator, input: CaseInput) {
   const { access, actorId } = creator;
   const { rows } = await tx.query<{ id: string; number: string; status: string }>(
-    `INSERT INTO care.ticket (tenant_id, title, source, source_ref, crm_contact_id, team_id, assignee_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, number, status`,
+    `INSERT INTO care.ticket (tenant_id, title, source, source_ref, crm_contact_id, team_id, assignee_id, severity)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, number, status`,
     [
       access.tenantId,
       input.title,
@@ -49,6 +51,7 @@ async function insertCase(tx: PoolClient, creator: Creator, input: CaseInput) {
       input.crm_contact_id ?? null,
       access.teamIds[0] ?? null,
       actorId,
+      input.severity ?? 'medium',
     ],
   );
   return rows[0] as { id: string; number: string; status: string };
@@ -81,7 +84,12 @@ async function createCase(pool: Pool, creator: Creator, input: CaseInput) {
         aggregate_version: 1,
         correlation_id: correlationId,
         actor: { type: 'user', id: actorId },
-        payload: { case_id: row.id, team_id: access.teamIds[0] ?? null, source: input.source },
+        payload: {
+          case_id: row.id,
+          team_id: access.teamIds[0] ?? null,
+          source: input.source,
+          severity: input.severity ?? 'medium',
+        },
       }),
     );
     return row;

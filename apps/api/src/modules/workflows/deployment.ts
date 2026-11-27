@@ -110,7 +110,7 @@ export async function approve(
       return conflict();
     const tenantId = caller.access.tenantId;
     const deployment = await engine
-      .deployVersion({ tenantId, id: row.id, xml: row.executable_xml })
+      .deployVersion({ tenantId, id: row.id, xml: row.executable_xml, kind: row.kind })
       .catch(() => null);
     if (!deployment) {
       await audit(tx, caller, row, { name: 'deploy', outcome: 'error' });

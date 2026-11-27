@@ -3,7 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
-import { complaintReview, toBpmnXml } from '@lavin/bpmn';
+import {
+  complaintReview,
+  complaintSeverity,
+  supportComplaint,
+  toBpmnXml,
+  toDmnXml,
+} from '@lavin/bpmn';
 import {
   createPerson,
   createTestIssuer,
@@ -227,4 +233,35 @@ it('rejects invalid source and simulation without making a draft deployable', as
   const accepted = await post(author, `/${id}/simulate`, { variables: { approved: false } });
   expect(accepted.statusCode).toBe(200);
   expect(accepted.json()).toEqual({ path: ['start', 'review', 'decide', 'rejected'] });
+});
+
+async function deployDefinition(kind: 'bpmn' | 'dmn', definitionKey: string, xml: string) {
+  const { id } = (await post(author, '', { key: definitionKey, kind, xml })).json<{ id: string }>();
+  expect((await post(author, `/${id}/validate`)).statusCode).toBe(200);
+  const variables = kind === 'dmn' ? { severity: 'critical' } : { outcome: 'resolved' };
+  expect((await post(author, `/${id}/simulate`, { variables })).statusCode).toBe(200);
+  expect((await post(author, `/${id}/deploy`)).statusCode).toBe(202);
+  await deployAsReviewer(id);
+}
+
+it('T-114: the complaint SLA comes from the deployed complaint-severity table', async () => {
+  const table = await toDmnXml(complaintSeverity());
+  const broken = (
+    await post(author, '', { key: 'DMN-BROKEN', kind: 'dmn', xml: table.replace('"PT1H"', 'PT1H') })
+  ).json<{ id: string }>();
+  const refused = await post(author, `/${broken.id}/validate`);
+  expect(refused.statusCode).toBe(422);
+  expect(refused.json()).toMatchObject({ code: 'INVALID_DMN' });
+  await deployDefinition('dmn', 'DMN-COMPLAINT-SEVERITY', table);
+  const process = { ...supportComplaint, key: 'BPM-COMPLAINT-01' };
+  await deployDefinition('bpmn', process.key, await toBpmnXml(process));
+  const sla = async (severity: string) => {
+    const instance = await engine.startInTenant(tenant, process.key, { severity });
+    const [timer] = await engine.timers(instance.id);
+    return Date.parse(timer?.dueDate ?? '') - Date.parse(timer?.createTime ?? '');
+  };
+  const MINUTE = 60_000;
+  expect(Math.abs((await sla('critical')) - 60 * MINUTE)).toBeLessThan(MINUTE);
+  expect(Math.abs((await sla('low')) - 3 * 24 * 60 * MINUTE)).toBeLessThan(MINUTE);
+  expect(Math.abs((await sla('unknown')) - 24 * 60 * MINUTE)).toBeLessThan(MINUTE);
 });

@@ -1,5 +1,6 @@
 export {
   flowableClient,
+  type DefinitionKind,
   FlowableError,
   type FlowableClient,
   type FlowableTask,

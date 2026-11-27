@@ -56,6 +56,14 @@ export const complaintReview: Design = {
 const COMPLAINT_NODES: Design['nodes'] = [
   { id: 'received', kind: 'start', name: 'ثبت شکایت', x: 40, y: 122 },
   {
+    id: 'severity',
+    kind: 'businessRuleTask',
+    name: 'تعیین مهلت',
+    x: 100,
+    y: 100,
+    decisionKey: 'complaint-severity',
+  },
+  {
     id: 'handle',
     kind: 'userTask',
     name: 'رسیدگی به شکایت',
@@ -70,7 +78,7 @@ const COMPLAINT_NODES: Design['nodes'] = [
     x: 182,
     y: 162,
     attachedTo: 'handle',
-    duration: 'PT4H',
+    duration: '${slaDuration}',
     cancelActivity: false,
   },
   {
@@ -88,7 +96,8 @@ const COMPLAINT_NODES: Design['nodes'] = [
 ];
 
 const COMPLAINT_EDGES: Design['edges'] = [
-  { id: 'f_received_handle', source: 'received', target: 'handle' },
+  { id: 'f_received_severity', source: 'received', target: 'severity' },
+  { id: 'f_severity_handle', source: 'severity', target: 'handle' },
   { id: 'f_handle_outcome', source: 'handle', target: 'outcome' },
   {
     id: 'f_resolved',
@@ -106,17 +115,16 @@ const COMPLAINT_EDGES: Design['edges'] = [
   { id: 'f_supervise_end', source: 'supervise', target: 'supervised' },
 ];
 
-/** BPM-COMPLAINT-01 (E2E-02): agent handles the case; the SLA timer escalates to a supervisor. */
-export function supportComplaint(sla: string): Design {
-  return {
-    key: 'lavin_support_complaint',
-    name: 'رسیدگی به شکایت',
-    nodes: COMPLAINT_NODES.map((node) =>
-      node.kind === 'timerBoundary' ? { ...node, duration: sla } : node,
-    ),
-    edges: COMPLAINT_EDGES,
-  };
-}
+/**
+ * BPM-COMPLAINT-01 (E2E-02): the `complaint-severity` decision sets `slaDuration` from the case's
+ * `severity`; the agent handles the case and the SLA timer escalates to a supervisor.
+ */
+export const supportComplaint: Design = {
+  key: 'lavin_support_complaint',
+  name: 'رسیدگی به شکایت',
+  nodes: COMPLAINT_NODES,
+  edges: COMPLAINT_EDGES,
+};
 
 /** BPM-CONTENT-01 (AT-06): from "awaiting approval" only approve or request changes is possible. */
 export const contentApproval: Design = {

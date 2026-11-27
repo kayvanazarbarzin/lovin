@@ -12,6 +12,7 @@ const SIZE: Record<DesignNode['kind'], { width: number; height: number }> = {
   end: { width: 36, height: 36 },
   timerBoundary: { width: 36, height: 36 },
   userTask: { width: 120, height: 80 },
+  businessRuleTask: { width: 120, height: 80 },
   exclusiveGateway: { width: 50, height: 50 },
 };
 const TYPE: Record<DesignNode['kind'], string> = {
@@ -19,12 +20,24 @@ const TYPE: Record<DesignNode['kind'], string> = {
   end: 'bpmn:EndEvent',
   timerBoundary: 'bpmn:BoundaryEvent',
   userTask: 'bpmn:UserTask',
+  businessRuleTask: 'bpmn:ServiceTask',
   exclusiveGateway: 'bpmn:ExclusiveGateway',
 };
 
 type Moddle = InstanceType<typeof BpmnModdle>;
 // bpmn-moddle elements are dynamic objects; this file is the only place that touches them.
 type Element = Record<string, unknown> & { $attrs: Record<string, string> };
+
+/** Flowable's DMN task: a service task of type `dmn` naming the decision to evaluate. */
+function decisionTask(moddle: Moddle, element: Element, decisionKey: string) {
+  element.$attrs['flowable:type'] = 'dmn';
+  const value = moddle.createAny('flowable:string', FLOWABLE, { $body: decisionKey });
+  const field = moddle.createAny('flowable:field', FLOWABLE, {
+    name: 'decisionTableReferenceKey',
+    $children: [value],
+  });
+  element['extensionElements'] = moddle.create('bpmn:ExtensionElements', { values: [field] });
+}
 
 function flowNode(moddle: Moddle, node: DesignNode, byId: Map<string, Element>): Element {
   const element = moddle.create(TYPE[node.kind], {
@@ -36,6 +49,7 @@ function flowNode(moddle: Moddle, node: DesignNode, byId: Map<string, Element>):
     if (node.candidateGroups?.length)
       element.$attrs['flowable:candidateGroups'] = node.candidateGroups.join(',');
   }
+  if (node.kind === 'businessRuleTask') decisionTask(moddle, element, node.decisionKey ?? '');
   if (node.kind === 'timerBoundary') {
     const duration = moddle.create('bpmn:FormalExpression', { body: node.duration });
     element['eventDefinitions'] = [

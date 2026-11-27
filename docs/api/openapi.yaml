@@ -520,6 +520,7 @@ paths:
                 source_ref: { type: string, description: 'call_id یا message_id' }
                 crm_contact_id: { type: string }
                 consent_id: { type: string, format: uuid }
+                severity: { type: string, enum: [critical, high, medium, low], description: 'ورودی DMN complaint-severity؛ پیش‌فرض medium' }
       responses:
         '201': { description: Created }
 

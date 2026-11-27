@@ -1,6 +1,7 @@
 // The designer's graph model (ADR-002 §6 option A): the subset Lavin supports, independent of any
 // canvas library. React Flow nodes/edges map 1:1 to these; export goes through bpmn-moddle.
-export type NodeKind = 'start' | 'userTask' | 'exclusiveGateway' | 'timerBoundary' | 'end';
+export type NodeKind =
+  'start' | 'userTask' | 'businessRuleTask' | 'exclusiveGateway' | 'timerBoundary' | 'end';
 
 export interface DesignNode {
   id: string;
@@ -17,6 +18,8 @@ export interface DesignNode {
   duration?: string;
   /** timerBoundary: interrupting (default) or not. */
   cancelActivity?: boolean;
+  /** businessRuleTask: key of the DMN decision it evaluates (outputs become process variables). */
+  decisionKey?: string;
 }
 
 export interface DesignEdge {
@@ -40,6 +43,9 @@ export interface Design {
 
 const NCNAME = /^[A-Za-z_][\w.-]*$/;
 const DURATION = /^P(?=\d|T\d)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+S)?)?$/;
+/** A timer may also read its duration from a variable, e.g. `${slaDuration}` set by a decision. */
+const DURATION_VARIABLE = /^\$\{[A-Za-z_]\w{0,63}\}$/;
+const DECISION_KEY = /^[A-Za-z_][\w-]{0,63}$/;
 
 function nodeErrors(design: Design, node: DesignNode): string[] {
   const errors: string[] = [];
@@ -57,9 +63,12 @@ function nodeErrors(design: Design, node: DesignNode): string[] {
   if (node.kind === 'timerBoundary') {
     const host = design.nodes.find((item) => item.id === node.attachedTo);
     if (host?.kind !== 'userTask') errors.push(`${node.id}: timer must be attached to a user task`);
-    if (!DURATION.test(node.duration ?? ''))
-      errors.push(`${node.id}: duration must be ISO-8601, e.g. PT4H`);
+    const duration = node.duration ?? '';
+    if (!DURATION.test(duration) && !DURATION_VARIABLE.test(duration))
+      errors.push(`${node.id}: duration must be ISO-8601 (PT4H) or a variable (\${slaDuration})`);
   }
+  if (node.kind === 'businessRuleTask' && !DECISION_KEY.test(node.decisionKey ?? ''))
+    errors.push(`${node.id}: a decision task needs a decision key`);
   if (node.kind === 'exclusiveGateway' && outgoing.length > 1) {
     const unconditioned = outgoing.filter((edge) => !edge.condition && !edge.isDefault);
     if (unconditioned.length)

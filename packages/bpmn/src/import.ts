@@ -18,10 +18,12 @@ const string = (value: unknown) => (typeof value === 'string' ? value : '');
 const reference = (element: Element, key: string) => string(object(element[key])['id']);
 const IDENTITY = /^[\w.@-]{1,100}$/;
 const ELEMENT_ID = /^[A-Za-z_][\w.-]{0,119}$/;
+const DECISION_KEY = /^[A-Za-z_][\w-]{0,63}$/;
 const TYPES = new Map<string, NodeKind>([
   ['bpmn:StartEvent', 'start'],
   ['bpmn:EndEvent', 'end'],
   ['bpmn:UserTask', 'userTask'],
+  ['bpmn:ServiceTask', 'businessRuleTask'],
   ['bpmn:ExclusiveGateway', 'exclusiveGateway'],
   ['bpmn:BoundaryEvent', 'timerBoundary'],
 ]);
@@ -58,10 +60,31 @@ function userTask(node: Element) {
   return { ...(assignee ? { assignee } : {}), candidateGroups };
 }
 
+/** Flowable DMN task: `flowable:type="dmn"` and exactly one `decisionTableReferenceKey` field. */
+function decisionTask(element: Element) {
+  const attrs = object(element['$attrs']);
+  requireSupported(Object.keys(attrs).length === 1 && attrs['flowable:type'] === 'dmn');
+  const values = elements(object(element['extensionElements'])['values']);
+  const field = values[0] ?? {};
+  requireSupported(
+    values.length === 1 &&
+      field['$type'] === 'flowable:field' &&
+      field['name'] === 'decisionTableReferenceKey',
+  );
+  const children = elements(field['$children']);
+  const value = children[0] ?? {};
+  requireSupported(children.length === 1 && value['$type'] === 'flowable:string');
+  const decisionKey = string(value['$body']).trim();
+  requireSupported(DECISION_KEY.test(decisionKey));
+  return { decisionKey };
+}
+
 function readNode(element: Element, index: number): DesignNode {
   const kind = TYPES.get(string(element['$type']));
   requireSupported(
-    kind !== undefined && !element['extensionElements'] && !element['loopCharacteristics'],
+    kind !== undefined &&
+      (kind === 'businessRuleTask' || !element['extensionElements']) &&
+      !element['loopCharacteristics'],
   );
   const node = {
     kind,
@@ -82,6 +105,7 @@ function readNode(element: Element, index: number): DesignNode {
     };
   }
   requireSupported(definitions.length === 0);
+  if (kind === 'businessRuleTask') return { ...node, ...decisionTask(element) };
   return kind === 'userTask' ? { ...node, ...userTask(element) } : node;
 }
 

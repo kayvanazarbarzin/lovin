@@ -8,7 +8,13 @@ import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
 import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
-import { contentApproval, supportComplaint, toBpmnXml } from '@lavin/bpmn';
+import {
+  complaintSeverity,
+  contentApproval,
+  supportComplaint,
+  toBpmnXml,
+  toDmnXml,
+} from '@lavin/bpmn';
 import {
   createTestIssuer,
   disableRyukOnWindows,
@@ -55,7 +61,10 @@ beforeAll(async () => {
   });
   pool = new pg.Pool({ ...database.app, max: 12 });
   org = await seedOrganization(pool, issuer, tenant);
-  await bpm.flowable.deploy('complaint', await toBpmnXml(supportComplaint('PT1M')));
+  // One-minute SLA for every severity, so AT-07 can watch the escalation (T-114: SLA from DMN).
+  const minute = { critical: 'PT1M', high: 'PT1M', medium: 'PT1M', low: 'PT1M' };
+  await bpm.flowable.deploy('complaint-severity', await toDmnXml(complaintSeverity(minute)), 'dmn');
+  await bpm.flowable.deploy('complaint', await toBpmnXml(supportComplaint));
   await bpm.flowable.deploy('content', await toBpmnXml(contentApproval));
   settle = eventPump({ lavin: pool, engine: bpm.data }, tenant, [
     ['support-starter', startComplaint(bpm.flowable)],

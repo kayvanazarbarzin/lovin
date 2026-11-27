@@ -292,11 +292,11 @@ Done when: deploy without approval → 202 pending; second approver deploys and 
 Evidence: `workflow-definitions.integration.test.ts` 4/4 through HTTP on PostgreSQL and Flowable 7.2: draft scope, exact dry-run branch, 202 request and idempotent replay, distinct approver, v1→v2→v1 for new instances, audit and exactly three deployment outbox rows. All four new routes verified for deny and cross-tenant access. Designer saves and submits through BFF. Migration 0008 applied locally and migration suite 10/10. Scoped units 117 passed/1 skipped, lint clean, typecheck 22/22, Next production build, OpenAPI 34/49 with 0 problems, license audit passed, security audit passed with 2 moderate and 0 high/critical after the targeted PostCSS override.
 
 ### T-114 · DMN decision tables
-Status: todo · Size: M · Mode: single · Depends: T-113
+Status: done · Size: M · Mode: single · Depends: T-113
 Read: ADR-002 §6 (DMN), PRD §10
 Do: decision-table editor with dmn-moddle (named in ADR-002); DMN deploy via the facade; tables `lead-routing`, `complaint-severity`, `discount-approval`; complaint process takes its SLA from `complaint-severity`.
 Done when: complaint with severity `critical` gets the critical SLA, `low` gets the low SLA (Flowable integration); an invalid table is refused at validate.
-Evidence:
+Evidence: `packages/bpmn` `dmn.ts` (table model, validation, DMN 1.3 XML via `dmn-moddle` 12.2.1, MIT), `dmn-import.ts`, `dmn-evaluate.ts`, tables `complaintSeverity()`/`leadRouting`/`discountApproval` (`decisions.ts`), decision task (`businessRuleTask` → `serviceTask flowable:type="dmn"`) + timer `${slaDuration}`; complaint process takes its SLA from `complaint-severity` (case `severity` → starter variable). Facade deploys DMN via `/dmn-api/dmn-repository/deployments` (process API refuses `.dmn`) + `timers()`. Workflows API validate/simulate/deploy for `kind: dmn`. Web `/admin/bpm/decisions` table editor (save → validate → simulate → deployment request), designer palette gains the decision task. `workflow-definitions.integration.test.ts` on Flowable 7.2: 5/5 — broken table → 422 `INVALID_DMN`; DMN + complaint BPMN deployed with two approvers; timer `dueDate − createTime`: `critical` 60 min, `low` 3 days, unknown → medium 1 day. E2E-02 slice 6/6 with SLA from DMN; facade integration 6/6; unit bpmn 13, API 87, web 10; lint, lint:deps, typecheck 22/22, license gate, `next build` green.
 
 ### T-115 · User-task forms
 Status: todo · Size: M · Mode: single · Depends: T-113, T-016

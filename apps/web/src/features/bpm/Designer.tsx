@@ -6,10 +6,11 @@ import { Background, Controls, ReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { PropertiesPanel } from './PropertiesPanel.tsx';
 import { useDesigner } from './useDesigner.ts';
-import { WorkflowActions } from './WorkflowActions.tsx';
+import { WorkflowActions, type WorkflowSource } from './WorkflowActions.tsx';
 
 const PALETTE: [NodeKind, MessageKey][] = [
   ['userTask', 'bpm.designer.addUserTask'],
+  ['businessRuleTask', 'bpm.designer.addDecisionTask'],
   ['exclusiveGateway', 'bpm.designer.addGateway'],
   ['timerBoundary', 'bpm.designer.addTimer'],
   ['end', 'bpm.designer.addEnd'],
@@ -58,6 +59,13 @@ function Status({ problems }: { problems: string[] }) {
   );
 }
 
+const bpmnSource = (design: Design): WorkflowSource => ({
+  key: design.key,
+  kind: 'bpmn',
+  xml: () => toBpmnXml(design, { draft: true }),
+  samples: '{"approved":true}',
+});
+
 /** ADR-002 §6 option A: React Flow canvas over the @lavin/bpmn model; export is BPMN 2.0 + DI. */
 export function Designer({ initial, canSubmit }: { initial: Design; canSubmit: boolean }) {
   const state = useDesigner(initial);
@@ -66,7 +74,7 @@ export function Designer({ initial, canSubmit }: { initial: Design; canSubmit: b
       <div className="flex flex-1 flex-col">
         <Toolbar state={state} />
         <WorkflowActions
-          design={state.design}
+          source={bpmnSource(state.design)}
           setKey={state.setKey}
           canSubmit={canSubmit}
           hasProblems={state.problems.length > 0}

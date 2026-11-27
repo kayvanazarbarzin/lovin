@@ -25,6 +25,8 @@ export function startComplaint(engine: ProcessStarter): EventHandler {
       lavinTeamId: event.payload['team_id'] ?? '',
       lavinRelatedType: 'case',
       lavinRelatedId: caseId,
+      // Input of the `complaint-severity` decision that sets the SLA timer.
+      severity: event.payload['severity'] ?? 'medium',
     };
     const instance = await engine.start(COMPLAINT_PROCESS, variables, caseId);
     await tx.query(

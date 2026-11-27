@@ -22,7 +22,7 @@ describe('BPMN designer model', () => {
         'at least one end event',
         'e: connects unknown nodes',
         't: timer must be attached to a user task',
-        't: duration must be ISO-8601, e.g. PT4H',
+        't: duration must be ISO-8601 (PT4H) or a variable (${slaDuration})',
       ]),
     );
   });
@@ -55,7 +55,7 @@ describe('BPMN designer model', () => {
 describe('slice processes', () => {
   it('support complaint and content approval are valid and export', async () => {
     const { contentApproval, supportComplaint } = await import('./index.ts');
-    for (const design of [supportComplaint('PT1M'), contentApproval]) {
+    for (const design of [supportComplaint, contentApproval]) {
       expect(validateDesign(design)).toEqual([]);
       expect(await toBpmnXml(design)).toContain(`id="${design.key}"`);
     }
