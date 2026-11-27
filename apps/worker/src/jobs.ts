@@ -1,7 +1,7 @@
 // The worker's jobs (ADR-002 §5, ADR-001 §4): engine `lavin_outbox` → evnt.outbox, evnt.outbox →
 // NATS, the API modules' consumers (inbox-deduplicated), the Corteza projection and its reconciliation. Every job
 // reports to the health registry; stopping a job lets its current batch finish.
-import { backgroundConsumers } from '@lavin/api';
+import { backgroundConsumers, leadScoringConsumer } from '@lavin/api';
 import {
   reconcileEntity,
   syncEntity,
@@ -75,8 +75,11 @@ function tracked(handler: EventHandler, report: (outcome: Outcome) => void): Eve
 }
 
 function consumers(resources: Resources, health: Health): Promise<Running[]> {
+  const definitions = backgroundConsumers(resources.flowable);
+  if (resources.crm)
+    definitions.push(leadScoringConsumer(resources.tenantId, resources.crm.repository));
   return Promise.all(
-    backgroundConsumers(resources.flowable).map((definition) =>
+    definitions.map((definition) =>
       consume({
         bus: resources.bus,
         pool: resources.lavin,

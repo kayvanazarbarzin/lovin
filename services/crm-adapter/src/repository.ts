@@ -164,6 +164,38 @@ async function create(
 
 const STALE = /modified by someone else/i;
 
+type RecordTarget = { entity: CrmEntity; id: string };
+type Change = { fields: Record<string, unknown>; ownerUserId?: string };
+
+async function changeRecord(
+  ctx: Context,
+  { entity, id }: RecordTarget,
+  change: (record: ReturnType<typeof fromCorteza>) => Change | null,
+) {
+  return ctx.lock(`crm:${entity}:${id}`, async () => {
+    const found = await readRaw(ctx, entity, id);
+    if (!found) return null;
+    const { ns, module, raw } = found;
+    const current = fromCorteza(module, raw);
+    if (current.deletedAt) return null;
+    const next = change(current);
+    if (!next) return null;
+    const values = [
+      ...toCorteza(module, { ...current.fields, ...next.fields }),
+      ...ownershipValues({ ...current, ownerUserId: next.ownerUserId ?? current.ownerUserId }),
+    ];
+    const write = { values, ownedBy: raw.ownedBy, updatedAt: raw.updatedAt };
+    const saved = await ctx.client
+      .updateRecord(ns, module.moduleID, id, write)
+      .catch((error: unknown) => {
+        throw error instanceof CortezaError && STALE.test(error.message)
+          ? new CrmConflictError()
+          : error;
+      });
+    return fromCorteza(module, saved);
+  });
+}
+
 /**
  * Partial update with optimistic concurrency: `revision` must be the record's current one, else
  * CrmConflictError (412). Corteza replaces the whole value set, so unchanged values are resent.
@@ -174,26 +206,24 @@ async function update(
   entity: CrmEntity,
   input: { id: string; fields: Record<string, unknown>; revision: number; ownerUserId?: string },
 ) {
-  return ctx.lock(`crm:${entity}:${input.id}`, async () => {
-    const found = await readRaw(ctx, entity, input.id);
-    if (!found) return null;
-    const { ns, module, raw } = found;
-    const current = fromCorteza(module, raw);
-    if (!inScope(access, `crm.${entity}.edit`, current) || current.deletedAt) return null;
+  return changeRecord(ctx, { entity, id: input.id }, (current) => {
+    if (!inScope(access, `crm.${entity}.edit`, current)) return null;
     if (current.revision !== input.revision) throw new CrmConflictError();
-    const values = [
-      ...toCorteza(module, { ...current.fields, ...input.fields }),
-      ...ownershipValues({ ...current, ownerUserId: input.ownerUserId ?? current.ownerUserId }),
-    ];
-    const write = { values, ownedBy: raw.ownedBy, updatedAt: raw.updatedAt };
-    const saved = await ctx.client
-      .updateRecord(ns, module.moduleID, input.id, write)
-      .catch((error: unknown) => {
-        throw error instanceof CortezaError && STALE.test(error.message)
-          ? new CrmConflictError()
-          : error;
-      });
-    return fromCorteza(module, saved);
+    return input;
+  });
+}
+
+/** Worker-only derived write. It shares the edit lock so it cannot overwrite a concurrent override. */
+async function rescoreLead(
+  ctx: Context,
+  tenantId: string,
+  id: string,
+  calculate: (fields: Record<string, unknown>) => number | undefined,
+) {
+  await changeRecord(ctx, { entity: 'lead', id }, (record) => {
+    if (record.tenantId !== tenantId) return null;
+    const score = calculate(record.fields);
+    return score === undefined || record.fields['score'] === score ? null : { fields: { score } };
   });
 }
 
@@ -239,6 +269,8 @@ export function cortezaCrm(
     list: (access: Access, entity: CrmEntity, input: ListInput) => list(ctx, access, entity, input),
     remove: (access: Access, entity: CrmEntity, id: string) => remove(ctx, access, entity, id),
     restore: (access: Access, entity: CrmEntity, id: string) => restore(ctx, access, entity, id),
+    rescoreLead: (tenantId: string, id: string, calculate: Parameters<typeof rescoreLead>[3]) =>
+      rescoreLead(ctx, tenantId, id, calculate),
     create: (
       access: Access,
       entity: CrmEntity,

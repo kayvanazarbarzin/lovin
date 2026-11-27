@@ -1,6 +1,7 @@
 // Starts the worker: connections, jobs and `/health`. `stop` is the graceful shutdown: the health
 // server closes, every job finishes its current batch, NATS drains, pools close.
 import {
+  advisoryLock,
   clientCredentialsToken,
   cortezaClient,
   cortezaCrm,
@@ -33,7 +34,7 @@ async function crmConnector(config: WorkerConfig, lavin: pg.Pool) {
     baseUrl,
     token: clientCredentialsToken({ baseUrl, clientId, secret }),
   });
-  return { client, repository: cortezaCrm(client, { namespace }) };
+  return { client, repository: cortezaCrm(client, { namespace, lock: advisoryLock(lavin) }) };
 }
 
 function pool(connection: pg.PoolConfig, max: number, log: Log) {

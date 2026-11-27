@@ -1,7 +1,7 @@
 // Test support for the /leads integration tests (not exported): the CRM API on real Corteza
 // 2024.9.10 (least-privilege service account) and a migrated Lavin DB with the real permission
 // matrix; two teams of one business unit, a manager per team, an agent and an outsider of team A.
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
@@ -13,6 +13,7 @@ import {
   ensureCrmSchema,
   provisionServiceAccount,
 } from '@lavin/crm-adapter';
+import { CATALOG, kekFromBytes, syncDefinitions } from '@lavin/settings';
 import {
   createPerson,
   createTestIssuer,
@@ -30,6 +31,7 @@ import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
 import { crmRoutes } from '../modules/crm/index.ts';
+import { settingsRoutes } from '../modules/settings/index.ts';
 
 export type Json = Record<string, unknown>;
 type Role = 'managerA' | 'managerB' | 'agentA' | 'outsider';
@@ -75,10 +77,9 @@ async function crmRepository(corteza: CortezaStack, pool: pg.Pool) {
   await ensureCrmSchema(admin);
   const { clientId, secret } = await provisionServiceAccount(admin, 'lavin_crm');
   const token = clientCredentialsToken({ baseUrl, clientId, secret: async () => secret });
-  return cortezaCrm(cortezaClient({ baseUrl, token }), {
-    namespace: 'lavin_crm',
-    lock: advisoryLock(pool),
-  });
+  const client = cortezaClient({ baseUrl, token });
+  const crm = cortezaCrm(client, { namespace: 'lavin_crm', lock: advisoryLock(pool) });
+  return { client, crm };
 }
 
 async function migratedDatabase() {
@@ -115,6 +116,8 @@ export async function startCrmApi() {
   const pool = new pg.Pool({ ...database.app, max: 8 });
   const org = await seedOrganization(pool, issuer);
   const audit = createAuditStore(pool);
+  const projection = { ...(await crmRepository(corteza, pool)), pool, tenantId: org.tenant };
+  await syncDefinitions(pool, CATALOG);
   const app = await buildApp({
     verifyToken: createTokenVerifier(
       { issuer: issuer.issuer, audience: 'lavin-api', jwksUrl: issuer.issuer },
@@ -124,7 +127,10 @@ export async function startCrmApi() {
     audit,
     readiness: {},
     issuer: issuer.issuer,
-    modules: [crmRoutes({ pool, audit, crm: await crmRepository(corteza, pool) })],
+    modules: [
+      crmRoutes({ pool, audit, crm: projection.crm }),
+      settingsRoutes({ pool, audit, definitions: CATALOG, kek: kekFromBytes(randomBytes(32)) }),
+    ],
   });
   const call = caller(app);
   const denied = async (who: TestPerson, action: string) => {
@@ -139,7 +145,7 @@ export async function startCrmApi() {
     await pool.end();
     await Promise.all([corteza.stop(), database.container.stop()]);
   };
-  return { ...org, pool, call, denied, stop };
+  return { ...org, pool, call, denied, stop, projection, issuer };
 }
 
 export type CrmApi = Awaited<ReturnType<typeof startCrmApi>>;

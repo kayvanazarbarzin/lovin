@@ -26,6 +26,7 @@ import {
   leadPatch,
   listQuery,
   page,
+  type LeadPatch,
 } from './schema.ts';
 
 const SORTS = {
@@ -111,14 +112,16 @@ function createRoute(options: CrmOptions): FastifyPluginAsyncZod {
   };
 }
 
-/** Field names and the new version only: values may be personal data. */
+/** Only the score override and its justification are recorded alongside field names and version. */
 function auditEdit(
   pool: Pool,
   request: FastifyRequest,
-  edit: { fields: string[]; version: number },
+  { input, version }: { input: LeadPatch; version: number },
 ) {
   const access = request.access as Access;
   const { id } = request.params as { id: string };
+  const { score_override, score_override_reason } = input;
+  const override = score_override === undefined ? {} : { score_override, score_override_reason };
   return writeAudit(pool, {
     tenant_id: access.tenantId,
     actor_type: 'user',
@@ -126,7 +129,11 @@ function auditEdit(
     action: 'crm.lead.edit',
     entity_type: 'lead',
     entity_id: id,
-    changes: edit,
+    changes: {
+      fields: Object.keys(input).filter((field) => field !== 'score_override_reason'),
+      version,
+      ...override,
+    },
     outcome: 'success',
     correlation_id: request.id,
   });
@@ -169,7 +176,7 @@ function patchRoute(options: CrmOptions): FastifyPluginAsyncZod {
         return sendProblem(request, reply, { status: 412, code: 'VERSION_CONFLICT' });
       if (!record) return notFound(options, request, reply, 'crm.lead.edit');
       await auditEdit(options.pool, request, {
-        fields: Object.keys(request.body),
+        input: request.body,
         version: record.revision,
       });
       return reply.header('etag', `"${record.revision}"`).send(toLead(access, record));

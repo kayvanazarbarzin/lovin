@@ -2,6 +2,8 @@
 // or tenant settings. Values of secret_ref settings are shown as the secret's fingerprint.
 import {
   activeValues,
+  checkLeadScoring,
+  LEAD_SCORING_TEST,
   secretFingerprints,
   type Kek,
   type SettingDefinition,
@@ -42,7 +44,13 @@ interface Module {
 type WritePermission = 'admin.settings.change' | 'admin.settings.approve';
 
 export function settingsRoutes(options: SettingsOptions): FastifyPluginAsyncZod {
-  const module = { options, definitions: new Map(options.definitions.map((d) => [d.key, d])) };
+  const module = {
+    options: {
+      ...options,
+      testActions: { ...options.testActions, [LEAD_SCORING_TEST]: checkLeadScoring },
+    },
+    definitions: new Map(options.definitions.map((d) => [d.key, d])),
+  };
   return async (app) => {
     listRoute(app, options);
     changeRoute(app, module);

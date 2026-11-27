@@ -250,11 +250,11 @@ Done when: timeline returns items from ≥ 3 sources in time order; items outsid
 Evidence: Account/Contact list/read/create/PATCH endpoints use `CrmRepository` (Corteza scope, ETag/If-Match, normalization, audit + `account|contact.created.v1`); Timeline 360 merges scoped message/call/deal/task(case/appointment projection)/case rows, type filter + cursor, newest-first. `timeline.integration.test.ts` on Corteza+Postgres 4/4: 5 source types, exact time order, team-B items/contact absent (404), endpoint allow/deny/cross-team; `@lavin/api` unit 83 passed + 1 skipped, `@lavin/crm-adapter` unit 10/10; lint + dependency graph clean; typecheck 22/22; openapi:diff 27/45, 0 problems.
 
 ### T-108 · Rule-based lead scoring
-Status: todo · Size: S · Mode: single · Depends: T-104
+Status: done · Size: S · Mode: single · Depends: T-104
 Read: PRD SALE-004, `packages/settings`
 Do: scoring rules as a versioned setting (validate, test, approve), score recomputed on lead events, manual override with reason + audit.
 Done when: activating a new rule version re-scores affected leads within 60 s; rollback of the rule restores previous scores on the next run; override survives re-scoring and is audited.
-Evidence:
+Evidence: `lead-scoring.integration.test.ts` 5/5 on Corteza, PostgreSQL and JetStream. Invalid rules and failed examples are refused. A second approver activates rule versions, scores change 20→50→20 within the 55 s poll window, and the manual 91 survives with an audited reason. Create/edit events update scores, clearing requires a reason, and replay after an interruption does not write the score twice. Related API integrations 15/15, CRM adapter integrations 8/8, scoped units 113 passed/1 skipped, lint clean, typecheck 22/22, OpenAPI diff 0 problems.
 
 ### T-109 · Pipelines, stage guards and deal kanban
 Status: todo · Size: M · Mode: single · Depends: T-104, T-113

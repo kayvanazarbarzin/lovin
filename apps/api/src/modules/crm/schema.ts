@@ -1,27 +1,10 @@
 // Lead contract (docs/api/openapi.yaml: Lead, LeadCreate, LeadPatch). Contact fields are optional
 // in responses because field policies (`crm.contact`) may hide them.
+import { LEAD_SOURCES as SOURCES, LEAD_STATUSES } from '@lavin/settings';
 import { z } from 'zod';
+import { scoreOverrideReason } from '../audit/index.ts';
 
-export const LEAD_STATUSES = [
-  'new',
-  'contacted',
-  'qualified',
-  'disqualified',
-  'converted',
-] as const;
-export const SOURCES = [
-  'website',
-  'webchat',
-  'form',
-  'bale',
-  'rubika',
-  'telegram',
-  'phone',
-  'email',
-  'manual',
-  'api',
-  'import',
-] as const;
+export { SOURCES, LEAD_STATUSES };
 export const UTM_PARTS = ['source', 'medium', 'campaign', 'term', 'content'] as const;
 
 const utm = z.strictObject(
@@ -80,9 +63,17 @@ export const leadPatch = z
     full_name: z.string().trim().min(1).max(200).optional(),
     status: z.enum(LEAD_STATUSES).optional(),
     score_override: z.int().min(0).max(100).nullable().optional(),
+    score_override_reason: scoreOverrideReason.optional(),
     owner_id: z.guid().optional(),
   })
-  .refine((input) => Object.keys(input).length > 0, { message: 'empty patch' });
+  .refine((input) => Object.keys(input).length > 0, { message: 'empty patch' })
+  .refine(
+    (input) => (input.score_override === undefined) === (input.score_override_reason === undefined),
+    {
+      path: ['score_override_reason'],
+      message: 'score override and reason must be provided together',
+    },
+  );
 export type LeadPatch = z.infer<typeof leadPatch>;
 
 export const listQuery = z.strictObject({

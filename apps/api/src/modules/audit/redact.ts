@@ -1,4 +1,6 @@
 // Callers supply field names from their domain schema. Keep free text and unknown values private.
+import { scoreOverrideReason } from './schema.ts';
+
 const SCOPES = new Set(['global', 'tenant', 'business_unit', 'team', 'assigned', 'own']);
 const STATUSES = new Set([
   'active',
@@ -34,6 +36,16 @@ function safeValue(field: string, value: unknown): unknown {
     return redactChanges(value as Record<string, unknown>);
   }
   if (field === 'version' && Number.isSafeInteger(value)) return value;
+  if (
+    field === 'score_override' &&
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= 100
+  )
+    return value;
+  if (field === 'score_override_reason' && scoreOverrideReason.safeParse(value).success)
+    return value;
   if (typeof value === 'string') {
     if (field === 'scope_type' && SCOPES.has(value)) return value;
     if (field === 'status' && STATUSES.has(value)) return value;

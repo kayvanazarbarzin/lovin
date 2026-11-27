@@ -1,6 +1,7 @@
 // Setting definitions live in code and are mirrored into conf.definition (FK target of
 // conf.value). Every value is parsed here before a version is stored.
 import { z } from 'zod';
+import { LEAD_SCORING_KEY, LEAD_SCORING_TEST, leadScoringSchema } from './lead-scoring.ts';
 
 export type ValueType =
   'string' | 'int' | 'bool' | 'json' | 'duration' | 'url' | 'secret_ref' | 'enum';
@@ -52,6 +53,16 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'نخستین روز هفته',
   },
   {
+    key: LEAD_SCORING_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'critical',
+    requiresRestart: false,
+    testAction: LEAD_SCORING_TEST,
+    requiredPermission: 'admin.settings.change',
+    labelFa: 'قواعد امتیازدهی سرنخ',
+  },
+  {
     key: 'ops.log_level',
     valueType: 'enum',
     options: ['error', 'warn', 'info', 'debug'],
@@ -82,7 +93,7 @@ export function valueSchema(definition: SettingDefinition): z.ZodType {
     case 'bool':
       return z.boolean();
     case 'json':
-      return z.json();
+      return definition.key === LEAD_SCORING_KEY ? leadScoringSchema : z.json();
     case 'duration':
       return z.string().regex(DURATION, 'ISO 8601 duration expected');
     case 'url':

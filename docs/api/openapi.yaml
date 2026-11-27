@@ -842,10 +842,16 @@ components:
         consent: { type: object, properties: { marketing: { type: boolean }, evidence: { type: object } } }
     LeadPatch:
       type: object
+      additionalProperties: false
+      minProperties: 1
+      dependentRequired:
+        score_override: [score_override_reason]
+        score_override_reason: [score_override]
       properties:
         full_name: { type: string }
         status: { $ref: '#/components/schemas/LeadStatus' }
-        score_override: { type: [integer, 'null'] }
+        score_override: { type: [integer, 'null'], minimum: 0, maximum: 100 }
+        score_override_reason: { type: string, enum: [sales_review, verified_information, data_correction, review_complete], description: کد دلیل ثبت یا پاک‌کردن امتیاز دستی برای ممیزی }
         owner_id: { type: string, format: uuid }
     Utm:
       type: object

@@ -1,8 +1,8 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 
-**Updated:** 2026-11-27 after T-107 (accounts, contacts, Timeline 360)
+**Updated:** 2026-11-27 after T-108 (rule-based lead scoring)
 **Phase:** F2 (CRM, BPM & Kanban, Support)
-**Active task:** none — next is T-108 (rule-based lead scoring); T-113 BPM lifecycle is also unblocked. Sprint 0 owner blocks: `docs/sprints/sprint-0.md` §2.
+**Active task:** none — next is T-113 (BPM definition lifecycle). Sprint 0 owner blocks: `docs/sprints/sprint-0.md` §2.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -18,6 +18,7 @@
 - T-021 option A: `packages/bpmn` (design model → BPMN XML), `apps/web` `/admin/bpm/designer` (React Flow), Flowable 7.2 + outbox listener (`infra/compose/flowable`, profile `bpm`), `services/workflow-facade` (REST client, relay); `docs/poc/bpmn-designer.md`. T-024: qwen2.5:7b CPU default, phi4-mini fast tier, bge-m3 (`docs/poc/llm.md`), profile `ai`. T-025 E2E-02 slice: `apps/api` modules `tasks` (board, transition via Flowable outcome, SSE, projector), `support` (POST /cases, process starter, SLA escalation), `cti` (screen pop); AT-06/AT-07 green; `docs/acceptance-evidence/E2E-02.md`, `docs/sprints/sprint-0.md`.
 - T-101 `apps/worker` (`pnpm worker:dev`, `/health` on `WORKER_HEALTH_PORT`): engine relay, outbox→NATS relay, consumers from `backgroundConsumers` (`@lavin/api`; the API process no longer consumes slice events), Corteza projector + `crm-reconcile` only with `CORTEZA_API_URL` (token = secret `crm.corteza.token`). Crash/restart test exact-once per hop; KPI-03 p95 2.1 s. T-102: schema `sale` (ADR-006, migration 0006, local DB migrated), projector keyed by tenant, `reconcileEntity`. T-103: Corteza service account (`pnpm crm:setup`, secret `crm.corteza.client_secret`, env `CORTEZA_CLIENT_ID`), `update({ fields, revision })` → `CrmConflictError` (412), batched projector + `crm.<entity>.changed.v1`, Lavin id of a CRM record = `recordAggregateId` (reversible, `recordIdOf`). T-104: `modules/crm` `/leads` (ETag = revision, If-Match, `crm.contact` policy), API env `CORTEZA_*` + `LAVIN_TENANT_ID`; test-kit `startCorteza`. T-105: intake consent rule + `Idempotency-Key` (`modules/crm/idempotency.ts`), `modules/consent` `recordConsent`; API CRM test setup `src/test-support/crm.ts` (`startCrmApi`). T-106: phones in E.164 (`normalizeIranPhone`), duplicate candidates, merge/rollback (`sale.lead_merge`, migration 0007, local DB migrated), tasks `relinkTasks`. T-107: scoped Corteza `/accounts*` + `/contacts*`; Timeline 360 merges message/call/deal/task/case projections newest-first with per-source scope and cursor (integration 4/4).
 - T-026: `docs/bpmn` contains the end-to-end customer journey, 20 subsystem designs, a source catalog, and the Persian presentation. All 21 BPMN files passed schema and import checks. The PNG and source bundle is in `output/bpmn/lavin-bpmn-assets.zip`.
+- T-108: `crm.lead_scoring` is a critical tenant setting with source/status rules and test examples. Worker re-scores live Corteza leads from the active prod version on lead and setting events. Lead PATCH requires an audited `score_override_reason` code for set/clear.
 
 ## How to use authz (every module)
 - Every authenticated request gets `request.access` (also on `authenticated` routes); `/me` reads it. Audit: `writeAudit(tx, entry)` from `modules/audit/index.ts` inside the same transaction as the change. Out-of-scope/denied in a handler: `sendDenied(audit, request, reply, { status: 403|404, action })`.
@@ -41,7 +42,7 @@
 - Local installs need `CI=true`. keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 
 ## Next tasks
-1. T-108 scoring; T-113 BPM lifecycle → T-114 DMN (dmn-moddle named in ADR-002) → T-118; T-120 case lifecycle → T-121.
+1. T-113 BPM lifecycle → T-114 DMN (dmn-moddle named in ADR-002) → T-118; T-120 case lifecycle → T-121.
 2. T-017 once T-009/T-016 are done.
 
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)

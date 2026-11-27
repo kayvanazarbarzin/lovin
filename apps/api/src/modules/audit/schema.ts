@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+export const scoreOverrideReason = z.enum([
+  'sales_review',
+  'verified_information',
+  'data_correction',
+  'review_complete',
+]);
+
 const identifier = z.string().min(1).max(255);
 const timestamp = z.iso.datetime({ offset: true });
 export const auditQuery = z.strictObject({

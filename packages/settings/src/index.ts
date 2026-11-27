@@ -33,3 +33,12 @@ export {
   type ValueStatus,
   type Version,
 } from './values.ts';
+export {
+  LEAD_SCORING_KEY,
+  LEAD_SCORING_TEST,
+  LEAD_SOURCES,
+  LEAD_STATUSES,
+  checkLeadScoring,
+  leadScoringSchema,
+  ruleScore,
+} from './lead-scoring.ts';
