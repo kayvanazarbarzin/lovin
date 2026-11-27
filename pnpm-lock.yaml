@@ -284,7 +284,27 @@ importers:
 
   services/crm-adapter: {}
 
-  services/cti-gateway: {}
+  services/cti-gateway:
+    dependencies:
+      '@lavin/events':
+        specifier: workspace:*
+        version: link:../../packages/events
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@lavin/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@lavin/test-kit':
+        specifier: workspace:*
+        version: link:../../packages/test-kit
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      testcontainers:
+        specifier: ^12.2.2
+        version: 12.2.2(bare-buffer@3.7.3)
 
   services/eval-service: {}
 

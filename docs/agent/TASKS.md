@@ -161,11 +161,11 @@ Done when: AT-03 test (two identical webhooks in parallel → one message, one e
 Evidence:
 
 ### T-023 · PoC Asterisk AMI
-Status: todo · Size: S · Mode: single · Depends: T-007
+Status: done · Size: S · Mode: single · Depends: T-007
 Read: ADR-005 §CTI
 Do: `cti` profile with two Asterisk 20 containers + SIPp scenarios; AMI client with reconnect; normalize call by `(pbx_connection_id, linkedid)`.
 Done when: AT-05 (simultaneous calls on two PBXs, no collision) and a network-drop test with no duplicates; `docs/poc/asterisk.md`.
-Evidence:
+Evidence: `vitest run cti.integration` 3/3 (two Asterisk 20.9.3 + SIPp in Testcontainers): AT-05 5+5 simultaneous calls → 10 separate calls although all 5 linkedids collided across PBXs, one started/answered/ended event each; PBX paused 5 s → heartbeat reconnect + CoreShowChannels resync, 0 duplicates; calls ending while the gateway is away closed once by resync. Unit 9/9; lint, typecheck pass. Report `docs/poc/asterisk.md`; compose profile `cti`.
 
 ### T-024 · PoC local Persian LLM benchmark
 Status: todo · Size: S · Mode: single · Depends: T-005

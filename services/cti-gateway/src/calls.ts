@@ -1,0 +1,70 @@
+// AMI events → call facts (ADR-005 §CTI 4). A call is `(pbx connection, linkedid)`; every channel
+// (`uniqueid`) is a leg. Pure: no I/O, so ordering and duplicates are handled by the store.
+import type { AmiMessage } from './ami-protocol.ts';
+
+export interface ChannelSnapshot {
+  uniqueid: string;
+  linkedid: string;
+  channel: string;
+  callerNumber: string | null;
+  exten: string | null;
+  context: string | null;
+  up: boolean;
+  at: Date;
+}
+
+export type CallEvent =
+  | { kind: 'channel'; channel: ChannelSnapshot }
+  | { kind: 'answered'; uniqueid: string; linkedid: string; at: Date }
+  | { kind: 'hangup'; uniqueid: string; linkedid: string; at: Date };
+
+/** Iranian numbers to E.164 (`0912…` → `+98912…`, `0098…` → `+98…`); anything else is null. */
+export function e164(raw: string | undefined, countryCode = '98'): string | null {
+  const number = (raw ?? '').replace(/[\s()-]/g, '');
+  if (/^\+\d{8,15}$/.test(number)) return number;
+  if (/^00\d{8,15}$/.test(number)) return '+' + number.slice(2);
+  if (/^0\d{9,11}$/.test(number)) return `+${countryCode}${number.slice(1)}`;
+  return null;
+}
+
+function instant(message: AmiMessage, now: Date): Date {
+  const seconds = Number(message['Timestamp']);
+  return Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : now;
+}
+
+export function channelOf(message: AmiMessage, now = new Date()): ChannelSnapshot | null {
+  const uniqueid = message['Uniqueid'];
+  const linkedid = message['Linkedid'];
+  if (!uniqueid || !linkedid) return null;
+  return {
+    uniqueid,
+    linkedid,
+    channel: message['Channel'] ?? '',
+    callerNumber: e164(message['CallerIDNum']),
+    exten: message['Exten'] && message['Exten'] !== 's' ? message['Exten'] : null,
+    context: message['Context'] ?? null,
+    up: message['ChannelStateDesc'] === 'Up',
+    at: instant(message, now),
+  };
+}
+
+export function toCallEvent(message: AmiMessage, now = new Date()): CallEvent | null {
+  const uniqueid = message['Uniqueid'];
+  const linkedid = message['Linkedid'];
+  if (!uniqueid || !linkedid) return null;
+  const at = instant(message, now);
+  switch (message['Event']) {
+    case 'Newchannel': {
+      const channel = channelOf(message, now);
+      return channel ? { kind: 'channel', channel } : null;
+    }
+    case 'Newstate':
+      return message['ChannelStateDesc'] === 'Up'
+        ? { kind: 'answered', uniqueid, linkedid, at }
+        : null;
+    case 'Hangup':
+      return { kind: 'hangup', uniqueid, linkedid, at };
+    default:
+      return null;
+  }
+}

@@ -1,0 +1,170 @@
+// Call state in `call.call` / `call.leg`. Every write is a guarded transition (insert-if-absent,
+// set-if-null), so a duplicated or replayed AMI event changes nothing and emits nothing; each real
+// transition writes one outbox event in the same transaction (AT-05, no duplicates after reconnect).
+import { randomUUID } from 'node:crypto';
+import { createEvent, writeOutbox } from '@lavin/events';
+import type { Pool, PoolClient } from 'pg';
+import type { CallEvent, ChannelSnapshot } from './calls.ts';
+
+export interface Connection {
+  id: string;
+  tenantId: string;
+  /** Dialplan contexts that receive calls from outside (trunks). */
+  inboundContexts: string[];
+}
+
+interface CallRow {
+  id: string;
+  version: number;
+}
+
+async function transaction<T>(pool: Pool, work: (tx: PoolClient) => Promise<T>): Promise<T> {
+  const tx = await pool.connect();
+  try {
+    await tx.query('BEGIN');
+    const result = await work(tx);
+    await tx.query('COMMIT');
+    return result;
+  } catch (error) {
+    await tx.query('ROLLBACK');
+    throw error;
+  } finally {
+    tx.release();
+  }
+}
+
+async function emit(
+  tx: PoolClient,
+  connection: Connection,
+  change: {
+    type: 'started' | 'answered' | 'ended';
+    call: CallRow;
+    payload: Record<string, unknown>;
+  },
+) {
+  await writeOutbox(
+    tx,
+    createEvent({
+      tenant_id: connection.tenantId,
+      event_type: `call.${change.type}.v1`,
+      schema_version: 1,
+      aggregate_type: 'call',
+      aggregate_id: change.call.id,
+      aggregate_version: change.call.version,
+      correlation_id: randomUUID(),
+      actor: { type: 'service', id: 'cti-gateway' },
+      payload: { connection_id: connection.id, ...change.payload },
+    }),
+  );
+}
+
+async function ensureCall(tx: PoolClient, connection: Connection, channel: ChannelSnapshot) {
+  const direction = connection.inboundContexts.includes(channel.context ?? '')
+    ? 'inbound'
+    : 'internal';
+  const inserted = await tx.query<CallRow>(
+    `INSERT INTO call.call (tenant_id, connection_id, linkedid, direction, caller_number, callee_number, started_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (connection_id, linkedid) DO NOTHING
+     RETURNING id, version::int AS version`,
+    [
+      connection.tenantId,
+      connection.id,
+      channel.linkedid,
+      direction,
+      channel.callerNumber,
+      channel.exten,
+      channel.at,
+    ],
+  );
+  const created = inserted.rows[0];
+  if (created) {
+    const payload = {
+      linkedid: channel.linkedid,
+      direction,
+      caller: channel.callerNumber,
+      callee: channel.exten,
+    };
+    await emit(tx, connection, { type: 'started', call: created, payload });
+  }
+  const { rows } = await tx.query<{ id: string }>(
+    'SELECT id FROM call.call WHERE connection_id = $1 AND linkedid = $2',
+    [connection.id, channel.linkedid],
+  );
+  await tx.query(
+    `INSERT INTO call.leg (call_id, uniqueid, channel, extension, started_at)
+     VALUES ($1, $2, $3, $4, $5) ON CONFLICT (call_id, uniqueid) DO NOTHING`,
+    [rows[0]?.id, channel.uniqueid, channel.channel, channel.exten, channel.at],
+  );
+}
+
+async function answer(tx: PoolClient, connection: Connection, linkedid: string, at: Date) {
+  const { rows } = await tx.query<CallRow>(
+    `UPDATE call.call SET answered_at = $3, version = version + 1
+      WHERE connection_id = $1 AND linkedid = $2 AND answered_at IS NULL AND ended_at IS NULL
+      RETURNING id, version::int AS version`,
+    [connection.id, linkedid, at],
+  );
+  if (rows[0])
+    await emit(tx, connection, { type: 'answered', call: rows[0], payload: { linkedid } });
+}
+
+/** Ends calls of this connection; `linkedids` null = every open call not in `keep`. */
+async function endCalls(
+  tx: PoolClient,
+  connection: Connection,
+  at: Date,
+  which: { linkedid?: string; keep?: string[] },
+) {
+  const { rows } = await tx.query<CallRow & { linkedid: string; disposition: string }>(
+    `UPDATE call.call SET ended_at = $2, version = version + 1,
+            disposition = CASE WHEN answered_at IS NULL THEN 'missed' ELSE 'answered' END
+      WHERE connection_id = $1 AND ended_at IS NULL
+        AND ($3::text IS NULL OR linkedid = $3) AND ($4::text[] IS NULL OR linkedid <> ALL($4))
+      RETURNING id, version::int AS version, linkedid, disposition`,
+    [connection.id, at, which.linkedid ?? null, which.keep ?? null],
+  );
+  for (const call of rows) {
+    await tx.query('UPDATE call.leg SET ended_at = $2 WHERE call_id = $1 AND ended_at IS NULL', [
+      call.id,
+      at,
+    ]);
+    const payload = { linkedid: call.linkedid, disposition: call.disposition };
+    await emit(tx, connection, { type: 'ended', call, payload });
+  }
+}
+
+export function applyCallEvent(
+  pool: Pool,
+  connection: Connection,
+  event: CallEvent,
+): Promise<void> {
+  return transaction(pool, async (tx) => {
+    if (event.kind === 'channel') {
+      await ensureCall(tx, connection, event.channel);
+      if (event.channel.up) await answer(tx, connection, event.channel.linkedid, event.channel.at);
+    } else if (event.kind === 'answered') {
+      await answer(tx, connection, event.linkedid, event.at);
+    } else {
+      await tx.query(
+        `UPDATE call.leg SET ended_at = $3 FROM call.call c
+          WHERE leg.call_id = c.id AND c.connection_id = $1 AND leg.uniqueid = $2 AND leg.ended_at IS NULL`,
+        [connection.id, event.uniqueid, event.at],
+      );
+      // The originating channel (uniqueid = linkedid) ending ends the call.
+      if (event.uniqueid === event.linkedid)
+        await endCalls(tx, connection, event.at, { linkedid: event.linkedid });
+    }
+  });
+}
+
+/** After a (re)connect: upsert what the PBX reports as live; calls missing from it ended meanwhile. */
+export async function reconcile(
+  pool: Pool,
+  connection: Connection,
+  live: ChannelSnapshot[],
+  at = new Date(),
+) {
+  for (const channel of live) await applyCallEvent(pool, connection, { kind: 'channel', channel });
+  const keep = [...new Set(live.map((channel) => channel.linkedid))];
+  await transaction(pool, (tx) => endCalls(tx, connection, at, { keep }));
+}

@@ -1,8 +1,8 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 
-**Updated:** 2026-11-27 after T-009 (partly blocked)
+**Updated:** 2026-11-27 after T-023
 **Phase:** Sprint 0
-**Active task:** none — next is T-023 (Asterisk PoC). Blocked on owner approval: T-016/T-009 browser checks, T-018 observability; T-017 waits for T-009/T-016.
+**Active task:** none — next is T-022 (Bale PoC). Blocked on owner approval: T-016/T-009 browser checks, T-018 observability; T-017 waits for T-009/T-016.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -11,12 +11,12 @@
 - T-005 compose core (`pnpm stack:up`, `env.example` → `.env`): postgres16+pgvector, valkey, nats JetStream, keycloak 26. T-006 `pnpm db:migrate`: roles lavin_migrator (DDL) / lavin_app (DML, audit INSERT-only). T-007 `packages/events`: outbox, JetStream relay, inbox dedupe, DLQ, `pnpm events:replay`. T-008 realm `lavin` as code (`infra/keycloak/realm/lavin.yaml`, keycloak-config-cli on every `stack:up`), fa/RTL login theme, test AD (`pnpm stack:up:ad`), AT-02 evidence, OTP voluntary + admin switch.
 - T-010 `apps/api`: Fastify 5 + Zod, JWKS verifier, correlation id, problem+json, `/health/*`, `/api/v1/me`, `/api/v1/openapi.json`, `pnpm openapi:diff` (CI).
 - T-011 `packages/authz`: `loadAccess` (user/group/service bindings + org context) → `Access`; `hasPermission`/`requirePermission`, `scopeFilter` (parameterized WHERE), `applyFieldPolicy`; `createAuthorizer` (Valkey 30 s, per-tenant generation) + `onAuthzChanged` for `authz.changed.v1`; seed `pnpm authz:seed`. API guard: permission routes → `request.access` or 403 AUTHZ_DENIED; server wires Valkey + consumer `api-authz-cache`.
-- T-012 audit chain: `apps/api/src/modules/audit` (`writeAudit(tx, entry)`), migration 0003, `/audit/events`, startup + daily verify.
-- T-013 `apps/api/src/modules/orgs`: profile upsert on first request per token (`loginAuthorizer`), migration 0004 (`directory_groups`, `directory_active`, `identity_observed_at`, `version`, `tenant.break_glass_sub`), `auth.group_role_mapping` for AD profiles, `/me` with `id`, `teams`, `permissions`; operator CLIs `pnpm org:install` (tenant row + break-glass → super_admin) and `pnpm org:sync` (LDAP full sync → profiles) via `packages/http` Keycloak admin adapter. AT-17 green.
+- T-012 audit chain: `apps/api/src/modules/audit` (`writeAudit(tx, entry)`), migration 0003, `/audit/events`, startup + daily verify. T-013 `apps/api/src/modules/orgs`: profile upsert on first request per token (`loginAuthorizer`), migration 0004 (`directory_groups`, `directory_active`, `identity_observed_at`, `version`, `tenant.break_glass_sub`), `auth.group_role_mapping` for AD profiles, `/me` with `id`, `teams`, `permissions`; operator CLIs `pnpm org:install` (tenant row + break-glass → super_admin) and `pnpm org:sync` (LDAP full sync → profiles) via `packages/http` Keycloak admin adapter. AT-17 green.
 - T-015 `packages/settings` (CATALOG, `conf.value` versions, KEK envelope secrets, log redactor) + `modules/settings` (`/admin/settings*`, `/approve`, `/rollback`, `/admin/secrets/{name}`); migration 0005; `apps/api/src/db.ts` `transaction`, `deny.ts` `sendDenied` (audited 403/404).
 - T-014 AT-01/AT-08 green (`rbac.integration.test.ts`); test-kit `createTestIssuer` + `createPerson(db, issuer, { tenantId, role, scope?, teams?, businessUnitId? })`.
 - T-016 (blocked part: Playwright/axe) `packages/i18n` (Jalali⇄UTC, formatters, `normalizePersian`, `t()`, fa.json/en.json) and `packages/ui` (Tailwind 4 tokens `styles.css`, Vazirmatn vendored, Radix-based primitives, JalaliDatePicker, Calendar).
 - T-009 (blocked part: Playwright) `apps/web` Next.js 15 BFF: `lib/auth/flow.ts` + `store.ts`, routes `/auth/*`, `lib/session.ts` (`requireSession`, `apiFetch`); `pnpm web:dev`. Realm back-channel URL `KEYCLOAK_WEB_BACKCHANNEL_URL`.
+- T-023 `services/cti-gateway` (AMI client + resync, call store with guarded transitions, `call.*.v1` events); test PBX image `infra/compose/asterisk`, profile `cti`; report `docs/poc/asterisk.md`.
 
 ## How to use authz (every module)
 - Every authenticated request gets `request.access` (also on `authenticated` routes); `/me` reads it.
@@ -42,7 +42,7 @@
 - Local installs need `CI=true`. keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 
 ## Next 3 tasks
-1. PoCs: T-023 Asterisk AMI (S), T-022 Bale (S; real test needs a bot token), T-020 Corteza (M), T-024 LLM (S), T-021 BPMN (M).
+1. PoCs: T-022 Bale (S; real test needs a bot token), T-020 Corteza (M), T-024 LLM (S), T-021 BPMN (M).
 2. T-025 vertical slice after T-021/T-023; T-017 once T-009/T-016 are done.
 3. PoCs T-020 (Corteza), T-021 (BPMN, swarm), T-024 (LLM); T-022/T-023 by T-007.
 

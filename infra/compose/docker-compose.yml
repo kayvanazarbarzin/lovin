@@ -6,6 +6,7 @@ networks:
   edge: {} # browser-facing (Keycloak login, later web)
   app: {} # api / web / worker ↔ engines
   data: {} # databases and brokers
+  phone: {} # PBX / AMI (ADR-005 §CTI 7): only cti-gateway joins it
 
 volumes:
   postgres-data: {}
@@ -170,3 +171,31 @@ services:
       TEST_USER_PASSWORD: ${SAMBA_TEST_USER_PASSWORD:-}
     volumes:
       - keycloak-truststores:/export-tls
+
+  # TEST ONLY (profile cti, `pnpm stack:up:cti`, T-023): two Asterisk 20 PBXs and a SIPp caller.
+  # AMI is bound to loopback for the host-run cti-gateway; never expose it beyond the phone network.
+  asterisk-a:
+    profiles: [cti]
+    build: ./asterisk
+    image: lavin-asterisk:dev
+    networks: [phone]
+    ports: ['127.0.0.1:${CTI_PBX_A_AMI_PORT:-15038}:5038']
+    environment:
+      AMI_EVENTS_SECRET: ${CTI_TEST_AMI_SECRET:-}
+
+  asterisk-b:
+    profiles: [cti]
+    image: lavin-asterisk:dev
+    networks: [phone]
+    ports: ['127.0.0.1:${CTI_PBX_B_AMI_PORT:-25038}:5038']
+    environment:
+      AMI_EVENTS_SECRET: ${CTI_TEST_AMI_SECRET:-}
+    depends_on: [asterisk-a]
+
+  # `docker compose exec sipp sipp asterisk-a:5060 -sf /sipp/inbound.xml -s 1000 -m 5 -d 2000 -nostdin`
+  sipp:
+    profiles: [cti]
+    image: lavin-asterisk:dev
+    command: ['sipp']
+    networks: [phone]
+    depends_on: [asterisk-a]

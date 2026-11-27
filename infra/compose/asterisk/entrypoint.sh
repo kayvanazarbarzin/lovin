@@ -1,0 +1,23 @@
+#!/bin/sh
+# Writes the AMI accounts from the environment (Asterisk config files cannot read env vars),
+# then runs Asterisk in the foreground. `sipp` mode keeps the container idle for `sipp` execs.
+set -eu
+if [ "${1:-}" = "sipp" ]; then exec sleep infinity; fi
+: "${AMI_EVENTS_SECRET:?set AMI_EVENTS_SECRET}"
+cat > /etc/asterisk/manager.conf <<CONF
+[general]
+enabled = yes
+port = 5038
+bindaddr = 0.0.0.0
+timestampevents = yes
+
+; Read-only event account (ADR-005 §CTI 3). \`write = reporting\` only allows status queries
+; such as CoreShowChannels; no originate, redirect or hangup.
+[lavin-events]
+secret = ${AMI_EVENTS_SECRET}
+deny = 0.0.0.0/0.0.0.0
+permit = ${AMI_PERMIT:-0.0.0.0/0.0.0.0}
+read = call,agent,cdr,reporting
+write = reporting
+CONF
+exec asterisk -f -q
