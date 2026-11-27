@@ -59,13 +59,18 @@ function Status({ problems }: { problems: string[] }) {
 }
 
 /** ADR-002 §6 option A: React Flow canvas over the @lavin/bpmn model; export is BPMN 2.0 + DI. */
-export function Designer({ initial }: { initial: Design }) {
+export function Designer({ initial, canSubmit }: { initial: Design; canSubmit: boolean }) {
   const state = useDesigner(initial);
   return (
     <div className="flex h-[70vh] overflow-hidden rounded-control border border-line">
       <div className="flex flex-1 flex-col">
         <Toolbar state={state} />
-        <WorkflowActions design={state.design} setKey={state.setKey} />
+        <WorkflowActions
+          design={state.design}
+          setKey={state.setKey}
+          canSubmit={canSubmit}
+          hasProblems={state.problems.length > 0}
+        />
         <div dir="ltr" className="flex-1">
           <ReactFlow
             nodes={state.nodes}

@@ -23,8 +23,6 @@ import { migrate } from '../../../../../tools/db-migrate/src/index.ts';
 import { buildApp } from '../../app.ts';
 import { createTokenVerifier } from '../../auth.ts';
 import { createAuditStore } from '../audit/index.ts';
-import { approve, rollback } from './deployment.ts';
-import { simulateDraft, validateDraft } from './lifecycle.ts';
 import { workflowRoutes } from './index.ts';
 
 disableRyukOnWindows();
@@ -131,24 +129,14 @@ it('keeps draft lists tenant-scoped and prevents deployment before validation an
   expect((await app.inject({ url: path, headers: outsider.headers })).statusCode).toBe(403);
 });
 
-async function caller(person: TestPerson) {
-  const access = await loadAccess(pool, {
-    kind: 'user',
-    subject: person.subject,
-    tenantId: tenant,
-    groups: [],
-  });
-  return { userId: person.id, correlationId: randomUUID(), access };
-}
-
 async function validateAndSubmit(id: string) {
-  const requester = await caller(author);
-  const target = { id, permission: 'bpm.definition.design' };
-  const valid = await validateDraft(pool, requester, target);
-  expect(valid).toMatchObject({ status: 'validated' });
+  const valid = await post(author, `/${id}/validate`);
+  expect(valid.statusCode).toBe(200);
+  expect(valid.json()).toMatchObject({ status: 'validated' });
   expect((await post(author, `/${id}/deploy`)).statusCode).toBe(409);
-  const result = await simulateDraft(pool, requester, target, { approved: true });
-  expect(result).toEqual({ path: ['start', 'review', 'decide', 'resolved'] });
+  const result = await post(author, `/${id}/simulate`, { variables: { approved: true } });
+  expect(result.statusCode).toBe(200);
+  expect(result.json()).toEqual({ path: ['start', 'review', 'decide', 'resolved'] });
   const requestKey = randomUUID();
   const pending = await post(author, `/${id}/deploy`, undefined, requestKey);
   expect(pending.statusCode).toBe(202);
@@ -159,9 +147,9 @@ async function validateAndSubmit(id: string) {
 }
 
 async function deployAsReviewer(id: string) {
-  const target = { id, permission: 'bpm.definition.deploy' };
-  const current = await approve({ pool, engine }, await caller(reviewer), target);
-  expect(current).toMatchObject({ id, status: 'deployed' });
+  const current = await post(reviewer, `/${id}/approve`);
+  expect(current.statusCode).toBe(200);
+  expect(current.json()).toMatchObject({ id, status: 'deployed' });
 }
 
 async function nextTask() {
@@ -173,12 +161,9 @@ it('requires two users for deployment and recreates the retired version on rollb
   const first = (await draft('Review v1')).json<{ id: string }>();
   await validateAndSubmit(first.id);
   await expect(engine.startInTenant(tenant, key)).rejects.toThrow();
-  await expect(
-    approve({ pool, engine }, await caller(author), {
-      id: first.id,
-      permission: 'bpm.definition.deploy',
-    }),
-  ).rejects.toMatchObject({ status: 403 });
+  const selfApproval = await post(author, `/${first.id}/approve`);
+  expect(selfApproval.statusCode).toBe(403);
+  expect(selfApproval.json()).toMatchObject({ code: 'SECOND_APPROVER_REQUIRED' });
   await deployAsReviewer(first.id);
   expect(await nextTask()).toMatchObject({ name: 'Review v1' });
 
@@ -187,12 +172,12 @@ it('requires two users for deployment and recreates the retired version on rollb
   await deployAsReviewer(second.id);
   expect(await nextTask()).toMatchObject({ name: 'Review v2' });
 
-  const restored = await rollback(pool, await caller(author), {
-    id: first.id,
-    permission: 'bpm.definition.rollback',
-  });
-  expect(restored).toMatchObject({ status: 'pending_approval' });
+  const rollback = await post(author, `/${first.id}/rollback`);
+  expect(rollback.statusCode).toBe(202);
+  const restored = rollback.json<{ id: string; status: string }>();
+  expect(restored.status).toBe('pending_approval');
   expect(await nextTask()).toMatchObject({ name: 'Review v2' });
+  await deployAsReviewer(restored.id);
   await deployAsReviewer(restored.id);
   expect(await nextTask()).toMatchObject({ name: 'Review v1' });
   const outbox = await pool.query(
@@ -212,4 +197,34 @@ it('requires two users for deployment and recreates the retired version on rollb
     'bpm.definition.approve',
     'bpm.definition.deploy',
   ]);
+});
+
+it('enforces each lifecycle operation’s permission and tenant boundary', async () => {
+  const { id } = (await draft('Private definition')).json<{ id: string }>();
+  const operations = [
+    { name: 'validate' },
+    { name: 'approve' },
+    { name: 'rollback' },
+    { name: 'simulate', body: { variables: { approved: true } } },
+  ];
+  for (const { name, body } of operations) {
+    expect((await post(outsider, `/${id}/${name}`, body)).statusCode).toBe(403);
+    expect((await post(anotherTenant, `/${id}/${name}`, body)).statusCode).toBe(404);
+  }
+});
+
+it('rejects invalid source and simulation without making a draft deployable', async () => {
+  const broken = await post(author, '', { key, kind: 'bpmn', xml: '<broken/>' });
+  const badId = broken.json<{ id: string }>().id;
+  expect((await post(author, `/${badId}/validate`)).statusCode).toBe(422);
+  expect((await post(author, `/${badId}/deploy`)).statusCode).toBe(409);
+
+  const { id } = (await draft('Valid source')).json<{ id: string }>();
+  expect((await post(author, `/${id}/validate`)).statusCode).toBe(200);
+  const missing = await post(author, `/${id}/simulate`, { variables: {} });
+  expect(missing.statusCode).toBe(422);
+  expect((await post(author, `/${id}/deploy`)).statusCode).toBe(409);
+  const accepted = await post(author, `/${id}/simulate`, { variables: { approved: false } });
+  expect(accepted.statusCode).toBe(200);
+  expect(accepted.json()).toEqual({ path: ['start', 'review', 'decide', 'rejected'] });
 });

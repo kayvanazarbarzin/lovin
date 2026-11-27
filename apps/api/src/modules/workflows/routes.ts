@@ -6,10 +6,16 @@ import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import type { AuditStore } from '../audit/index.ts';
-import { submit } from './deployment.ts';
-import { DefinitionError, saveDraft, type Caller } from './lifecycle.ts';
+import { approve, rollback, submit } from './deployment.ts';
+import {
+  DefinitionError,
+  saveDraft,
+  simulateDraft,
+  validateDraft,
+  type Caller,
+} from './lifecycle.ts';
 import { listDefinitions } from './repo.ts';
-import { definition, draftBody, idParams } from './schema.ts';
+import { definition, draftBody, idParams, sampleBody, simulation } from './schema.ts';
 
 export interface WorkflowOptions {
   pool: Pool;
@@ -21,6 +27,7 @@ type App = Parameters<FastifyPluginAsyncZod>[0];
 const PATH = '/workflows/definitions';
 const DESIGN = 'bpm.definition.design';
 const DEPLOY = 'bpm.definition.deploy';
+const ROLLBACK = 'bpm.definition.rollback';
 const tags = ['workflows'];
 const idempotency = z.object({ 'idempotency-key': z.string().min(1).max(128).optional() });
 
@@ -101,9 +108,75 @@ function deploymentRequest(app: App, options: WorkflowOptions) {
   );
 }
 
+function validationRoutes(app: App, options: WorkflowOptions) {
+  app.post(
+    PATH + '/:id/validate',
+    {
+      config: { permission: DESIGN },
+      schema: { tags, params: idParams, response: { 200: definition } },
+    },
+    async (request, reply) => {
+      const result = await act(options, { request, reply }, (caller) =>
+        validateDraft(options.pool, caller, { id: request.params.id, permission: DESIGN }),
+      );
+      return result ? reply.send(result) : reply;
+    },
+  );
+  app.post(
+    PATH + '/:id/simulate',
+    {
+      config: { permission: DESIGN },
+      bodyLimit: 100_000,
+      schema: { tags, params: idParams, body: sampleBody, response: { 200: simulation } },
+    },
+    async (request, reply) => {
+      const result = await act(options, { request, reply }, (caller) =>
+        simulateDraft(
+          options.pool,
+          caller,
+          { id: request.params.id, permission: DESIGN },
+          request.body.variables,
+        ),
+      );
+      return result ? reply.send(result) : reply;
+    },
+  );
+}
+
+function approvalRoutes(app: App, options: WorkflowOptions) {
+  app.post(
+    PATH + '/:id/approve',
+    {
+      config: { permission: DEPLOY },
+      schema: { tags, params: idParams, response: { 200: definition } },
+    },
+    async (request, reply) => {
+      const result = await act(options, { request, reply }, (caller) =>
+        approve(options, caller, { id: request.params.id, permission: DEPLOY }),
+      );
+      return result ? reply.send(result) : reply;
+    },
+  );
+  app.post(
+    PATH + '/:id/rollback',
+    {
+      config: { permission: ROLLBACK },
+      schema: { tags, params: idParams, response: { 202: definition } },
+    },
+    async (request, reply) => {
+      const result = await act(options, { request, reply }, (caller) =>
+        rollback(options.pool, caller, { id: request.params.id, permission: ROLLBACK }),
+      );
+      return result ? reply.code(202).send(result) : reply;
+    },
+  );
+}
+
 export function workflowRoutes(options: WorkflowOptions): FastifyPluginAsyncZod {
   return async (app) => {
     drafts(app, options);
     deploymentRequest(app, options);
+    validationRoutes(app, options);
+    approvalRoutes(app, options);
   };
 }

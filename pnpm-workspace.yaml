@@ -19,3 +19,7 @@ trustPolicyExclude:
 # unoptimized (apps/web/next.config.ts), so sharp is never installed and the license gate stays strict.
 ignoredOptionalDependencies:
   - sharp
+
+# Next.js 15.5.29 pins PostCSS 8.4.31. Reuse the patched version already used by Tailwind.
+overrides:
+  'next@15.5.29>postcss': 8.5.33

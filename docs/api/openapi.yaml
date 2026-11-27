@@ -363,25 +363,100 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required: [key, kind, xml]
               properties:
-                key: { type: string, pattern: '^[A-Z]+-[A-Z0-9-]+$' }
+                key: { type: string, maxLength: 120, pattern: '^[A-Z]+-[A-Z0-9-]+$' }
                 kind: { type: string, enum: [bpmn, dmn] }
-                xml: { type: string, maxLength: 2000000 }
+                xml: { type: string, minLength: 1, maxLength: 2000000 }
       responses:
-        '201': { description: Draft created }
+        '201': { description: Draft created, content: { application/json: { schema: { $ref: '#/components/schemas/WorkflowDefinition' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+
+  /workflows/definitions/{id}/validate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [workflows]
+      summary: اعتبارسنجی پیش‌نویس در زیرمجموعهٔ پشتیبانی‌شدهٔ BPMN
+      x-permission: bpm.definition.design
+      responses:
+        '200': { description: Validated, content: { application/json: { schema: { $ref: '#/components/schemas/WorkflowDefinition' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /workflows/definitions/{id}/simulate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [workflows]
+      summary: شبیه‌سازی مسیر اصلی پیش‌نویس معتبر با متغیرهای نمونه
+      x-permission: bpm.definition.design
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [variables]
+              properties:
+                variables:
+                  type: object
+                  maxProperties: 50
+                  propertyNames: { pattern: '^[a-z][a-z0-9_]{0,79}$' }
+                  additionalProperties:
+                    anyOf: [ { type: string, maxLength: 300 }, { type: number }, { type: boolean } ]
+      responses:
+        '200':
+          description: مسیر شبیه‌سازی از شروع تا پایان
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path]
+                properties: { path: { type: array, items: { type: string } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Validation' }
 
   /workflows/definitions/{id}/deploy:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
       tags: [workflows]
-      summary: انتشار پس از validate + simulate؛ نیازمند approval
+      summary: درخواست انتشار نسخهٔ اعتبارسنجی و شبیه‌سازی‌شده
       x-permission: bpm.definition.deploy
-      x-events: [workflow.definition.deployed.v1]
       parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/CorrelationId' } ]
       responses:
-        '202': { description: درخواست تأیید ثبت شد }
+        '202': { description: درخواست تأیید ثبت شد, content: { application/json: { schema: { $ref: '#/components/schemas/WorkflowDefinition' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /workflows/definitions/{id}/approve:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [workflows]
+      summary: تأیید توسط کاربر دوم و استقرار نسخه در Flowable
+      x-permission: bpm.definition.deploy
+      x-events: [workflow.definition.deployed.v1]
+      responses:
+        '200': { description: Deployed, content: { application/json: { schema: { $ref: '#/components/schemas/WorkflowDefinition' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { description: موتور فرایند در دسترس نیست }
+
+  /workflows/definitions/{id}/rollback:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [workflows]
+      summary: درخواست انتشار مجدد یک نسخهٔ بازنشسته با تأیید کاربر دوم
+      x-permission: bpm.definition.rollback
+      responses:
+        '202': { description: نسخهٔ بازگشتی در انتظار تأیید است, content: { application/json: { schema: { $ref: '#/components/schemas/WorkflowDefinition' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
   /workflows/{key}/start:
@@ -968,11 +1043,12 @@ components:
         parent_id: { type: string, format: uuid }
     WorkflowDefinition:
       type: object
+      required: [id, key, kind, version, status]
       properties:
-        id: { type: string }
+        id: { type: string, format: uuid }
         key: { type: string }
         kind: { type: string, enum: [bpmn, dmn] }
-        version: { type: integer }
+        version: { type: integer, minimum: 1 }
         status: { type: string, enum: [draft, validated, pending_approval, deployed, retired] }
     WorkflowInstance:
       type: object

@@ -16,7 +16,10 @@ export default async function DesignerPage() {
     <main className="flex flex-col gap-4 p-6">
       <h1 className="text-xl font-semibold">{t('bpm.designer.title')}</h1>
       {me?.permissions['bpm.definition.design'] ? (
-        <Designer initial={{ ...complaintReview, key: 'BPM-COMPLAINT-REVIEW' }} />
+        <Designer
+          initial={{ ...complaintReview, key: 'BPM-COMPLAINT-REVIEW' }}
+          canSubmit={Boolean(me.permissions['bpm.definition.deploy'])}
+        />
       ) : (
         <p role="alert" className="text-danger-600">
           {t('bpm.designer.forbidden')}

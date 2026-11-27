@@ -285,11 +285,11 @@ Done when: send and receive against a test mail server (integration); after unsu
 Evidence:
 
 ### T-113 · BPM definition lifecycle API
-Status: blocked · Size: M · Mode: single · Depends: T-101
+Status: done · Size: M · Mode: single · Depends: T-101
 Read: ADR-002 §6, `packages/bpmn`, `docs/poc/bpmn-designer.md` follow-ups
 Do: `/workflows/definitions*` per contract: draft (designer save), validate, simulate (dry run with sample variables), approve (`bpm.definition.deploy`, second approver), deploy to Flowable, rollback to a previous version; audit each step; designer page saves drafts and submits.
 Done when: deploy without approval → 202 pending; second approver deploys and a new instance uses it; rollback redeploys the previous version; simulate reports the path for given variables (tests).
-Evidence: Draft/list and deployment request routes, designer save, migration 0008, XML validation, dry run, approval and rollback services. Workflow integration 2/2 on PostgreSQL and Flowable 7.2 (public draft/list/deploy request plus internal lifecycle): simulation path, 202 and idempotent retry, self-approval denied, v1→v2→v1 for new instances, audit and outbox. Facade tenant/version check passed; migration 10/10, 113 scoped unit tests passed/1 skipped, lint/typecheck, web build, licenses and OpenAPI diff (30/45, 0 problems) pass. Security audit reports 2 high advisories in the existing Next.js→PostCSS path. Blocked on owner approval for four new public operations and designer submission wiring.
+Evidence: `workflow-definitions.integration.test.ts` 4/4 through HTTP on PostgreSQL and Flowable 7.2: draft scope, exact dry-run branch, 202 request and idempotent replay, distinct approver, v1→v2→v1 for new instances, audit and exactly three deployment outbox rows. All four new routes verified for deny and cross-tenant access. Designer saves and submits through BFF. Migration 0008 applied locally and migration suite 10/10. Scoped units 117 passed/1 skipped, lint clean, typecheck 22/22, Next production build, OpenAPI 34/49 with 0 problems, license audit passed, security audit passed with 2 moderate and 0 high/critical after the targeted PostCSS override.
 
 ### T-114 · DMN decision tables
 Status: todo · Size: M · Mode: single · Depends: T-113

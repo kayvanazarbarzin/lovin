@@ -1,30 +1,66 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { toBpmnXml, type Design } from '@lavin/bpmn';
+import { toBpmnXml, type Design, type SampleVariables } from '@lavin/bpmn';
 import { t, type MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
-import { saveWorkflowDraft } from '../../app/admin/bpm/designer/actions.ts';
+import { saveWorkflowDraft, submitWorkflowDraft } from '../../app/admin/bpm/designer/actions.ts';
 
-export function WorkflowActions({
-  design,
-  setKey,
-}: {
+interface Props {
   design: Design;
   setKey: (key: string) => void;
-}) {
+  canSubmit: boolean;
+  hasProblems: boolean;
+}
+
+const resultMessage = {
+  requested: 'bpm.designer.requested',
+  validation_failed: 'bpm.designer.validationFailed',
+  simulation_failed: 'bpm.designer.simulationFailed',
+  request_failed: 'bpm.designer.submitFailed',
+} satisfies Record<Awaited<ReturnType<typeof submitWorkflowDraft>>, MessageKey>;
+
+function readVariables(source: string): SampleVariables | null {
+  try {
+    const value: unknown = JSON.parse(source);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const entries = Object.entries(value);
+    if (entries.some(([, sample]) => !['number', 'boolean', 'string'].includes(typeof sample)))
+      return null;
+    return value as SampleVariables;
+  } catch {
+    return null;
+  }
+}
+
+function useSubmission(design: Design) {
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<MessageKey>();
-  const save = () =>
+  const [variables, setVariables] = useState('{"approved":true}');
+  const [saved, setSaved] = useState<{ xml: string; id: string }>();
+  const run = (submit: boolean) =>
     startTransition(async () => {
+      const samples = submit ? readVariables(variables) : null;
+      if (submit && !samples) return setMessage('bpm.designer.invalidSamples');
       try {
         const xml = await toBpmnXml(design, { draft: true });
-        const id = await saveWorkflowDraft({ key: design.key, xml });
-        setMessage(id ? 'bpm.designer.saved' : 'bpm.designer.saveFailed');
+        const id =
+          saved?.xml === xml ? saved.id : await saveWorkflowDraft({ key: design.key, xml });
+        if (!id) return setMessage('bpm.designer.saveFailed');
+        setSaved({ id, xml });
+        if (!samples) return setMessage('bpm.designer.saved');
+        const result = await submitWorkflowDraft({ id, variables: samples });
+        setMessage(resultMessage[result]);
       } catch {
-        setMessage('bpm.designer.saveFailed');
+        setMessage(submit ? 'bpm.designer.submitFailed' : 'bpm.designer.saveFailed');
       }
     });
+  return { pending, message, run, variables, setVariables };
+}
+
+export function WorkflowActions({ design, setKey, canSubmit, hasProblems }: Props) {
+  const state = useSubmission(design);
+  const disabled = state.pending || !/^[A-Z]+-[A-Z0-9-]+$/.test(design.key);
   return (
     <div className="flex flex-wrap items-end gap-2 border-b border-line bg-surface p-2">
       <Input
@@ -34,14 +70,24 @@ export function WorkflowActions({
         maxLength={120}
         onChange={(event) => setKey(event.target.value)}
       />
-      <Button
-        size="sm"
-        disabled={pending || !/^[A-Z]+-[A-Z0-9-]+$/.test(design.key)}
-        onClick={save}
-      >
+      <Button size="sm" disabled={disabled} onClick={() => state.run(false)}>
         {t('bpm.designer.saveDraft')}
       </Button>
-      <span role="status">{message ? t(message) : null}</span>
+      {canSubmit ? (
+        <>
+          <Input
+            label={t('bpm.designer.sampleVariables')}
+            value={state.variables}
+            dir="ltr"
+            maxLength={18_000}
+            onChange={(event) => state.setVariables(event.target.value)}
+          />
+          <Button size="sm" disabled={disabled || hasProblems} onClick={() => state.run(true)}>
+            {t('bpm.designer.submit')}
+          </Button>
+        </>
+      ) : null}
+      <span role="status">{state.message ? t(state.message) : null}</span>
     </div>
   );
 }
