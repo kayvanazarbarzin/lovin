@@ -14,6 +14,7 @@ import {
 import { bearerToken, type Principal, type VerifyToken } from './auth.ts';
 import { healthRoutes, type ReadinessCheck } from './health.ts';
 import { meRoutes } from './me.ts';
+import { auditRoutes, type AuditStore } from './modules/audit/index.ts';
 import { registerProblemHandlers, sendProblem } from './problem.ts';
 
 export const API_PREFIX = '/api/v1';
@@ -36,6 +37,7 @@ declare module 'fastify' {
 export interface AppOptions {
   verifyToken: VerifyToken;
   authorizer: Pick<Authorizer, 'access'>;
+  audit: AuditStore;
   readiness: Record<string, ReadinessCheck>;
   issuer: string;
   logger?: boolean;
@@ -69,6 +71,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     async (api) => {
       api.addHook('onRequest', guard(options));
       await api.register(meRoutes);
+      await api.register(auditRoutes(options.audit));
       for (const module of options.modules ?? []) await api.register(module);
       api.get(
         '/openapi.json',
@@ -82,7 +85,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 }
 
 /** Authentication, then the route's permission (ADR-003 §Authorization 5, endpoint guard). */
-function guard({ verifyToken, authorizer }: AppOptions) {
+function guard({ verifyToken, authorizer, audit }: AppOptions) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const permission = request.routeOptions.config.permission;
     if (permission === 'public') return;
@@ -100,9 +103,32 @@ function guard({ verifyToken, authorizer }: AppOptions) {
     if (permission === 'authenticated') return;
     request.access = await authorizer.access(result.principal);
     if (!permission || !hasPermission(request.access, permission)) {
+      await auditDenial(audit, request, result.principal, permission ?? 'undeclared');
       return sendProblem(request, reply, { status: 403, code: 'AUTHZ_DENIED' });
     }
   };
+}
+
+async function auditDenial(
+  store: AuditStore,
+  request: FastifyRequest,
+  principal: Principal,
+  action: string,
+) {
+  const id = (request.params as { id?: unknown } | undefined)?.id;
+  await store.write({
+    tenant_id: principal.tenantId,
+    actor_type: principal.kind,
+    actor_id:
+      (principal.kind === 'service' ? principal.clientId : request.access?.userId) ??
+      principal.subject,
+    action,
+    entity_type: action.split('.').slice(0, -1).join('.'),
+    entity_id: typeof id === 'string' && UUID.test(id) ? id : null,
+    changes: {},
+    outcome: 'denied',
+    correlation_id: request.id,
+  });
 }
 
 function openApiOptions(issuer: string) {

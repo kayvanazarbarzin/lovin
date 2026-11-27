@@ -11,6 +11,7 @@ import { exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWK } from 'j
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
 import { createTokenVerifier } from './auth.ts';
+import type { AuditEntry, AuditStore } from './modules/audit/index.ts';
 
 const ISSUER = 'http://keycloak.test/realms/lavin';
 const TENANT = randomUUID();
@@ -26,6 +27,13 @@ let keys: SigningKey[] = [];
 let jwksRequests = 0;
 let grantRows: PermissionRow[] = [];
 let lastPrincipal: AuthzPrincipal | undefined;
+const denied: AuditEntry[] = [];
+const audit: AuditStore = {
+  write: async (entry) => {
+    denied.push(entry);
+  },
+  list: async () => ({ items: [], next_cursor: null }),
+};
 
 /** Real authz decision logic over in-memory binding rows. */
 const authorizer = {
@@ -112,6 +120,7 @@ beforeAll(async () => {
   app = await buildApp({
     verifyToken,
     authorizer,
+    audit,
     readiness: {},
     issuer: ISSUER,
     modules: [leadRoutes],
@@ -176,6 +185,7 @@ describe('authentication', () => {
         jwksUrl: 'http://127.0.0.1:9/certs',
       }),
       authorizer,
+      audit,
       readiness: {},
       issuer: ISSUER,
     });
@@ -207,6 +217,11 @@ describe('authorization (permission guard)', () => {
     expect(response.headers['content-type']).toMatch(/^application\/problem\+json/);
     expect(response.json()).toMatchObject({ code: 'AUTHZ_DENIED', status: 403 });
     expect(response.json().correlation_id).toMatch(UUID);
+    expect(denied.at(-1)).toMatchObject({
+      outcome: 'denied',
+      action: 'crm.lead.view',
+      correlation_id: response.json().correlation_id,
+    });
   });
 
   it('granted permission → handler runs', async () => {
@@ -269,6 +284,7 @@ describe('correlation id and errors', () => {
     const fresh = await buildApp({
       verifyToken: async () => ({ ok: false, reason: 'invalid' }),
       authorizer,
+      audit,
       readiness: {},
       issuer: ISSUER,
     });

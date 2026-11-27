@@ -9,6 +9,7 @@ import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainer
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from './app.ts';
 import { databaseCheck, natsCheck } from './health.ts';
+import { createAuditStore } from './modules/audit/index.ts';
 
 disableRyukOnWindows();
 
@@ -45,6 +46,7 @@ beforeAll(async () => {
   app = await buildApp({
     verifyToken: async () => ({ ok: false, reason: 'invalid' }),
     authorizer: { access: async (principal) => emptyAccess(principal.tenantId) },
+    audit: createAuditStore(pool),
     readiness: { database: databaseCheck(pool), nats: natsCheck(nats) },
     issuer: 'http://keycloak.test/realms/lavin',
   });

@@ -50,6 +50,7 @@ const app = await buildApp({
     }),
   },
   readiness: {},
+  audit: { write: async () => {}, list: async () => ({ items: [], next_cursor: null }) },
   issuer: 'http://keycloak.test/realms/lavin',
 });
 await app.ready();

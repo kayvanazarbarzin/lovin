@@ -73,7 +73,11 @@ describe('db:test-migrations', () => {
     const applied = await withClient(connect('lavin_migrator', migratorPassword), (c) =>
       migrate(c, MIGRATIONS),
     );
-    expect(applied).toEqual(['0001_platform_core.sql', '0002_grant_app_role.sql']);
+    expect(applied).toEqual([
+      '0001_platform_core.sql',
+      '0002_grant_app_role.sql',
+      '0003_link_audit_events.sql',
+    ]);
     const again = await withClient(connect('lavin_migrator', migratorPassword), (c) =>
       migrate(c, MIGRATIONS),
     );

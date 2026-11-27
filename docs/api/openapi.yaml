@@ -574,7 +574,16 @@ paths:
         - { name: to, in: query, schema: { type: string, format: date-time } }
         - { name: correlation_id, in: query, schema: { type: string, format: uuid } }
       responses:
-        '200': { description: OK }
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AuditEvent' } }
+                  next_cursor: { type: [string, 'null'] }
 
 components:
   securitySchemes:
@@ -619,6 +628,21 @@ components:
       properties:
         items: { type: array, items: {} }
         next_cursor: { type: [string, 'null'] }
+    AuditEvent:
+      type: object
+      required: [id, tenant_id, occurred_at, actor_type, actor_id, action, entity_type, entity_id, outcome, changes, correlation_id]
+      properties:
+        id: { type: string, format: uuid }
+        tenant_id: { type: string, format: uuid }
+        occurred_at: { type: string, format: date-time }
+        actor_type: { type: string, enum: [user, service, system] }
+        actor_id: { type: string }
+        action: { type: string }
+        entity_type: { type: string }
+        entity_id: { type: [string, 'null'] }
+        outcome: { type: string, enum: [success, denied, error] }
+        changes: { type: [object, 'null'], additionalProperties: true }
+        correlation_id: { type: string, format: uuid }
     Me:
       type: object
       properties:

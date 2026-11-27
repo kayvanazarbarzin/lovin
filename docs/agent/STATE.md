@@ -1,8 +1,8 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 
-**Updated:** 2026-11-27 after T-011
+**Updated:** 2026-11-27 after T-012
 **Phase:** Sprint 0
-**Active task:** none — next is `T-013` (org & user sync, S) or `T-009` (BFF, M); start in a fresh session
+**Active task:** none — next is T-013 (org & user sync).
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`.
@@ -18,6 +18,7 @@
 - T-011 `packages/authz`: `loadAccess` (user/group/service bindings + org context) → `Access`; `hasPermission`/`requirePermission`, `scopeFilter` (parameterized WHERE), `applyFieldPolicy`; `createAuthorizer` (Valkey 30 s, per-tenant generation) + `onAuthzChanged` for `authz.changed.v1`; seed `pnpm authz:seed`. API guard: permission routes → `request.access` or 403 AUTHZ_DENIED; server wires Valkey + consumer `api-authz-cache`.
 
 ## How to use authz (T-013 and every module)
+- T-012: `apps/api/src/modules/audit` exposes `writeAudit(tx, entry)`; migration 0003 links SHA-256 rows under a tenant lock. API records authorization denials, serves scoped `/audit/events`, and verifies the chain on startup and daily. Local chain verified.
 - Route: `config: { permission: '<key>' }` → guard runs; handler uses `request.access`.
 - Repo: `scopeFilter(access, key, { columns: { tenant, businessUnit?, team?, assignee?, owner? }, firstParameter? })` → `{ text, values }`; out-of-scope → 404.
 - Response: `applyFieldPolicy(access, 'crm.contact', record)`; redactable fields optional in Zod.
@@ -41,7 +42,7 @@
 
 ## Next 3 tasks
 1. T-013 org & user sync (S): profiles on login, group_role_mapping → bindings, `/me` with effective permissions, AT-17 test, install step tenant row + break-glass → super_admin (owner approved).
-2. T-009 BFF session (M); T-012 audit writer (S, also `outcome=denied` rows for 403s); T-016 design system (M).
+2. T-009 BFF session (M); T-014 RBAC acceptance tests (S); T-016 design system (M).
 3. PoCs T-020 (Corteza), T-021 (BPMN, swarm), T-024 (LLM); T-022/T-023 by T-007.
 
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
