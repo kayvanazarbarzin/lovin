@@ -117,11 +117,11 @@ Done when: AT-14 at settings level (failed test keeps previous active version + 
 Evidence: `vitest run settings.integration` 5/5 (AT-14: failed `channels.test_connection` → 422 SETTING_TEST_FAILED, v1 stays active, audit testing→failed outcome error, one setting.changed.v1; stale If-Match 412; rollback → new version, old one rolled_back; critical → 202, author approve 403 audited, security_admin approves; marketing/team-scoped admin 403; foreign tenant sees default; secret PUT returns only `hmac:` fingerprint, value absent from all responses, log lines, audit rows, outbox and ciphertext; `?access_token=` redacted in logs); settings unit 12; api unit 70; authz unit 44 + integration 14; api audit/health 6; org/AT-17 2 (retry after Samba start flake); `db:test-migrations` 9/9; lint, lint:deps, typecheck pass; OpenAPI 7/36, 0 drift. Local: 0005 applied, API boots (ready 200, settings 401 without token).
 
 ### T-016 · Persian design system
-Status: todo · Size: M · Mode: single · Depends: T-002
+Status: blocked · Size: M · Mode: single · Depends: T-002
 Read: frontend instructions, PRD §16 NFR-001..005
 Do: `packages/ui` tokens + Vazirmatn (self-hosted), RTL primitives (Button, Input, Select, Dialog, Table, Tabs, Toast), `packages/i18n` (fa/en bundles, Persian normalizer, number/date formatters), `JalaliDatePicker` and calendar (day/week/month).
 Done when: AT-11 Playwright test (Persian text + digits + English link render in correct order in table, card, calendar); axe shows no serious violations; Jalali⇄UTC round-trip unit tests incl. Tehran timezone edges.
-Evidence:
+Evidence: built — `packages/i18n` (Intl/ICU Jalali⇄UTC with Temporal-style DST resolution, `formatDate`/`formatJalaliMonth`/`formatNumber`, `normalizePersian`, fa/en bundles + `t()`), `packages/ui` (tokens + self-hosted Vazirmatn, Button, Input, Select, Dialog, Table, Tabs, Toast, Bidi, JalaliDatePicker, Calendar day/week/month). i18n 11/11 (leap years 1399/1403, invalid 1402/12/30, every 7h01m instant 2018–2027 round-trips, Tehran DST gap 1400/01/02 00:30 → forward, overlap 1400/06/30 23:30 → earlier, 2023 no DST); ui 8/8 (Saturday-start grid, Monday start, UTC event on the Tehran day, Jalali input parsing, server-rendered AT-11 markup: `<bdi>` around English link/title, Persian digits, `dir=rtl`); lint, typecheck, license gate (412 pkgs) pass. BLOCKED: AT-11 Playwright visual-order test and axe need `@playwright/test` + `@axe-core/playwright`, not approved by the owner (2026-11-27).
 
 ### T-017 · App shell & admin settings UI
 Status: todo · Size: M · Mode: single · Depends: T-009, T-015, T-016

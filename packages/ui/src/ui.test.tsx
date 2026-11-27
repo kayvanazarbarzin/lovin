@@ -1,0 +1,144 @@
+// Logic and server-rendered markup. Browser checks (AT-11 visual order, axe) need Playwright,
+// which is not approved yet (DECISIONS 2026-11-27).
+import { fromJalali } from '@lavin/i18n';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import {
+  addMonths,
+  Bidi,
+  Button,
+  Calendar,
+  eventsOn,
+  Input,
+  JalaliDatePicker,
+  monthGrid,
+  parseJalaliInput,
+  Table,
+  weekDays,
+} from './index.ts';
+
+const at = (iso: string) => new Date(iso);
+
+describe('calendar model', () => {
+  it('month grid of Farvardin 1404 starts on Saturday and covers every day once', () => {
+    const weeks = monthGrid({ year: 1404, month: 1, day: 10 });
+    const days = weeks.flat();
+    expect(weeks.every((week) => week.length === 7)).toBe(true);
+    expect(days[0]?.date).toEqual({ year: 1403, month: 12, day: 25 });
+    expect(days[0]?.start.toISOString()).toBe('2025-03-14T20:30:00.000Z');
+    expect(days[6]?.date).toEqual({ year: 1404, month: 1, day: 1 });
+    expect(days.filter((day) => day.inMonth).map((day) => day.date.day)).toEqual(
+      Array.from({ length: 31 }, (_, index) => index + 1),
+    );
+  });
+
+  it('weeks can start on Monday; month arithmetic clamps the day', () => {
+    expect(weekDays({ year: 1404, month: 1, day: 1 }, { weekStart: 'monday' })[0]?.date).toEqual({
+      year: 1403,
+      month: 12,
+      day: 27,
+    });
+    expect(addMonths({ year: 1404, month: 6, day: 31 }, 1)).toEqual({
+      year: 1404,
+      month: 7,
+      day: 30,
+    });
+    expect(addMonths({ year: 1404, month: 1, day: 5 }, -1)).toEqual({
+      year: 1403,
+      month: 12,
+      day: 5,
+    });
+  });
+
+  it('places UTC events on the Tehran day the user sees', () => {
+    const [day] = weekDays({ year: 1404, month: 1, day: 1 }).filter((item) => item.date.day === 1);
+    if (!day) throw new Error('Nowruz missing');
+    const late = {
+      id: 'late',
+      title: 'late',
+      start: at('2025-03-21T20:00:00Z'),
+      end: at('2025-03-21T20:29:00Z'),
+    };
+    const next = {
+      id: 'next',
+      title: 'next',
+      start: at('2025-03-21T20:30:00Z'),
+      end: at('2025-03-21T21:00:00Z'),
+    };
+    expect(eventsOn(day, [next, late]).map((event) => event.id)).toEqual(['late']);
+  });
+
+  it('parses Jalali input with Persian or Latin digits and rejects impossible dates', () => {
+    expect(parseJalaliInput('۱۴۰۳/۱۲/۳۰')).toEqual({ year: 1403, month: 12, day: 30 });
+    expect(parseJalaliInput('1404-1-5')).toEqual({ year: 1404, month: 1, day: 5 });
+    expect(parseJalaliInput('1402/12/30')).toBeNull();
+    expect(parseJalaliInput('30/12/1403')).toBeNull();
+  });
+});
+
+describe('primitives (server render)', () => {
+  it('Button defaults to type=button with a visible focus style', () => {
+    const html = renderToStaticMarkup(<Button>ذخیره</Button>);
+    expect(html).toContain('type="button"');
+    expect(html).toContain('focus-visible:outline-2');
+  });
+
+  it('Input ties label, hint and error to the field', () => {
+    const html = renderToStaticMarkup(
+      <Input id="email" label="ایمیل" hint="کاری" error="نامعتبر" />,
+    );
+    expect(html).toContain('for="email"');
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain('aria-describedby="email-hint email-error"');
+    expect(html).toContain('dir="auto"');
+  });
+
+  it('AT-11 markup: mixed Persian, digits and an English link are isolated in table and calendar', () => {
+    const rows = [{ id: '1', name: 'شرکت آلفا', link: 'https://alpha.example', amount: 1250000 }];
+    const table = renderToStaticMarkup(
+      <Table
+        caption="سرنخ‌ها"
+        rows={rows}
+        rowKey={(row) => row.id}
+        columns={[
+          { key: 'name', header: 'نام', cell: (row) => row.name },
+          { key: 'link', header: 'وب‌سایت', cell: (row) => <Bidi dir="ltr">{row.link}</Bidi> },
+          {
+            key: 'amount',
+            header: 'مبلغ',
+            align: 'end',
+            cell: (row) => row.amount.toLocaleString('fa-IR'),
+          },
+        ]}
+      />,
+    );
+    expect(table).toContain('<bdi dir="ltr">https://alpha.example</bdi>');
+    expect(table).toContain('۱٬۲۵۰٬۰۰۰');
+    expect(table).toContain('text-end');
+    const meeting = {
+      id: 'm',
+      title: 'Demo با Acme ساعت ۱۰',
+      start: fromJalali({ year: 1404, month: 1, day: 15, hour: 10 }),
+      end: fromJalali({ year: 1404, month: 1, day: 15, hour: 11 }),
+    };
+    const calendar = renderToStaticMarkup(
+      <Calendar
+        events={[meeting]}
+        anchor={{ year: 1404, month: 1, day: 15 }}
+        today={meeting.start}
+      />,
+    );
+    expect(calendar).toContain('dir="rtl"');
+    expect(calendar).toContain('فروردین ۱۴۰۴');
+    expect(calendar).toContain('<bdi>Demo با Acme ساعت ۱۰</bdi>');
+    expect(calendar).toContain('۱۰:۰۰');
+    expect(calendar).toContain('aria-current="date"');
+  });
+
+  it('date picker shows the stored UTC instant as a Jalali date and posts ISO', () => {
+    const value = fromJalali({ year: 1403, month: 1, day: 15 }).toISOString();
+    const html = renderToStaticMarkup(<JalaliDatePicker label="تاریخ" name="due" value={value} />);
+    expect(html).toContain('value="۱۴۰۳/۰۱/۱۵"');
+    expect(html).toContain(`name="due" value="${value}"`);
+  });
+});

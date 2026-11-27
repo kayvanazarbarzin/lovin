@@ -1,3 +1,4 @@
+import { normalizePersian } from '@lavin/i18n';
 import type { Pool, PoolClient } from 'pg';
 
 export interface Identity {
@@ -38,13 +39,7 @@ export async function knownIdentities(pool: Pool, tenantId: string) {
 }
 
 export async function saveIdentity(tx: PoolClient, identity: Identity) {
-  const displayName = identity.display_name
-    .normalize('NFC')
-    .replace(/[يى]/gu, 'ی')
-    .replace(/ك/gu, 'ک')
-    .replace(/\s*\u200c+\s*/gu, '\u200c')
-    .replace(/[۰-۹٠-٩]/gu, (digit) => String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10))
-    .trim();
+  const displayName = normalizePersian(identity.display_name);
   identity = {
     ...identity,
     display_name: displayName || identity.username,

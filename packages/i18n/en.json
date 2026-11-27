@@ -1,0 +1,21 @@
+{
+  "common.save": "Save",
+  "common.cancel": "Cancel",
+  "common.close": "Close",
+  "common.loading": "Loading…",
+  "common.error": "Something went wrong. Please try again.",
+  "common.notFound": "Not found.",
+  "common.forbidden": "You do not have access to this section.",
+  "calendar.today": "Today",
+  "calendar.day": "Day",
+  "calendar.week": "Week",
+  "calendar.month": "Month",
+  "calendar.previous": "Previous",
+  "calendar.next": "Next",
+  "calendar.events": "{count} events",
+  "datepicker.label": "Date",
+  "datepicker.open": "Choose a date",
+  "datepicker.invalid": "Invalid date; example: 1403/01/15",
+  "table.empty": "Nothing to show.",
+  "toast.dismiss": "Dismiss message"
+}

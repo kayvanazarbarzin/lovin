@@ -1,0 +1,33 @@
+/* Lavin design tokens (Tailwind 4 `@theme`). Import after `@import "tailwindcss"` and add
+   `@source` for packages/ui/src so component classes are generated. Vazirmatn is self-hosted
+   (SIL OFL 1.1, see fonts/OFL.txt); no CDN at runtime. Colors meet WCAG AA on `surface`. */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('./fonts/Vazirmatn-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: 'Vazirmatn', system-ui, sans-serif;
+  --color-surface: #ffffff;
+  --color-subtle: #f3f4f6;
+  --color-line: #d1d5db;
+  --color-ink: #111827;
+  --color-muted: #4b5563;
+  --color-brand-600: #1d4ed8;
+  --color-brand-700: #1e40af;
+  --color-danger-600: #b91c1c;
+  --color-danger-700: #991b1b;
+  --color-success-600: #15803d;
+  --color-focus: #2563eb;
+  --radius-control: 0.5rem;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+  }
+}

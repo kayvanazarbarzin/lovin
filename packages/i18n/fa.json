@@ -1,0 +1,21 @@
+{
+  "common.save": "ذخیره",
+  "common.cancel": "انصراف",
+  "common.close": "بستن",
+  "common.loading": "در حال بارگذاری…",
+  "common.error": "خطایی رخ داد. دوباره تلاش کنید.",
+  "common.notFound": "پیدا نشد.",
+  "common.forbidden": "به این بخش دسترسی ندارید.",
+  "calendar.today": "امروز",
+  "calendar.day": "روز",
+  "calendar.week": "هفته",
+  "calendar.month": "ماه",
+  "calendar.previous": "قبلی",
+  "calendar.next": "بعدی",
+  "calendar.events": "{count} رویداد",
+  "datepicker.label": "تاریخ",
+  "datepicker.open": "انتخاب تاریخ",
+  "datepicker.invalid": "تاریخ معتبر نیست؛ مثال: ۱۴۰۳/۰۱/۱۵",
+  "table.empty": "موردی برای نمایش نیست.",
+  "toast.dismiss": "بستن پیام"
+}
