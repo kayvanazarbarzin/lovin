@@ -11,6 +11,7 @@ import { WorkflowActions, type WorkflowSource } from './WorkflowActions.tsx';
 const PALETTE: [NodeKind, MessageKey][] = [
   ['userTask', 'bpm.designer.addUserTask'],
   ['businessRuleTask', 'bpm.designer.addDecisionTask'],
+  ['serviceTask', 'bpm.designer.addServiceTask'],
   ['exclusiveGateway', 'bpm.designer.addGateway'],
   ['timerBoundary', 'bpm.designer.addTimer'],
   ['end', 'bpm.designer.addEnd'],

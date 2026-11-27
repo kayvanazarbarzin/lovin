@@ -71,5 +71,7 @@
   "bpm.decisions.variable": "متغیر فرایند",
   "bpm.decisions.type": "نوع",
   "bpm.decisions.rule": "قاعده",
-  "bpm.decisions.cellHint": "در خانه‌های ورودی: - یعنی هر مقدار؛ متن داخل \" \"؛ مقایسه عددی مانند >= 70. در خانه‌های خروجی فقط مقدار ثابت."
+  "bpm.decisions.cellHint": "در خانه‌های ورودی: - یعنی هر مقدار؛ متن داخل \" \"؛ مقایسه عددی مانند >= 70. در خانه‌های خروجی فقط مقدار ثابت.",
+  "bpm.designer.addServiceTask": "افزودن کار سیستمی (worker)",
+  "bpm.field.topic": "موضوع worker"
 }

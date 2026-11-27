@@ -6,6 +6,7 @@ export {
   type NodeKind,
 } from './design.ts';
 export { complaintReview, contentApproval, supportComplaint } from './samples.ts';
+export { aiChangeRelease, leadToMeeting, P0_PROCESSES, quoteApproval } from './processes.ts';
 export { toBpmnXml } from './xml.ts';
 export { fromWorkflowXml } from './import.ts';
 export { simulateWorkflow } from './simulate.ts';
@@ -29,3 +30,4 @@ export {
   leadRouting,
   type ComplaintSlas,
 } from './decisions.ts';
+export { DECISION_FILES, PROCESS_FILES, workflowFiles } from './export.ts';

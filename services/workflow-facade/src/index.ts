@@ -6,3 +6,9 @@ export {
   type FlowableTask,
 } from './flowable.ts';
 export { relayEngineEvents } from './relay.ts';
+export {
+  externalWorkerClient,
+  type DeadLetter,
+  type ExternalJob,
+  type ExternalWorkerClient,
+} from './external.ts';

@@ -17,12 +17,16 @@ export class FlowableError extends Error {
 
 export type FlowableClient = ReturnType<typeof flowableClient>;
 
-interface Connection {
+export interface Connection {
   base: string;
   authorization: string;
 }
 
-async function call<T>(connection: Connection, path: string, init: RequestInit = {}): Promise<T> {
+export async function call<T>(
+  connection: Connection,
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
   const response = await fetch(connection.base + path, {
     ...init,
     headers: { authorization: connection.authorization, ...init.headers },
@@ -37,10 +41,10 @@ async function call<T>(connection: Connection, path: string, init: RequestInit =
   return body;
 }
 
-const variablesOf = (variables: Record<string, unknown>) =>
+export const variablesOf = (variables: Record<string, unknown>) =>
   Object.entries(variables).map(([name, value]) => ({ name, value }));
 
-const json = (method: string, body: unknown): RequestInit => ({
+export const json = (method: string, body: unknown): RequestInit => ({
   method,
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify(body),
@@ -111,6 +115,8 @@ interface TimerJob {
 }
 
 const listOf = async <T>(send: Send, path: string) => (await send<{ data: T[] }>(path)).data;
+const endEventsOf = (id: string) =>
+  `/history/historic-activity-instances?processInstanceId=${encodeURIComponent(id)}&activityType=endEvent`;
 const byInstance = (path: string, id: string) =>
   `${path}?processInstanceId=${encodeURIComponent(id)}`;
 
@@ -149,6 +155,11 @@ export function flowableClient(options: { baseUrl: string; username: string; pas
       listOf<TimerJob>(send, byInstance('/management/timer-jobs', processInstanceId)),
     start: (key: string, variables: Record<string, unknown> = {}, businessKey?: string) =>
       startOnce(send, { key, variables, ...(businessKey ? { businessKey } : {}) }),
+    /** End events an instance reached (history), e.g. `['accepted']`. */
+    endEvents: async (processInstanceId: string) =>
+      (await listOf<{ activityId: string }>(send, endEventsOf(processInstanceId))).map(
+        (row) => row.activityId,
+      ),
     tasks: (processInstanceId: string) =>
       listOf<FlowableTask>(send, byInstance('/runtime/tasks', processInstanceId)),
     complete: (taskId: string, variables: Record<string, unknown> = {}) =>

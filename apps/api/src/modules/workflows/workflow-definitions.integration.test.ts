@@ -238,7 +238,8 @@ it('rejects invalid source and simulation without making a draft deployable', as
 async function deployDefinition(kind: 'bpmn' | 'dmn', definitionKey: string, xml: string) {
   const { id } = (await post(author, '', { key: definitionKey, kind, xml })).json<{ id: string }>();
   expect((await post(author, `/${id}/validate`)).statusCode).toBe(200);
-  const variables = kind === 'dmn' ? { severity: 'critical' } : { outcome: 'resolved' };
+  const variables =
+    kind === 'dmn' ? { severity: 'critical' } : { outcome: 'resolved', confirmed: true };
   expect((await post(author, `/${id}/simulate`, { variables })).statusCode).toBe(200);
   expect((await post(author, `/${id}/deploy`)).statusCode).toBe(202);
   await deployAsReviewer(id);

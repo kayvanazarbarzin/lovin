@@ -28,6 +28,7 @@
     "api:dev": "node --env-file=.env apps/api/src/server.ts",
     "worker:dev": "node --env-file=.env apps/worker/src/main.ts",
     "crm:setup": "node --env-file=.env apps/worker/src/crm-setup-cli.ts",
+    "workflows:export": "node packages/bpmn/src/export-cli.ts",
     "web:dev": "node --env-file=.env apps/web/node_modules/next/dist/bin/next dev apps/web -p 3000",
     "web:build": "pnpm --filter @lavin/web build",
     "stack:up:cti": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile cti up -d --build",

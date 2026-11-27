@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:flowable="http://flowable.org/bpmn" id="BPM-QUOTE-01_definitions" targetNamespace="https://lavin.local/bpmn">
+  <bpmn:process id="BPM-QUOTE-01" name="پیشنهاد تجاری" isExecutable="true">
+    <bpmn:startEvent id="requested" name="درخواست پیشنهاد" />
+    <bpmn:userTask id="draft" name="تهیه پیش‌نویس" flowable:candidateGroups="lavin-sales" />
+    <bpmn:serviceTask id="price_policy" name="سیاست تخفیف" flowable:type="dmn">
+      <bpmn:extensionElements>
+        <flowable:field name="decisionTableReferenceKey">
+          <flowable:string>discount-approval</flowable:string>
+        </flowable:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="needs_approval" name="نیاز به تأیید؟" default="f_needs_approval_manager_approval" />
+    <bpmn:userTask id="manager_approval" name="تأیید مدیر" flowable:candidateGroups="lavin-sales-managers" />
+    <bpmn:exclusiveGateway id="approval" name="تأیید شد؟" default="f_approval_rejected" />
+    <bpmn:userTask id="dispatch" name="ارسال برای مشتری" flowable:candidateGroups="lavin-sales" />
+    <bpmn:userTask id="customer_answer" name="ثبت پاسخ مشتری" flowable:candidateGroups="lavin-sales" />
+    <bpmn:exclusiveGateway id="answer" name="پذیرفت؟" default="f_answer_declined" />
+    <bpmn:endEvent id="accepted" name="پذیرفته شد" />
+    <bpmn:endEvent id="rejected" name="تأیید نشد" />
+    <bpmn:endEvent id="declined" name="مشتری نپذیرفت" />
+    <bpmn:sequenceFlow id="f_requested_draft" sourceRef="requested" targetRef="draft" />
+    <bpmn:sequenceFlow id="f_draft_price_policy" sourceRef="draft" targetRef="price_policy" />
+    <bpmn:sequenceFlow id="f_price_policy_needs_approval" sourceRef="price_policy" targetRef="needs_approval" />
+    <bpmn:sequenceFlow id="f_needs_approval_dispatch" name="بدون تأیید" sourceRef="needs_approval" targetRef="dispatch">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approver == 'none'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_needs_approval_manager_approval" sourceRef="needs_approval" targetRef="manager_approval" />
+    <bpmn:sequenceFlow id="f_manager_approval_approval" sourceRef="manager_approval" targetRef="approval" />
+    <bpmn:sequenceFlow id="f_approval_dispatch" name="بله" sourceRef="approval" targetRef="dispatch">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_approval_rejected" name="خیر" sourceRef="approval" targetRef="rejected" />
+    <bpmn:sequenceFlow id="f_dispatch_customer_answer" sourceRef="dispatch" targetRef="customer_answer" />
+    <bpmn:sequenceFlow id="f_customer_answer_answer" sourceRef="customer_answer" targetRef="answer" />
+    <bpmn:sequenceFlow id="f_answer_accepted" name="بله" sourceRef="answer" targetRef="accepted">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${accepted}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_answer_declined" name="خیر" sourceRef="answer" targetRef="declined" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPM-QUOTE-01_diagram">
+    <bpmndi:BPMNPlane id="BPM-QUOTE-01_plane" bpmnElement="BPM-QUOTE-01">
+      <bpmndi:BPMNShape id="requested_di" bpmnElement="requested">
+        <dc:Bounds x="40" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="draft_di" bpmnElement="draft">
+        <dc:Bounds x="190" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="price_policy_di" bpmnElement="price_policy">
+        <dc:Bounds x="340" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="needs_approval_di" bpmnElement="needs_approval">
+        <dc:Bounds x="490" y="100" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="manager_approval_di" bpmnElement="manager_approval">
+        <dc:Bounds x="640" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approval_di" bpmnElement="approval">
+        <dc:Bounds x="790" y="100" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="dispatch_di" bpmnElement="dispatch">
+        <dc:Bounds x="940" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="customer_answer_di" bpmnElement="customer_answer">
+        <dc:Bounds x="1090" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="answer_di" bpmnElement="answer">
+        <dc:Bounds x="1240" y="100" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="accepted_di" bpmnElement="accepted">
+        <dc:Bounds x="1390" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected">
+        <dc:Bounds x="1540" y="240" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="declined_di" bpmnElement="declined">
+        <dc:Bounds x="1540" y="240" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_requested_draft_di" bpmnElement="f_requested_draft">
+        <di:waypoint x="58" y="118" />
+        <di:waypoint x="250" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_draft_price_policy_di" bpmnElement="f_draft_price_policy">
+        <di:waypoint x="250" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_price_policy_needs_approval_di" bpmnElement="f_price_policy_needs_approval">
+        <di:waypoint x="400" y="140" />
+        <di:waypoint x="515" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_needs_approval_dispatch_di" bpmnElement="f_needs_approval_dispatch">
+        <di:waypoint x="515" y="125" />
+        <di:waypoint x="1000" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_needs_approval_manager_approval_di" bpmnElement="f_needs_approval_manager_approval">
+        <di:waypoint x="515" y="125" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_manager_approval_approval_di" bpmnElement="f_manager_approval_approval">
+        <di:waypoint x="700" y="140" />
+        <di:waypoint x="815" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_approval_dispatch_di" bpmnElement="f_approval_dispatch">
+        <di:waypoint x="815" y="125" />
+        <di:waypoint x="1000" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_approval_rejected_di" bpmnElement="f_approval_rejected">
+        <di:waypoint x="815" y="125" />
+        <di:waypoint x="1558" y="258" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_dispatch_customer_answer_di" bpmnElement="f_dispatch_customer_answer">
+        <di:waypoint x="1000" y="140" />
+        <di:waypoint x="1150" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_customer_answer_answer_di" bpmnElement="f_customer_answer_answer">
+        <di:waypoint x="1150" y="140" />
+        <di:waypoint x="1265" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_answer_accepted_di" bpmnElement="f_answer_accepted">
+        <di:waypoint x="1265" y="125" />
+        <di:waypoint x="1408" y="118" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_answer_declined_di" bpmnElement="f_answer_declined">
+        <di:waypoint x="1265" y="125" />
+        <di:waypoint x="1558" y="258" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

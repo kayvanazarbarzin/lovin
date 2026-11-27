@@ -1,7 +1,13 @@
 // The designer's graph model (ADR-002 §6 option A): the subset Lavin supports, independent of any
 // canvas library. React Flow nodes/edges map 1:1 to these; export goes through bpmn-moddle.
 export type NodeKind =
-  'start' | 'userTask' | 'businessRuleTask' | 'exclusiveGateway' | 'timerBoundary' | 'end';
+  | 'start'
+  | 'userTask'
+  | 'businessRuleTask'
+  | 'serviceTask'
+  | 'exclusiveGateway'
+  | 'timerBoundary'
+  | 'end';
 
 export interface DesignNode {
   id: string;
@@ -20,6 +26,8 @@ export interface DesignNode {
   cancelActivity?: boolean;
   /** businessRuleTask: key of the DMN decision it evaluates (outputs become process variables). */
   decisionKey?: string;
+  /** serviceTask: external-worker topic handled by apps/worker (ADR-002 §7), e.g. `lead.assign`. */
+  topic?: string;
 }
 
 export interface DesignEdge {
@@ -46,6 +54,7 @@ const DURATION = /^P(?=\d|T\d)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+S)?)?$/;
 /** A timer may also read its duration from a variable, e.g. `${slaDuration}` set by a decision. */
 const DURATION_VARIABLE = /^\$\{[A-Za-z_]\w{0,63}\}$/;
 const DECISION_KEY = /^[A-Za-z_][\w-]{0,63}$/;
+const TOPIC = /^[a-z][a-z0-9_.-]{0,63}$/;
 
 function nodeErrors(design: Design, node: DesignNode): string[] {
   const errors: string[] = [];
@@ -69,6 +78,8 @@ function nodeErrors(design: Design, node: DesignNode): string[] {
   }
   if (node.kind === 'businessRuleTask' && !DECISION_KEY.test(node.decisionKey ?? ''))
     errors.push(`${node.id}: a decision task needs a decision key`);
+  if (node.kind === 'serviceTask' && !TOPIC.test(node.topic ?? ''))
+    errors.push(`${node.id}: a service task needs a worker topic`);
   if (node.kind === 'exclusiveGateway' && outgoing.length > 1) {
     const unconditioned = outgoing.filter((edge) => !edge.condition && !edge.isDefault);
     if (unconditioned.length)

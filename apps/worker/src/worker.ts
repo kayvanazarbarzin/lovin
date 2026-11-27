@@ -9,11 +9,16 @@ import {
 } from '@lavin/crm-adapter';
 import { connectEventBus } from '@lavin/events';
 import { loadKek, readSecret } from '@lavin/settings';
-import { flowableClient } from '@lavin/workflow-facade';
+import { externalWorkerClient, flowableClient } from '@lavin/workflow-facade';
+import { hostname } from 'node:os';
 import pg from 'pg';
 import type { WorkerConfig } from './config.ts';
 import { createHealth, serveHealth } from './health.ts';
+import { coreApi } from './core-api.ts';
+import type { ExternalWorker } from './external-jobs.ts';
+import { leadHandlers } from './handlers.ts';
 import { startJobs } from './jobs.ts';
+import { serviceToken } from './service-token.ts';
 
 export type Log = (job: string, error: unknown) => void;
 
@@ -35,6 +40,23 @@ async function crmConnector(config: WorkerConfig, lavin: pg.Pool) {
     token: clientCredentialsToken({ baseUrl, clientId, secret }),
   });
   return { client, repository: cortezaCrm(client, { namespace, lock: advisoryLock(lavin) }) };
+}
+
+/** BPM service tasks: Flowable external worker whose handlers call the Core API (T-118). */
+function externalWorker(config: WorkerConfig): ExternalWorker | null {
+  const tasks = config.serviceTasks;
+  if (!tasks || !config.flowable) return null;
+  const token = serviceToken({
+    tokenUrl: tasks.tokenUrl,
+    clientId: tasks.clientId,
+    secret: tasks.secret,
+  });
+  return {
+    client: externalWorkerClient(config.flowable),
+    workerId: `lavin-worker-${hostname()}-${process.pid}`,
+    handlers: leadHandlers(coreApi({ baseUrl: tasks.coreApiUrl, token })),
+    pollMs: config.pollMs,
+  };
 }
 
 function pool(connection: pg.PoolConfig, max: number, log: Log) {
@@ -59,6 +81,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     bus,
     flowable: config.flowable ? flowableClient(config.flowable) : null,
     crm: await crmConnector(config, lavin),
+    external: externalWorker(config),
     pollMs: config.pollMs,
   };
   const jobs = await startJobs(resources, health);

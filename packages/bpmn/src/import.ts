@@ -19,6 +19,7 @@ const reference = (element: Element, key: string) => string(object(element[key])
 const IDENTITY = /^[\w.@-]{1,100}$/;
 const ELEMENT_ID = /^[A-Za-z_][\w.-]{0,119}$/;
 const DECISION_KEY = /^[A-Za-z_][\w-]{0,63}$/;
+const TOPIC = /^[a-z][a-z0-9_.-]{0,63}$/;
 const TYPES = new Map<string, NodeKind>([
   ['bpmn:StartEvent', 'start'],
   ['bpmn:EndEvent', 'end'],
@@ -79,8 +80,27 @@ function decisionTask(element: Element) {
   return { decisionKey };
 }
 
-function readNode(element: Element, index: number): DesignNode {
+/** Service tasks are DMN tasks or external-worker tasks, told apart by `flowable:type`. */
+function kindOf(element: Element): NodeKind | undefined {
   const kind = TYPES.get(string(element['$type']));
+  const type = object(element['$attrs'])['flowable:type'];
+  if (kind !== 'businessRuleTask') return kind;
+  return type === 'dmn'
+    ? 'businessRuleTask'
+    : type === 'external-worker'
+      ? 'serviceTask'
+      : undefined;
+}
+
+function workerTask(element: Element) {
+  const attrs = object(element['$attrs']);
+  const topic = string(attrs['flowable:topic']);
+  requireSupported(Object.keys(attrs).length === 2 && TOPIC.test(topic));
+  return { topic };
+}
+
+function readNode(element: Element, index: number): DesignNode {
+  const kind = kindOf(element);
   requireSupported(
     kind !== undefined &&
       (kind === 'businessRuleTask' || !element['extensionElements']) &&
@@ -106,6 +126,7 @@ function readNode(element: Element, index: number): DesignNode {
   }
   requireSupported(definitions.length === 0);
   if (kind === 'businessRuleTask') return { ...node, ...decisionTask(element) };
+  if (kind === 'serviceTask') return { ...node, ...workerTask(element) };
   return kind === 'userTask' ? { ...node, ...userTask(element) } : node;
 }
 

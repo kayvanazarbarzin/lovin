@@ -3,3 +3,6 @@ export { backgroundConsumers, PROCESS_BOARDS, type ConsumerDefinition } from './
 export { leadScoringConsumer } from './modules/crm/index.ts';
 export { createTokenVerifier, type Principal, type VerifyToken } from './auth.ts';
 export { databaseCheck, natsCheck, type ReadinessCheck } from './health.ts';
+// Building blocks for other apps' integration tests (apps/worker runs BPM service tasks against them).
+export { createAuditStore } from './modules/audit/index.ts';
+export { crmRoutes } from './modules/crm/index.ts';

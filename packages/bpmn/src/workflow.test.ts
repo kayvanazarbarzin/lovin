@@ -41,24 +41,26 @@ describe('managed workflow XML', () => {
 
 describe('decision tasks (T-114)', () => {
   it('the complaint process keeps its DMN task and SLA variable through XML', async () => {
-    const source = { ...supportComplaint, key: 'BPM-COMPLAINT-01' };
+    const source = supportComplaint;
     const imported = await fromWorkflowXml(await toBpmnXml(source), source.key);
     expect(imported.nodes.find((node) => node.id === 'severity')).toMatchObject({
       kind: 'businessRuleTask',
       decisionKey: 'complaint-severity',
     });
     expect(imported.nodes.find((node) => node.id === 'sla')?.duration).toBe('${slaDuration}');
-    expect(simulateWorkflow(imported, { outcome: 'resolved' })).toEqual([
+    expect(simulateWorkflow(imported, { outcome: 'resolved', confirmed: true })).toEqual([
       'received',
       'severity',
       'handle',
       'outcome',
-      'resolved',
+      'confirm',
+      'confirmation',
+      'closed',
     ]);
   });
 
   it('refuses service tasks that are not plain DMN tasks', async () => {
-    const xml = await toBpmnXml({ ...supportComplaint, key: 'BPM-COMPLAINT-01' });
+    const xml = await toBpmnXml(supportComplaint);
     const expression = xml.replace(
       'flowable:type="dmn"',
       'flowable:type="dmn" flowable:class="x.Y"',

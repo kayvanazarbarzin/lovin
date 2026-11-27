@@ -13,6 +13,7 @@ const SIZE: Record<DesignNode['kind'], { width: number; height: number }> = {
   timerBoundary: { width: 36, height: 36 },
   userTask: { width: 120, height: 80 },
   businessRuleTask: { width: 120, height: 80 },
+  serviceTask: { width: 120, height: 80 },
   exclusiveGateway: { width: 50, height: 50 },
 };
 const TYPE: Record<DesignNode['kind'], string> = {
@@ -21,6 +22,7 @@ const TYPE: Record<DesignNode['kind'], string> = {
   timerBoundary: 'bpmn:BoundaryEvent',
   userTask: 'bpmn:UserTask',
   businessRuleTask: 'bpmn:ServiceTask',
+  serviceTask: 'bpmn:ServiceTask',
   exclusiveGateway: 'bpmn:ExclusiveGateway',
 };
 
@@ -50,6 +52,11 @@ function flowNode(moddle: Moddle, node: DesignNode, byId: Map<string, Element>):
       element.$attrs['flowable:candidateGroups'] = node.candidateGroups.join(',');
   }
   if (node.kind === 'businessRuleTask') decisionTask(moddle, element, node.decisionKey ?? '');
+  if (node.kind === 'serviceTask') {
+    // Flowable external worker (REST pull): no Java code in the engine (ADR-002 §7).
+    element.$attrs['flowable:type'] = 'external-worker';
+    element.$attrs['flowable:topic'] = node.topic ?? '';
+  }
   if (node.kind === 'timerBoundary') {
     const duration = moddle.create('bpmn:FormalExpression', { body: node.duration });
     element['eventDefinitions'] = [

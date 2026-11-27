@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:flowable="http://flowable.org/bpmn" id="BPM-LEAD-01_definitions" targetNamespace="https://lavin.local/bpmn">
+  <bpmn:process id="BPM-LEAD-01" name="سرنخ تا جلسه" isExecutable="true">
+    <bpmn:startEvent id="created" name="ثبت سرنخ" />
+    <bpmn:serviceTask id="route" name="مسیریابی" flowable:type="dmn">
+      <bpmn:extensionElements>
+        <flowable:field name="decisionTableReferenceKey">
+          <flowable:string>lead-routing</flowable:string>
+        </flowable:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="assign" name="تخصیص به کارشناس" flowable:type="external-worker" flowable:topic="lead.assign" />
+    <bpmn:userTask id="follow_up" name="پیگیری سرنخ" flowable:candidateGroups="lavin-sales" />
+    <bpmn:userTask id="escalate" name="پیگیری مدیر فروش" flowable:candidateGroups="lavin-sales-managers" />
+    <bpmn:endEvent id="escalated" name="ارجاع شد" />
+    <bpmn:serviceTask id="record_status" name="ثبت نتیجه" flowable:type="external-worker" flowable:topic="lead.status" />
+    <bpmn:exclusiveGateway id="decision" name="واجد شرایط؟" default="f_decision_disqualified" />
+    <bpmn:endEvent id="qualified" name="واجد شرایط" />
+    <bpmn:endEvent id="disqualified" name="رد شد" />
+    <bpmn:boundaryEvent id="follow_up_sla" name="مهلت پیگیری" cancelActivity="false" attachedToRef="follow_up">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P1D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f_created_route" sourceRef="created" targetRef="route" />
+    <bpmn:sequenceFlow id="f_route_assign" sourceRef="route" targetRef="assign" />
+    <bpmn:sequenceFlow id="f_assign_follow_up" sourceRef="assign" targetRef="follow_up" />
+    <bpmn:sequenceFlow id="f_follow_up_record_status" sourceRef="follow_up" targetRef="record_status" />
+    <bpmn:sequenceFlow id="f_record_status_decision" sourceRef="record_status" targetRef="decision" />
+    <bpmn:sequenceFlow id="f_decision_qualified" name="بله" sourceRef="decision" targetRef="qualified">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${qualified}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_decision_disqualified" name="خیر" sourceRef="decision" targetRef="disqualified" />
+    <bpmn:sequenceFlow id="f_follow_up_sla_escalate" sourceRef="follow_up_sla" targetRef="escalate" />
+    <bpmn:sequenceFlow id="f_escalate_escalated" sourceRef="escalate" targetRef="escalated" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPM-LEAD-01_diagram">
+    <bpmndi:BPMNPlane id="BPM-LEAD-01_plane" bpmnElement="BPM-LEAD-01">
+      <bpmndi:BPMNShape id="created_di" bpmnElement="created">
+        <dc:Bounds x="40" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="route_di" bpmnElement="route">
+        <dc:Bounds x="190" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="assign_di" bpmnElement="assign">
+        <dc:Bounds x="340" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="follow_up_di" bpmnElement="follow_up">
+        <dc:Bounds x="490" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="follow_up_sla_di" bpmnElement="follow_up_sla">
+        <dc:Bounds x="640" y="240" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="escalate_di" bpmnElement="escalate">
+        <dc:Bounds x="640" y="240" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="escalated_di" bpmnElement="escalated">
+        <dc:Bounds x="640" y="240" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="record_status_di" bpmnElement="record_status">
+        <dc:Bounds x="640" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decision_di" bpmnElement="decision">
+        <dc:Bounds x="790" y="100" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="qualified_di" bpmnElement="qualified">
+        <dc:Bounds x="940" y="100" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="disqualified_di" bpmnElement="disqualified">
+        <dc:Bounds x="1090" y="240" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_created_route_di" bpmnElement="f_created_route">
+        <di:waypoint x="58" y="118" />
+        <di:waypoint x="250" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_route_assign_di" bpmnElement="f_route_assign">
+        <di:waypoint x="250" y="140" />
+        <di:waypoint x="400" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_assign_follow_up_di" bpmnElement="f_assign_follow_up">
+        <di:waypoint x="400" y="140" />
+        <di:waypoint x="550" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_follow_up_record_status_di" bpmnElement="f_follow_up_record_status">
+        <di:waypoint x="550" y="140" />
+        <di:waypoint x="700" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_record_status_decision_di" bpmnElement="f_record_status_decision">
+        <di:waypoint x="700" y="140" />
+        <di:waypoint x="815" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_decision_qualified_di" bpmnElement="f_decision_qualified">
+        <di:waypoint x="815" y="125" />
+        <di:waypoint x="958" y="118" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_decision_disqualified_di" bpmnElement="f_decision_disqualified">
+        <di:waypoint x="815" y="125" />
+        <di:waypoint x="1108" y="258" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_follow_up_sla_escalate_di" bpmnElement="f_follow_up_sla_escalate">
+        <di:waypoint x="658" y="258" />
+        <di:waypoint x="700" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_escalate_escalated_di" bpmnElement="f_escalate_escalated">
+        <di:waypoint x="700" y="280" />
+        <di:waypoint x="658" y="258" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -71,7 +71,7 @@ beforeAll(async () => {
     ['support-sla', escalateOnTimer()],
     [
       'task-projector',
-      taskProjector({ lavin_support_complaint: 'support', lavin_content_approval: 'content' }),
+      taskProjector({ 'BPM-COMPLAINT-01': 'support', 'BPM-CONTENT-01': 'content' }),
     ],
   ]);
   const audit = createAuditStore(pool);
@@ -223,7 +223,8 @@ describe('E2E-02: call → case → BPM → board → escalation', () => {
       [caseId],
     );
     const open = await bpm.flowable.tasks(rows[0]?.process_instance_id ?? '');
-    expect(open.map((item) => item.taskDefinitionKey)).toEqual(['supervise']);
+    // T-118: a resolved complaint waits for the customer's confirmation before it closes.
+    expect(open.map((item) => item.taskDefinitionKey).sort()).toEqual(['confirm', 'supervise']);
   });
 });
 

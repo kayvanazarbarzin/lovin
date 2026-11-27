@@ -13,6 +13,7 @@ const STYLE: Record<NodeKind, string> = {
   userTask: 'rounded-control border border-line bg-surface w-36 min-h-16',
   businessRuleTask:
     'rounded-control border border-dashed border-brand-600 bg-surface w-36 min-h-16',
+  serviceTask: 'rounded-control border-2 border-ink bg-surface w-36 min-h-16',
   exclusiveGateway: 'rotate-45 border-2 border-ink w-12 h-12',
 };
 

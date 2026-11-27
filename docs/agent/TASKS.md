@@ -320,11 +320,11 @@ Done when: dependency cycle refused; oversized attachment → 413; mention creat
 Evidence:
 
 ### T-118 · P0 processes and external worker
-Status: todo · Size: M · Mode: single · Depends: T-113, T-114
+Status: done · Size: M · Mode: single · Depends: T-113, T-114
 Read: ADR-002 §7, PRD §10 P0 processes
 Do: BPM-LEAD-01, BPM-QUOTE-01, BPM-AI-CHANGE-01 designed with the Lavin designer (`workflows/bpmns`), harden CONTENT-01/COMPLAINT-01; service tasks via the Flowable external worker in `apps/worker` calling the Core API with a service principal.
 Done when: each process deploys and passes a scripted happy path and one rejection path (integration); a failing service task retries and ends in an incident, not a silent stop.
-Evidence:
+Evidence: designer models `packages/bpmn/src/processes.ts` (BPM-LEAD-01: lead-routing DMN → `lead.assign` → follow-up + 1-day escalation → `lead.status` → qualified/disqualified; BPM-QUOTE-01: draft → discount-approval DMN → manager approval → dispatch → customer answer; BPM-AI-CHANGE-01: golden-set eval → owner approval → staged release → monitor → rollback) and hardened `samples.ts` (COMPLAINT-01: customer confirmation, not confirmed → reopened; CONTENT-01: revision returns to approval; keys `BPM-*`); new node `serviceTask` (external-worker topic) in model/XML/importer/designer; `workflows/bpmns/*.bpmn20.xml` + `workflows/dmn/*.dmn` via `pnpm workflows:export` (drift test). Facade `externalWorkerClient` (acquire/complete/fail/deadLetters) + `endEvents`; worker `external-jobs.ts`, `handlers.ts`, `core-api.ts`, `service-token.ts`, config `CORE_API_URL`. `apps/worker/src/p0-processes.integration.test.ts` on Flowable 7.2 + Corteza + Core API over HTTP: 6/6 — QUOTE accepted / rejected, AI-CHANGE released / rejected, COMPLAINT reopened→closed / rejected, CONTENT revise→published / illegal publish refused; LEAD-01 through the worker as `lavin-worker`: owner assigned + `qualified` / `disqualified` on the Corteza lead; unknown lead → 3 attempts with backoff → dead-letter job on `assign` with `Core API GET /leads/… → 404`, process not ended. Re-runs: E2E-02 slice 6/6, workflows 5/5, T-101 worker 4/4, facade 6/6; unit bpmn 16, api 87, worker 13, web 10, facade 2; lint, lint:deps, typecheck 22/22.
 
 ### T-119 · Lead time and cycle time reports
 Status: todo · Size: S · Mode: single · Depends: T-117

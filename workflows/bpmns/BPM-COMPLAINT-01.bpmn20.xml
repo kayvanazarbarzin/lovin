@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:flowable="http://flowable.org/bpmn" id="BPM-COMPLAINT-01_definitions" targetNamespace="https://lavin.local/bpmn">
+  <bpmn:process id="BPM-COMPLAINT-01" name="رسیدگی به شکایت" isExecutable="true">
+    <bpmn:startEvent id="received" name="ثبت شکایت" />
+    <bpmn:serviceTask id="severity" name="تعیین مهلت" flowable:type="dmn">
+      <bpmn:extensionElements>
+        <flowable:field name="decisionTableReferenceKey">
+          <flowable:string>complaint-severity</flowable:string>
+        </flowable:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="handle" name="رسیدگی به شکایت" flowable:candidateGroups="lavin-support" />
+    <bpmn:userTask id="supervise" name="بررسی سرپرست" flowable:candidateGroups="lavin-support-supervisors" />
+    <bpmn:exclusiveGateway id="outcome" name="نتیجه" />
+    <bpmn:userTask id="confirm" name="تأیید مشتری" flowable:candidateGroups="lavin-support" />
+    <bpmn:exclusiveGateway id="confirmation" name="مشتری تأیید کرد؟" default="f_reopened" />
+    <bpmn:endEvent id="closed" name="بسته شد" />
+    <bpmn:endEvent id="rejected" name="رد شد" />
+    <bpmn:endEvent id="supervised" name="پایان بررسی" />
+    <bpmn:boundaryEvent id="sla" name="مهلت پاسخ" cancelActivity="false" attachedToRef="handle">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${slaDuration}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f_received_severity" sourceRef="received" targetRef="severity" />
+    <bpmn:sequenceFlow id="f_severity_handle" sourceRef="severity" targetRef="handle" />
+    <bpmn:sequenceFlow id="f_handle_outcome" sourceRef="handle" targetRef="outcome" />
+    <bpmn:sequenceFlow id="f_resolved" sourceRef="outcome" targetRef="confirm">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'resolved'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_confirm_confirmation" sourceRef="confirm" targetRef="confirmation" />
+    <bpmn:sequenceFlow id="f_closed" sourceRef="confirmation" targetRef="closed">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${confirmed}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_reopened" sourceRef="confirmation" targetRef="handle" />
+    <bpmn:sequenceFlow id="f_rejected" sourceRef="outcome" targetRef="rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'rejected'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_sla_supervise" sourceRef="sla" targetRef="supervise" />
+    <bpmn:sequenceFlow id="f_supervise_end" sourceRef="supervise" targetRef="supervised" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPM-COMPLAINT-01_diagram">
+    <bpmndi:BPMNPlane id="BPM-COMPLAINT-01_plane" bpmnElement="BPM-COMPLAINT-01">
+      <bpmndi:BPMNShape id="received_di" bpmnElement="received">
+        <dc:Bounds x="40" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="severity_di" bpmnElement="severity">
+        <dc:Bounds x="100" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="handle_di" bpmnElement="handle">
+        <dc:Bounds x="140" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sla_di" bpmnElement="sla">
+        <dc:Bounds x="182" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="supervise_di" bpmnElement="supervise">
+        <dc:Bounds x="140" y="240" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="outcome_di" bpmnElement="outcome">
+        <dc:Bounds x="320" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="confirm_di" bpmnElement="confirm">
+        <dc:Bounds x="440" y="40" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="confirmation_di" bpmnElement="confirmation">
+        <dc:Bounds x="590" y="55" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="closed_di" bpmnElement="closed">
+        <dc:Bounds x="700" y="62" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected">
+        <dc:Bounds x="440" y="180" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="supervised_di" bpmnElement="supervised">
+        <dc:Bounds x="320" y="262" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_received_severity_di" bpmnElement="f_received_severity">
+        <di:waypoint x="58" y="140" />
+        <di:waypoint x="160" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_severity_handle_di" bpmnElement="f_severity_handle">
+        <di:waypoint x="160" y="140" />
+        <di:waypoint x="200" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_handle_outcome_di" bpmnElement="f_handle_outcome">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="345" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_resolved_di" bpmnElement="f_resolved">
+        <di:waypoint x="345" y="140" />
+        <di:waypoint x="500" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_confirm_confirmation_di" bpmnElement="f_confirm_confirmation">
+        <di:waypoint x="500" y="80" />
+        <di:waypoint x="615" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_closed_di" bpmnElement="f_closed">
+        <di:waypoint x="615" y="80" />
+        <di:waypoint x="718" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_reopened_di" bpmnElement="f_reopened">
+        <di:waypoint x="615" y="80" />
+        <di:waypoint x="200" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_rejected_di" bpmnElement="f_rejected">
+        <di:waypoint x="345" y="140" />
+        <di:waypoint x="458" y="198" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_sla_supervise_di" bpmnElement="f_sla_supervise">
+        <di:waypoint x="200" y="180" />
+        <di:waypoint x="200" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_supervise_end_di" bpmnElement="f_supervise_end">
+        <di:waypoint x="200" y="280" />
+        <di:waypoint x="338" y="280" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -13,8 +13,8 @@ export interface ConsumerDefinition {
 
 /** Which board receives the user tasks of each process definition key. */
 export const PROCESS_BOARDS: Record<string, string> = {
-  lavin_support_complaint: 'support',
-  lavin_content_approval: 'content',
+  'BPM-COMPLAINT-01': 'support',
+  'BPM-CONTENT-01': 'content',
 };
 
 /** Without a BPM engine the starter is left out; the projector and SLA consumers still run. */

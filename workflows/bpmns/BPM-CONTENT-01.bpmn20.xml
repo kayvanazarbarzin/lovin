@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:flowable="http://flowable.org/bpmn" id="BPM-CONTENT-01_definitions" targetNamespace="https://lavin.local/bpmn">
+  <bpmn:process id="BPM-CONTENT-01" name="تأیید محتوا" isExecutable="true">
+    <bpmn:startEvent id="submitted" name="ارسال برای تأیید" />
+    <bpmn:userTask id="approve" name="تأیید محتوا" flowable:candidateGroups="lavin-brand" />
+    <bpmn:exclusiveGateway id="decision" name="تصمیم" />
+    <bpmn:userTask id="publish" name="انتشار" flowable:candidateGroups="lavin-content" />
+    <bpmn:userTask id="revise" name="اصلاح" flowable:candidateGroups="lavin-content" />
+    <bpmn:endEvent id="published" name="منتشر شد" />
+    <bpmn:sequenceFlow id="f_submitted_approve" sourceRef="submitted" targetRef="approve" />
+    <bpmn:sequenceFlow id="f_approve_decision" sourceRef="approve" targetRef="decision" />
+    <bpmn:sequenceFlow id="f_approved" sourceRef="decision" targetRef="publish">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'approved'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_changes" sourceRef="decision" targetRef="revise">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'changes_requested'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_publish_end" sourceRef="publish" targetRef="published" />
+    <bpmn:sequenceFlow id="f_revise_approve" sourceRef="revise" targetRef="approve" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPM-CONTENT-01_diagram">
+    <bpmndi:BPMNPlane id="BPM-CONTENT-01_plane" bpmnElement="BPM-CONTENT-01">
+      <bpmndi:BPMNShape id="submitted_di" bpmnElement="submitted">
+        <dc:Bounds x="40" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approve_di" bpmnElement="approve">
+        <dc:Bounds x="140" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decision_di" bpmnElement="decision">
+        <dc:Bounds x="320" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="publish_di" bpmnElement="publish">
+        <dc:Bounds x="420" y="40" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="revise_di" bpmnElement="revise">
+        <dc:Bounds x="420" y="180" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="published_di" bpmnElement="published">
+        <dc:Bounds x="600" y="62" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_submitted_approve_di" bpmnElement="f_submitted_approve">
+        <di:waypoint x="58" y="140" />
+        <di:waypoint x="200" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_approve_decision_di" bpmnElement="f_approve_decision">
+        <di:waypoint x="200" y="140" />
+        <di:waypoint x="345" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_approved_di" bpmnElement="f_approved">
+        <di:waypoint x="345" y="140" />
+        <di:waypoint x="480" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_changes_di" bpmnElement="f_changes">
+        <di:waypoint x="345" y="140" />
+        <di:waypoint x="480" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_publish_end_di" bpmnElement="f_publish_end">
+        <di:waypoint x="480" y="80" />
+        <di:waypoint x="618" y="80" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_revise_approve_di" bpmnElement="f_revise_approve">
+        <di:waypoint x="480" y="220" />
+        <di:waypoint x="200" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

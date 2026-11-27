@@ -71,5 +71,7 @@
   "bpm.decisions.variable": "Process variable",
   "bpm.decisions.type": "Type",
   "bpm.decisions.rule": "Rule",
-  "bpm.decisions.cellHint": "Input cells: - means any value; text in \" \"; number comparisons such as >= 70. Output cells take a literal only."
+  "bpm.decisions.cellHint": "Input cells: - means any value; text in \" \"; number comparisons such as >= 70. Output cells take a literal only.",
+  "bpm.designer.addServiceTask": "Add system task (worker)",
+  "bpm.field.topic": "Worker topic"
 }

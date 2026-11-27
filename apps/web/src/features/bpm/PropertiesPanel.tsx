@@ -75,6 +75,14 @@ function NodeFields({ node, userTasks, onNode }: NodeProps & { userTasks: Design
         onChange={(event) => onNode({ name: event.target.value })}
       />
       {node.kind === 'userTask' ? <UserTaskFields node={node} onNode={onNode} /> : null}
+      {node.kind === 'serviceTask' ? (
+        <Input
+          label={t('bpm.field.topic')}
+          value={node.topic ?? ''}
+          dir="ltr"
+          onChange={(event) => onNode({ topic: event.target.value })}
+        />
+      ) : null}
       {node.kind === 'businessRuleTask' ? (
         <Input
           label={t('bpm.field.decisionKey')}

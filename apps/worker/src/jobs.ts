@@ -20,6 +20,7 @@ import {
 } from '@lavin/events';
 import { relayEngineEvents, type FlowableClient } from '@lavin/workflow-facade';
 import type pg from 'pg';
+import { startExternalJobs, type ExternalWorker } from './external-jobs.ts';
 import type { Health } from './health.ts';
 import { startLoop, type Outcome } from './loop.ts';
 
@@ -31,6 +32,8 @@ export interface Resources {
   bus: EventBus;
   flowable: FlowableClient | null;
   crm: { client: CortezaClient; repository: CrmRepository } | null;
+  /** BPM service tasks (external worker); null keeps them off. */
+  external: ExternalWorker | null;
   pollMs: number;
 }
 
@@ -133,6 +136,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     ...(await consumers(resources, health)),
     crmProjector(resources, health),
     crmReconciliation(resources, health),
+    ...(resources.external ? startExternalJobs(resources.external, health) : []),
   ];
   return jobs.filter((job): job is Running => job !== null);
 }

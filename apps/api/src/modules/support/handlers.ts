@@ -6,7 +6,7 @@ import { createEvent, writeOutbox, type EventHandler } from '@lavin/events';
 import type { ClientBase } from 'pg';
 import { writeAudit } from '../audit/index.ts';
 
-export const COMPLAINT_PROCESS = 'lavin_support_complaint';
+export const COMPLAINT_PROCESS = 'BPM-COMPLAINT-01';
 export const SUPERVISORS = 'lavin-support-supervisors';
 
 export interface ProcessStarter {

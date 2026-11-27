@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dmn:definitions xmlns:dmn="https://www.omg.org/spec/DMN/20191111/MODEL/" id="complaint-severity_definitions" name="شدت شکایت و مهلت" namespace="https://lavin.local/dmn">
+  <dmn:decision id="complaint-severity" name="شدت شکایت و مهلت">
+    <dmn:decisionTable id="complaint-severity_table" hitPolicy="FIRST">
+      <dmn:input id="severity_in" label="شدت">
+        <dmn:inputExpression id="severity_in_expression" typeRef="string">
+          <dmn:text>severity</dmn:text>
+        </dmn:inputExpression>
+      </dmn:input>
+      <dmn:output id="sla_out" label="مهلت" name="slaDuration" typeRef="string" />
+      <dmn:rule id="rule_critical">
+        <dmn:inputEntry id="rule_critical_in0">
+          <dmn:text>"critical"</dmn:text>
+        </dmn:inputEntry>
+        <dmn:outputEntry id="rule_critical_out0">
+          <dmn:text>"PT1H"</dmn:text>
+        </dmn:outputEntry>
+      </dmn:rule>
+      <dmn:rule id="rule_high">
+        <dmn:inputEntry id="rule_high_in0">
+          <dmn:text>"high"</dmn:text>
+        </dmn:inputEntry>
+        <dmn:outputEntry id="rule_high_out0">
+          <dmn:text>"PT4H"</dmn:text>
+        </dmn:outputEntry>
+      </dmn:rule>
+      <dmn:rule id="rule_medium">
+        <dmn:inputEntry id="rule_medium_in0">
+          <dmn:text>"medium"</dmn:text>
+        </dmn:inputEntry>
+        <dmn:outputEntry id="rule_medium_out0">
+          <dmn:text>"P1D"</dmn:text>
+        </dmn:outputEntry>
+      </dmn:rule>
+      <dmn:rule id="rule_low">
+        <dmn:inputEntry id="rule_low_in0">
+          <dmn:text>"low"</dmn:text>
+        </dmn:inputEntry>
+        <dmn:outputEntry id="rule_low_out0">
+          <dmn:text>"P3D"</dmn:text>
+        </dmn:outputEntry>
+      </dmn:rule>
+      <dmn:rule id="rule_other">
+        <dmn:inputEntry id="rule_other_in0">
+          <dmn:text>-</dmn:text>
+        </dmn:inputEntry>
+        <dmn:outputEntry id="rule_other_out0">
+          <dmn:text>"P1D"</dmn:text>
+        </dmn:outputEntry>
+      </dmn:rule>
+    </dmn:decisionTable>
+  </dmn:decision>
+</dmn:definitions>

@@ -28,6 +28,13 @@ const envSchema = z.object({
   CORTEZA_API_URL: z.url().optional(),
   CORTEZA_CLIENT_ID: z.string().regex(/^\d+$/).optional(),
   CORTEZA_NAMESPACE: z.string().min(1).default('lavin_crm'),
+  // BPM service tasks (T-118): the external worker calls the Core API as Keycloak client
+  // WORKER_CLIENT_ID; on only when CORE_API_URL is set (then the rest is required).
+  CORE_API_URL: z.url().optional(),
+  OIDC_ISSUER: z.url().optional(),
+  KEYCLOAK_PORT: port.default(8080),
+  WORKER_CLIENT_ID: z.string().min(1).default('lavin-worker'),
+  KEYCLOAK_WORKER_CLIENT_SECRET: z.string().min(1).optional(),
   WORKER_HEALTH_HOST: z.string().default('127.0.0.1'),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(0).default(3002),
   // Idle poll interval of the engine relay; the outbox relay wakes on NOTIFY.
@@ -61,6 +68,23 @@ function corteza(e: z.infer<typeof envSchema>) {
   };
 }
 
+function serviceTasks(e: z.infer<typeof envSchema>) {
+  if (!e.CORE_API_URL) return null;
+  const missing = [
+    ...(e.KEYCLOAK_WORKER_CLIENT_SECRET ? [] : ['KEYCLOAK_WORKER_CLIENT_SECRET']),
+    ...(e.FLOWABLE_REST_URL && e.FLOWABLE_REST_PASSWORD ? [] : ['FLOWABLE_REST_URL/PASSWORD']),
+  ];
+  if (missing.length || !e.KEYCLOAK_WORKER_CLIENT_SECRET)
+    throw new Error(`invalid worker environment: ${missing.join(', ')}`);
+  const issuer = e.OIDC_ISSUER ?? `http://localhost:${e.KEYCLOAK_PORT}/realms/lavin`;
+  return {
+    coreApiUrl: e.CORE_API_URL,
+    tokenUrl: `${issuer}/protocol/openid-connect/token`,
+    clientId: e.WORKER_CLIENT_ID,
+    secret: e.KEYCLOAK_WORKER_CLIENT_SECRET,
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
@@ -88,6 +112,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
           }
         : null,
     corteza: corteza(e),
+    serviceTasks: serviceTasks(e),
     health: { host: e.WORKER_HEALTH_HOST, port: e.WORKER_HEALTH_PORT },
     pollMs: e.WORKER_POLL_MS,
   };

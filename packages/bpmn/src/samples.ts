@@ -90,7 +90,16 @@ const COMPLAINT_NODES: Design['nodes'] = [
     candidateGroups: ['lavin-support-supervisors'],
   },
   { id: 'outcome', kind: 'exclusiveGateway', name: 'نتیجه', x: 320, y: 115 },
-  { id: 'resolved', kind: 'end', name: 'حل شد', x: 440, y: 60 },
+  {
+    id: 'confirm',
+    kind: 'userTask',
+    name: 'تأیید مشتری',
+    x: 440,
+    y: 40,
+    candidateGroups: ['lavin-support'],
+  },
+  { id: 'confirmation', kind: 'exclusiveGateway', name: 'مشتری تأیید کرد؟', x: 590, y: 55 },
+  { id: 'closed', kind: 'end', name: 'بسته شد', x: 700, y: 62 },
   { id: 'rejected', kind: 'end', name: 'رد شد', x: 440, y: 180 },
   { id: 'supervised', kind: 'end', name: 'پایان بررسی', x: 320, y: 262 },
 ];
@@ -102,9 +111,13 @@ const COMPLAINT_EDGES: Design['edges'] = [
   {
     id: 'f_resolved',
     source: 'outcome',
-    target: 'resolved',
+    target: 'confirm',
     condition: "${outcome == 'resolved'}",
   },
+  { id: 'f_confirm_confirmation', source: 'confirm', target: 'confirmation' },
+  { id: 'f_closed', source: 'confirmation', target: 'closed', condition: '${confirmed}' },
+  // Not confirmed by the customer: the case goes back to the agent (reopened).
+  { id: 'f_reopened', source: 'confirmation', target: 'handle', isDefault: true },
   {
     id: 'f_rejected',
     source: 'outcome',
@@ -120,15 +133,18 @@ const COMPLAINT_EDGES: Design['edges'] = [
  * `severity`; the agent handles the case and the SLA timer escalates to a supervisor.
  */
 export const supportComplaint: Design = {
-  key: 'lavin_support_complaint',
+  key: 'BPM-COMPLAINT-01',
   name: 'رسیدگی به شکایت',
   nodes: COMPLAINT_NODES,
   edges: COMPLAINT_EDGES,
 };
 
-/** BPM-CONTENT-01 (AT-06): from "awaiting approval" only approve or request changes is possible. */
+/**
+ * BPM-CONTENT-01 (AT-06): from "awaiting approval" only approve or request changes is possible;
+ * a revision returns to approval.
+ */
 export const contentApproval: Design = {
-  key: 'lavin_content_approval',
+  key: 'BPM-CONTENT-01',
   name: 'تأیید محتوا',
   nodes: [
     { id: 'submitted', kind: 'start', name: 'ارسال برای تأیید', x: 40, y: 122 },
@@ -158,7 +174,6 @@ export const contentApproval: Design = {
       candidateGroups: ['lavin-content'],
     },
     { id: 'published', kind: 'end', name: 'منتشر شد', x: 600, y: 62 },
-    { id: 'revised', kind: 'end', name: 'اصلاح شد', x: 600, y: 202 },
   ],
   edges: [
     { id: 'f_submitted_approve', source: 'submitted', target: 'approve' },
@@ -176,6 +191,7 @@ export const contentApproval: Design = {
       condition: "${outcome == 'changes_requested'}",
     },
     { id: 'f_publish_end', source: 'publish', target: 'published' },
-    { id: 'f_revise_end', source: 'revise', target: 'revised' },
+    // The revised content goes back for approval instead of ending the process.
+    { id: 'f_revise_approve', source: 'revise', target: 'approve' },
   ],
 };

@@ -122,10 +122,12 @@ function auditEdit(
   const { id } = request.params as { id: string };
   const { score_override, score_override_reason } = input;
   const override = score_override === undefined ? {} : { score_override, score_override_reason };
+  // Service principals (e.g. the BPM worker, T-118) are audited under their client id.
+  const service = request.principal?.kind === 'service';
   return writeAudit(pool, {
     tenant_id: access.tenantId,
-    actor_type: 'user',
-    actor_id: access.userId ?? '',
+    actor_type: service ? 'service' : 'user',
+    actor_id: (service ? request.principal?.clientId : access.userId) ?? '',
     action: 'crm.lead.edit',
     entity_type: 'lead',
     entity_id: id,
