@@ -157,6 +157,92 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /contacts:
+    get:
+      tags: [crm]
+      summary: فهرست مخاطبان در محدوده دسترسی
+      x-permission: crm.contact.view
+      parameters: [ { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' } ]
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [crm]
+      summary: ایجاد مخاطب
+      x-permission: crm.contact.create
+      x-events: [contact.created.v1]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/ContactCreate' } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Contact' } } } }
+
+  /contacts/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [crm]
+      summary: مشاهده مخاطب
+      x-permission: crm.contact.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Contact' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [crm]
+      summary: ویرایش مخاطب با optimistic lock
+      x-permission: crm.contact.edit
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json: { schema: { $ref: '#/components/schemas/ContactPatch' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Contact' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /accounts:
+    get:
+      tags: [crm]
+      summary: فهرست حساب‌ها در محدوده دسترسی
+      x-permission: crm.account.view
+      parameters: [ { $ref: '#/components/parameters/Cursor' }, { $ref: '#/components/parameters/Limit' } ]
+      responses:
+        '200': { description: OK }
+    post:
+      tags: [crm]
+      summary: ایجاد حساب
+      x-permission: crm.account.create
+      x-events: [account.created.v1]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/AccountCreate' } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+
+  /accounts/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [crm]
+      summary: مشاهده حساب
+      x-permission: crm.account.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [crm]
+      summary: ویرایش حساب با optimistic lock
+      x-permission: crm.account.edit
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json: { schema: { $ref: '#/components/schemas/AccountPatch' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
   /contacts/{id}/timeline:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -764,6 +850,64 @@ components:
     Utm:
       type: object
       properties: { source: { type: string }, medium: { type: string }, campaign: { type: string }, term: { type: string }, content: { type: string } }
+    Contact:
+      type: object
+      required: [id, crm_ref, team_id, owner_id, version, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        crm_ref: { type: string }
+        name: { type: string }
+        phone: { type: string }
+        email: { type: string, format: email }
+        account_id: { type: string, format: uuid }
+        team_id: { type: [string, 'null'], format: uuid }
+        owner_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+    ContactCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 200 }
+        phone: { type: string, maxLength: 200 }
+        email: { type: string, format: email, maxLength: 200 }
+        account_id: { type: string, format: uuid }
+    ContactPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, maxLength: 200 }
+        phone: { type: string, maxLength: 200 }
+        email: { type: string, format: email, maxLength: 200 }
+        account_id: { type: string, format: uuid }
+    Account:
+      type: object
+      required: [id, crm_ref, team_id, owner_id, version, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        crm_ref: { type: string }
+        name: { type: string }
+        industry: { type: string }
+        team_id: { type: [string, 'null'], format: uuid }
+        owner_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+    AccountCreate:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, maxLength: 200 }
+        industry: { type: string, maxLength: 200 }
+    AccountPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, maxLength: 200 }
+        industry: { type: string, maxLength: 200 }
     TimelineItem:
       type: object
       required: [type, id, at]

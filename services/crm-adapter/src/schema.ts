@@ -42,7 +42,12 @@ export const CORE_MODULES: Record<string, { name: string; fields: CortezaField[]
   account: { name: 'Account', fields: [text('title', 'نام'), text('industry', 'صنعت')] },
   contact: {
     name: 'Contact',
-    fields: [text('title', 'نام'), text('phone', 'تلفن'), text('email', 'ایمیل')],
+    fields: [
+      text('title', 'نام'),
+      text('phone', 'تلفن'),
+      text('email', 'ایمیل'),
+      text('account_id', 'حساب'),
+    ],
   },
   deal: {
     name: 'Deal',
@@ -50,6 +55,8 @@ export const CORE_MODULES: Record<string, { name: string; fields: CortezaField[]
       text('title', 'عنوان'),
       { name: 'amount', kind: 'Number', label: 'مبلغ' },
       text('stage', 'مرحله'),
+      text('contact_id', 'مخاطب'),
+      text('account_id', 'حساب'),
     ],
   },
 };

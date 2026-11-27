@@ -243,11 +243,11 @@ Done when: `09121234567` and `+989121234567` reported as candidates and not merg
 Evidence: `@lavin/i18n` `normalizeIranPhone`/`nationalIranPhone` (intake stores E.164); `modules/crm/duplicates.ts` (candidates in the caller's scope: phone E.164 or national 0.95, email 0.9, same name 0.6; on POST and GET by id; never merged automatically); `merge.ts`, `merge-log.ts`, `rollback.ts`, `merge-routes.ts` (`POST /leads/{id}/merge` → `merge_id`; `POST /leads/merges/{id}/rollback`, added to the contract); migration 0007 `sale.lead_merge` (ADR-006 amendment) with snapshot + moved task links; tasks module `relinkTasks`/`restoreTaskLinks`; adapter `remove`/`restore` (Corteza undelete; service role gains `undelete`). `lead-merge.integration.test.ts` on Corteza: 3/3 — `09121234567` and `+989121234567` reported as candidates (0.95) both ways, both leads stay; merge (agent 403, team B manager 404) → kept lead takes email/company, merged lead 404, its task points to the kept lead; rollback → kept lead back to its pre-merge fields, merged lead readable again with its data, task back on it, second rollback 409; audit `crm.lead.merge` + `crm.lead.merge_rollback`, events `lead.merged.v1` + `lead.merge_rolled_back.v1`; unmergeable field → 422. T-104/T-105 suites 9/9; `db:test-migrations` 10/10; local DB migrated (0007); openapi:diff 18/37, 0 problems; unit i18n 13, API 75, crm-adapter 10.
 
 ### T-107 · Accounts, contacts and Timeline 360
-Status: todo · Size: M · Mode: single · Depends: T-104
+Status: done · Size: M · Mode: single · Depends: T-104
 Read: PRD SALE-003, openapi `/contacts/{id}/timeline`
 Do: Account/Contact endpoints via the adapter; timeline aggregating calls, cases, messages, deals and meetings from projections, each item scope-checked.
 Done when: timeline returns items from ≥ 3 sources in time order; items outside the caller's scope are absent (cross-team test).
-Evidence:
+Evidence: Account/Contact list/read/create/PATCH endpoints use `CrmRepository` (Corteza scope, ETag/If-Match, normalization, audit + `account|contact.created.v1`); Timeline 360 merges scoped message/call/deal/task(case/appointment projection)/case rows, type filter + cursor, newest-first. `timeline.integration.test.ts` on Corteza+Postgres 4/4: 5 source types, exact time order, team-B items/contact absent (404), endpoint allow/deny/cross-team; `@lavin/api` unit 83 passed + 1 skipped, `@lavin/crm-adapter` unit 10/10; lint + dependency graph clean; typecheck 22/22; openapi:diff 27/45, 0 problems.
 
 ### T-108 · Rule-based lead scoring
 Status: todo · Size: S · Mode: single · Depends: T-104
