@@ -12,6 +12,7 @@
    | M (1×GPU 24GB) | مثلاً RTX 4090/L4 | مدل ۱۴B–۳۲B کوانتیزه | `bge-m3` + reranker `bge-reranker-v2-m3` |
    | L (≥2×GPU 48GB+) | A6000/L40S | مدل ۳۲B–۷۰B | همان |
    مجوز هر مدل جداگانه در SBOM ثبت شود (Qwen2.5/3 عمدتاً Apache-2.0؛ Llama محدودیت دارد).
+   **نتیجه benchmark (2026-11-27، T-024):** پروفایل S پیش‌فرض `qwen2.5:7b` (دقت ۹۸٪ روی ۵۰ پرسش فارسی، پاسخ کوتاه p50 حدود ۳ ثانیه روی CPU)، لایه سریع `phi4-mini`، embedding `bge-m3`؛ انتخاب GPU پس از اندازه‌گیری روی سخت‌افزار مقصد. گزارش: `docs/poc/llm.md`.
 3. **RAG:** جداول `know.document`, `know.chunk(embedding vector(1024), tsv tsvector, acl_scope)`؛ hybrid retrieval = HNSW cosine + FTS (نرمال‌سازی ی/ک، نیم‌فاصله) با RRF؛ **فیلتر ACL و tenant داخل SQL قبل از top-k** (AT-09)؛ هر پاسخ `retrieval_ids` و citation.
 4. **Agent Tools:** `create_lead`, `create_case`, `create_task`, `book_meeting`, `handoff` — هر tool از Core API با token principal (کاربر یا service account محدود کانال) و `ai.tool.execute`؛ side effectهای پرریسک با تأیید انسان. AI هرگز به DB/PBX مستقیم دسترسی ندارد.
 5. **Guardrails:** ورودی: طبقه‌بند injection (قاعده + مدل کوچک)، جداسازی محتوای بازیابی‌شده با delimiter و دستور «داده، نه دستور»؛ خروجی: الزام citation برای ادعای fact، ماسک PII، فیلتر سیاست.

@@ -168,11 +168,11 @@ Done when: AT-05 (simultaneous calls on two PBXs, no collision) and a network-dr
 Evidence: `vitest run cti.integration` 3/3 (two Asterisk 20.9.3 + SIPp in Testcontainers): AT-05 5+5 simultaneous calls → 10 separate calls although all 5 linkedids collided across PBXs, one started/answered/ended event each; PBX paused 5 s → heartbeat reconnect + CoreShowChannels resync, 0 duplicates; calls ending while the gateway is away closed once by resync. Unit 9/9; lint, typecheck pass. Report `docs/poc/asterisk.md`; compose profile `cti`.
 
 ### T-024 · PoC local Persian LLM benchmark
-Status: todo · Size: S · Mode: single · Depends: T-005
+Status: done · Size: S · Mode: single · Depends: T-005
 Read: ADR-004 §2
 Do: `ai` profile with Ollama (CPU); benchmark 3 candidate chat models + `bge-m3` embeddings on 50 synthetic Persian questions; record latency (CPU and, if available, GPU), quality notes, license.
 Done when: `docs/poc/llm.md` with a recommended default model for CPU and for GPU.
-Evidence:
+Evidence: `bench:llm` on CPU (i7-12700H, Ollama 0.40.16), 50 Persian questions each: qwen2.5:7b 98% (TTFT p50 2.0 s, answer p50 3.1 s, 10 tok/s), qwen3:8b 90% (2.5 s / 3.8 s, 9 tok/s), phi4-mini 90% (0.6 s / 1.1 s, 18 tok/s, weak arithmetic, one stray Chinese character); all refused 5/5 out-of-context; bge-m3 recall@1 0.90 / @3 1.0, 85 ms/text. GPU not measurable (driver 546 < 550). Report `docs/poc/llm.md`: CPU default qwen2.5:7b, fast tier phi4-mini, embeddings bge-m3; GPU choice pending target hardware. Compose profile `ai` (+ gpu override). Unit 5/5.
 
 ### T-025 · Vertical slice E2E-02 (call → ticket → BPM → kanban)
 Status: todo · Size: M · Mode: swarm · Depends: T-011, T-012, T-021, T-023

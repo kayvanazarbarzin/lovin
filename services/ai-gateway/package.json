@@ -8,6 +8,10 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "bench:llm": "node src/bench/llm-bench.ts"
+  },
+  "dependencies": {
+    "@lavin/i18n": "workspace:*"
   }
 }
