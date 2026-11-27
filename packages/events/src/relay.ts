@@ -103,6 +103,8 @@ export interface RelayOptions {
   backoff?: BackoffOptions;
   /** Called when a batch fails; default logs to stderr (never swallow relay errors). */
   onError?: (error: unknown) => void;
+  /** Called after every batch, e.g. for health reporting. */
+  onBatch?: (result: BatchResult) => void;
 }
 
 export interface Running {
@@ -121,6 +123,7 @@ export async function startRelay(options: RelayOptions): Promise<Running> {
     let failures = 0;
     while (!stopped) {
       const result = await runOnce(options, batchSize);
+      options.onBatch?.(result);
       failures = result.failed ? failures + 1 : 0;
       if (failures > 0)
         await waker.wait(backoffDelay(failures, options.backoff ?? DEFAULT_BACKOFF));

@@ -1,72 +1,15 @@
 // Test support for slice.integration.test.ts (not exported): Flowable with Lavin's listener, the
 // slice organization (teams, people, boards) and helpers to pump events and read SSE.
-import { randomBytes, randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { handleOnce, type EventEnvelope, type EventHandler } from '@lavin/events';
-import { createPerson, freePort, type TestIssuer, type TestPerson } from '@lavin/test-kit';
+import { createPerson, startFlowable, type TestIssuer, type TestPerson } from '@lavin/test-kit';
 import { flowableClient, relayEngineEvents } from '@lavin/workflow-facade';
 import pg from 'pg';
-import { GenericContainer, Wait, type StartedNetwork } from 'testcontainers';
-
-const POSTGRES =
-  'pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f';
-
-async function engineDatabase(network: StartedNetwork, password: string) {
-  return new GenericContainer(POSTGRES)
-    .withNetwork(network)
-    .withNetworkAliases('flowable-db')
-    .withEnvironment({ POSTGRES_PASSWORD: password, POSTGRES_DB: 'flowable' })
-    .withExposedPorts({ container: 5432, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/database system is ready to accept connections/, 2))
-    .start();
-}
-
-async function engineServer(network: StartedNetwork, secrets: { password: string; rest: string }) {
-  const { password, rest } = secrets;
-  return new GenericContainer('lavin-flowable:test')
-    .withNetwork(network)
-    .withEnvironment({
-      SPRING_DATASOURCE_URL: 'jdbc:postgresql://flowable-db:5432/flowable',
-      SPRING_DATASOURCE_USERNAME: 'postgres',
-      SPRING_DATASOURCE_PASSWORD: password,
-      SPRING_DATASOURCE_DRIVER_CLASS_NAME: 'org.postgresql.Driver',
-      FLOWABLE_REST_APP_ADMIN_USER_ID: 'rest-admin',
-      FLOWABLE_REST_APP_ADMIN_PASSWORD: rest,
-    })
-    .withExposedPorts({ container: 8080, host: await freePort() })
-    .withWaitStrategy(
-      Wait.forHttp('/flowable-rest/service/management/engine', 8080).withBasicCredentials(
-        'rest-admin',
-        rest,
-      ),
-    )
-    .withStartupTimeout(300_000)
-    .start();
-}
+import type { StartedNetwork } from 'testcontainers';
 
 export async function startEngine(network: StartedNetwork) {
-  const password = randomBytes(16).toString('hex');
-  const rest = randomBytes(16).toString('hex');
-  const context = resolve(import.meta.dirname, '../../../../infra/compose/flowable');
-  const [database] = await Promise.all([
-    engineDatabase(network, password),
-    GenericContainer.fromDockerfile(context).build('lavin-flowable:test', { deleteOnExit: false }),
-  ]);
-  const engine = await engineServer(network, { password, rest });
-  const data = new pg.Pool({
-    host: database.getHost(),
-    port: database.getMappedPort(5432),
-    user: 'postgres',
-    password,
-    database: 'flowable',
-  });
-  const baseUrl = `http://${engine.getHost()}:${engine.getMappedPort(8080)}/flowable-rest`;
-  return {
-    database,
-    engine,
-    data,
-    flowable: flowableClient({ baseUrl, username: 'rest-admin', password: rest }),
-  };
+  const started = await startFlowable(network);
+  return { ...started, flowable: flowableClient(started.rest) };
 }
 
 type Column = [key: string, name: string, outcome: string | null, terminal: boolean];

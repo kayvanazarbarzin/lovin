@@ -8,6 +8,22 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration --testTimeout=180000 --hookTimeout=900000"
+  },
+  "dependencies": {
+    "@lavin/api": "workspace:*",
+    "@lavin/crm-adapter": "workspace:*",
+    "@lavin/events": "workspace:*",
+    "@lavin/settings": "workspace:*",
+    "@lavin/workflow-facade": "workspace:*",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@lavin/bpmn": "workspace:*",
+    "@lavin/test-kit": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "testcontainers": "^12.2.2"
   }
 }

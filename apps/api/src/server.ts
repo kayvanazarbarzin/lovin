@@ -12,8 +12,8 @@ import { createAuditStore, startAuditVerification } from './modules/audit/index.
 import { loginAuthorizer } from './modules/orgs/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
-import { escalateOnTimer, startComplaint, supportRoutes } from './modules/support/index.ts';
-import { taskProjector, tasksRoutes } from './modules/tasks/index.ts';
+import { supportRoutes } from './modules/support/index.ts';
+import { tasksRoutes } from './modules/tasks/index.ts';
 import { flowableClient } from '@lavin/workflow-facade';
 
 const config = loadConfig(process.env);
@@ -39,37 +39,7 @@ const flowable = config.flowable ? flowableClient(config.flowable) : null;
 const engine = flowable ?? {
   complete: () => Promise.reject(new Error('BPM engine not configured (FLOWABLE_REST_URL)')),
 };
-// Engine events reach evnt.outbox through the workflow-facade relay (worker job, F2).
-const sliceConsumers = await Promise.all([
-  consume({
-    bus,
-    pool,
-    consumer: 'task-projector',
-    eventTypes: ['bpm.task.created.v1'],
-    handler: taskProjector({
-      lavin_support_complaint: 'support',
-      lavin_content_approval: 'content',
-    }),
-  }),
-  consume({
-    bus,
-    pool,
-    consumer: 'support-sla',
-    eventTypes: ['bpm.timer.fired.v1'],
-    handler: escalateOnTimer(),
-  }),
-  ...(flowable
-    ? [
-        consume({
-          bus,
-          pool,
-          consumer: 'support-starter',
-          eventTypes: ['case.created.v1'],
-          handler: startComplaint(flowable),
-        }),
-      ]
-    : []),
-]);
+// Engine-event relays and the slice consumers run in apps/worker (backgroundConsumers).
 const audit = createAuditStore(pool);
 const app = await buildApp({
   verifyToken: createTokenVerifier(config.oidc),
@@ -89,7 +59,6 @@ const stopVerification = startAuditVerification(pool, app.log);
 app.addHook('onClose', async () => {
   await stopVerification();
   await authzEvents.stop();
-  await Promise.all(sliceConsumers.map((running) => running.stop()));
   await bus.connection.drain();
   valkey.disconnect();
   await pool.end();

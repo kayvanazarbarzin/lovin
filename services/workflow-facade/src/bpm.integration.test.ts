@@ -2,89 +2,38 @@
 // infra/compose/flowable) in Testcontainers. Option A (Lavin designer → bpmn-moddle XML) deploys,
 // creates a user task, fires a timer and its events reach evnt.outbox exactly once. Option B
 // (Apache KIE editor output) is deployed unchanged.
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { complaintReview, toBpmnXml, type Design } from '@lavin/bpmn';
 import {
   disableRyukOnWindows,
-  freePort,
   MIGRATIONS_DIR,
+  startFlowable,
   startLavinDatabase,
   withClient,
   type LavinDatabase,
+  type StartedFlowable,
 } from '@lavin/test-kit';
 import pg from 'pg';
-import {
-  GenericContainer,
-  Network,
-  Wait,
-  type StartedNetwork,
-  type StartedTestContainer,
-} from 'testcontainers';
+import { Network, type StartedNetwork } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
 import { flowableClient, FlowableError, relayEngineEvents, type FlowableClient } from './index.ts';
 
 disableRyukOnWindows();
-const POSTGRES =
-  'pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f';
 const tenant = randomUUID();
 let network: StartedNetwork;
-let engineDb: StartedTestContainer;
-let engine: StartedTestContainer;
+let bpm: StartedFlowable;
 let lavin: LavinDatabase;
 let engineData: pg.Pool;
 let lavinPool: pg.Pool;
 let flowable: FlowableClient;
 
 async function startEngine() {
-  const password = randomBytes(16).toString('hex');
-  const restPassword = randomBytes(16).toString('hex');
-  const [database] = await Promise.all([
-    new GenericContainer(POSTGRES)
-      .withNetwork(network)
-      .withNetworkAliases('flowable-db')
-      .withEnvironment({ POSTGRES_PASSWORD: password, POSTGRES_DB: 'flowable' })
-      .withExposedPorts({ container: 5432, host: await freePort() })
-      .withWaitStrategy(Wait.forLogMessage(/database system is ready to accept connections/, 2))
-      .start(),
-    GenericContainer.fromDockerfile(
-      resolve(import.meta.dirname, '../../../infra/compose/flowable'),
-    ).build('lavin-flowable:test', { deleteOnExit: false }),
-  ]);
-  engineDb = database;
-  engine = await new GenericContainer('lavin-flowable:test')
-    .withNetwork(network)
-    .withEnvironment({
-      SPRING_DATASOURCE_URL: 'jdbc:postgresql://flowable-db:5432/flowable',
-      SPRING_DATASOURCE_USERNAME: 'postgres',
-      SPRING_DATASOURCE_PASSWORD: password,
-      SPRING_DATASOURCE_DRIVER_CLASS_NAME: 'org.postgresql.Driver',
-      FLOWABLE_REST_APP_ADMIN_USER_ID: 'rest-admin',
-      FLOWABLE_REST_APP_ADMIN_PASSWORD: restPassword,
-    })
-    .withExposedPorts({ container: 8080, host: await freePort() })
-    .withWaitStrategy(
-      Wait.forHttp('/flowable-rest/service/management/engine', 8080).withBasicCredentials(
-        'rest-admin',
-        restPassword,
-      ),
-    )
-    .withStartupTimeout(300_000)
-    .start();
-  engineData = new pg.Pool({
-    host: engineDb.getHost(),
-    port: engineDb.getMappedPort(5432),
-    user: 'postgres',
-    password,
-    database: 'flowable',
-  });
-  flowable = flowableClient({
-    baseUrl: `http://${engine.getHost()}:${engine.getMappedPort(8080)}/flowable-rest`,
-    username: 'rest-admin',
-    password: restPassword,
-  });
+  bpm = await startFlowable(network);
+  engineData = bpm.data;
+  flowable = flowableClient(bpm.rest);
 }
 
 beforeAll(async () => {
@@ -99,8 +48,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await Promise.all([engineData?.end(), lavinPool?.end()]);
-  await Promise.all([engine?.stop(), lavin?.container.stop()]);
-  await engineDb?.stop();
+  await Promise.all([bpm?.stop(), lavin?.container.stop()]);
   await network?.stop();
 }, 120_000);
 

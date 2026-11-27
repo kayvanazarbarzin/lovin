@@ -1,8 +1,8 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 
-**Updated:** 2026-11-27 after T-100 (F2 expanded into T-101…T-124)
-**Phase:** Sprint 0
-**Active task:** none — next is T-101 (worker runtime: relays and consumers). Owner-blocked: see `docs/sprints/sprint-0.md` §2.
+**Updated:** 2026-11-27 after T-101 (worker runtime)
+**Phase:** F2 (CRM, BPM & Kanban, Support)
+**Active task:** none — T-102 blocked (owner approval for the reserved `sale` schema); next unblocked: T-113 (BPM definition lifecycle API), then T-120. Sprint 0 owner blocks: `docs/sprints/sprint-0.md` §2.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -16,11 +16,11 @@
 - T-016 (blocked part: Playwright/axe) `packages/i18n` (Jalali⇄UTC, formatters, `normalizePersian`, `t()`, fa.json/en.json) and `packages/ui` (Tailwind 4 tokens `styles.css`, Vazirmatn vendored, Radix-based primitives, JalaliDatePicker, Calendar). T-009 (blocked part: Playwright) `apps/web` Next.js 15 BFF: `lib/auth/flow.ts` + `store.ts`, routes `/auth/*`, `lib/session.ts` (`requireSession`, `apiFetch`); `pnpm web:dev`. Realm back-channel URL `KEYCLOAK_WEB_BACKCHANNEL_URL`.
 - T-023 `services/cti-gateway` (AMI client + resync, call store with guarded transitions, `call.*.v1` events); test PBX image `infra/compose/asterisk`, profile `cti`; report `docs/poc/asterisk.md`. T-022 (blocked part: real Bale check) `services/channel-gateway` webhook + inbound/outbound idempotency, AT-03 green; `docs/poc/bale.md`. T-020 Corteza GO (`docs/poc/corteza.md`, 5 conditions): `services/crm-adapter` (client, `CrmRepository` with pushed-down scope, cursor projector into `sale.crm_record` — tables only in the PoC test DB until the F2 migration), profile `crm`.
 - T-021 option A: `packages/bpmn` (design model → BPMN XML), `apps/web` `/admin/bpm/designer` (React Flow), Flowable 7.2 + outbox listener (`infra/compose/flowable`, profile `bpm`), `services/workflow-facade` (REST client, relay); `docs/poc/bpmn-designer.md`. T-024: qwen2.5:7b CPU default, phi4-mini fast tier, bge-m3 (`docs/poc/llm.md`), profile `ai`. T-025 E2E-02 slice: `apps/api` modules `tasks` (board, transition via Flowable outcome, SSE, projector), `support` (POST /cases, process starter, SLA escalation), `cti` (screen pop); AT-06/AT-07 green; `docs/acceptance-evidence/E2E-02.md`, `docs/sprints/sprint-0.md`.
+- T-101 `apps/worker` (`pnpm worker:dev`, `/health` on `WORKER_HEALTH_PORT`): engine relay, outbox→NATS relay, consumers from `backgroundConsumers` (`@lavin/api`; the API process no longer consumes slice events), Corteza projector only with `CORTEZA_API_URL` (token = secret `crm.corteza.token`). Crash/restart test exact-once per hop; KPI-03 p95 2.1 s.
 - T-026: `docs/bpmn` contains the end-to-end customer journey, 20 subsystem designs, a source catalog, and the Persian presentation. All 21 BPMN files passed schema and import checks. The PNG and source bundle is in `output/bpmn/lavin-bpmn-assets.zip`.
 
 ## How to use authz (every module)
-- Every authenticated request gets `request.access` (also on `authenticated` routes); `/me` reads it.
-- Audit: `writeAudit(tx, entry)` from `modules/audit/index.ts` inside the same transaction as the change. Out-of-scope/denied in a handler: `sendDenied(audit, request, reply, { status: 403|404, action })`.
+- Every authenticated request gets `request.access` (also on `authenticated` routes); `/me` reads it. Audit: `writeAudit(tx, entry)` from `modules/audit/index.ts` inside the same transaction as the change. Out-of-scope/denied in a handler: `sendDenied(audit, request, reply, { status: 403|404, action })`.
 - New setting: add a `SettingDefinition` to CATALOG; secrets: `storeSecret`/`readSecret` with the KEK (`LAVIN_KEK_FILE`).
 - Route: `config: { permission: '<key>' }` → guard runs; handler uses `request.access`.
 - Repo: `scopeFilter(access, key, { columns: { tenant, businessUnit?, team?, assignee?, owner? }, firstParameter? })` → `{ text, values }`; out-of-scope → 404.
@@ -29,8 +29,7 @@
 
 ## Identity facts
 - Issuer `<keycloak>/realms/lavin`. Tokens: `tenant_id`, `groups` (short names `lavin-*`), `aud` ∋ `lavin-api`, `azp`; service tokens also `principal_type: service` (scope `lavin-service`). Access token 5 min, refresh rotation.
-- `lavin-web`: confidential, PKCE S256; back-channel logout URL not set yet (T-009). No password grant anywhere.
-- Service clients: `lavin-worker`, `lavin-channel-gateway`, `lavin-cti-gateway`, `lavin-eval-service` (client credentials).
+- `lavin-web`: confidential, PKCE S256, back-channel logout via `KEYCLOAK_WEB_BACKCHANNEL_URL`. No password grant anywhere. Service clients: `lavin-worker`, `lavin-channel-gateway`, `lavin-cti-gateway`, `lavin-eval-service` (client credentials).
 - Role bindings: user → `orgs.user_profile.id` (created on first request), group → token group name, AD profiles also via `auth.group_role_mapping` (DN / name / path), service → client id. Realm roles in tokens grant nothing in the app.
 - Admin OTP switch `KEYCLOAK_ADMIN_OTP_REQUIREMENT=CONDITIONAL` for `super_admin|security_admin|system_admin`; granting these in the app must also grant the Keycloak role (not built).
 - API pins issuer via `OIDC_ISSUER`; `localhost` vs `127.0.0.1` mismatch → 401.
@@ -38,18 +37,19 @@
 ## Toolchain facts (owner decisions)
 - Node 22 (`.nvmrc`), pnpm 10.34.9; `minimumReleaseAge` 7 days, `trustPolicy: no-downgrade`, `blockExoticSubdeps`; images ≥7 days old.
 - New deps: only if named in the task's `Do:`; otherwise ask. @types/node@22 pre-approved. Missing peers → declare explicitly.
-- `@lavin/test-kit`: `freePort`, `disableRyukOnWindows`, `startLavinDatabase` + `withClient` + `MIGRATIONS_DIR` (Testcontainers pg16, roles as compose).
+- `@lavin/test-kit`: `freePort`, `disableRyukOnWindows`, `startLavinDatabase` + `withClient` + `MIGRATIONS_DIR` (Testcontainers pg16, roles as compose), `startFlowable(network)` (Flowable + listener; `rest`, `connection`, `data`).
 - Local installs need `CI=true`. keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 
 ## Next tasks
-1. T-101 worker runtime → T-102 `sale` schema (needs owner approval) → T-103 Corteza hardening → T-104 leads API; T-113 BPM lifecycle after T-101.
-2. T-017 once T-009/T-016 are done; then T-100 (F2 expansion).
+1. T-113 BPM lifecycle → T-114 DMN (dmn-moddle named in ADR-002) → T-118; T-120 case lifecycle → T-121 SLA calendar.
+2. After the `sale` approval: T-102 → T-103 → T-104 (leads) → T-105…T-108. T-017 once T-009/T-016 are done.
 
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
 - `.env` exists (gitignored): 11 stack passwords carried over from the old session file the stack was started with, plus realm/API variables (new secrets, new `LAVIN_TENANT_ID`). Values never go into chat/logs; `Read(./.env)` deny stays.
 - Scripts reading `.env` (`pnpm stack:up|db:migrate|authz:seed|api:dev`) need the sandbox disabled. Order: `db:migrate && authz:seed && org:install`. Local DB through 0005, seeded, tenant installed; `.secrets/lavin.kek` + `LAVIN_KEK_FILE` in `.env`; realm applied; API smoke green.
 
 ## Open questions for the owner
+- Approve the reserved `sale` schema (AGENTS.md §5; ADR needed) for `sale.crm_record` / `sale.crm_cursor`? Blocks T-102 and the CRM chain (T-103…T-112).
 - Approve `@playwright/test` + `@axe-core/playwright` (unblocks AT-11/axe in T-016, Playwright checks in T-009/T-017)?
 - Approve OpenTelemetry SDK + obs profile (collector, Prometheus, Jaeger, VictoriaLogs — Tempo/Loki are AGPL)? Unblocks T-018.
 - Bale bot token for T-022's real check: put `BALE_TEST_BOT_TOKEN` (+ `BALE_TEST_CHAT_ID`) in `.env`, never in chat.

@@ -13,3 +13,4 @@ export {
   withClient,
   type LavinDatabase,
 } from './postgres.ts';
+export { startFlowable, type StartedFlowable } from './flowable.ts';

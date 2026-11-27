@@ -201,14 +201,14 @@ Done when: every feature F of those epics maps to ≥ 1 task with a runnable `Do
 Evidence: T-101…T-124 below. Map: E07 F1→T-103,T-104 · F2→T-105 · F3→T-106 · F4→T-107 · F5→T-108 · F6,F7→T-109 · F8→T-110 · F9→T-111 · F10→T-112 · F11→T-101,T-102; E08 F1→T-021 (done) + T-101 · F2→T-101,T-118 · F3→T-113,T-114 · F4→T-115 · F5→T-116,T-117 · F6→T-114,T-118 · F7→T-119; E09 F1→T-120 · F2→T-121 · F3→T-122 · F4→T-123; E17 F1→T-124. Owner decisions flagged in T-102 (schema), T-110 (PDF lib), T-112 (mail libs), T-116 (dnd-kit, Playwright), T-124 (Jitsi).
 
 ### T-101 · Worker runtime: relays and consumers
-Status: todo · Size: M · Mode: single · Depends: T-025, T-020
+Status: done · Size: M · Mode: single · Depends: T-025, T-020
 Read: ADR-002 §5, ADR-001 §4, `packages/events`, `services/workflow-facade/src/relay.ts`, `docs/sprints/sprint-0.md` §3
 Do: `apps/worker` runs the Flowable `lavin_outbox` relay, the outbox→NATS relay, the slice consumers (task-projector, support-starter, support-sla) and the Corteza projector loop, each with backoff, graceful shutdown and `/health`; config from env + secret refs.
 Done when: integration test kills the worker mid-batch and restarts it → no lost and no duplicate events (counts per event id); KPI-03 measured: engine event → board task p95 < 5 s over 100 tasks.
-Evidence:
+Evidence: `apps/worker` (`pnpm worker:dev`; jobs engine-relay, outbox-relay, task-projector, support-sla, support-starter, crm-projector when `CORTEZA_API_URL`; `/health` 200/503); consumers moved out of the API process (`backgroundConsumers` in `@lavin/api`); `startRelay` `onBatch` hook; test-kit `startFlowable`. `apps/worker/src/worker.integration.test.ts` on Flowable 7.2 + NATS (auth) + migrated PG: 4/4 pass (3 runs). 300 instances → worker process SIGKILLed at 51/300 relayed and 48 tasks; restarted worker → evnt.outbox ids = engine ids (each ×1), 300 board tasks (one per Flowable task), task-projector inbox = engine ids, NATS stream messages = outbox rows (no double publish). **KPI-03: p50 1973 ms, p95 2060 ms, max 2085 ms** over 100 tasks (< 5 s). Graceful stop < 10 s. Unit 8/8; lint, lint:deps, typecheck green; facade + slice integration re-run after the refactor.
 
 ### T-102 · `sale` schema and CRM projection tables
-Status: todo · Size: S · Mode: single · Depends: T-101
+Status: blocked · Size: S · Mode: single · Depends: T-101
 Read: ADR-001 §4, AGENTS.md §5, `services/crm-adapter/src/projector.ts`
 Do: ADR + owner approval for the reserved `sale` schema (stop and ask first); migration for `sale.crm_record`, `sale.crm_cursor` with `tenant_id`; reconciliation job comparing Corteza counts per module and re-syncing gaps.
 Done when: `pnpm db:test-migrations` passes on a fresh DB; a forced projection gap (rows deleted) is repaired by reconciliation in one run (test).
