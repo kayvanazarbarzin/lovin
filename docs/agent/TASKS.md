@@ -257,11 +257,11 @@ Done when: activating a new rule version re-scores affected leads within 60 s; r
 Evidence: `lead-scoring.integration.test.ts` 5/5 on Corteza, PostgreSQL and JetStream. Invalid rules and failed examples are refused. A second approver activates rule versions, scores change 20→50→20 within the 55 s poll window, and the manual 91 survives with an audited reason. Create/edit events update scores, clearing requires a reason, and replay after an interruption does not write the score twice. Related API integrations 15/15, CRM adapter integrations 8/8, scoped units 113 passed/1 skipped, lint clean, typecheck 22/22, OpenAPI diff 0 problems.
 
 ### T-109 · Pipelines, stage guards and deal kanban
-Status: todo · Size: M · Mode: single · Depends: T-104, T-113
+Status: done · Size: M · Mode: single · Depends: T-104, T-113
 Read: PRD SALE-005/006, openapi `/deals/{id}/transitions`
 Do: multiple versioned pipelines; `POST /deals/{id}/transitions` with guard rules; `deal.stage_changed.v1` carrying `aggregate_version`; deal board reusing the task board API pattern.
 Done when: illegal stage jump → 409 with reason; consecutive transitions emit increasing `aggregate_version`; deals on pipeline v1 keep working after v2 is published (tests).
-Evidence:
+Evidence: `deals.integration.test.ts` 4/4 on Corteza + PostgreSQL: jump new→won and lost without reason → 409 `TRANSITION_REJECTED` with `stage_jump_not_allowed`/`lost_reason_required` (audited refusal codes, no events), stale → 412, other team 404, no permission 403; new→qualified→proposal(note)→won emits `deal.stage_changed.v1` at 3 strictly increasing `aggregate_version`s + `deal.won.v1`, stage history in the audit trail; after v2 (qualified removed) a v1 deal still moves to `qualified`, a v2 deal gets `unknown_stage`, board shows both with per-version `allowed_targets`. Related API integrations 27/27 (7 files), CRM adapter integrations 8/8, units api 94/1 skipped + settings 12 + crm-adapter 10 + guards 4, lint clean, typecheck 22/22, lint:deps clean, OpenAPI diff 0 problems.
 
 ### T-110 · Quotes and contracts with Persian PDF and signed link
 Status: todo · Size: M · Mode: single · Depends: T-109, T-118

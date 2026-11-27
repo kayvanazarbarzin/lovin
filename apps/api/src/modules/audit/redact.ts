@@ -1,5 +1,5 @@
 // Callers supply field names from their domain schema. Keep free text and unknown values private.
-import { scoreOverrideReason } from './schema.ts';
+import { dealTransitionRefusal, scoreOverrideReason } from './schema.ts';
 
 const SCOPES = new Set(['global', 'tenant', 'business_unit', 'team', 'assigned', 'own']);
 const STATUSES = new Set([
@@ -22,6 +22,11 @@ const STATUSES = new Set([
   'retired',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+// Admin-defined codes such as pipeline keys and stage ids (lowercase ASCII, cannot hold a name,
+// phone or email).
+const CODE = /^[a-z][a-z0-9_-]{0,39}$/;
+const CODE_FIELDS = new Set(['from_stage', 'to_stage', 'pipeline_key']);
+const INTEGER_FIELDS = new Set(['version', 'pipeline_version']);
 
 export function redactChanges(changes: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
@@ -38,7 +43,9 @@ function safeValue(field: string, value: unknown): unknown {
   ) {
     return redactChanges(value as Record<string, unknown>);
   }
-  if (field === 'version' && Number.isSafeInteger(value)) return value;
+  if (INTEGER_FIELDS.has(field) && Number.isSafeInteger(value)) return value;
+  if (CODE_FIELDS.has(field) && typeof value === 'string' && CODE.test(value)) return value;
+  if (field === 'refusal' && dealTransitionRefusal.safeParse(value).success) return value;
   if (
     field === 'score_override' &&
     typeof value === 'number' &&

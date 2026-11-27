@@ -1,8 +1,7 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
-
-**Updated:** 2026-11-28 after T-118 (P0 processes, external worker)
+**Updated:** 2026-11-28 after T-109 (pipelines, stage guards, deal kanban)
 **Phase:** F2 (CRM, BPM & Kanban, Support)
-**Active task:** none — next is T-109 (pipelines, stage guards, deal kanban); also unblocked: T-120 cases, T-111 after T-109.
+**Active task:** none — next is T-111 (funnel and win/loss reports over `sale`); also unblocked: T-120 cases, T-110 quotes (needs a PDF library decision from the owner).
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -19,6 +18,7 @@
 - T-101 `apps/worker` (`pnpm worker:dev`, `/health` on `WORKER_HEALTH_PORT`): engine relay, outbox→NATS relay, consumers from `backgroundConsumers` (`@lavin/api`; the API process no longer consumes slice events), Corteza projector + `crm-reconcile` only with `CORTEZA_API_URL` (client credentials, secret `crm.corteza.client_secret`). Crash/restart test exact-once per hop; KPI-03 p95 2.1 s. T-102: schema `sale` (ADR-006, migration 0006, local DB migrated), projector keyed by tenant, `reconcileEntity`. T-103: Corteza service account (`pnpm crm:setup`, secret `crm.corteza.client_secret`, env `CORTEZA_CLIENT_ID`), `update({ fields, revision })` → `CrmConflictError` (412), batched projector + `crm.<entity>.changed.v1`, Lavin id of a CRM record = `recordAggregateId` (reversible, `recordIdOf`). T-104: `modules/crm` `/leads` (ETag = revision, If-Match, `crm.contact` policy), API env `CORTEZA_*` + `LAVIN_TENANT_ID`; test-kit `startCorteza`. T-105: intake consent rule + `Idempotency-Key` (`modules/crm/idempotency.ts`), `modules/consent` `recordConsent`; API CRM test setup `src/test-support/crm.ts` (`startCrmApi`). T-106: phones in E.164 (`normalizeIranPhone`), duplicate candidates, merge/rollback (`sale.lead_merge`, migration 0007, local DB migrated), tasks `relinkTasks`. T-107: scoped Corteza `/accounts*` + `/contacts*`; Timeline 360 merges message/call/deal/task/case projections newest-first with per-source scope and cursor (integration 4/4).
 - T-026: `docs/bpmn` contains the end-to-end customer journey, 20 subsystem designs, a source catalog, and the Persian presentation. All 21 BPMN files passed schema and import checks. The PNG and source bundle is in `output/bpmn/lavin-bpmn-assets.zip`.
 - T-108: `crm.lead_scoring` is a critical tenant setting with source/status rules and test examples. Worker re-scores live Corteza leads on lead and setting events. Lead PATCH requires an audited `score_override_reason`. T-113: workflow definition drafts, validation, simulation, two-user deployment and rollback through API, with designer BFF submission. Migration 0008 and real HTTP/Flowable integration 4/4. T-114: DMN tables (`dmn-moddle`, editor `/admin/bpm/decisions`), DMN deploys via Flowable `/dmn-api`, complaint SLA = `complaint-severity` output `slaDuration` (case `severity`). T-118: P0 designs in `packages/bpmn` → `workflows/` (`pnpm workflows:export`), process keys `BPM-*`, `serviceTask` = external-worker topic; worker runs topics `lead.assign`/`lead.status` against the Core API with the `lavin-worker` token (`CORE_API_URL`), failed jobs back off, dead letter at 0 retries.
+- T-109: critical setting `crm.pipelines` (`packages/settings/src/pipelines.ts`); Corteza deal fields `pipeline_key`, `pipeline_version`, `lost_reason`, `stage_note`. `modules/crm`: `deals.ts` (guard `checkTransition`, `pipelinesAt(version?)`), `deal-service.ts` (`createDeal`, `moveDeal`), `deal-board.ts`, `deal-routes.ts` → `POST /deals`, `GET /deals/{id}`, `POST /deals/{id}/transitions` (409 reason / 412 / audit + `deal.stage_changed|won|lost.v1`), `GET /deals/boards/{pipelineKey}` (projection, `allowed_targets` per pinned version). Audit redactor allows `from_stage`/`to_stage`/`pipeline_key` codes, `pipeline_version`, `refusal` enum (`dealTransitionRefusal`).
 
 ## How to use authz (every module)
 - Every authenticated request gets `request.access` (also on `authenticated` routes); `/me` reads it. Audit: `writeAudit(tx, entry)` from `modules/audit/index.ts` inside the same transaction as the change. Out-of-scope/denied in a handler: `sendDenied(audit, request, reply, { status: 403|404, action })`.
@@ -42,7 +42,7 @@
 - Local installs need `CI=true`. keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 
 ## Next tasks
-1. T-109 deals → T-111; T-120 case lifecycle → T-121.
+1. T-111 funnel/win-loss; T-120 case lifecycle → T-121; T-110 after the owner picks a PDF library. Deal UI (drag-and-drop page in `apps/web`) not built yet.
 2. T-017 once T-009/T-016 are done.
 
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)

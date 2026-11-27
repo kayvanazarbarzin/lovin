@@ -7,6 +7,16 @@ export const scoreOverrideReason = z.enum([
   'review_complete',
 ]);
 
+/** Why a deal stage move was refused (SALE-005); the code is kept in the audit trail. */
+export const dealTransitionRefusal = z.enum([
+  'unknown_stage',
+  'deal_closed',
+  'stage_jump_not_allowed',
+  'lost_reason_required',
+  'note_required',
+  'pipeline_missing',
+]);
+
 const identifier = z.string().min(1).max(255);
 const timestamp = z.iso.datetime({ offset: true });
 export const auditQuery = z.strictObject({

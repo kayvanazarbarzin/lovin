@@ -2,6 +2,7 @@
 // conf.value). Every value is parsed here before a version is stored.
 import { z } from 'zod';
 import { LEAD_SCORING_KEY, LEAD_SCORING_TEST, leadScoringSchema } from './lead-scoring.ts';
+import { PIPELINES_KEY, pipelinesSchema } from './pipelines.ts';
 
 export type ValueType =
   'string' | 'int' | 'bool' | 'json' | 'duration' | 'url' | 'secret_ref' | 'enum';
@@ -63,6 +64,15 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'قواعد امتیازدهی سرنخ',
   },
   {
+    key: PIPELINES_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'critical',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    labelFa: 'خطوط فروش و مراحل معامله',
+  },
+  {
     key: 'ops.log_level',
     valueType: 'enum',
     options: ['error', 'warn', 'info', 'debug'],
@@ -93,7 +103,8 @@ export function valueSchema(definition: SettingDefinition): z.ZodType {
     case 'bool':
       return z.boolean();
     case 'json':
-      return definition.key === LEAD_SCORING_KEY ? leadScoringSchema : z.json();
+      if (definition.key === LEAD_SCORING_KEY) return leadScoringSchema;
+      return definition.key === PIPELINES_KEY ? pipelinesSchema : z.json();
     case 'duration':
       return z.string().regex(DURATION, 'ISO 8601 duration expected');
     case 'url':

@@ -57,6 +57,11 @@ export const CORE_MODULES: Record<string, { name: string; fields: CortezaField[]
       text('stage', 'مرحله'),
       text('contact_id', 'مخاطب'),
       text('account_id', 'حساب'),
+      // T-109: the pipeline version a deal started on keeps its rules (SALE-005).
+      text('pipeline_key', 'خط فروش'),
+      { name: 'pipeline_version', kind: 'Number', label: 'نسخه خط فروش' },
+      text('lost_reason', 'علت از دست رفتن'),
+      text('stage_note', 'یادداشت مرحله'),
     ],
   },
 };

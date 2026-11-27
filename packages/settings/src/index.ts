@@ -42,3 +42,10 @@ export {
   leadScoringSchema,
   ruleScore,
 } from './lead-scoring.ts';
+export {
+  PIPELINES_KEY,
+  pipelinesSchema,
+  type Pipeline,
+  type Pipelines,
+  type PipelineStage,
+} from './pipelines.ts';

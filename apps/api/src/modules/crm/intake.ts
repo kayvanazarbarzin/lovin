@@ -25,7 +25,7 @@ export const isMarketingIntake = (input: LeadCreate) =>
   Boolean(input.campaign_id) ||
   Object.values(input.utm ?? {}).some(Boolean);
 
-async function businessUnitOf(pool: Pool, access: Access, teamId: string | null) {
+export async function businessUnitOf(pool: Pool, access: Access, teamId: string | null) {
   if (!teamId) return null;
   const { rows } = await pool.query<{ business_unit_id: string }>(
     'SELECT business_unit_id FROM orgs.team WHERE tenant_id = $1 AND id = $2',

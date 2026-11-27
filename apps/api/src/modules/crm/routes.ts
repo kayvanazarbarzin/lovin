@@ -12,6 +12,7 @@ import { sendProblem } from '../../problem.ts';
 import { writeAudit } from '../audit/index.ts';
 import { duplicateCandidates } from './duplicates.ts';
 import { createLead } from './intake.ts';
+import { dealRoutes } from './deal-routes.ts';
 import { mergeRoutes } from './merge-routes.ts';
 import { recordRoutes } from './record-routes.ts';
 import { timelineRoutes } from './timeline-routes.ts';
@@ -198,6 +199,7 @@ export function crmRoutes(options: CrmOptions): FastifyPluginAsyncZod {
     await app.register(createRoute(options));
     await app.register(patchRoute(options));
     await app.register(mergeRoutes(options));
+    await app.register(dealRoutes(options));
     await app.register(recordRoutes(options));
     await app.register(timelineRoutes(options));
   };

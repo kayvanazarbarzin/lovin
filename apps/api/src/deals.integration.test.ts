@@ -1,0 +1,220 @@
+// @integration — SALE-005/006 (T-109): versioned pipelines, guarded deal moves and the deal board on
+// real Corteza and PostgreSQL.
+import { startProjector } from '@lavin/crm-adapter';
+import { PIPELINES_KEY, type Pipeline } from '@lavin/settings';
+import { createPerson, disableRyukOnWindows } from '@lavin/test-kit';
+import { afterAll, expect, it } from 'vitest';
+import { startCrmApi, type Json } from './test-support/crm.ts';
+
+disableRyukOnWindows();
+const api = await startCrmApi();
+const { call, people, pool, tenant, issuer, projection } = api;
+const operator = await createPerson(pool, issuer, { tenantId: tenant, role: 'super_admin' });
+const approver = await createPerson(pool, issuer, { tenantId: tenant, role: 'security_admin' });
+const projector = startProjector({ ...projection, entities: ['deal'], intervalMs: 300 });
+afterAll(async () => {
+  await projector.stop();
+  await api.stop();
+}, 120_000);
+
+const sales = people.managerA;
+const stages = {
+  new: { id: 'new', name: 'جدید', probability: 10 },
+  qualified: { id: 'qualified', name: 'واجد شرایط', probability: 30 },
+  proposal: { id: 'proposal', name: 'پیشنهاد', probability: 60, requiresNote: true },
+  won: { id: 'won', name: 'موفق', probability: 100, outcome: 'won' as const },
+  lost: { id: 'lost', name: 'ناموفق', probability: 0, outcome: 'lost' as const },
+};
+const v1: Pipeline = {
+  key: 'b2b',
+  name: 'فروش سازمانی',
+  stages: [stages.new, stages.qualified, stages.proposal, stages.won, stages.lost],
+  transitions: {
+    new: ['qualified', 'lost'],
+    qualified: ['proposal', 'lost'],
+    proposal: ['won', 'lost'],
+  },
+};
+// v2 drops the qualification stage: new deals go straight to a proposal.
+const v2: Pipeline = {
+  ...v1,
+  stages: [stages.new, stages.proposal, stages.won, stages.lost],
+  transitions: { new: ['proposal', 'lost'], proposal: ['won', 'lost'] },
+};
+
+async function publish(pipeline: Pipeline, active: number) {
+  const path = '/admin/settings/' + PIPELINES_KEY;
+  const value = { pipelines: [pipeline] };
+  const proposed = await call(operator, `PUT ${path}`, { value }, { 'if-match': String(active) });
+  expect(proposed.status).toBe(202);
+  const version = Number(proposed.body['version']);
+  expect((await call(approver, `POST ${path}/approve`, { version })).status).toBe(200);
+  return version;
+}
+
+async function createDeal(title: string) {
+  const created = await call(sales, 'POST /deals', { title, pipeline_key: 'b2b', amount: 1000 });
+  expect(created.status).toBe(201);
+  return created.body;
+}
+
+const move = (deal: Json, body: Json, who = sales) =>
+  call(who, `POST /deals/${String(deal['id'])}/transitions`, body);
+
+async function stageEvents(dealId: unknown) {
+  const { rows } = await pool.query<{ event_type: string; aggregate_version: string }>(
+    `SELECT event_type, aggregate_version FROM evnt.outbox
+      WHERE tenant_id = $1 AND aggregate_id = $2 AND event_type LIKE 'deal.%'
+      ORDER BY occurred_at, aggregate_version, event_type`,
+    [tenant, dealId],
+  );
+  return rows.map((row) => [row.event_type, Number(row.aggregate_version)]);
+}
+
+const firstVersion = await publish(v1, 0);
+
+it('SALE-005 refuses an illegal stage jump with 409 and the reason, and audits it', async () => {
+  const deal = await createDeal('قرارداد پشتیبانی');
+  expect(deal).toMatchObject({ stage_id: 'new', pipeline_version: firstVersion });
+  const version = Number(deal['version']);
+  const jump = await move(deal, { target_stage_id: 'won', expected_version: version });
+  expect(jump.status).toBe(409);
+  expect(jump.body).toMatchObject({
+    code: 'TRANSITION_REJECTED',
+    detail: 'stage_jump_not_allowed',
+  });
+  const lost = await move(deal, { target_stage_id: 'lost', expected_version: version });
+  expect(lost.body).toMatchObject({ code: 'TRANSITION_REJECTED', detail: 'lost_reason_required' });
+  const stale = await move(deal, { target_stage_id: 'qualified', expected_version: version + 1 });
+  expect(stale.status).toBe(412);
+  const valid = { target_stage_id: 'qualified', expected_version: version };
+  expect((await move(deal, valid, people.managerB)).status).toBe(404);
+  expect((await move(deal, valid, people.outsider)).status).toBe(403);
+  const { rows } = await pool.query<{ changes: Json }>(
+    `SELECT changes FROM logs.audit_event WHERE tenant_id = $1 AND entity_id = $2
+        AND action = 'crm.deal.transition' AND outcome = 'denied' AND changes ? 'refusal'
+      ORDER BY occurred_at`,
+    [tenant, deal['id']],
+  );
+  expect(rows.map((row) => row.changes['refusal'])).toEqual([
+    'stage_jump_not_allowed',
+    'lost_reason_required',
+  ]);
+  expect(await stageEvents(deal['id'])).toEqual([]);
+});
+
+it('SALE-005 emits deal.stage_changed.v1 with increasing aggregate_version', async () => {
+  const deal = await createDeal('راه‌اندازی مرکز تماس');
+  const qualified = await move(deal, {
+    target_stage_id: 'qualified',
+    expected_version: deal['version'],
+  });
+  expect(qualified.status).toBe(200);
+  const note = await move(qualified.body, {
+    target_stage_id: 'proposal',
+    expected_version: qualified.body['version'],
+  });
+  expect(note.body).toMatchObject({ detail: 'note_required' });
+  const proposal = await move(qualified.body, {
+    target_stage_id: 'proposal',
+    expected_version: qualified.body['version'],
+    note: 'پیشنهاد قیمت ارسال شد',
+  });
+  const won = await move(proposal.body, {
+    target_stage_id: 'won',
+    expected_version: proposal.body['version'],
+  });
+  expect(won.body).toMatchObject({ stage_id: 'won' });
+  const versions = [qualified, proposal, won].map((step) => Number(step.body['version']));
+  expect(versions).toEqual([...versions].sort((a, b) => a - b));
+  expect(new Set(versions).size).toBe(3);
+  expect(await stageEvents(deal['id'])).toEqual([
+    ['deal.stage_changed.v1', versions[0]],
+    ['deal.stage_changed.v1', versions[1]],
+    ['deal.stage_changed.v1', versions[2]],
+    ['deal.won.v1', versions[2]],
+  ]);
+  const closed = await move(won.body, {
+    target_stage_id: 'lost',
+    expected_version: won.body['version'],
+    lost_reason: 'لغو',
+  });
+  expect(closed.body).toMatchObject({ detail: 'deal_closed' });
+  expect(await stageHistory(deal['id'])).toEqual([
+    { from_stage: 'new', to_stage: 'qualified', version: versions[0] },
+    { from_stage: 'qualified', to_stage: 'proposal', version: versions[1] },
+    { from_stage: 'proposal', to_stage: 'won', version: versions[2] },
+  ]);
+});
+
+async function stageHistory(dealId: unknown) {
+  const { rows } = await pool.query<{ changes: Json }>(
+    `SELECT changes FROM logs.audit_event WHERE tenant_id = $1 AND entity_id = $2
+        AND action = 'crm.deal.transition' AND outcome = 'success' ORDER BY occurred_at`,
+    [tenant, dealId],
+  );
+  return rows.map((row) => row.changes);
+}
+
+it('SALE-005 keeps deals on pipeline v1 working after v2 is published', async () => {
+  const old = await createDeal('توسعه سامانه');
+  const secondVersion = await publish(v2, firstVersion);
+  const fresh = await createDeal('خرید مجوز');
+  expect(fresh).toMatchObject({ pipeline_version: secondVersion, stage_id: 'new' });
+  const freshMove = { target_stage_id: 'qualified', expected_version: fresh['version'] };
+  expect((await move(fresh, freshMove)).body).toMatchObject({ detail: 'unknown_stage' });
+  const oldMove = await move(old, {
+    target_stage_id: 'qualified',
+    expected_version: old['version'],
+  });
+  expect(oldMove.status).toBe(200);
+  expect(oldMove.body).toMatchObject({ stage_id: 'qualified', pipeline_version: firstVersion });
+  const direct = await move(fresh, {
+    target_stage_id: 'proposal',
+    expected_version: fresh['version'],
+    note: 'جلسه معرفی برگزار شد',
+  });
+  expect(direct.status).toBe(200);
+  await expectBoard(oldMove.body, direct.body, secondVersion);
+});
+
+async function expectBoard(old: Json, fresh: Json, published: number) {
+  type Column = { id: string; deals: Json[] };
+  const columnOf = (board: Json, id: string) =>
+    (board['columns'] as Column[]).find((column) => column.id === id);
+  await expect
+    .poll(
+      async () => {
+        const board = (await call(sales, 'GET /deals/boards/b2b')).body;
+        return {
+          version: board['version'],
+          qualified: columnOf(board, 'qualified')?.deals.find((item) => item['id'] === old['id']),
+          proposal: columnOf(board, 'proposal')?.deals.find((item) => item['id'] === fresh['id']),
+        };
+      },
+      { timeout: 30_000 },
+    )
+    .toMatchObject({
+      version: published,
+      qualified: { allowed_targets: ['proposal', 'lost'], version: old['version'] },
+      proposal: { allowed_targets: ['won', 'lost'], version: fresh['version'] },
+    });
+  const other = (await call(people.managerB, 'GET /deals/boards/b2b')).body;
+  const seen = (other['columns'] as Column[]).flatMap((column) => column.deals);
+  expect(seen).toEqual([]);
+  expect((await call(sales, 'GET /deals/boards/unknown')).status).toBe(404);
+}
+
+it('scopes deal creation, reads and the board to the caller', async () => {
+  const body = { title: 'خارج از دسترس', pipeline_key: 'b2b' };
+  expect((await call(people.outsider, 'POST /deals', body)).status).toBe(403);
+  const unknown = await call(sales, 'POST /deals', { ...body, pipeline_key: 'retail' });
+  expect(unknown.body).toMatchObject({ code: 'UNKNOWN_PIPELINE' });
+  const deal = await createDeal('تمدید قرارداد');
+  const path = `GET /deals/${String(deal['id'])}`;
+  expect((await call(people.agentA, path)).status).toBe(404);
+  expect((await call(people.managerB, path)).status).toBe(404);
+  expect((await call(people.outsider, path)).status).toBe(403);
+  expect((await call(sales, path)).body).toMatchObject({ id: deal['id'], stage_id: 'new' });
+  expect((await call(people.outsider, 'GET /deals/boards/b2b')).status).toBe(403);
+});

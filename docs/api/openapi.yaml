@@ -265,6 +265,36 @@ paths:
                       items: { type: array, items: { $ref: '#/components/schemas/TimelineItem' } }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /deals:
+    post:
+      tags: [crm]
+      summary: ثبت Deal روی نسخه منتشرشده Pipeline (مرحله اول) — SALE-005
+      x-permission: crm.deal.create
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DealCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Deal' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /deals/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [crm]
+      x-permission: crm.deal.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Deal' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /deals/boards/{pipelineKey}:
+    parameters: [ { name: pipelineKey, in: path, required: true, schema: { type: string, maxLength: 40 } } ]
+    get:
+      tags: [crm]
+      summary: کانبان Deal با ستون‌های نسخه منتشرشده و کارت‌های داخل scope — SALE-006
+      x-permission: crm.deal.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DealBoard' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /deals/{id}/transitions:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -999,6 +1029,61 @@ components:
         at: { type: string, format: date-time }
         summary: { type: string }
         link: { type: string }
+    Deal:
+      type: object
+      required: [id, stage_id, pipeline_key, pipeline_version, version, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        crm_ref: { type: string, description: شناسه رکورد در Corteza }
+        title: { type: string }
+        amount: { type: [number, 'null'] }
+        stage_id: { type: string }
+        pipeline_key: { type: string }
+        pipeline_version: { type: integer, description: نسخه تنظیم crm.pipelines که قواعد این Deal را تعیین می‌کند }
+        lost_reason: { type: string }
+        contact_id: { type: [string, 'null'], format: uuid }
+        account_id: { type: [string, 'null'], format: uuid }
+        owner_id: { type: [string, 'null'], format: uuid }
+        team_id: { type: [string, 'null'], format: uuid }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+    DealCreate:
+      type: object
+      required: [title, pipeline_key]
+      properties:
+        title: { type: string, maxLength: 200 }
+        amount: { type: number, minimum: 0 }
+        pipeline_key: { type: string, maxLength: 40 }
+        contact_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+    DealBoard:
+      type: object
+      properties:
+        id: { type: string, description: کلید Pipeline }
+        name: { type: string }
+        version: { type: integer, description: نسخه منتشرشده }
+        columns:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              probability: { type: integer }
+              outcome: { type: [string, 'null'], enum: [won, lost, null] }
+              deals:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: { type: string, format: uuid }
+                    title: { type: string }
+                    amount: { type: [number, 'null'] }
+                    owner_id: { type: [string, 'null'], format: uuid }
+                    stage_id: { type: string }
+                    pipeline_version: { type: integer }
+                    allowed_targets: { type: array, items: { type: string }, description: مراحل مجاز طبق نسخه Pipeline خود Deal (راهنمای UI) }
+                    version: { type: integer }
     Board:
       type: object
       properties:
