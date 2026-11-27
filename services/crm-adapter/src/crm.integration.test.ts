@@ -19,6 +19,7 @@ import {
   cortezaClient,
   cortezaCrm,
   ensureCrmSchema,
+  reconcileEntity,
   startProjector,
   type CortezaClient,
   type CrmRepository,
@@ -51,6 +52,7 @@ let pool: pg.Pool;
 let client: CortezaClient;
 let crm: CrmRepository;
 const ids: { a: string[]; b: string[] } = { a: [], b: [] };
+const target = () => ({ client, crm, pool, tenantId: tenant });
 
 async function timed<T>(samples: number, run: (index: number) => Promise<T>) {
   const times: number[] = [];
@@ -92,17 +94,9 @@ async function load() {
 
 beforeAll(async () => {
   [stack, database] = await Promise.all([startCorteza(), startLavinDatabase()]);
-  await withClient(database.migrator, async (db) => {
-    await migrate(db, MIGRATIONS_DIR);
-    // PoC projection tables; the real migration follows the go/no-go decision (docs/poc/corteza.md).
-    await db.query(`CREATE SCHEMA sale;
-      CREATE TABLE sale.crm_record (tenant_id uuid NOT NULL, entity text NOT NULL, record_id text NOT NULL,
-        revision int NOT NULL, team_id text, owner_user_id text, fields jsonb NOT NULL, changed_at timestamptz NOT NULL,
-        deleted boolean NOT NULL DEFAULT false, PRIMARY KEY (entity, record_id));
-      CREATE TABLE sale.crm_cursor (name text PRIMARY KEY, cursor timestamptz NOT NULL);
-      GRANT USAGE ON SCHEMA sale TO lavin_app; GRANT SELECT, INSERT, UPDATE ON ALL TABLES IN SCHEMA sale TO lavin_app;`);
-  });
+  await withClient(database.migrator, (db) => migrate(db, MIGRATIONS_DIR));
   pool = new pg.Pool({ ...database.app, max: 8 });
+  await pool.query("INSERT INTO orgs.tenant (id, slug, name) VALUES ($1, 'crm', 'CRM')", [tenant]);
   client = cortezaClient({ baseUrl: stack.baseUrl, token: () => stack.token });
   await ensureCrmSchema(client);
   crm = cortezaCrm(client, { namespace: 'lavin_crm', moduleTtlMs: 1_000 });
@@ -178,12 +172,12 @@ describe(`Corteza gate on ${RECORDS} leads`, () => {
     const projection = async (id: string) =>
       (
         await pool.query<{ revision: number; deleted: boolean }>(
-          'SELECT revision, deleted FROM sale.crm_record WHERE record_id = $1',
-          [id],
+          'SELECT revision, deleted FROM sale.crm_record WHERE tenant_id = $1 AND record_id = $2',
+          [tenant, id],
         )
       ).rows[0];
     const catchUp = performance.now();
-    let projector = startProjector({ client, crm, pool, entities: ['lead'], intervalMs: 250 });
+    let projector = startProjector({ ...target(), entities: ['lead'], intervalMs: 250 });
     await vi.waitFor(
       async () =>
         expect((await pool.query('SELECT 1 FROM sale.crm_record')).rowCount).toBeGreaterThanOrEqual(
@@ -225,7 +219,7 @@ describe(`Corteza gate on ${RECORDS} leads`, () => {
     );
     const { ns, module } = await crm.meta('lead');
     await client.deleteRecord(ns, module.moduleID, ids.b[1] ?? '');
-    projector = startProjector({ client, crm, pool, entities: ['lead'], intervalMs: 250 });
+    projector = startProjector({ ...target(), entities: ['lead'], intervalMs: 250 });
     await vi.waitFor(
       async () => {
         for (const record of created) expect(await projection(record?.id ?? '')).toBeDefined();
@@ -236,5 +230,26 @@ describe(`Corteza gate on ${RECORDS} leads`, () => {
       { timeout: 30_000, interval: 250 },
     );
     await projector.stop();
+  });
+
+  it('T-102: reconciliation repairs a forced projection gap in one run', async () => {
+    const live = () =>
+      pool.query<{ record_id: string }>(
+        "SELECT record_id FROM sale.crm_record WHERE tenant_id = $1 AND entity = 'lead' AND NOT deleted ORDER BY record_id",
+        [tenant],
+      );
+    const before = (await live()).rows.map((row) => row.record_id);
+    expect(await reconcileEntity(target(), 'lead')).toMatchObject({ resynced: false });
+    const lost = await pool.query(
+      `DELETE FROM sale.crm_record WHERE tenant_id = $1 AND (entity, record_id) IN
+         (SELECT entity, record_id FROM sale.crm_record WHERE tenant_id = $1 AND NOT deleted LIMIT 50)`,
+      [tenant],
+    );
+    expect(lost.rowCount).toBe(50);
+    const run = await reconcileEntity(target(), 'lead');
+    expect(run).toMatchObject({ resynced: true, projected: before.length - 50 });
+    expect(run.corteza).toBe(before.length);
+    expect((await live()).rows.map((row) => row.record_id)).toEqual(before);
+    expect(await reconcileEntity(target(), 'lead')).toMatchObject({ resynced: false });
   });
 });

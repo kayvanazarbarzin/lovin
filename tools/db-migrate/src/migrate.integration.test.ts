@@ -1,6 +1,6 @@
 // @integration — needs Docker. Run: pnpm db:test-migrations
 import { randomBytes } from 'node:crypto';
-import { cp, mkdtemp, appendFile } from 'node:fs/promises';
+import { appendFile, cp, mkdtemp, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
@@ -73,17 +73,24 @@ describe('db:test-migrations', () => {
     const applied = await withClient(connect('lavin_migrator', migratorPassword), (c) =>
       migrate(c, MIGRATIONS),
     );
-    expect(applied).toEqual([
-      '0001_platform_core.sql',
-      '0002_grant_app_role.sql',
-      '0003_link_audit_events.sql',
-      '0004_track_directory_identity.sql',
-      '0005_track_setting_activation.sql',
-    ]);
+    const files = (await readdir(MIGRATIONS)).filter((name) => name.endsWith('.sql')).sort();
+    expect(files[0]).toBe('0001_platform_core.sql');
+    expect(applied).toEqual(files);
     const again = await withClient(connect('lavin_migrator', migratorPassword), (c) =>
       migrate(c, MIGRATIONS),
     );
     expect(again).toEqual([]);
+  });
+
+  it('gives lavin_app DML on the sale projection (ADR-006)', async () => {
+    const { rows } = await withClient(connect('lavin_migrator', migratorPassword), (c) =>
+      c.query<{ ok: boolean }>(
+        `SELECT bool_and(has_table_privilege('lavin_app', t, p)) AS ok
+           FROM unnest(ARRAY['sale.crm_record', 'sale.crm_cursor']) t,
+                unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) p`,
+      ),
+    );
+    expect(rows[0]?.ok).toBe(true);
   });
 
   it('refuses to run when an applied migration was edited', async () => {

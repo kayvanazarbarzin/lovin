@@ -1,12 +1,14 @@
 // The worker's jobs (ADR-002 §5, ADR-001 §4): engine `lavin_outbox` → evnt.outbox, evnt.outbox →
-// NATS, the API modules' consumers (inbox-deduplicated) and the Corteza projection. Every job
+// NATS, the API modules' consumers (inbox-deduplicated), the Corteza projection and its reconciliation. Every job
 // reports to the health registry; stopping a job lets its current batch finish.
 import { backgroundConsumers } from '@lavin/api';
 import {
+  reconcileEntity,
   syncEntity,
   type CortezaClient,
   type CrmEntity,
   type CrmRepository,
+  type ProjectionTarget,
 } from '@lavin/crm-adapter';
 import {
   consume,
@@ -34,6 +36,7 @@ export interface Resources {
 
 const ENGINE_BATCH = 100;
 const CRM_POLL_MS = 500;
+const CRM_RECONCILE_MS = 15 * 60_000;
 const CRM_ENTITIES: CrmEntity[] = ['lead', 'account', 'contact', 'deal'];
 
 function engineRelay(resources: Resources, health: Health): Running | null {
@@ -85,17 +88,38 @@ function consumers(resources: Resources, health: Health): Promise<Running[]> {
   );
 }
 
+function projectionTarget(resources: Resources): ProjectionTarget | null {
+  const { crm, lavin, tenantId } = resources;
+  return crm ? { client: crm.client, crm: crm.repository, pool: lavin, tenantId } : null;
+}
+
 function crmProjector(resources: Resources, health: Health): Running | null {
-  const { crm, lavin } = resources;
-  if (!crm) return null;
+  const target = projectionTarget(resources);
+  if (!target) return null;
   return startLoop({
     step: async () => {
-      for (const entity of CRM_ENTITIES)
-        await syncEntity(crm.client, crm.repository, lavin, entity);
+      for (const entity of CRM_ENTITIES) await syncEntity(target, entity);
       return false;
     },
     idleMs: CRM_POLL_MS,
     report: health.reporter('crm-projector'),
+  });
+}
+
+/** ADR-006 §4: count check per entity, full re-read on a mismatch. */
+function crmReconciliation(resources: Resources, health: Health): Running | null {
+  const target = projectionTarget(resources);
+  if (!target) return null;
+  let started = false;
+  return startLoop({
+    step: async () => {
+      // First run after one interval: at boot the projector is still catching up.
+      if (started) for (const entity of CRM_ENTITIES) await reconcileEntity(target, entity);
+      started = true;
+      return false;
+    },
+    idleMs: CRM_RECONCILE_MS,
+    report: health.reporter('crm-reconcile'),
   });
 }
 
@@ -105,6 +129,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     await outboxRelay(resources, health),
     ...(await consumers(resources, health)),
     crmProjector(resources, health),
+    crmReconciliation(resources, health),
   ];
   return jobs.filter((job): job is Running => job !== null);
 }

@@ -1,0 +1,42 @@
+# ADR-006 — `sale` schema: read projection of Corteza CRM records
+
+- Status: Accepted (owner approval 2026-11-27, T-102)
+- Refs: ADR-001 §4, AGENTS.md §5, `docs/poc/corteza.md` (condition 3), PRD §14.2
+
+## Context
+Corteza is the CRM system of record (ADR-001). Search, Timeline 360, the deal board and SQL reports
+need the CRM data inside Lavin's PostgreSQL. The PoC (T-020) projected records into ad-hoc tables in
+the test database only. `sale` is one of the reserved schema names; a new schema needs an ADR and the
+owner's approval.
+
+## Decision
+1. Migration `0006_add_sale_projection.sql` creates schema `sale` with two tables:
+   - `sale.crm_record` — one row per Corteza record: `tenant_id`, `entity` (lead | account | contact |
+     deal), `record_id` (Corteza id as text), `revision`, `team_id`, `owner_user_id`, `fields` (jsonb),
+     `changed_at`, `deleted`, `projected_at`. Key `(tenant_id, entity, record_id)`.
+   - `sale.crm_cursor` — the projector's position per `(tenant_id, name)`.
+2. **Read-only for the product.** Only the crm-adapter projector (in `apps/worker`) writes it. Writes
+   to CRM data go through `CrmRepository` to Corteza; the projection follows within seconds.
+3. Corteza soft deletes become `deleted = true`; rows are never removed by the projector.
+4. A **reconciliation job** compares, per entity, Corteza's count of live records of the tenant
+   with the projection's count. On a mismatch it re-reads the entity in full (revision-guarded
+   upsert), so a gap is repaired in one run. It runs in the worker every 15 minutes.
+5. `lavin_app` gets DML on `sale` (default privileges as for the other schemas). Scope filters apply
+   to it like to any other table (`team_id`, `owner_user_id` are uuids).
+
+## Alternatives considered
+- Read Corteza live for every list and report: too slow for reports and Timeline joins (gate 1 PoC).
+- Tables in `cust` (customer identity map): mixes the identity map with CRM records of all entities.
+- Copy into Lavin-owned CRM tables and write there: two systems of record; rejected in ADR-001.
+
+## Consequences
+- + SQL reports, joins with tasks/cases/calls, and scope filters on CRM data, all offline.
+- + A projection that gets corrupted or loses rows can be rebuilt from Corteza (reset the cursor or
+  wait for reconciliation).
+- − Eventual consistency: a just-written record appears in the projection after the next pull
+  (PoC: < 2 s).
+- − Count-based reconciliation misses a gap that is offset by an extra stale row; a full re-read
+  (cursor reset) covers that case.
+
+## Owner approval needed
+Yes (new schema, AGENTS.md §5). Given 2026-11-27.

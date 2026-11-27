@@ -25,7 +25,8 @@ export interface CortezaRecord {
 }
 export interface RecordPage {
   set: CortezaRecord[];
-  filter: { nextPage?: string };
+  /** `total` is present when the request asked for it (`incTotal=true`). */
+  filter: { nextPage?: string; total?: number };
 }
 
 export class CortezaError extends Error {

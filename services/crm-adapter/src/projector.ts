@@ -1,4 +1,4 @@
-// Read projection of Corteza records into Lavin's Postgres (ADR-001 §4). Corteza 2024.9 workflow
+// Read projection of Corteza records into `sale` (ADR-001 §4, ADR-006). Corteza 2024.9 workflow
 // triggers could not be bound to a start step through the API (docs/poc/corteza.md), so changes are
 // pulled: every interval, records created/updated/deleted since a stored cursor are upserted. The
 // cursor lives in the database, so a restart resumes where it stopped (no loss); the upsert keeps
@@ -9,23 +9,33 @@ import { fromCorteza, type CrmRecord } from './mapping.ts';
 import type { CrmEntity, CrmRepository } from './repository.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const uuidOrNull = (value: string | null) => (value && UUID.test(value) ? value : null);
+const EPOCH = new Date(0);
 
-async function upsert(pool: Pool, entity: CrmEntity, record: CrmRecord) {
-  if (!UUID.test(record.tenantId)) return;
-  await pool.query(
+export interface ProjectionTarget {
+  client: CortezaClient;
+  crm: CrmRepository;
+  pool: Pool;
+  /** The installation's tenant; records of other tenants in the namespace are skipped. */
+  tenantId: string;
+}
+
+async function upsert(target: ProjectionTarget, entity: CrmEntity, record: CrmRecord) {
+  if (record.tenantId !== target.tenantId) return;
+  await target.pool.query(
     `INSERT INTO sale.crm_record (tenant_id, entity, record_id, revision, team_id, owner_user_id, fields, changed_at, deleted)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     ON CONFLICT (entity, record_id) DO UPDATE SET revision = excluded.revision, team_id = excluded.team_id,
-       owner_user_id = excluded.owner_user_id, fields = excluded.fields, changed_at = excluded.changed_at,
-       deleted = excluded.deleted
+     ON CONFLICT (tenant_id, entity, record_id) DO UPDATE SET revision = excluded.revision,
+       team_id = excluded.team_id, owner_user_id = excluded.owner_user_id, fields = excluded.fields,
+       changed_at = excluded.changed_at, deleted = excluded.deleted, projected_at = now()
      WHERE sale.crm_record.revision < excluded.revision OR (excluded.deleted AND NOT sale.crm_record.deleted)`,
     [
       record.tenantId,
       entity,
       record.id,
       record.revision,
-      record.teamId,
-      record.ownerUserId,
+      uuidOrNull(record.teamId),
+      uuidOrNull(record.ownerUserId),
       JSON.stringify(record.fields),
       record.deletedAt ?? record.updatedAt ?? record.createdAt,
       record.deletedAt !== null,
@@ -39,19 +49,22 @@ const newest = (latest: string, record: CrmRecord) =>
     latest,
   );
 
-/** One pass for one entity; returns the number of records seen. */
-export async function syncEntity(
-  client: CortezaClient,
-  crm: CrmRepository,
-  pool: Pool,
-  entity: CrmEntity,
-) {
-  const { ns, module } = await crm.meta(entity);
-  const cursorRow = await pool.query<{ cursor: Date }>(
-    'SELECT cursor FROM sale.crm_cursor WHERE name = $1',
-    [entity],
+async function readCursor(target: ProjectionTarget, entity: CrmEntity) {
+  const { rows } = await target.pool.query<{ cursor: Date }>(
+    'SELECT cursor FROM sale.crm_cursor WHERE tenant_id = $1 AND name = $2',
+    [target.tenantId, entity],
   );
-  const since = (cursorRow.rows[0]?.cursor ?? new Date(0)).toISOString().replace(/\.\d+Z$/, 'Z');
+  return rows[0]?.cursor ?? EPOCH;
+}
+
+/**
+ * One pass for one entity; returns the number of records seen. `fullScan` re-reads every record
+ * (reconciliation); the cursor never moves backwards.
+ */
+export async function syncEntity(target: ProjectionTarget, entity: CrmEntity, fullScan = false) {
+  const { ns, module } = await target.crm.meta(entity);
+  const from = fullScan ? EPOCH : await readCursor(target, entity);
+  const since = from.toISOString().replace(/\.\d+Z$/, 'Z');
   const query = `createdAt >= '${since}' OR updatedAt >= '${since}' OR deletedAt >= '${since}'`;
   let latest = since;
   let seen = 0;
@@ -59,38 +72,35 @@ export async function syncEntity(
   do {
     const params: Record<string, string> = { query, deleted: '1', limit: '500', sort: 'createdAt' };
     if (pageCursor) params['pageCursor'] = pageCursor;
-    const page = await client.search(ns, module.moduleID, params);
+    const page = await target.client.search(ns, module.moduleID, params);
     for (const raw of page.set) {
       const record = fromCorteza(module, raw);
-      await upsert(pool, entity, record);
+      await upsert(target, entity, record);
       latest = newest(latest, record);
       seen++;
     }
     pageCursor = page.filter.nextPage;
   } while (pageCursor);
-  await pool.query(
-    `INSERT INTO sale.crm_cursor (name, cursor) VALUES ($1, $2)
-     ON CONFLICT (name) DO UPDATE SET cursor = greatest(sale.crm_cursor.cursor, excluded.cursor)`,
-    [entity, latest],
+  await target.pool.query(
+    `INSERT INTO sale.crm_cursor (tenant_id, name, cursor) VALUES ($1, $2, $3)
+     ON CONFLICT (tenant_id, name) DO UPDATE SET cursor = greatest(sale.crm_cursor.cursor, excluded.cursor)`,
+    [target.tenantId, entity, latest],
   );
   return seen;
 }
 
-export function startProjector(input: {
-  client: CortezaClient;
-  crm: CrmRepository;
-  pool: Pool;
-  entities: CrmEntity[];
-  intervalMs?: number;
-  onError?: (error: unknown) => void;
-}) {
+export function startProjector(
+  input: ProjectionTarget & {
+    entities: CrmEntity[];
+    intervalMs?: number;
+    onError?: (error: unknown) => void;
+  },
+) {
   let stopped = false;
   const loop = (async () => {
     while (!stopped) {
       for (const entity of input.entities) {
-        await syncEntity(input.client, input.crm, input.pool, entity).catch((error: unknown) =>
-          input.onError?.(error),
-        );
+        await syncEntity(input, entity).catch((error: unknown) => input.onError?.(error));
       }
       await new Promise((resolve) => setTimeout(resolve, input.intervalMs ?? 500));
     }

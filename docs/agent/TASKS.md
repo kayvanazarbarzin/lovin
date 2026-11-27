@@ -208,11 +208,11 @@ Done when: integration test kills the worker mid-batch and restarts it → no lo
 Evidence: `apps/worker` (`pnpm worker:dev`; jobs engine-relay, outbox-relay, task-projector, support-sla, support-starter, crm-projector when `CORTEZA_API_URL`; `/health` 200/503); consumers moved out of the API process (`backgroundConsumers` in `@lavin/api`); `startRelay` `onBatch` hook; test-kit `startFlowable`. `apps/worker/src/worker.integration.test.ts` on Flowable 7.2 + NATS (auth) + migrated PG: 4/4 pass (3 runs). 300 instances → worker process SIGKILLed at 51/300 relayed and 48 tasks; restarted worker → evnt.outbox ids = engine ids (each ×1), 300 board tasks (one per Flowable task), task-projector inbox = engine ids, NATS stream messages = outbox rows (no double publish). **KPI-03: p50 1973 ms, p95 2060 ms, max 2085 ms** over 100 tasks (< 5 s). Graceful stop < 10 s. Unit 8/8; lint, lint:deps, typecheck green; facade + slice integration re-run after the refactor.
 
 ### T-102 · `sale` schema and CRM projection tables
-Status: blocked · Size: S · Mode: single · Depends: T-101
+Status: done · Size: S · Mode: single · Depends: T-101
 Read: ADR-001 §4, AGENTS.md §5, `services/crm-adapter/src/projector.ts`
 Do: ADR + owner approval for the reserved `sale` schema (stop and ask first); migration for `sale.crm_record`, `sale.crm_cursor` with `tenant_id`; reconciliation job comparing Corteza counts per module and re-syncing gaps.
 Done when: `pnpm db:test-migrations` passes on a fresh DB; a forced projection gap (rows deleted) is repaired by reconciliation in one run (test).
-Evidence:
+Evidence: Owner approved `sale` 2026-11-27 → ADR-006; migration `0006_add_sale_projection.sql` (`sale.crm_record` PK tenant/entity/record, `sale.crm_cursor` PK tenant/name, lavin_app DML). `pnpm db:test-migrations` 10/10 on a fresh DB (migration list now read from the folder; new privilege check on `sale`); local DB migrated. Projector keyed by tenant (`ProjectionTarget`), `reconcileEntity` (Corteza `incTotal` count vs projection, full re-read on mismatch), worker job `crm-reconcile` every 15 min. `crm.integration.test.ts` on Corteza 2024.9.10 with the real migration: 5/5; T-102 case deletes 50 projected rows → one `reconcileEntity` run → `resynced`, Corteza 2000 = projection, the same record ids are back; next run `resynced: false`.
 
 ### T-103 · Corteza adapter hardening
 Status: todo · Size: M · Mode: single · Depends: T-102

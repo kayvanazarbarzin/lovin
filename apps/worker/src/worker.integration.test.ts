@@ -79,9 +79,9 @@ async function seedContentBoard() {
 
 function workerEnvironment(): Record<string, string> {
   return {
-    POSTGRES_HOST: database.app.host,
+    POSTGRES_HOST: String(database.app.host),
     POSTGRES_PORT: String(database.app.port),
-    LAVIN_APP_DB_PASSWORD: database.app.password,
+    LAVIN_APP_DB_PASSWORD: String(database.app.password),
     NATS_HOST: nats.getHost(),
     NATS_PORT: String(nats.getMappedPort(4222)),
     NATS_PASSWORD: natsPassword,
