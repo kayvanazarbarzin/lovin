@@ -1,8 +1,8 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 
-**Updated:** 2026-11-27 after T-025 (Sprint 0 report written)
+**Updated:** 2026-11-27 after T-100 (F2 expanded into T-101…T-124)
 **Phase:** Sprint 0
-**Active task:** none. Sprint 0 done except owner-blocked items (`docs/sprints/sprint-0.md` §2). Next: T-017/T-018 when unblocked, T-100 (F2 expansion).
+**Active task:** none — next is T-101 (worker runtime: relays and consumers). Owner-blocked: see `docs/sprints/sprint-0.md` §2.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -42,7 +42,7 @@
 - Local installs need `CI=true`. keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 
 ## Next tasks
-1. Owner decisions (sprint-0 §2), push + CI; T-100 expands F2 (Corteza conditions, relay worker in `apps/worker`, DMN, BPM deploy API, `sale` migration).
+1. T-101 worker runtime → T-102 `sale` schema (needs owner approval) → T-103 Corteza hardening → T-104 leads API; T-113 BPM lifecycle after T-101.
 2. T-017 once T-009/T-016 are done; then T-100 (F2 expansion).
 
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)

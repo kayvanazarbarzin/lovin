@@ -194,10 +194,179 @@ Evidence: 21/21 OMG schema and bpmn-moddle imports with zero warnings. Reachabil
 ## Phase F2–F6 — epics (expand each into T-tasks when its phase starts)
 
 ### T-100 · EXPAND F2: CRM (E07), BPM & Kanban (E08), Support (E09), Meetings basic (E17)
-Status: todo · Size: S · Mode: single · Depends: T-025
+Status: done · Size: S · Mode: single · Depends: T-025
 Read: `docs/backlog/epics.md` E07–E09, E17; PoC reports
 Do: write T-1xx tasks in this file using the same format (≤ M each), ordered by dependency.
 Done when: every feature F of those epics maps to ≥ 1 task with a runnable `Done when`.
+Evidence: T-101…T-124 below. Map: E07 F1→T-103,T-104 · F2→T-105 · F3→T-106 · F4→T-107 · F5→T-108 · F6,F7→T-109 · F8→T-110 · F9→T-111 · F10→T-112 · F11→T-101,T-102; E08 F1→T-021 (done) + T-101 · F2→T-101,T-118 · F3→T-113,T-114 · F4→T-115 · F5→T-116,T-117 · F6→T-114,T-118 · F7→T-119; E09 F1→T-120 · F2→T-121 · F3→T-122 · F4→T-123; E17 F1→T-124. Owner decisions flagged in T-102 (schema), T-110 (PDF lib), T-112 (mail libs), T-116 (dnd-kit, Playwright), T-124 (Jitsi).
+
+### T-101 · Worker runtime: relays and consumers
+Status: todo · Size: M · Mode: single · Depends: T-025, T-020
+Read: ADR-002 §5, ADR-001 §4, `packages/events`, `services/workflow-facade/src/relay.ts`, `docs/sprints/sprint-0.md` §3
+Do: `apps/worker` runs the Flowable `lavin_outbox` relay, the outbox→NATS relay, the slice consumers (task-projector, support-starter, support-sla) and the Corteza projector loop, each with backoff, graceful shutdown and `/health`; config from env + secret refs.
+Done when: integration test kills the worker mid-batch and restarts it → no lost and no duplicate events (counts per event id); KPI-03 measured: engine event → board task p95 < 5 s over 100 tasks.
+Evidence:
+
+### T-102 · `sale` schema and CRM projection tables
+Status: todo · Size: S · Mode: single · Depends: T-101
+Read: ADR-001 §4, AGENTS.md §5, `services/crm-adapter/src/projector.ts`
+Do: ADR + owner approval for the reserved `sale` schema (stop and ask first); migration for `sale.crm_record`, `sale.crm_cursor` with `tenant_id`; reconciliation job comparing Corteza counts per module and re-syncing gaps.
+Done when: `pnpm db:test-migrations` passes on a fresh DB; a forced projection gap (rows deleted) is repaired by reconciliation in one run (test).
+Evidence:
+
+### T-103 · Corteza adapter hardening
+Status: todo · Size: M · Mode: single · Depends: T-102
+Read: `docs/poc/corteza.md` conditions 1–5
+Do: least-privilege Corteza role limited to `lavin_crm` + token refresh stored in `conf.secret_ref`; optimistic concurrency on update (revision → 412); batched projector (multi-row upsert per page) writing `crm.<entity>.changed.v1` in the projection transaction.
+Done when: integration: the service account cannot list another namespace (Corteza refuses); two concurrent updates → one succeeds, one 412; 100k-record initial projection < 120 s; each change emits exactly one event.
+Evidence:
+
+### T-104 · Leads API on Corteza
+Status: todo · Size: M · Mode: single · Depends: T-103
+Read: openapi `/leads`, `/leads/{id}`; PRD §14.2; `services/crm-adapter`
+Do: `apps/api` module `crm`: GET/POST `/leads`, GET/PATCH `/leads/{id}` (If-Match) through `CrmRepository`; scope + field policy (`crm.contact` redactions), audit, Zod, problem+json.
+Done when: AT-01 re-run on the real `/leads/{id}` (team B lead → 404 + audit); allow/deny/cross-team tests per endpoint; `pnpm --filter @lavin/api openapi:diff` 0 problems.
+Evidence:
+
+### T-105 · Lead intake: sources, UTM, consent
+Status: todo · Size: S · Mode: single · Depends: T-104
+Read: PRD SALE-001 (search), migration `cust.consent`
+Do: multi-source intake (web form, API, channel, import) with `source`, `utm_*`, `consent_id`; `Idempotency-Key` stored in `evnt.idempotency_key`; Persian normalization at the boundary.
+Done when: same Idempotency-Key twice → one lead; marketing source without consent → 422; UTM fields round-trip (tests).
+Evidence:
+
+### T-106 · Duplicate detection and merge with rollback
+Status: todo · Size: M · Mode: single · Depends: T-105
+Read: PRD SALE-002, E07 AC
+Do: E.164 normalization for Iranian numbers, candidate detection (phone/email/name similarity), `POST /leads/{id}/merge` returning `merge_id`, rollback restoring both records; never auto-merge.
+Done when: `09121234567` and `+989121234567` reported as candidates and not merged automatically; merge then rollback restores both records and their links (test); audit rows for both actions.
+Evidence:
+
+### T-107 · Accounts, contacts and Timeline 360
+Status: todo · Size: M · Mode: single · Depends: T-104
+Read: PRD SALE-003, openapi `/contacts/{id}/timeline`
+Do: Account/Contact endpoints via the adapter; timeline aggregating calls, cases, messages, deals and meetings from projections, each item scope-checked.
+Done when: timeline returns items from ≥ 3 sources in time order; items outside the caller's scope are absent (cross-team test).
+Evidence:
+
+### T-108 · Rule-based lead scoring
+Status: todo · Size: S · Mode: single · Depends: T-104
+Read: PRD SALE-004, `packages/settings`
+Do: scoring rules as a versioned setting (validate, test, approve), score recomputed on lead events, manual override with reason + audit.
+Done when: activating a new rule version re-scores affected leads within 60 s; rollback of the rule restores previous scores on the next run; override survives re-scoring and is audited.
+Evidence:
+
+### T-109 · Pipelines, stage guards and deal kanban
+Status: todo · Size: M · Mode: single · Depends: T-104, T-113
+Read: PRD SALE-005/006, openapi `/deals/{id}/transitions`
+Do: multiple versioned pipelines; `POST /deals/{id}/transitions` with guard rules; `deal.stage_changed.v1` carrying `aggregate_version`; deal board reusing the task board API pattern.
+Done when: illegal stage jump → 409 with reason; consecutive transitions emit increasing `aggregate_version`; deals on pipeline v1 keep working after v2 is published (tests).
+Evidence:
+
+### T-110 · Quotes and contracts with Persian PDF and signed link
+Status: todo · Size: M · Mode: single · Depends: T-109, T-118
+Read: PRD SALE-008, ADR-002 (BPM-QUOTE-01)
+Do: quote templates, Persian PDF (RTL shaping, Vazirmatn embedded), approval through BPM-QUOTE-01, signed customer link (≤ 7 days, single use for acceptance). PDF library is not chosen: ask the owner before adding one.
+Done when: generated PDF text extracts in correct Persian order (test); quote needs BPM approval before sending; expired or reused link → 410.
+Evidence:
+
+### T-111 · Funnel and win/loss reports
+Status: todo · Size: S · Mode: single · Depends: T-102, T-109
+Read: PRD SALE-009
+Do: SQL/materialized views over the `sale` projection; `/reports/sales/funnel` and win/loss with scope.
+Done when: report numbers equal a hand-computed fixture; a user sees only their scope's figures.
+Evidence:
+
+### T-112 · Email connector (SMTP/IMAP) and unsubscribe
+Status: todo · Size: M · Mode: single · Depends: T-104
+Read: PRD SALE-012, ADR-005 §Channel 2
+Do: email driver via settings secret refs; outbound via outbox, inbound via IMAP into the inbox model; signed unsubscribe link. Mail libraries and a test mail server container are not chosen: ask the owner first.
+Done when: send and receive against a test mail server (integration); after unsubscribe no marketing mail is sent to that address (test).
+Evidence:
+
+### T-113 · BPM definition lifecycle API
+Status: todo · Size: M · Mode: single · Depends: T-101
+Read: ADR-002 §6, `packages/bpmn`, `docs/poc/bpmn-designer.md` follow-ups
+Do: `/workflows/definitions*` per contract: draft (designer save), validate, simulate (dry run with sample variables), approve (`bpm.definition.deploy`, second approver), deploy to Flowable, rollback to a previous version; audit each step; designer page saves drafts and submits.
+Done when: deploy without approval → 202 pending; second approver deploys and a new instance uses it; rollback redeploys the previous version; simulate reports the path for given variables (tests).
+Evidence:
+
+### T-114 · DMN decision tables
+Status: todo · Size: M · Mode: single · Depends: T-113
+Read: ADR-002 §6 (DMN), PRD §10
+Do: decision-table editor with dmn-moddle (named in ADR-002); DMN deploy via the facade; tables `lead-routing`, `complaint-severity`, `discount-approval`; complaint process takes its SLA from `complaint-severity`.
+Done when: complaint with severity `critical` gets the critical SLA, `low` gets the low SLA (Flowable integration); an invalid table is refused at validate.
+Evidence:
+
+### T-115 · User-task forms
+Status: todo · Size: M · Mode: single · Depends: T-113, T-016
+Read: E08.F4, frontend rules
+Do: JSON Schema per user task → RTL form (packages/ui) on the task card; the server validates `form_data` against the schema before completing the Flowable task.
+Done when: invalid form → 422 and the Flowable task stays open; valid form completes it with typed variables (integration).
+Evidence:
+
+### T-116 · Kanban board UI
+Status: todo · Size: M · Mode: single · Depends: T-009, T-016, T-101
+Read: frontend rules (dnd-kit), ADR-002 §4, `apps/api/src/modules/tasks`
+Do: board page with columns, swimlanes, WIP limits (server-enforced), SSE live updates, optimistic drag with rollback on 409/412, saved views. dnd-kit and Playwright need owner approval first.
+Done when: Playwright AT-06 UI test (illegal drag rolls back with the reason shown); WIP limit exceeded → 409; axe without serious violations.
+Evidence:
+
+### T-117 · Board extras
+Status: todo · Size: M · Mode: single · Depends: T-116
+Read: E08.F5
+Do: checklist, attachments (size/type checks, signed URLs ≤ 5 min), subtasks, dependencies, mentions (notifications), bulk operations with per-card authz.
+Done when: dependency cycle refused; oversized attachment → 413; mention creates one notification; bulk transition skips cards the user may not move and reports them (tests).
+Evidence:
+
+### T-118 · P0 processes and external worker
+Status: todo · Size: M · Mode: single · Depends: T-113, T-114
+Read: ADR-002 §7, PRD §10 P0 processes
+Do: BPM-LEAD-01, BPM-QUOTE-01, BPM-AI-CHANGE-01 designed with the Lavin designer (`workflows/bpmns`), harden CONTENT-01/COMPLAINT-01; service tasks via the Flowable external worker in `apps/worker` calling the Core API with a service principal.
+Done when: each process deploys and passes a scripted happy path and one rejection path (integration); a failing service task retries and ends in an incident, not a silent stop.
+Evidence:
+
+### T-119 · Lead time and cycle time reports
+Status: todo · Size: S · Mode: single · Depends: T-117
+Read: E08.F7
+Do: reports from `task.transition` timestamps per board/column/team, scoped.
+Done when: numbers equal a fixture; cross-team data hidden.
+Evidence:
+
+### T-120 · Case lifecycle
+Status: todo · Size: S · Mode: single · Depends: T-101
+Read: E09.F1, `apps/api/src/modules/support`, `docs/acceptance-evidence/E2E-02.md`
+Do: case statuses, assignment (`support.case.assign`), `GET /cases/{id}` with scope, close with consent/recording reference.
+Done when: E2E-02 close path passes; cross-team case → 404 + audit; closing a case completes or cancels its BPM instance consistently.
+Evidence:
+
+### T-121 · SLA policies on the Jalali working calendar
+Status: todo · Size: M · Mode: single · Depends: T-120, T-114
+Read: E09.F2, migration `care.sla_policy`, `orgs.work_calendar`, `packages/i18n`
+Do: SLA due dates in business hours (tenant time zone), Fridays and Jalali holidays (Nowruz etc.) skipped; the BPM timer uses the computed due date.
+Done when: unit tests with known dates (e.g. a case opened before Nowruz) give the expected due instant; the complaint timer fires at the computed time (integration with a short policy).
+Evidence:
+
+### T-122 · Escalation notifications
+Status: todo · Size: M · Mode: single · Depends: T-121, T-112
+Read: E09.F3, ADR-005 §Channel 4
+Do: notification service consuming `notification.requested.v1`: in-app (SSE), email, Bale; per-channel retries; user preferences.
+Done when: one escalation → exactly one notification per channel even with duplicate events; a failing channel retries without blocking the others (tests).
+Evidence:
+
+### T-123 · CSAT through an allowed channel
+Status: todo · Size: S · Mode: single · Depends: T-120, T-122
+Read: E09.F4, consent model
+Do: after close, CSAT request through the case's source channel only with consent; store the 1–5 answer.
+Done when: closed phone case with consent → CSAT via the consented channel; without consent nothing is sent (tests).
+Evidence:
+
+### T-124 · Meetings with Jitsi and JWT
+Status: todo · Size: M · Mode: single · Depends: T-107
+Read: E17.F1, ADR-000 §4 (Jitsi)
+Do: `meet` compose profile (Jitsi images: ask the owner before adding the containers); the API mints room JWTs for users with `meeting.room.join` and invited customers; meetings are created from a lead/deal and shown in the timeline.
+Done when: user without the permission → 403 for a token; an invited customer's token works only for that room and expires; the meeting appears in the contact timeline (tests).
+Evidence:
 
 ### T-200 · EXPAND F3: Channels & Inbox (E10), CTI (E11)
 Status: todo · Depends: F2 done · same format as T-100.
