@@ -370,6 +370,9 @@ importers:
       '@lavin/authz':
         specifier: workspace:*
         version: link:../../packages/authz
+      '@lavin/events':
+        specifier: workspace:*
+        version: link:../../packages/events
       pg:
         specifier: ^8.23.1
         version: 8.23.1

@@ -1,7 +1,11 @@
 // Test support (not exported): Corteza 2024.9.10 + its PostgreSQL in Testcontainers, a super-admin
-// user and a JWT minted with the Corteza CLI. Used by crm.integration.test.ts only.
+// user and a JWT minted with the Corteza CLI. Used by the crm-adapter integration tests only.
 import { randomBytes } from 'node:crypto';
 import { freePort } from '@lavin/test-kit';
+import { cortezaClient } from './corteza.ts';
+import { provisionServiceAccount } from './provision.ts';
+import { ensureCrmSchema } from './schema.ts';
+import { clientCredentialsToken } from './token.ts';
 import {
   GenericContainer,
   Network,
@@ -83,4 +87,17 @@ export async function startCorteza(): Promise<CortezaStack> {
       await network.stop();
     },
   };
+}
+
+/**
+ * Admin client (super-admin JWT) plus the adapter's client on the least-privilege service account
+ * (namespace `lavin_crm` and its modules created first, as `pnpm crm:setup` does).
+ */
+export async function serviceAccount(stack: CortezaStack) {
+  const baseUrl = stack.baseUrl;
+  const admin = cortezaClient({ baseUrl, token: () => stack.token });
+  await ensureCrmSchema(admin);
+  const { clientId, secret } = await provisionServiceAccount(admin, 'lavin_crm');
+  const token = clientCredentialsToken({ baseUrl, clientId, secret: async () => secret });
+  return { admin, client: cortezaClient({ baseUrl, token }) };
 }

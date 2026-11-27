@@ -24,16 +24,15 @@ const envSchema = z.object({
   FLOWABLE_REST_URL: z.url().optional(),
   FLOWABLE_REST_USER: z.string().min(1).default('lavin-facade'),
   FLOWABLE_REST_PASSWORD: z.string().min(1).optional(),
-  // Corteza (profile crm); the API token is the secret `crm.corteza.token` in conf.secret_ref.
+  // Corteza (profile crm): auth client id from `pnpm crm:setup`; its secret is in conf.secret_ref.
   CORTEZA_API_URL: z.url().optional(),
+  CORTEZA_CLIENT_ID: z.string().regex(/^\d+$/).optional(),
   CORTEZA_NAMESPACE: z.string().min(1).default('lavin_crm'),
   WORKER_HEALTH_HOST: z.string().default('127.0.0.1'),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(0).default(3002),
   // Idle poll interval of the engine relay; the outbox relay wakes on NOTIFY.
   WORKER_POLL_MS: z.coerce.number().int().positive().default(250),
 });
-
-export const CORTEZA_TOKEN_SECRET = 'crm.corteza.token';
 
 function engineDatabase(e: z.infer<typeof envSchema>) {
   if (!e.FLOWABLE_DB_PASSWORD) return null;
@@ -48,8 +47,18 @@ function engineDatabase(e: z.infer<typeof envSchema>) {
 
 function corteza(e: z.infer<typeof envSchema>) {
   if (!e.CORTEZA_API_URL) return null;
-  if (!e.LAVIN_KEK_FILE) throw new Error('invalid worker environment: LAVIN_KEK_FILE');
-  return { baseUrl: e.CORTEZA_API_URL, namespace: e.CORTEZA_NAMESPACE, kekFile: e.LAVIN_KEK_FILE };
+  const missing = [
+    ...(e.LAVIN_KEK_FILE ? [] : ['LAVIN_KEK_FILE']),
+    ...(e.CORTEZA_CLIENT_ID ? [] : ['CORTEZA_CLIENT_ID']),
+  ];
+  if (!e.LAVIN_KEK_FILE || !e.CORTEZA_CLIENT_ID)
+    throw new Error(`invalid worker environment: ${missing.join(', ')}`);
+  return {
+    baseUrl: e.CORTEZA_API_URL,
+    namespace: e.CORTEZA_NAMESPACE,
+    kekFile: e.LAVIN_KEK_FILE,
+    clientId: e.CORTEZA_CLIENT_ID,
+  };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv) {

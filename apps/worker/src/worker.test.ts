@@ -100,11 +100,11 @@ describe('loadConfig', () => {
     expect([config.engineDatabase, config.flowable, config.corteza]).toEqual([null, null, null]);
   });
 
-  it('engine database defaults to the Lavin Postgres host; Corteza needs the KEK file', () => {
+  it('engine database defaults to the Lavin Postgres host; Corteza needs the KEK file and client id', () => {
     const config = loadConfig({ ...BASE_ENV, FLOWABLE_DB_PASSWORD: 'engine-secret' });
     expect(config.engineDatabase).toMatchObject({ host: '127.0.0.1', user: 'flowable' });
     expect(() => loadConfig({ ...BASE_ENV, CORTEZA_API_URL: 'http://corteza:80' })).toThrow(
-      /LAVIN_KEK_FILE/,
+      /LAVIN_KEK_FILE, CORTEZA_CLIENT_ID/,
     );
   });
 });

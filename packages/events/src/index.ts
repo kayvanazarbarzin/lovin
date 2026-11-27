@@ -7,7 +7,7 @@ export {
   type EventEnvelope,
   type NewEvent,
 } from './envelope.ts';
-export { OUTBOX_CHANNEL, writeOutbox, type Queryable } from './outbox.ts';
+export { OUTBOX_CHANNEL, writeOutbox, writeOutboxBatch, type Queryable } from './outbox.ts';
 export {
   jetStreamPublisher,
   relayBatch,

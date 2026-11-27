@@ -49,3 +49,13 @@ The initial projection of 100,000 records took 464 s with row-by-row upserts. Th
 5. Run this integration test in CI (2,000 records), and run it with 100,000 records before any Corteza upgrade.
 
 If conditions 1–2 cannot be met in F2, the ADR-001b fallback (native CRM on the same `CrmRepository` port) remains open.
+
+## Status of the conditions (F2)
+
+| # | Status | Where |
+|---|---|---|
+| 1 | **Met (T-103).** Role `lavin-crm-service`: deny on all namespaces, allow on `lavin_crm` (Corteza's default `authenticated` role reads every namespace). Client-credentials auth client; secret in `conf.secret_ref`; tokens renewed in memory. Another namespace → "not allowed to read this namespace". | `services/crm-adapter/src/provision.ts`, `token.ts`; `pnpm crm:setup` |
+| 2 | **Met (T-103).** Per-record advisory lock + revision compare → `CrmConflictError` (412). Corteza ignores `revision` but refuses a stale `updatedAt`, which the adapter passes through. | `repository.ts`, `lock.ts` |
+| 3 | **Met (T-102).** Schema `sale` approved (ADR-006), migration 0006, reconciliation job. | `projector.ts`, `reconcile.ts` |
+| 4 | **Met (T-103).** One transaction per page: multi-row upsert + one `crm.<entity>.changed.v1` per changed row. | `projector.ts` |
+| 5 | Open until CI runs again (commits not pushed since T-012). | `crm.integration.test.ts`, `crm-hardening.integration.test.ts` |

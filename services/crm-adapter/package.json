@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@lavin/authz": "workspace:*",
+    "@lavin/events": "workspace:*",
     "pg": "^8.23.1"
   },
   "devDependencies": {

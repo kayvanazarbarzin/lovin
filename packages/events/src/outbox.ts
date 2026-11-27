@@ -33,3 +33,23 @@ export async function writeOutbox(tx: Queryable, event: EventEnvelope): Promise<
   );
   await tx.query(`SELECT pg_notify('${OUTBOX_CHANNEL}', '')`);
 }
+
+/** Same as `writeOutbox` for many events: one INSERT and one NOTIFY (bulk projections). */
+export async function writeOutboxBatch(tx: Queryable, events: EventEnvelope[]): Promise<void> {
+  if (!events.length) return;
+  const rows = events.map((event) => {
+    const { event_id: id, ...rest } = eventEnvelopeSchema.parse(event);
+    return { id, ...rest };
+  });
+  await tx.query(
+    `INSERT INTO evnt.outbox (id, tenant_id, event_type, schema_version, aggregate_type,
+       aggregate_id, aggregate_version, occurred_at, correlation_id, causation_id, actor, payload)
+     SELECT id, tenant_id, event_type, schema_version, aggregate_type, aggregate_id,
+       aggregate_version, occurred_at, correlation_id, causation_id, actor, payload
+       FROM jsonb_to_recordset($1::jsonb) AS e(id uuid, tenant_id uuid, event_type text,
+         schema_version int, aggregate_type text, aggregate_id uuid, aggregate_version bigint,
+         occurred_at timestamptz, correlation_id uuid, causation_id uuid, actor jsonb, payload jsonb)`,
+    [JSON.stringify(rows)],
+  );
+  await tx.query(`SELECT pg_notify('${OUTBOX_CHANNEL}', '')`);
+}

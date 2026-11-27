@@ -215,11 +215,11 @@ Done when: `pnpm db:test-migrations` passes on a fresh DB; a forced projection g
 Evidence: Owner approved `sale` 2026-11-27 → ADR-006; migration `0006_add_sale_projection.sql` (`sale.crm_record` PK tenant/entity/record, `sale.crm_cursor` PK tenant/name, lavin_app DML). `pnpm db:test-migrations` 10/10 on a fresh DB (migration list now read from the folder; new privilege check on `sale`); local DB migrated. Projector keyed by tenant (`ProjectionTarget`), `reconcileEntity` (Corteza `incTotal` count vs projection, full re-read on mismatch), worker job `crm-reconcile` every 15 min. `crm.integration.test.ts` on Corteza 2024.9.10 with the real migration: 5/5; T-102 case deletes 50 projected rows → one `reconcileEntity` run → `resynced`, Corteza 2000 = projection, the same record ids are back; next run `resynced: false`.
 
 ### T-103 · Corteza adapter hardening
-Status: todo · Size: M · Mode: single · Depends: T-102
+Status: done · Size: M · Mode: single · Depends: T-102
 Read: `docs/poc/corteza.md` conditions 1–5
 Do: least-privilege Corteza role limited to `lavin_crm` + token refresh stored in `conf.secret_ref`; optimistic concurrency on update (revision → 412); batched projector (multi-row upsert per page) writing `crm.<entity>.changed.v1` in the projection transaction.
 Done when: integration: the service account cannot list another namespace (Corteza refuses); two concurrent updates → one succeeds, one 412; 100k-record initial projection < 120 s; each change emits exactly one event.
-Evidence:
+Evidence: `provision.ts` (role `lavin-crm-service`: deny all namespaces, allow `lavin_crm`; bot user; client-credentials auth client; idempotent) + `pnpm crm:setup` (secret → conf.secret_ref `crm.corteza.client_secret`); `token.ts` (2 h tokens renewed in memory); `lock.ts` + `repository.update({ fields, revision })` → `CrmConflictError`; batched `projector.ts` + `writeOutboxBatch`; reversible ids `ids.ts`; worker uses `CORTEZA_CLIENT_ID`. `crm-hardening.integration.test.ts` on Corteza 2024.9.10: 3/3 — service account: own namespace 1, `other_crm` invisible, GET/search there → "not allowed"; two concurrent updates with one revision → 1 ok + 1 `CrmConflictError`, stale retry refused; 30 leads → exactly one event per change (`created`, `created+updated`, `created+deleted`), full re-read adds none. `crm.integration.test.ts` on the service account: 2 000 records 5/5; **100 000 records 5/5, initial projection 68 s** (was 464 s), get p95 13 ms, search p95 157 ms, update p95 54 ms, lag max 425 ms. Unit 9/9.
 
 ### T-104 · Leads API on Corteza
 Status: todo · Size: M · Mode: single · Depends: T-103

@@ -14,11 +14,10 @@ import {
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
-import { startCorteza, type CortezaStack } from './corteza-stack.ts';
+import { serviceAccount, startCorteza, type CortezaStack } from './corteza-stack.ts';
 import {
-  cortezaClient,
+  advisoryLock,
   cortezaCrm,
-  ensureCrmSchema,
   reconcileEntity,
   startProjector,
   type CortezaClient,
@@ -50,6 +49,7 @@ let stack: CortezaStack;
 let database: LavinDatabase;
 let pool: pg.Pool;
 let client: CortezaClient;
+let cortezaAdmin: CortezaClient;
 let crm: CrmRepository;
 const ids: { a: string[]; b: string[] } = { a: [], b: [] };
 const target = () => ({ client, crm, pool, tenantId: tenant });
@@ -97,9 +97,12 @@ beforeAll(async () => {
   await withClient(database.migrator, (db) => migrate(db, MIGRATIONS_DIR));
   pool = new pg.Pool({ ...database.app, max: 8 });
   await pool.query("INSERT INTO orgs.tenant (id, slug, name) VALUES ($1, 'crm', 'CRM')", [tenant]);
-  client = cortezaClient({ baseUrl: stack.baseUrl, token: () => stack.token });
-  await ensureCrmSchema(client);
-  crm = cortezaCrm(client, { namespace: 'lavin_crm', moduleTtlMs: 1_000 });
+  ({ admin: cortezaAdmin, client } = await serviceAccount(stack));
+  crm = cortezaCrm(client, {
+    namespace: 'lavin_crm',
+    moduleTtlMs: 1_000,
+    lock: advisoryLock(pool),
+  });
   await load();
 }, 1_800_000);
 
@@ -125,7 +128,12 @@ describe(`Corteza gate on ${RECORDS} leads`, () => {
         { teamId: teamA, ownerUserId: admin.userId ?? '' },
       ),
     );
-    results['update'] = await timed(50, (i) => crm.update(admin, 'lead', pick(i), { score: i }));
+    const revisions = await Promise.all(
+      Array.from({ length: 50 }, async (_, i) => (await crm.get(admin, 'lead', pick(i)))?.revision),
+    );
+    results['update'] = await timed(50, (i) =>
+      crm.update(admin, 'lead', pick(i), { fields: { score: i }, revision: revisions[i] ?? 0 }),
+    );
     for (const key of ['get', 'searchText', 'searchTeam', 'create', 'update']) {
       expect((results[key] as { p95: number }).p95).toBeLessThan(300);
     }
@@ -133,7 +141,7 @@ describe(`Corteza gate on ${RECORDS} leads`, () => {
 
   it('gate 2: a field added in Corteza appears in adapter output without code change', async () => {
     const { ns, module } = await crm.meta('lead');
-    await client.request('POST', `/compose/namespace/${ns}/module/${module.moduleID}`, {
+    await cortezaAdmin.request('POST', `/compose/namespace/${ns}/module/${module.moduleID}`, {
       name: module.name,
       handle: module.handle,
       fields: [...module.fields, { name: 'utm_campaign', kind: 'String', label: 'UTM campaign' }],
@@ -162,7 +170,9 @@ describe(`Corteza gate on ${RECORDS} leads`, () => {
     expect(await crm.get(agentA, 'lead', ids.a[0] ?? '')).not.toBeNull();
     expect(await crm.get(agentA, 'lead', ids.b[0] ?? '')).toBeNull();
     expect(await crm.get(agentA, 'lead', '999999999999999999')).toBeNull();
-    expect(await crm.update(agentA, 'lead', ids.b[0] ?? '', { score: 1 })).toBeNull();
+    expect(
+      await crm.update(agentA, 'lead', ids.b[0] ?? '', { fields: { score: 1 }, revision: 1 }),
+    ).toBeNull();
     const visible = await crm.search(agentA, 'lead', { limit: 100 });
     expect(visible.length).toBeGreaterThan(0);
     expect(visible.every((record) => record.teamId === teamA)).toBe(true);
@@ -186,6 +196,7 @@ describe(`Corteza gate on ${RECORDS} leads`, () => {
       { timeout: 1_200_000, interval: 1_000 },
     );
     results['initialProjectionSeconds'] = Math.round((performance.now() - catchUp) / 1000);
+    expect(results['initialProjectionSeconds']).toBeLessThan(120); // T-103 (batched pages)
     const lags: number[] = [];
     for (let i = 0; i < 10; i++) {
       const started = performance.now();
@@ -215,7 +226,10 @@ describe(`Corteza gate on ${RECORDS} leads`, () => {
       ),
     );
     const updated = await Promise.all(
-      ids.a.slice(0, 5).map((id) => crm.update(admin, 'lead', id, { score: 99 })),
+      ids.a.slice(0, 5).map(async (id) => {
+        const revision = (await crm.get(admin, 'lead', id))?.revision ?? 0;
+        return crm.update(admin, 'lead', id, { fields: { score: 99 }, revision });
+      }),
     );
     const { ns, module } = await crm.meta('lead');
     await client.deleteRecord(ns, module.moduleID, ids.b[1] ?? '');

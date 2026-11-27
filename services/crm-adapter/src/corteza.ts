@@ -19,9 +19,15 @@ export interface CortezaRecord {
   moduleID: string;
   revision: number;
   values: { name: string; value: string }[];
+  ownedBy?: string;
   createdAt: string;
   updatedAt?: string | null;
   deletedAt?: string | null;
+}
+export interface RecordUpdate {
+  values: CortezaRecord['values'];
+  ownedBy?: string | undefined;
+  updatedAt?: string | null | undefined;
 }
 export interface RecordPage {
   set: CortezaRecord[];
@@ -86,8 +92,9 @@ export function cortezaClient(options: { baseUrl: string; token: Token }) {
       send<{ set: CortezaModule[] }>('GET', `/compose/namespace/${ns}/module/?limit=100`),
     createRecord: (ns: string, module: string, values: CortezaRecord['values']) =>
       send<CortezaRecord>('POST', records(ns, module), { values }),
-    updateRecord: (ns: string, module: string, id: string, values: CortezaRecord['values']) =>
-      send<CortezaRecord>('POST', records(ns, module) + id, { values }),
+    /** `updatedAt` makes Corteza refuse a stale write; `ownedBy` must be resent unchanged. */
+    updateRecord: (ns: string, module: string, id: string, record: RecordUpdate) =>
+      send<CortezaRecord>('POST', records(ns, module) + id, record),
     getRecord: (ns: string, module: string, id: string) =>
       send<CortezaRecord>('GET', records(ns, module) + id),
     deleteRecord: (ns: string, module: string, id: string) =>
