@@ -401,6 +401,14 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WinLoss' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /tasks/boards:
+    get:
+      tags: [tasks]
+      summary: بردهای tenant (کارت‌ها همچنان scope-filter می‌شوند)
+      x-permission: tasks.board.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, key: { type: string }, name: { type: string } } } } } } }
+
   /tasks/boards/{boardId}:
     parameters: [ { name: boardId, in: path, required: true, schema: { type: string, format: uuid } } ]
     get:
@@ -409,7 +417,6 @@ paths:
       x-permission: tasks.board.view
       parameters:
         - { name: swimlane, in: query, schema: { type: string, enum: [team, campaign, account, assignee, none] } }
-        - { name: view_id, in: query, schema: { type: string, format: uuid } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Board' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -422,6 +429,33 @@ paths:
       x-permission: tasks.board.view
       responses:
         '200': { description: text/event-stream, content: { text/event-stream: { schema: { type: string } } } }
+
+  /tasks/boards/{boardId}/views:
+    parameters: [ { name: boardId, in: path, required: true, schema: { type: string, format: uuid } } ]
+    get:
+      tags: [tasks]
+      summary: نماهای ذخیره‌شده خود کاربر روی این برد (T-116)
+      x-permission: tasks.board.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SavedView' } } } } }
+    post:
+      tags: [tasks]
+      x-permission: tasks.board.view
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SavedViewInput' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/SavedView' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: VIEW_NAME_TAKEN }
+
+  /tasks/views/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    delete:
+      tags: [tasks]
+      summary: حذف نمای خود کاربر؛ نمای دیگران 404
+      x-permission: tasks.board.view
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /tasks:
     post:
@@ -1429,6 +1463,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        swimlane_by: { type: string, enum: [team, campaign, account, assignee, none] }
+        lane_names: { type: object, additionalProperties: { type: string }, description: نام تیم‌ها و مسئولان کارت‌های قابل مشاهده (عنوان swimlane) }
         columns:
           type: array
           items:
@@ -1436,8 +1472,20 @@ components:
             properties:
               id: { type: string, format: uuid }
               name: { type: string }
-              wip_limit: { type: [integer, 'null'] }
+              wip_limit: { type: [integer, 'null'], description: 'سرور اعمال می‌کند: انتقال به ستون پر → 409 TRANSITION_REJECTED با detail wip_limit_reached' }
+              outcome: { type: [string, 'null'], description: outcome فرایندی که رها کردن کارت در این ستون با آن user task را کامل می‌کند }
               tasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
+    SavedViewInput:
+      type: object
+      required: [name, swimlane, filters]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        swimlane: { type: string, enum: [team, campaign, account, assignee, none] }
+        filters: { type: object, properties: { query: { type: string, maxLength: 100 }, mine: { type: boolean } }, additionalProperties: false }
+    SavedView:
+      allOf:
+        - { $ref: '#/components/schemas/SavedViewInput' }
+        - { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
     Task:
       type: object
       required: [id, title, kind, column_id, version]
@@ -1450,6 +1498,7 @@ components:
         due_at: { type: [string, 'null'], format: date-time }
         sla_due_at: { type: [string, 'null'], format: date-time }
         assignee_id: { type: [string, 'null'], format: uuid }
+        team_id: { type: [string, 'null'], format: uuid }
         related: { type: object, properties: { type: { type: string }, id: { type: string } } }
         allowed_targets: { type: array, items: { type: string, format: uuid }, description: ستون‌های مجاز برای این کاربر (راهنمای UI) }
         form: { type: object, description: 'فرم user task (زیرمجموعه JSON Schema از تنظیم bpm.task_forms، pin‌شده هنگام ساخت تسک)؛ نبود = بدون فرم. 422 FORM_INVALID اگر form_data معتبر نباشد' }

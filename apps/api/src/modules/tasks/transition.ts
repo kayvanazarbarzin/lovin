@@ -10,7 +10,7 @@ import { FlowableError } from '@lavin/workflow-facade';
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from '../../db.ts';
 import { writeAudit } from '../audit/index.ts';
-import { columnOf, lockTask, toTask, type TaskRow } from './repo.ts';
+import { lockColumn, lockTask, toTask, type TaskRow } from './repo.ts';
 import type { Task } from './schema.ts';
 
 export interface BpmEngine {
@@ -142,6 +142,36 @@ async function accept(
   return toTask(moved);
 }
 
+type Refusal = Exclude<TransitionOutcome, { kind: 'done' | 'not_found' | 'precondition' }>;
+type Column = NonNullable<Awaited<ReturnType<typeof lockColumn>>>;
+const refused = (reason: string): Refusal => ({ kind: 'rejected', reason });
+
+/** WIP limits are checked on every column, counting all tasks there, not only visible ones. */
+async function wipReached(tx: PoolClient, column: Column, task: TaskRow) {
+  if (column.wip_limit === null || column.id === task.column_id) return false;
+  const { rows } = await tx.query<{ count: number }>(
+    'SELECT count(*)::int AS count FROM task.task WHERE column_id = $1',
+    [column.id],
+  );
+  return (rows[0]?.count ?? 0) >= column.wip_limit;
+}
+
+/** Why the move is refused, or null when the engine (for BPM tasks) accepted it. */
+async function refusal(
+  tx: PoolClient,
+  engine: BpmEngine,
+  task: TaskRow,
+  input: TransitionInput,
+): Promise<Refusal | null> {
+  const column = await lockColumn(tx, input.targetColumnId);
+  if (column?.board_id !== task.board_id) return refused('column_not_on_board');
+  if (await wipReached(tx, column, task)) return refused('wip_limit_reached');
+  const errors = column.bpm_outcome ? checkForm(task, input.formData ?? {}) : [];
+  if (errors.length) return { kind: 'invalid_form', errors };
+  const reason = await engineVerdict(engine, task, column.bpm_outcome, input.formData ?? {});
+  return reason ? refused(reason) : null;
+}
+
 export async function transitionTask(
   deps: { pool: Pool; engine: BpmEngine },
   caller: Caller,
@@ -151,24 +181,11 @@ export async function transitionTask(
     const task = await lockTask(tx, caller.access, input.id);
     if (!task) return { kind: 'not_found' };
     if (task.version !== input.expectedVersion) return { kind: 'precondition' };
-    const column = await columnOf(tx, input.targetColumnId);
-    const onBoard = column?.board_id === task.board_id;
-    const formErrors = onBoard && column.bpm_outcome ? checkForm(task, input.formData ?? {}) : [];
-    if (formErrors.length) {
-      await record(tx, caller, task, {
-        column: input.targetColumnId,
-        result: 'rejected',
-        reason: 'form_invalid',
-      });
-      return { kind: 'invalid_form', errors: formErrors };
-    }
-    const reason =
-      !column || !onBoard
-        ? 'column_not_on_board'
-        : await engineVerdict(deps.engine, task, column.bpm_outcome, input.formData ?? {});
-    if (reason) {
+    const refusedBy = await refusal(tx, deps.engine, task, input);
+    if (refusedBy) {
+      const reason = refusedBy.kind === 'invalid_form' ? 'form_invalid' : refusedBy.reason;
       await record(tx, caller, task, { column: input.targetColumnId, result: 'rejected', reason });
-      return { kind: 'rejected', reason };
+      return refusedBy;
     }
     return { kind: 'done', task: await accept(tx, caller, task, input.targetColumnId) };
   });

@@ -1,13 +1,15 @@
-// /tasks/boards/{id}, /tasks/boards/{id}/stream (SSE) and /tasks/{id}/transition.
+// /tasks/boards, /tasks/boards/{id}, /tasks/boards/{id}/stream (SSE), saved views and
+// /tasks/{id}/transition.
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import type { AuditStore } from '../audit/index.ts';
-import { boardWithTasks } from './repo.ts';
+import { boardWithTasks, listBoards } from './repo.ts';
 import * as schema from './schema.ts';
 import { streamBoard } from './stream.ts';
+import { viewRoutes } from './views.ts';
 import { transitionTask, type BpmEngine, type TransitionOutcome } from './transition.ts';
 
 export interface TasksOptions {
@@ -21,10 +23,23 @@ type App = Parameters<FastifyPluginAsyncZod>[0];
 function boardRoutes(app: App, options: TasksOptions) {
   const config = { permission: 'tasks.board.view' as const };
   app.get(
+    '/tasks/boards',
+    { config, schema: { tags: ['tasks'], response: { 200: schema.boardList } } },
+    async (request) => {
+      if (!request.access) throw new Error('permission guard did not run');
+      return listBoards(options.pool, request.access);
+    },
+  );
+  app.get(
     '/tasks/boards/:boardId',
     {
       config,
-      schema: { tags: ['tasks'], params: schema.boardParams, response: { 200: schema.board } },
+      schema: {
+        tags: ['tasks'],
+        params: schema.boardParams,
+        querystring: schema.boardQuery,
+        response: { 200: schema.board },
+      },
     },
     async (request, reply) => {
       if (!request.access) throw new Error('permission guard did not run');
@@ -34,9 +49,13 @@ function boardRoutes(app: App, options: TasksOptions) {
           status: 404,
           action: 'tasks.board.view',
         });
-      return board;
+      return { ...board, swimlane_by: request.query.swimlane ?? board.swimlane_by };
     },
   );
+}
+
+function streamRoute(app: App, options: TasksOptions) {
+  const config = { permission: 'tasks.board.view' as const };
   app.get(
     '/tasks/boards/:boardId/stream',
     { config, schema: { tags: ['tasks'], params: schema.boardParams } },
@@ -108,6 +127,8 @@ function sendOutcome(audit: AuditStore, { request, reply }: Exchange, outcome: T
 export function tasksRoutes(options: TasksOptions): FastifyPluginAsyncZod {
   return async (app) => {
     boardRoutes(app, options);
+    streamRoute(app, options);
+    viewRoutes(app, options);
     transitionRoute(app, options);
   };
 }

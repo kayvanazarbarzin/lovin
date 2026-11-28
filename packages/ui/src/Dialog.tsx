@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
 import { Button } from './Button.tsx';
 
 export interface DialogProps {
-  /** The element that opens the dialog (rendered as the Radix trigger). */
-  trigger: ReactNode;
+  /** The element that opens the dialog (Radix trigger); omit for a dialog opened by state. */
+  trigger?: ReactNode;
   title: string;
   description?: string;
   children: ReactNode;
@@ -40,7 +40,7 @@ export function Dialog({
 }: DialogProps) {
   return (
     <RadixDialog.Root {...state}>
-      <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>
+      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 bg-black/40" />
         <RadixDialog.Content

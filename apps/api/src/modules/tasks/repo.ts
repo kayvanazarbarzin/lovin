@@ -23,6 +23,7 @@ export interface TaskRow {
   due_at: Date | null;
   sla_due_at: Date | null;
   assignee_id: string | null;
+  team_id: string | null;
   related_type: string | null;
   related_id: string | null;
   form_schema: TaskForm | null;
@@ -30,7 +31,7 @@ export interface TaskRow {
 }
 
 const SELECT = `SELECT t.id, t.board_id, t.column_id, t.kind, t.flowable_task_id, t.title, t.priority, t.due_at,
-  t.sla_due_at, t.assignee_id, t.related_type, t.related_id, t.form_schema, t.version::int AS version FROM task.task t`;
+  t.sla_due_at, t.assignee_id, t.team_id, t.related_type, t.related_id, t.form_schema, t.version::int AS version FROM task.task t`;
 
 export function toTask(row: TaskRow): Task {
   return {
@@ -42,6 +43,7 @@ export function toTask(row: TaskRow): Task {
     due_at: row.due_at?.toISOString() ?? null,
     sla_due_at: row.sla_due_at?.toISOString() ?? null,
     assignee_id: row.assignee_id,
+    team_id: row.team_id,
     ...(row.related_type && row.related_id
       ? { related: { type: row.related_type, id: row.related_id } }
       : {}),
@@ -50,14 +52,45 @@ export function toTask(row: TaskRow): Task {
   };
 }
 
+export type Swimlane = 'team' | 'campaign' | 'account' | 'assignee' | 'none';
+
+/** Boards of the caller's tenant (cards on them are still scope-filtered). */
+export async function listBoards(db: Database, access: Access) {
+  const { rows } = await db.query<{ id: string; key: string; name: string }>(
+    'SELECT id, key, name FROM task.board WHERE tenant_id = $1 ORDER BY name',
+    [access.tenantId],
+  );
+  return rows;
+}
+
+/** Names of the teams and assignees of the visible cards, for swimlane headings. */
+async function laneNames(db: Database, tenantId: string, rows: TaskRow[]) {
+  const teams = [...new Set(rows.map((row) => row.team_id).filter(Boolean))];
+  const people = [...new Set(rows.map((row) => row.assignee_id).filter(Boolean))];
+  if (!teams.length && !people.length) return {};
+  const { rows: names } = await db.query<{ id: string; name: string }>(
+    `SELECT id, name FROM orgs.team WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+     UNION ALL
+     SELECT id, display_name FROM orgs.user_profile WHERE tenant_id = $1 AND id = ANY($3::uuid[])`,
+    [tenantId, teams, people],
+  );
+  return Object.fromEntries(names.map((row) => [row.id, row.name]));
+}
+
 export async function boardWithTasks(db: Database, access: Access, boardId: string) {
-  const board = await db.query<{ id: string; name: string }>(
-    'SELECT id, name FROM task.board WHERE id = $1 AND tenant_id = $2',
+  const board = await db.query<{ id: string; name: string; swimlane_by: Swimlane | null }>(
+    'SELECT id, name, swimlane_by FROM task.board WHERE id = $1 AND tenant_id = $2',
     [boardId, access.tenantId],
   );
-  if (!board.rows[0]) return null;
-  const columns = await db.query<{ id: string; name: string; wip_limit: number | null }>(
-    'SELECT id, name, wip_limit FROM task.board_column WHERE board_id = $1 ORDER BY position',
+  const found = board.rows[0];
+  if (!found) return null;
+  const columns = await db.query<{
+    id: string;
+    name: string;
+    wip_limit: number | null;
+    outcome: string | null;
+  }>(
+    'SELECT id, name, wip_limit, bpm_outcome AS outcome FROM task.board_column WHERE board_id = $1 ORDER BY position',
     [boardId],
   );
   const scope = scopeFilter(access, 'tasks.task.view', { columns: COLUMNS, firstParameter: 2 });
@@ -66,7 +99,9 @@ export async function boardWithTasks(db: Database, access: Access, boardId: stri
     [boardId, ...scope.values],
   );
   return {
-    ...board.rows[0],
+    ...found,
+    swimlane_by: found.swimlane_by ?? 'none',
+    lane_names: await laneNames(db, access.tenantId, tasks.rows),
     columns: columns.rows.map((column) => ({
       ...column,
       tasks: tasks.rows.filter((row) => row.column_id === column.id).map(toTask),
@@ -96,9 +131,15 @@ export async function visibleTask(db: Database, access: Access, id: string) {
   return rows[0] ?? null;
 }
 
-export async function columnOf(tx: PoolClient, id: string) {
-  const { rows } = await tx.query<{ id: string; board_id: string; bpm_outcome: string | null }>(
-    'SELECT id, board_id, bpm_outcome FROM task.board_column WHERE id = $1',
+/** The target column, locked so concurrent moves see each other's WIP count. */
+export async function lockColumn(tx: PoolClient, id: string) {
+  const { rows } = await tx.query<{
+    id: string;
+    board_id: string;
+    bpm_outcome: string | null;
+    wip_limit: number | null;
+  }>(
+    'SELECT id, board_id, bpm_outcome, wip_limit FROM task.board_column WHERE id = $1 FOR UPDATE',
     [id],
   );
   return rows[0] ?? null;

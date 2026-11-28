@@ -14,6 +14,7 @@ export interface NavigationItem {
 
 export const NAVIGATION: readonly NavigationItem[] = [
   { href: '/', label: 'nav.home' },
+  { href: '/tasks/boards', label: 'nav.boards', permission: 'tasks.board.view' },
   {
     href: '/admin/settings',
     label: 'nav.settings',

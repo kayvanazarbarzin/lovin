@@ -306,11 +306,11 @@ Done when: invalid form → 422 and the Flowable task stays open; valid form com
 Evidence: 2026-11-28 `vitest run task-form.integration` 1/1 (real Flowable 7.2: invalid → 422 FORM_INVALID with field paths, task `approve` still open, card version unchanged, transition `rejected/form_invalid`; valid → 200, next task `publish`, variables string/localDate/long/double/boolean + outcome); slice+case integration 11/11 (AT-06/AT-07 unchanged); settings 15, ui 10, api 122, web 18 unit; Playwright AT-11 5/5 incl. axe with the form on /styleguide; lint, typecheck, openapi:diff 0 problems; local DB migrated 0016.
 
 ### T-116 · Kanban board UI
-Status: todo · Size: M · Mode: single · Depends: T-009, T-016, T-101
+Status: done · Size: M · Mode: single · Depends: T-009, T-016, T-101
 Read: frontend rules (dnd-kit), ADR-002 §4, `apps/api/src/modules/tasks`
 Do: board page with columns, swimlanes, WIP limits (server-enforced), SSE live updates, optimistic drag with rollback on 409/412, saved views. dnd-kit and Playwright need owner approval first.
 Done when: Playwright AT-06 UI test (illegal drag rolls back with the reason shown); WIP limit exceeded → 409; axe without serious violations.
-Evidence:
+Evidence: 2026-11-28 Playwright `pnpm --filter @lavin/web test:e2e` 8/8 incl. `e2e/at-06.e2e.ts` (real realm login, Flowable 7.2 + API in-process: drag awaiting → published refused, reason "فرایند این انتقال را مجاز نمی‌داند…" shown, card back; → approved kept; next task "انتشار" via SSE; axe 0 serious/critical); `vitest run board.integration` 3/3 (WIP limit 1 → second move 409 TRANSITION_REJECTED/wip_limit_reached, card unchanged; board list, swimlane, lane_names; saved views owner-only, 409 duplicate, 404 other user); task-form, slice, case integration 15/15 total; unit api 126, web 21, ui 10, i18n 13; lint, typecheck, openapi:diff 0 problems; audit:licenses ok; audit:security 2 moderate (known); local DB migrated 0017.
 
 ### T-117 · Board extras
 Status: todo · Size: M · Mode: single · Depends: T-116

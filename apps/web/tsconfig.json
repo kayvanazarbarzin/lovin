@@ -20,13 +20,14 @@
     ]
   },
   "include": [
+    ".next-e2e-session/types/**/*.ts",
     ".next/types/**/*.ts",
     "e2e",
     "next-env.d.ts",
     "next.config.ts",
     "playwright.config.ts",
     "src",
-    ".next-e2e-session/types/**/*.ts"
+    ".next-e2e-board/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

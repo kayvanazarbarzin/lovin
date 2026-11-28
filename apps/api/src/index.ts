@@ -7,3 +7,6 @@ export { databaseCheck, natsCheck, type ReadinessCheck } from './health.ts';
 // Building blocks for other apps' integration tests (apps/worker runs BPM service tasks against them).
 export { createAuditStore } from './modules/audit/index.ts';
 export { crmRoutes } from './modules/crm/index.ts';
+// Browser tests of apps/web (T-116) run the tasks API in-process against real Keycloak tokens.
+export { loginAuthorizer } from './modules/orgs/index.ts';
+export { taskProjector, tasksRoutes } from './modules/tasks/index.ts';
