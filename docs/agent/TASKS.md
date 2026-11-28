@@ -355,11 +355,11 @@ Done when: one escalation → exactly one notification per channel even with dup
 Evidence: 2026-11-28 — `pnpm lint` (eslint + dependency-cruiser: 0 violations), `pnpm typecheck` 22/22, `pnpm test` 22/22 tasks, `pnpm openapi:diff` 0 problems (48 of 62 implemented). `apps/worker` `notification.integration.test.ts` 2/2 (PG + NATS + GreenMail + fake Bale; same escalation published twice → supervisor A: in_app/email/bale 1 each, B: in_app/email 1 each, outsider none, 3 send requests; emails delivered while Bale returned 429, then Bale sent once after retries; later duplicate changes nothing; ran twice green) + `worker.integration.test.ts` 4/4. `apps/api` `notification.integration.test.ts` 3/3 (SSE, own-only list/read: other user 404, service 403, no token 401, preference validation). channel-gateway unit 6/6 + integration 9/9 after the shared claim refactor. Local DB migrated to 0013.
 
 ### T-123 · CSAT through an allowed channel
-Status: todo · Size: S · Mode: single · Depends: T-120, T-122
+Status: done · Size: S · Mode: single · Depends: T-120, T-122
 Read: E09.F4, consent model
 Do: after close, CSAT request through the case's source channel only with consent; store the 1–5 answer.
 Done when: closed phone case with consent → CSAT via the consented channel; without consent nothing is sent (tests).
-Evidence:
+Evidence: 2026-11-28 `vitest run csat.integration` 4/4 on PG16 (migration 0014): closed phone case + granted service/email consent → one `care.csat_request` + one `message.send.requested.v1` (email, purpose service, client_msg_id = request id), redelivery and a second close add nothing; reply `۴` with quoted text → `care.ticket.csat = 4` + audit, non-score text / other address ignored, a later `1` changes nothing; no consent, withdrawn contact consent, Bale consent on an email case → `skipped no_consent`, nothing sent; Bale consent without `notify.bale_account` → `skipped no_account`. `case` + `notification` integration 8/8; api unit 116 (+1 skipped), i18n 13, worker 13; `pnpm lint` (incl. lint:deps) and `pnpm typecheck` 22/22 pass; local DB migrated to 0014.
 
 ### T-124 · Meetings with Jitsi and JWT
 Status: todo · Size: M · Mode: single · Depends: T-107

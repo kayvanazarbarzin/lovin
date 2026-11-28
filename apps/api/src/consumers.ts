@@ -4,6 +4,8 @@ import type { EventHandler } from '@lavin/events';
 import {
   escalateOnTimer,
   finishComplaint,
+  recordCsatReply,
+  requestCsat,
   startComplaint,
   type ProcessCloser,
   type ProcessStarter,
@@ -39,6 +41,12 @@ export function backgroundConsumers(
       consumer: 'notify-fanout',
       eventTypes: [NOTIFICATION_REQUESTED],
       handler: notificationFanout(),
+    },
+    { consumer: 'support-csat', eventTypes: ['case.closed.v1'], handler: requestCsat() },
+    {
+      consumer: 'support-csat-reply',
+      eventTypes: ['message.received.v1'],
+      handler: recordCsatReply(),
     },
   ];
   if (engine) {
