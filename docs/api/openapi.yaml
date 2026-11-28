@@ -320,6 +320,26 @@ paths:
         '409': { $ref: '#/components/responses/TransitionRejected' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
 
+  /reports/sales/funnel:
+    get:
+      tags: [crm]
+      summary: قیف فروش یک Pipeline (تعداد، مبلغ و مبلغ وزنی هر مرحله) فقط روی Dealهای داخل scope — SALE-009
+      x-permission: crm.deal.view
+      parameters: [ { name: pipeline_key, in: query, required: true, schema: { type: string, maxLength: 40 } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SalesFunnel' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /reports/sales/win-loss:
+    get:
+      tags: [crm]
+      summary: برد/باخت یک Pipeline (نرخ برد و علت‌های باخت) فقط روی Dealهای داخل scope — SALE-009
+      x-permission: crm.deal.view
+      parameters: [ { name: pipeline_key, in: query, required: true, schema: { type: string, maxLength: 40 } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WinLoss' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /tasks/boards/{boardId}:
     parameters: [ { name: boardId, in: path, required: true, schema: { type: string, format: uuid } } ]
     get:
@@ -1084,6 +1104,56 @@ components:
                     pipeline_version: { type: integer }
                     allowed_targets: { type: array, items: { type: string }, description: مراحل مجاز طبق نسخه Pipeline خود Deal (راهنمای UI) }
                     version: { type: integer }
+    SalesFunnel:
+      type: object
+      description: مبلغ‌ها وقتی field policy فیلد amount را برای کاربر پنهان کند حذف می‌شوند. مبلغ وزنی با احتمال مرحله در نسخه Pipeline خود Deal حساب می‌شود.
+      required: [pipeline_key, name, version, stages, open]
+      properties:
+        pipeline_key: { type: string }
+        name: { type: string }
+        version: { type: integer, description: نسخه منتشرشده }
+        stages:
+          type: array
+          items:
+            type: object
+            required: [id, name, probability, outcome, deals]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              probability: { type: integer }
+              outcome: { type: [string, 'null'], enum: [won, lost, null] }
+              deals: { type: integer }
+              amount: { type: number }
+              weighted_amount: { type: number }
+        open:
+          type: object
+          required: [deals]
+          properties:
+            deals: { type: integer }
+            amount: { type: number }
+            weighted_amount: { type: number }
+    WinLoss:
+      type: object
+      description: win_rate = برد ÷ (برد + باخت)؛ بدون Deal بسته null. lost_reasons وقتی field policy فیلد lost_reason را پنهان کند حذف می‌شود.
+      required: [pipeline_key, version, won, lost, win_rate]
+      properties:
+        pipeline_key: { type: string }
+        version: { type: integer }
+        won: { $ref: '#/components/schemas/DealTotal' }
+        lost: { $ref: '#/components/schemas/DealTotal' }
+        win_rate: { type: [number, 'null'] }
+        lost_reasons:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/DealTotal'
+              - properties: { reason: { type: [string, 'null'] } }
+    DealTotal:
+      type: object
+      required: [deals]
+      properties:
+        deals: { type: integer }
+        amount: { type: number }
     Board:
       type: object
       properties:

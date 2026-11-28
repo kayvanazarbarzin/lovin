@@ -15,7 +15,8 @@ interface Row {
   fields: Record<string, unknown>;
 }
 
-const COLUMNS = {
+/** Scope columns of `sale.crm_record` and of the `sale.deal` view (same names). */
+export const DEAL_SCOPE_COLUMNS = {
   tenant: 'tenant_id',
   team: 'team_id',
   assignee: 'owner_user_id',
@@ -23,7 +24,10 @@ const COLUMNS = {
 };
 
 async function scopedDeals(pool: Pool, access: Access, key: string) {
-  const scope = scopeFilter(access, 'crm.deal.view', { columns: COLUMNS, firstParameter: 2 });
+  const scope = scopeFilter(access, 'crm.deal.view', {
+    columns: DEAL_SCOPE_COLUMNS,
+    firstParameter: 2,
+  });
   const { rows } = await pool.query<Row>(
     `SELECT record_id, revision, owner_user_id, fields FROM sale.crm_record
       WHERE entity = 'deal' AND NOT deleted AND fields->>'pipeline_key' = $1 AND ${scope.text}
@@ -34,7 +38,12 @@ async function scopedDeals(pool: Pool, access: Access, key: string) {
 }
 
 /** The pipeline with this key in each pinned version, read once per version. */
-async function pinnedPipelines(pool: Pool, tenantId: string, key: string, versions: number[]) {
+export async function pinnedPipelines(
+  pool: Pool,
+  tenantId: string,
+  key: string,
+  versions: number[],
+) {
   const found = new Map<number, Pipeline>();
   for (const version of new Set(versions)) {
     const pinned = await pipelinesAt(pool, tenantId, version);

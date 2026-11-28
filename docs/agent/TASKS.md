@@ -271,11 +271,11 @@ Done when: generated PDF text extracts in correct Persian order (test); quote ne
 Evidence:
 
 ### T-111 · Funnel and win/loss reports
-Status: todo · Size: S · Mode: single · Depends: T-102, T-109
+Status: done · Size: S · Mode: single · Depends: T-102, T-109
 Read: PRD SALE-009
 Do: SQL/materialized views over the `sale` projection; `/reports/sales/funnel` and win/loss with scope.
 Done when: report numbers equal a hand-computed fixture; a user sees only their scope's figures.
-Evidence:
+Evidence: 2026-11-28 `vitest run deal-reports.integration` 4/4 (hand-computed funnel + win/loss for team manager; agent/other-team manager see only their deals; outsider 403; field policy hides amounts); `deal-report.test.ts` 5/5 (pinned-version weighting, lost-reason order); `pnpm lint`, `pnpm typecheck`, `pnpm test --filter @lavin/api` green; `pnpm openapi:diff` 40/54, 0 problems; local DB migrated to 0009.
 
 ### T-112 · Email connector (SMTP/IMAP) and unsubscribe
 Status: todo · Size: M · Mode: single · Depends: T-104
