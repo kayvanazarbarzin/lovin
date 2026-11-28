@@ -11,6 +11,7 @@ import { createAuditStore } from './modules/audit/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
+import { meetingRoutes } from './modules/meetings/index.ts';
 import { notifyRoutes } from './modules/notify/index.ts';
 import { supportRoutes } from './modules/support/index.ts';
 import { tasksRoutes } from './modules/tasks/index.ts';
@@ -25,6 +26,9 @@ const contract = parse(await readFile(CONTRACT, 'utf8')) as { paths: Paths };
 const pool = new pg.Pool();
 const audit = createAuditStore(pool);
 const kek = kekFromBytes(randomBytes(32));
+const crm = cortezaCrm(cortezaClient({ baseUrl: 'http://127.0.0.1:9', token: () => '' }), {
+  namespace: 'lavin_crm',
+});
 const app = await buildApp({
   verifyToken: async () => ({ ok: false, reason: 'invalid' }),
   authorizer: { access: async (principal) => emptyAccess(principal.tenantId) },
@@ -37,13 +41,8 @@ const app = await buildApp({
     supportRoutes({ pool, audit }),
     ctiRoutes({ pool, audit }),
     notifyRoutes({ pool, audit }),
-    crmRoutes({
-      pool,
-      audit,
-      crm: cortezaCrm(cortezaClient({ baseUrl: 'http://127.0.0.1:9', token: () => '' }), {
-        namespace: 'lavin_crm',
-      }),
-    }),
+    crmRoutes({ pool, audit, crm }),
+    meetingRoutes({ pool, audit, crm, minter: { mint: async () => null } }),
   ],
   issuer: 'https://sso.example.internal/realms/lavin',
 });

@@ -1,0 +1,180 @@
+// @integration — T-124 meetings on real Corteza and PostgreSQL: a meeting created from a deal shows on
+// the deal contact's timeline; room tokens (HS256, the Jitsi app secret from conf.secret_ref) open
+// only that meeting's room and expire; a user without `meeting.room.join` gets 403, another team 404.
+import { randomBytes, randomUUID } from 'node:crypto';
+import { kekFromBytes, PIPELINES_KEY, storeSecret } from '@lavin/settings';
+import { createPerson, disableRyukOnWindows } from '@lavin/test-kit';
+import { decodeJwt, jwtVerify } from 'jose';
+import { afterAll, describe, expect, it } from 'vitest';
+import { JITSI_SECRET, jitsiMinter, meetingRoutes } from './modules/meetings/index.ts';
+import { startCrmApi, type Json } from './test-support/crm.ts';
+
+disableRyukOnWindows();
+const kek = kekFromBytes(randomBytes(32));
+const SECRET = randomBytes(32).toString('base64url');
+const jitsi = { publicUrl: 'http://localhost:8000/', appId: 'lavin', domain: 'meet.jitsi' };
+const api = await startCrmApi((deps) => [
+  meetingRoutes({ ...deps, minter: jitsiMinter({ pool: deps.pool, kek, config: jitsi }) }),
+]);
+const { call, people, pool, tenant, issuer, denied } = api;
+await storeSecret(pool, kek, { tenantId: tenant, name: JITSI_SECRET }, SECRET);
+afterAll(() => api.stop(), 120_000);
+
+const HOUR = 3_600_000;
+const sales = people.managerA;
+
+async function publishPipeline() {
+  const operator = await createPerson(pool, issuer, { tenantId: tenant, role: 'super_admin' });
+  const approver = await createPerson(pool, issuer, { tenantId: tenant, role: 'security_admin' });
+  const path = '/admin/settings/' + PIPELINES_KEY;
+  const stages = [
+    { id: 'new', name: 'جدید', probability: 10 },
+    { id: 'won', name: 'موفق', probability: 100, outcome: 'won' },
+    { id: 'lost', name: 'ناموفق', probability: 0, outcome: 'lost' },
+  ];
+  const pipeline = { key: 'b2b', name: 'فروش', stages, transitions: { new: ['won', 'lost'] } };
+  const value = { pipelines: [pipeline] };
+  const proposed = await call(operator, `PUT ${path}`, { value }, { 'if-match': '0' });
+  expect(proposed.status).toBe(202);
+  const version = Number(proposed.body['version']);
+  expect((await call(approver, `POST ${path}/approve`, { version })).status).toBe(200);
+}
+
+async function dealWithContact() {
+  const contact = await call(sales, 'POST /contacts', { name: 'سارا احمدی' });
+  expect(contact.status).toBe(201);
+  const contactId = String(contact.body['id']);
+  const deal = await call(sales, 'POST /deals', {
+    title: 'قرارداد پشتیبانی',
+    pipeline_key: 'b2b',
+    contact_id: contactId,
+  });
+  expect(deal.status).toBe(201);
+  return { contactId, dealId: String(deal.body['id']) };
+}
+
+await publishPipeline();
+const { contactId, dealId } = await dealWithContact();
+
+function meetingBody(offsetHours: number, title = 'جلسه معرفی') {
+  return {
+    title,
+    related_type: 'deal',
+    related_id: dealId,
+    starts_at: new Date(Date.now() + offsetHours * HOUR).toISOString(),
+    ends_at: new Date(Date.now() + (offsetHours + 1) * HOUR).toISOString(),
+    invitees: [{ user_id: people.agentA.id }, { name: 'سارا احمدی', email: 'sara@example.test' }],
+  };
+}
+
+async function createMeeting(offsetHours = 1, title?: string) {
+  const created = await call(sales, 'POST /meetings', meetingBody(offsetHours, title));
+  expect(created.status).toBe(201);
+  const id = String(created.body['id']);
+  const { rows } = await pool.query<{ room_name: string }>(
+    'SELECT room_name FROM meet.meeting WHERE id = $1',
+    [id],
+  );
+  const invitees = created.body['invitees'] as Json[];
+  const customer = invitees.find((invitee) => invitee['kind'] === 'customer');
+  return {
+    id,
+    room: rows[0]?.room_name ?? '',
+    body: created.body,
+    customerId: String(customer?.['id']),
+  };
+}
+
+const verify = (token: string, currentDate?: Date) =>
+  jwtVerify(token, new TextEncoder().encode(SECRET), {
+    issuer: 'lavin',
+    audience: 'jitsi',
+    subject: 'meet.jitsi',
+    algorithms: ['HS256'],
+    ...(currentDate ? { currentDate } : {}),
+  });
+
+describe('meetings (T-124)', () => {
+  it('a deal meeting is in the contact timeline; another team gets 404', async () => {
+    const meeting = await createMeeting(1, 'جلسه تایم‌لاین');
+    expect(meeting.body).toMatchObject({
+      related_type: 'deal',
+      related_id: dealId,
+      contact_id: contactId,
+    });
+    const timeline = await call(sales, `GET /contacts/${contactId}/timeline?types=meeting`);
+    expect(timeline.status).toBe(200);
+    expect(timeline.body['items']).toEqual([
+      expect.objectContaining({ type: 'meeting', id: meeting.id, summary: 'جلسه تایم‌لاین' }),
+    ]);
+    const events = await pool.query(
+      "SELECT 1 FROM evnt.outbox WHERE event_type = 'meeting.created.v1' AND aggregate_id = $1",
+      [meeting.id],
+    );
+    expect(events.rowCount).toBe(1);
+    expect((await call(people.managerB, `GET /meetings/${meeting.id}`)).status).toBe(404);
+    expect((await call(people.managerB, `POST /meetings/${meeting.id}/token`)).status).toBe(404);
+    expect((await call(people.managerB, 'POST /meetings', meetingBody(1))).status).toBe(404);
+    expect(await denied(people.managerB, 'meeting.room.join')).toBe(2);
+    const unknown = { ...meetingBody(1), invitees: [{ user_id: randomUUID() }] };
+    expect((await call(sales, 'POST /meetings', unknown)).status).toBe(422);
+  });
+
+  it('user tokens open only the meeting room; creator moderates; no permission → 403', async () => {
+    const meeting = await createMeeting();
+    const own = await call(people.agentA, `POST /meetings/${meeting.id}/token`);
+    expect(own.status).toBe(200);
+    const startsAt = new Date(String(meeting.body['starts_at']));
+    // Not valid an hour ahead of the start (nbf = start − 15 min), valid at the start.
+    await expect(verify(String(own.body['token']))).rejects.toThrow(/nbf/u);
+    const { payload } = await verify(String(own.body['token']), startsAt);
+    expect(payload).toMatchObject({
+      room: meeting.room,
+      context: { user: { id: people.agentA.id, moderator: false } },
+    });
+    expect(String(own.body['url'])).toBe(
+      `http://localhost:8000/${meeting.room}?jwt=${String(own.body['token'])}`,
+    );
+    const creator = await call(sales, `POST /meetings/${meeting.id}/token`);
+    expect(decodeJwt(String(creator.body['token']))['context']).toMatchObject({
+      user: { id: sales.id, moderator: true },
+    });
+    const nobody = await createPerson(pool, issuer, { tenantId: tenant, role: 'viewer' });
+    await pool.query('DELETE FROM auth.role_binding WHERE principal_id = $1', [nobody.id]);
+    expect((await call(nobody, `POST /meetings/${meeting.id}/token`)).status).toBe(403);
+  });
+
+  it('an invited customer’s link works only for that room and expires', async () => {
+    const meeting = await createMeeting(2);
+    const other = await createMeeting(3);
+    const link = await call(
+      sales,
+      `POST /meetings/${meeting.id}/invitees/${meeting.customerId}/link`,
+    );
+    expect(link.status).toBe(200);
+    const token = String(link.body['token']);
+    const { payload } = await verify(token, new Date(String(meeting.body['starts_at'])));
+    expect(payload['room']).toBe(meeting.room);
+    expect(payload['room']).not.toBe(other.room);
+    expect(payload).toMatchObject({
+      context: { user: { id: meeting.customerId, name: 'سارا احمدی', moderator: false } },
+    });
+    const endsAt = Date.parse(String(meeting.body['ends_at']));
+    expect(Number(payload.exp) * 1000).toBe(Math.floor((endsAt + HOUR / 2) / 1000) * 1000);
+    expect(link.body['expires_at']).toBe(new Date(endsAt + HOUR / 2).toISOString());
+    await expect(verify(token, new Date(endsAt + HOUR))).rejects.toThrow(/exp/u);
+    // A user invitee is not a customer, and another team cannot issue links.
+    const user = (meeting.body['invitees'] as Json[]).find((row) => row['kind'] === 'user');
+    const userLink = `POST /meetings/${meeting.id}/invitees/${String(user?.['id'])}/link`;
+    expect((await call(sales, userLink)).status).toBe(404);
+    const foreign = `POST /meetings/${meeting.id}/invitees/${meeting.customerId}/link`;
+    expect((await call(people.managerB, foreign)).status).toBe(404);
+  });
+
+  it('a meeting that has ended gives no new tokens', async () => {
+    const past = await createMeeting(-3);
+    expect((await call(sales, `POST /meetings/${past.id}/token`)).status).toBe(409);
+    const link = `POST /meetings/${past.id}/invitees/${past.customerId}/link`;
+    expect((await call(sales, link)).status).toBe(409);
+  });
+});

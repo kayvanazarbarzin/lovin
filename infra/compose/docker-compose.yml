@@ -7,6 +7,7 @@ networks:
   app: {} # api / web / worker ↔ engines
   data: {} # databases and brokers
   phone: {} # PBX / AMI (ADR-005 §CTI 7): only cti-gateway joins it
+  meet: {} # Jitsi components (XMPP); only jitsi-web is browser-facing
 
 volumes:
   postgres-data: {}
@@ -262,3 +263,58 @@ services:
       postgres:
         condition: service_healthy
 
+
+  # Profile meet (`pnpm stack:up:meet`, ADR-007, T-124): Jitsi Meet with JWT room auth. Lavin's API
+  # mints the tokens (HS256, the same secret stored as `meet.jitsi_app_secret` in conf.secret_ref);
+  # anonymous and guest rooms are off. Media: UDP 10000 (open it on the server firewall).
+  jitsi-web:
+    profiles: [meet]
+    image: jitsi/web:stable-11031@sha256:2183593bbbe1b5e27c368e3737efc51915ce7742de93f594e5ca7950c864c233
+    restart: unless-stopped
+    networks: [edge, meet]
+    ports: ['127.0.0.1:${JITSI_HTTP_PORT:-8000}:80']
+    environment: &jitsi-env
+      PUBLIC_URL: ${JITSI_PUBLIC_URL:-http://localhost:8000}
+      XMPP_SERVER: xmpp.meet.jitsi
+      ENABLE_AUTH: '1'
+      AUTH_TYPE: jwt
+      ENABLE_GUESTS: '0'
+      ENABLE_HTTP_REDIRECT: '0'
+      ENABLE_LETSENCRYPT: '0'
+      JWT_APP_ID: ${JITSI_APP_ID:-lavin}
+      JWT_APP_SECRET: ${JITSI_APP_SECRET}
+      JWT_ACCEPTED_ISSUERS: ${JITSI_APP_ID:-lavin}
+      JWT_ACCEPTED_AUDIENCES: jitsi
+      JICOFO_AUTH_PASSWORD: ${JITSI_JICOFO_PASSWORD}
+      JVB_AUTH_PASSWORD: ${JITSI_JVB_PASSWORD}
+      DEFAULT_LANGUAGE: fa
+      TZ: UTC
+    depends_on: [jitsi-jvb]
+
+  jitsi-prosody:
+    profiles: [meet]
+    image: jitsi/prosody:stable-11031@sha256:926c508c0d9198bf9d0b6adb88ce9092461e9a79e2895fb57fe4ef5f44ff3523
+    restart: unless-stopped
+    networks:
+      meet:
+        aliases: [xmpp.meet.jitsi]
+    environment: *jitsi-env
+
+  jitsi-jicofo:
+    profiles: [meet]
+    image: jitsi/jicofo:stable-11031@sha256:1f78fb0c0548ae5efd83a2b488df6aabbae4a70bc6f64c74395b6937b3aceb98
+    restart: unless-stopped
+    networks: [meet]
+    environment: *jitsi-env
+    depends_on: [jitsi-prosody]
+
+  jitsi-jvb:
+    profiles: [meet]
+    image: jitsi/jvb:stable-11031@sha256:3460de3541a8f96d007b8f2b4681ea8321cae64c17387338eabf776e73cd0f51
+    restart: unless-stopped
+    networks: [meet]
+    ports: ['${JITSI_JVB_PORT:-10000}:10000/udp']
+    environment:
+      <<: *jitsi-env
+      JVB_ADVERTISE_IPS: ${JITSI_JVB_ADVERTISE_IPS:-127.0.0.1}
+    depends_on: [jitsi-prosody]

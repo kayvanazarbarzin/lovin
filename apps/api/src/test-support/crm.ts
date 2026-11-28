@@ -25,6 +25,8 @@ import {
   type TestIssuer,
   type TestPerson,
 } from '@lavin/test-kit';
+import type { CrmRepository } from '@lavin/crm-adapter';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import pg from 'pg';
 import { migrate } from '../../../../tools/db-migrate/src/index.ts';
 import { buildApp } from '../app.ts';
@@ -110,7 +112,14 @@ function caller(app: Awaited<ReturnType<typeof buildApp>>) {
   };
 }
 
-export async function startCrmApi() {
+/** Extra API modules mounted next to the CRM routes (e.g. meetings, which read the CRM). */
+type ExtraModules = (deps: {
+  pool: pg.Pool;
+  audit: ReturnType<typeof createAuditStore>;
+  crm: CrmRepository;
+}) => FastifyPluginAsyncZod[];
+
+export async function startCrmApi(extraModules: ExtraModules = () => []) {
   const issuer = await createTestIssuer();
   const [corteza, database] = await Promise.all([startCorteza(), migratedDatabase()]);
   const pool = new pg.Pool({ ...database.app, max: 8 });
@@ -130,6 +139,7 @@ export async function startCrmApi() {
     modules: [
       crmRoutes({ pool, audit, crm: projection.crm }),
       settingsRoutes({ pool, audit, definitions: CATALOG, kek: kekFromBytes(randomBytes(32)) }),
+      ...extraModules({ pool, audit, crm: projection.crm }),
     ],
   });
   const call = caller(app);

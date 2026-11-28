@@ -27,6 +27,7 @@ tags:
   - { name: audit }
   - { name: iam }
   - { name: notifications }
+  - { name: meetings }
 
 paths:
   /me:
@@ -312,7 +313,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
-        - { name: types, in: query, style: form, explode: false, schema: { type: array, items: { type: string, enum: [message, call, deal, task, case, contract, consent, activity, content] } } }
+        - { name: types, in: query, style: form, explode: false, schema: { type: array, items: { type: string, enum: [message, call, deal, task, case, contract, consent, activity, content, meeting] } } }
       responses:
         '200':
           description: OK
@@ -692,6 +693,73 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 'CASE_CLOSED یا CASE_REFUSED (unknown_consent، unknown_recording، recording_without_consent)' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /meetings:
+    post:
+      tags: [meetings]
+      summary: ساخت جلسه Jitsi از Lead یا Deal (Lead/Deal باید در scope مشاهده CRM باشد) — T-124، E17.F1، ADR-007
+      x-permission: meeting.room.create
+      x-events: [meeting.created.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, related_type, related_id, starts_at, ends_at]
+              properties:
+                title: { type: string, maxLength: 200 }
+                related_type: { type: string, enum: [lead, deal] }
+                related_id: { type: string, format: uuid }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time, description: 'بعد از starts_at و حداکثر ۲۴ ساعت' }
+                invitees:
+                  type: array
+                  maxItems: 50
+                  items:
+                    oneOf:
+                      - { type: object, required: [user_id], properties: { user_id: { type: string, format: uuid } } }
+                      - { type: object, required: [name], properties: { name: { type: string, maxLength: 200 }, email: { type: string, format: email } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Meeting' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'UNKNOWN_INVITEE — کاربر دعوت‌شده فعال نیست یا در tenant نیست' }
+
+  /meetings/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [meetings]
+      summary: جلسه (scope یا دعوت‌شده)
+      x-permission: meeting.room.join
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Meeting' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /meetings/{id}/token:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [meetings]
+      summary: توکن JWT اتاق برای کاربر فعلی (scope جلسه یا دعوت‌شده)؛ فقط همین اتاق، از ۱۵ دقیقه قبل از شروع تا ۳۰ دقیقه بعد از پایان
+      x-permission: meeting.room.join
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RoomToken' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: MEETING_ENDED }
+        '503': { description: MEETINGS_NOT_CONFIGURED — راز meet.jitsi_app_secret ذخیره نشده }
+
+  /meetings/{id}/invitees/{inviteeId}/link:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: inviteeId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [meetings]
+      summary: لینک ورود مشتری دعوت‌شده (توکن به نام همان مشتری، فقط همین اتاق، با انقضا)؛ صدور لینک audit می‌شود
+      x-permission: meeting.room.create
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RoomToken' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: MEETING_ENDED }
+        '503': { description: MEETINGS_NOT_CONFIGURED }
 
   /channels/accounts:
     get:
@@ -1185,6 +1253,33 @@ components:
       properties:
         name: { type: string, maxLength: 200 }
         industry: { type: string, maxLength: 200 }
+    Meeting:
+      type: object
+      required: [id, title, related_type, related_id, contact_id, starts_at, ends_at, invitees]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        related_type: { type: string, enum: [lead, deal] }
+        related_id: { type: string, format: uuid }
+        contact_id: { type: [string, 'null'], format: uuid, description: مخاطب Deal؛ جلسه در Timeline او دیده می‌شود }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        invitees:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, enum: [user, customer] }
+              user_id: { type: [string, 'null'], format: uuid }
+              display_name: { type: string }
+    RoomToken:
+      type: object
+      required: [url, token, expires_at]
+      properties:
+        url: { type: string, description: 'لینک اتاق Jitsi با ?jwt=' }
+        token: { type: string }
+        expires_at: { type: string, format: date-time }
     TimelineItem:
       type: object
       required: [type, id, at]

@@ -362,11 +362,11 @@ Done when: closed phone case with consent → CSAT via the consented channel; wi
 Evidence: 2026-11-28 `vitest run csat.integration` 4/4 on PG16 (migration 0014): closed phone case + granted service/email consent → one `care.csat_request` + one `message.send.requested.v1` (email, purpose service, client_msg_id = request id), redelivery and a second close add nothing; reply `۴` with quoted text → `care.ticket.csat = 4` + audit, non-score text / other address ignored, a later `1` changes nothing; no consent, withdrawn contact consent, Bale consent on an email case → `skipped no_consent`, nothing sent; Bale consent without `notify.bale_account` → `skipped no_account`. `case` + `notification` integration 8/8; api unit 116 (+1 skipped), i18n 13, worker 13; `pnpm lint` (incl. lint:deps) and `pnpm typecheck` 22/22 pass; local DB migrated to 0014.
 
 ### T-124 · Meetings with Jitsi and JWT
-Status: todo · Size: M · Mode: single · Depends: T-107
+Status: done · Size: M · Mode: single · Depends: T-107
 Read: E17.F1, ADR-000 §4 (Jitsi)
 Do: `meet` compose profile (Jitsi images: ask the owner before adding the containers); the API mints room JWTs for users with `meeting.room.join` and invited customers; meetings are created from a lead/deal and shown in the timeline.
 Done when: user without the permission → 403 for a token; an invited customer's token works only for that room and expires; the meeting appears in the contact timeline (tests).
-Evidence:
+Evidence: 2026-11-28 `vitest run meeting.integration` 4/4 on Corteza 2024.9.10 + PG16 (migration 0015): deal meeting → `meeting.created.v1`, shown in `GET /contacts/{id}/timeline?types=meeting`; other team → 404 on read/token/create (2 denied audits); unknown user invitee 422; user without `meeting.room.join` → 403; user token HS256 (iss lavin, aud jitsi, sub meet.jitsi) with `room` = this meeting only, invalid before nbf (start − 15 min), creator moderator; customer link names the invitee, room only this meeting, exp = end + 30 min and rejected after it; user invitee / other team → 404; ended meeting → 409. Timeline integration 4/4; migrations 10/10; api unit 120 (+1 skipped); `pnpm openapi:diff` 52/66, 0 problems; `pnpm lint` (incl. lint:deps) + typecheck pass. Real stack `pnpm stack:up:meet` (jitsi stable-11031 ×4): Prosody BOSH SASL with a token of the same claims — valid → success, wrong secret → `Invalid signature`, expired → `Not acceptable by exp`. Local DB migrated to 0015.
 
 ### T-200 · EXPAND F3: Channels & Inbox (E10), CTI (E11)
 Status: todo · Depends: F2 done · same format as T-100.

@@ -1,0 +1,81 @@
+// Jitsi room tokens (ADR-007 §2): HS256, claims as Prosody's token auth expects them. A token opens
+// only `room` and is valid from 15 minutes before the start until 30 minutes after the end.
+import { readSecret, type Kek } from '@lavin/settings';
+import { SignJWT } from 'jose';
+import type { Pool } from 'pg';
+import { z } from 'zod';
+
+export const JITSI_SECRET = 'meet.jitsi_app_secret';
+const EARLY_MS = 15 * 60_000;
+const LATE_MS = 30 * 60_000;
+
+export interface JitsiConfig {
+  publicUrl: string;
+  appId: string;
+  /** XMPP domain of the deployment (token `sub`). */
+  domain: string;
+}
+
+export interface Participant {
+  id: string;
+  name: string;
+  email?: string | null | undefined;
+  moderator: boolean;
+}
+
+export interface RoomToken {
+  url: string;
+  token: string;
+  expires_at: string;
+}
+
+export const tokenWindow = (meeting: { starts_at: Date; ends_at: Date }) => ({
+  notBefore: new Date(meeting.starts_at.getTime() - EARLY_MS),
+  expiresAt: new Date(meeting.ends_at.getTime() + LATE_MS),
+});
+
+/** True once tokens for the meeting would already be expired. */
+export const hasEnded = (meeting: { starts_at: Date; ends_at: Date }) =>
+  tokenWindow(meeting).expiresAt.getTime() < Date.now();
+
+export const roomToken = z.object({
+  url: z.string(),
+  token: z.string(),
+  expires_at: z.iso.datetime(),
+});
+
+export interface Minter {
+  /** null when the tenant has no Jitsi secret stored. */
+  mint(
+    tenantId: string,
+    meeting: { room_name: string; starts_at: Date; ends_at: Date },
+    participant: Participant,
+  ): Promise<RoomToken | null>;
+}
+
+export function jitsiMinter(options: { pool: Pool; kek: Kek; config: JitsiConfig }): Minter {
+  const { config } = options;
+  return {
+    async mint(tenantId, meeting, participant) {
+      const address = { tenantId, name: JITSI_SECRET };
+      const secret = await readSecret(options.pool, options.kek, address);
+      if (!secret) return null;
+      const { notBefore, expiresAt } = tokenWindow(meeting);
+      const { email, ...user } = participant;
+      const token = await new SignJWT({
+        room: meeting.room_name,
+        context: { user: { ...user, ...(email ? { email } : {}) } },
+      })
+        .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+        .setIssuer(config.appId)
+        .setAudience('jitsi')
+        .setSubject(config.domain)
+        .setNotBefore(Math.floor(notBefore.getTime() / 1000))
+        .setExpirationTime(Math.floor(expiresAt.getTime() / 1000))
+        .sign(new TextEncoder().encode(secret));
+      const base = config.publicUrl.replace(/\/+$/u, '');
+      const url = `${base}/${meeting.room_name}?jwt=${token}`;
+      return { url, token, expires_at: expiresAt.toISOString() };
+    },
+  };
+}

@@ -50,7 +50,7 @@ If your context is getting long: finish the current step, do the End protocol, a
 
 ## 5. Database rules
 
-- Every schema name is **exactly 4 letters** and names one domain: `orgs auth conf evnt logs cust task chnl call care know aiml sale` (reserved: `mktg meet eval`). New schema → ADR + owner approval.
+- Every schema name is **exactly 4 letters** and names one domain: `orgs auth conf evnt logs cust task chnl call care know aiml sale meet` (reserved: `mktg eval`). New schema → ADR + owner approval.
 - Table names: singular snake_case, no schema prefix repeated (`task.board`, not `task.task_board`).
 - Every business table has `tenant_id uuid not null` (single org now, multi-tenant ready) and `version` when it is edited concurrently.
 - Migrations: plain SQL in `database/migrations/NNNN_<what>.sql`, forward-only, tested on a fresh DB in CI. Never edit a merged migration.

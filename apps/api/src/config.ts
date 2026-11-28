@@ -30,6 +30,11 @@ const envSchema = z.object({
   CORTEZA_CLIENT_ID: z.string().regex(/^\d+$/).optional(),
   CORTEZA_NAMESPACE: z.string().min(1).default('lavin_crm'),
   LAVIN_TENANT_ID: z.uuid().optional(),
+  // Jitsi (profile meet, ADR-007): meeting routes only with a public URL and CRM; the signing
+  // secret is `meet.jitsi_app_secret` in conf.secret_ref of each tenant.
+  JITSI_PUBLIC_URL: z.url().optional(),
+  JITSI_APP_ID: z.string().min(1).default('lavin'),
+  JITSI_DOMAIN: z.string().min(1).default('meet.jitsi'),
 });
 
 function corteza(e: z.infer<typeof envSchema>) {
@@ -77,5 +82,8 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
           }
         : null,
     corteza: corteza(e),
+    jitsi: e.JITSI_PUBLIC_URL
+      ? { publicUrl: e.JITSI_PUBLIC_URL, appId: e.JITSI_APP_ID, domain: e.JITSI_DOMAIN }
+      : null,
   };
 }

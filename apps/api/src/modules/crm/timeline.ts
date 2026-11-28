@@ -11,6 +11,7 @@ export const TIMELINE_TYPES = [
   'consent',
   'activity',
   'content',
+  'meeting',
 ] as const;
 export type TimelineType = (typeof TIMELINE_TYPES)[number];
 
@@ -145,6 +146,27 @@ async function taskItems(pool: Pool, access: Access, input: TimelineQuery) {
   return items('task', rows, '/tasks');
 }
 
+async function meetingItems(pool: Pool, access: Access, input: TimelineQuery) {
+  const first = input.cursor ? 4 : 2;
+  const scope = scopeFilter(access, 'meeting.room.join', {
+    columns: {
+      tenant: 'm.tenant_id',
+      businessUnit: 'm.business_unit_id',
+      team: 'm.team_id',
+      assignee: 'm.created_by',
+      owner: 'm.created_by',
+    },
+    firstParameter: first,
+  });
+  const { rows } = await pool.query<Row>(
+    `SELECT m.id::text, m.starts_at AS at, m.title AS summary FROM meet.meeting m
+      WHERE m.contact_id = $1 ${cursorClause('m.id::text', 'm.starts_at', input.cursor)}
+        AND ${scope.text} ORDER BY m.starts_at DESC, m.id DESC LIMIT ${input.limit + 1}`,
+    [...parameters(input.contactId, input.cursor), ...scope.values],
+  );
+  return items('meeting', rows, '/meetings');
+}
+
 function items(type: TimelineType, rows: Row[], base: string): TimelineItem[] {
   return rows.map((row) => ({
     type,
@@ -163,6 +185,7 @@ export async function contactTimeline(pool: Pool, access: Access, input: Timelin
     ['deal', dealItems],
     ['task', taskItems],
     ['case', caseItems],
+    ['meeting', meetingItems],
   ] as const;
   const pages = await Promise.all(
     sources.filter(([type]) => selected.has(type)).map(([, load]) => load(pool, access, input)),
