@@ -573,6 +573,65 @@ paths:
                 severity: { type: string, enum: [critical, high, medium, low], description: 'ورودی DMN complaint-severity؛ پیش‌فرض medium' }
       responses:
         '201': { description: Created }
+        '422': { description: 'UNKNOWN_CONSENT — رضایت در این tenant نیست یا داده نشده' }
+
+  /cases/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [support]
+      summary: خواندن Case در scope کاربر؛ خارج از scope → 404 + ممیزی (T-120)
+      x-permission: support.case.view
+      responses:
+        '200': { description: 'OK؛ ETag = version' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /cases/{id}/assign:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [support]
+      summary: تخصیص Case به عضو فعال تیم آن (new/reopened → assigned) — T-120
+      x-permission: support.case.assign
+      x-events: [case.assigned.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assignee_id, expected_version]
+              properties:
+                assignee_id: { type: string, format: uuid }
+                expected_version: { type: integer }
+      responses:
+        '200': { description: Assigned }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'CASE_CLOSED یا CASE_REFUSED (assignee_not_in_team)' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /cases/{id}/close:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [support]
+      summary: بستن Case با مرجع رضایت/ضبط؛ نمونه BPM از رویداد case.closed.v1 کامل یا لغو می‌شود — T-120، E2E-02 گام ۶
+      x-permission: support.case.close
+      x-events: [case.closed.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_version]
+              properties:
+                expected_version: { type: integer }
+                resolution: { type: string, maxLength: 2000 }
+                consent_id: { type: string, format: uuid }
+                recording_id: { type: string, format: uuid, description: 'فقط با رضایت ضبط (رضایت خود ضبط یا consent_id با purpose=recording)' }
+      responses:
+        '200': { description: Closed }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'CASE_CLOSED یا CASE_REFUSED (unknown_consent، unknown_recording، recording_without_consent)' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
 
   /channels/accounts:
     get:

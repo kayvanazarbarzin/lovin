@@ -1,13 +1,15 @@
 // POST /cases (E2E-02 step 3): the ticket and `case.created.v1` are written in one transaction;
 // the complaint process starts from that event (support/handlers.ts), never from this request.
-import { createEvent, writeOutbox } from '@lavin/events';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import type { Access } from '@lavin/authz';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
+import { sendProblem } from '../../problem.ts';
 import { writeAudit, type AuditStore } from '../audit/index.ts';
+import { caseRoutes } from './case-routes.ts';
+import { writeCaseEvent, type Actor } from './case-service.ts';
+import { checkReferences } from './cases.ts';
 
 const SOURCES = [
   'phone',
@@ -32,17 +34,12 @@ const body = z.strictObject({
 const created = z.object({ id: z.guid(), number: z.int(), status: z.string() });
 
 type CaseInput = z.infer<typeof body>;
-interface Creator {
-  access: Access;
-  actorId: string;
-  correlationId: string;
-}
 
-async function insertCase(tx: PoolClient, creator: Creator, input: CaseInput) {
+async function insertCase(tx: PoolClient, creator: Actor, input: CaseInput) {
   const { access, actorId } = creator;
   const { rows } = await tx.query<{ id: string; number: string; status: string }>(
-    `INSERT INTO care.ticket (tenant_id, title, source, source_ref, crm_contact_id, team_id, assignee_id, severity)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, number, status`,
+    `INSERT INTO care.ticket (tenant_id, title, source, source_ref, crm_contact_id, team_id, assignee_id, severity, consent_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, number, status`,
     [
       access.tenantId,
       input.title,
@@ -52,15 +49,17 @@ async function insertCase(tx: PoolClient, creator: Creator, input: CaseInput) {
       access.teamIds[0] ?? null,
       actorId,
       input.severity ?? 'medium',
+      input.consent_id ?? null,
     ],
   );
   return rows[0] as { id: string; number: string; status: string };
 }
 
-/** Ticket, audit row and `case.created.v1` in one transaction. */
-async function createCase(pool: Pool, creator: Creator, input: CaseInput) {
+/** Ticket, audit row and `case.created.v1` in one transaction; null when the consent is unknown. */
+async function createCase(pool: Pool, creator: Actor, input: CaseInput) {
   const { access, actorId, correlationId } = creator;
   return transaction(pool, async (tx) => {
+    if (await checkReferences(tx, access.tenantId, { consentId: input.consent_id })) return null;
     const row = await insertCase(tx, creator, input);
     await writeAudit(tx, {
       tenant_id: access.tenantId,
@@ -73,30 +72,21 @@ async function createCase(pool: Pool, creator: Creator, input: CaseInput) {
       outcome: 'success',
       correlation_id: correlationId,
     });
-    await writeOutbox(
-      tx,
-      createEvent({
-        tenant_id: access.tenantId,
-        event_type: 'case.created.v1',
-        schema_version: 1,
-        aggregate_type: 'case',
-        aggregate_id: row.id,
-        aggregate_version: 1,
-        correlation_id: correlationId,
-        actor: { type: 'user', id: actorId },
-        payload: {
-          case_id: row.id,
-          team_id: access.teamIds[0] ?? null,
-          source: input.source,
-          severity: input.severity ?? 'medium',
-        },
-      }),
-    );
+    await writeCaseEvent(tx, creator, {
+      type: 'case.created.v1',
+      caseId: row.id,
+      version: 1,
+      payload: {
+        team_id: access.teamIds[0] ?? null,
+        source: input.source,
+        severity: input.severity ?? 'medium',
+      },
+    });
     return row;
   });
 }
 
-export function supportRoutes(options: { pool: Pool; audit: AuditStore }): FastifyPluginAsyncZod {
+function createRoute(options: { pool: Pool; audit: AuditStore }): FastifyPluginAsyncZod {
   return async (app) => {
     const routeSchema = { tags: ['support'], body, response: { 201: created } };
     const config = { permission: 'support.case.create' as const };
@@ -113,9 +103,17 @@ export function supportRoutes(options: { pool: Pool; audit: AuditStore }): Fasti
         { access, actorId, correlationId: request.id },
         request.body,
       );
+      if (!ticket) return sendProblem(request, reply, { status: 422, code: 'UNKNOWN_CONSENT' });
       return reply
         .code(201)
         .send({ id: ticket.id, number: Number(ticket.number), status: ticket.status });
     });
+  };
+}
+
+export function supportRoutes(options: { pool: Pool; audit: AuditStore }): FastifyPluginAsyncZod {
+  return async (app) => {
+    await app.register(createRoute(options));
+    await app.register(caseRoutes(options));
   };
 }

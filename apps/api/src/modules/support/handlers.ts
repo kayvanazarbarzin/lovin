@@ -17,10 +17,22 @@ export interface ProcessStarter {
   ): Promise<{ id: string }>;
 }
 
+/** The case row locked (closing locks it too), so start and close never interleave. */
+async function lockCase(tx: ClientBase, caseId: string, tenantId: string) {
+  const { rows } = await tx.query<{ status: string; process_instance_id: string | null }>(
+    'SELECT status, process_instance_id FROM care.ticket WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+    [caseId, tenantId],
+  );
+  return rows[0];
+}
+
 export function startComplaint(engine: ProcessStarter): EventHandler {
   return async (event, tx) => {
     if (event.event_type !== 'case.created.v1') return;
     const caseId = String(event.payload['case_id']);
+    const current = await lockCase(tx, caseId, event.tenant_id);
+    // Closed before its process started: nothing to run.
+    if (!current || current.status === 'closed') return;
     const variables = {
       lavinTeamId: event.payload['team_id'] ?? '',
       lavinRelatedType: 'case',
@@ -30,9 +42,39 @@ export function startComplaint(engine: ProcessStarter): EventHandler {
     };
     const instance = await engine.start(COMPLAINT_PROCESS, variables, caseId);
     await tx.query(
-      "UPDATE care.ticket SET process_instance_id = $2, status = 'assigned', version = version + 1 WHERE id = $1 AND process_instance_id IS NULL",
+      `UPDATE care.ticket SET process_instance_id = $2, version = version + 1,
+         status = CASE WHEN status = 'new' THEN 'assigned' ELSE status END
+        WHERE id = $1 AND process_instance_id IS NULL`,
       [caseId, instance.id],
     );
+  };
+}
+
+export interface ProcessCloser {
+  tasks(processInstanceId: string): Promise<{ id: string; taskDefinitionKey: string }[]>;
+  complete(taskId: string, variables: Record<string, unknown>): Promise<unknown>;
+  cancel(processInstanceId: string, reason: string): Promise<boolean>;
+}
+
+/**
+ * case.closed.v1 → end the complaint instance. When only the customer's confirmation is open the
+ * case was resolved, so the instance completes through its `closed` end; otherwise (closed while
+ * still handled or supervised) it is cancelled with reason `case_closed`. Re-running finds no open
+ * task or an ended instance and does nothing.
+ */
+export function finishComplaint(engine: ProcessCloser): EventHandler {
+  return async (event, tx) => {
+    if (event.event_type !== 'case.closed.v1') return;
+    const current = await lockCase(tx, String(event.payload['case_id']), event.tenant_id);
+    const instance = current?.process_instance_id;
+    if (!instance) return;
+    const open = await engine.tasks(instance);
+    const [only] = open;
+    if (open.length === 1 && only?.taskDefinitionKey === 'confirm') {
+      await engine.complete(only.id, { confirmed: true });
+      return;
+    }
+    await engine.cancel(instance, 'case_closed');
   };
 }
 

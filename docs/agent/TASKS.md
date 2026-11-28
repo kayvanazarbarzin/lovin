@@ -334,11 +334,11 @@ Done when: numbers equal a fixture; cross-team data hidden.
 Evidence:
 
 ### T-120 · Case lifecycle
-Status: todo · Size: S · Mode: single · Depends: T-101
+Status: done · Size: S · Mode: single · Depends: T-101
 Read: E09.F1, `apps/api/src/modules/support`, `docs/acceptance-evidence/E2E-02.md`
 Do: case statuses, assignment (`support.case.assign`), `GET /cases/{id}` with scope, close with consent/recording reference.
 Done when: E2E-02 close path passes; cross-team case → 404 + audit; closing a case completes or cancels its BPM instance consistently.
-Evidence:
+Evidence: 2026-11-28 `vitest run case.integration` 5/5 on real PG + Flowable (scoped GET 404 + denied audit ×2; assign 403/404/409/412/200; resolved case closed with consented recording → instance ends at `closed`; open case closed → instance deleted `case_closed`; closed before start → no instance); `slice.integration` 6/6; api unit 104 pass; typecheck/lint/depcruise clean; `openapi:diff` 0 problems; local DB migrated 0010.
 
 ### T-121 · SLA policies on the Jalali working calendar
 Status: todo · Size: M · Mode: single · Depends: T-120, T-114

@@ -20,6 +20,23 @@ const STATUSES = new Set([
   'validated',
   'deployed',
   'retired',
+  // case lifecycle (care.ticket)
+  'new',
+  'assigned',
+  'investigating',
+  'awaiting_supervisor',
+  'responded',
+  'closed',
+  'reopened',
+]);
+const IDENTIFIER_FIELDS = new Set([
+  'role_id',
+  'scope_id',
+  'team_id',
+  'business_unit_id',
+  'assignee_id',
+  'consent_id',
+  'recording_id',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 // Admin-defined codes such as pipeline keys and stage ids (lowercase ASCII, cannot hold a name,
@@ -59,11 +76,7 @@ function safeValue(field: string, value: unknown): unknown {
   if (typeof value === 'string') {
     if (field === 'scope_type' && SCOPES.has(value)) return value;
     if (field === 'status' && STATUSES.has(value)) return value;
-    if (
-      ['role_id', 'scope_id', 'team_id', 'business_unit_id'].includes(field) &&
-      IDENTIFIER.test(value)
-    )
-      return value;
+    if (IDENTIFIER_FIELDS.has(field) && IDENTIFIER.test(value)) return value;
   }
   return '[REDACTED]';
 }

@@ -120,6 +120,18 @@ const endEventsOf = (id: string) =>
 const byInstance = (path: string, id: string) =>
   `${path}?processInstanceId=${encodeURIComponent(id)}`;
 
+/** Ends a running instance; one that already ended is left alone (404 → false). */
+async function cancelInstance(send: Send, processInstanceId: string, reason: string) {
+  const path = `/runtime/process-instances/${encodeURIComponent(processInstanceId)}?deleteReason=${encodeURIComponent(reason)}`;
+  try {
+    await send<unknown>(path, { method: 'DELETE' });
+    return true;
+  } catch (error) {
+    if (error instanceof FlowableError && error.status === 404) return false;
+    throw error;
+  }
+}
+
 function connect(options: { baseUrl: string; username: string; password: string }) {
   const root = options.baseUrl.replace(/\/$/, '');
   const authorization =
@@ -162,6 +174,8 @@ export function flowableClient(options: { baseUrl: string; username: string; pas
       ),
     tasks: (processInstanceId: string) =>
       listOf<FlowableTask>(send, byInstance('/runtime/tasks', processInstanceId)),
+    cancel: (processInstanceId: string, reason: string) =>
+      cancelInstance(send, processInstanceId, reason),
     complete: (taskId: string, variables: Record<string, unknown> = {}) =>
       send<unknown>(
         `/runtime/tasks/${encodeURIComponent(taskId)}`,

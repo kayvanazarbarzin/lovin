@@ -1,7 +1,13 @@
 // Event consumers owned by API modules but run by apps/worker (T-101), so the API process only
 // serves HTTP. Each runs inbox-deduplicated through `consume`/`handleOnce`.
 import type { EventHandler } from '@lavin/events';
-import { escalateOnTimer, startComplaint, type ProcessStarter } from './modules/support/index.ts';
+import {
+  escalateOnTimer,
+  finishComplaint,
+  startComplaint,
+  type ProcessCloser,
+  type ProcessStarter,
+} from './modules/support/index.ts';
 import { taskProjector } from './modules/tasks/index.ts';
 
 export interface ConsumerDefinition {
@@ -18,7 +24,9 @@ export const PROCESS_BOARDS: Record<string, string> = {
 };
 
 /** Without a BPM engine the starter is left out; the projector and SLA consumers still run. */
-export function backgroundConsumers(engine: ProcessStarter | null): ConsumerDefinition[] {
+export function backgroundConsumers(
+  engine: (ProcessStarter & ProcessCloser) | null,
+): ConsumerDefinition[] {
   const definitions: ConsumerDefinition[] = [
     {
       consumer: 'task-projector',
@@ -32,6 +40,11 @@ export function backgroundConsumers(engine: ProcessStarter | null): ConsumerDefi
       consumer: 'support-starter',
       eventTypes: ['case.created.v1'],
       handler: startComplaint(engine),
+    });
+    definitions.push({
+      consumer: 'support-closer',
+      eventTypes: ['case.closed.v1'],
+      handler: finishComplaint(engine),
     });
   }
   return definitions;

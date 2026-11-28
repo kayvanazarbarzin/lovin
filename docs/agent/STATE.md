@@ -1,7 +1,7 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
-**Updated:** 2026-11-28 after T-111 (sales funnel and win/loss reports)
+**Updated:** 2026-11-28 after T-120 (case lifecycle)
 **Phase:** F2 (CRM, BPM & Kanban, Support)
-**Active task:** none — next is T-120 (case lifecycle); T-110 quotes needs a PDF library decision from the owner.
+**Active task:** none — next is T-121 (SLA on the Jalali working calendar); T-110 quotes needs a PDF library decision from the owner.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -20,6 +20,7 @@
 - T-108: `crm.lead_scoring` is a critical tenant setting with source/status rules and test examples. Worker re-scores live Corteza leads on lead and setting events. Lead PATCH requires an audited `score_override_reason`. T-113: workflow definition drafts, validation, simulation, two-user deployment and rollback through API, with designer BFF submission. Migration 0008 and real HTTP/Flowable integration 4/4. T-114: DMN tables (`dmn-moddle`, editor `/admin/bpm/decisions`), DMN deploys via Flowable `/dmn-api`, complaint SLA = `complaint-severity` output `slaDuration` (case `severity`). T-118: P0 designs in `packages/bpmn` → `workflows/` (`pnpm workflows:export`), process keys `BPM-*`, `serviceTask` = external-worker topic; worker runs topics `lead.assign`/`lead.status` against the Core API with the `lavin-worker` token (`CORE_API_URL`), failed jobs back off, dead letter at 0 retries.
 - T-109: critical setting `crm.pipelines` (`packages/settings/src/pipelines.ts`); Corteza deal fields `pipeline_key`, `pipeline_version`, `lost_reason`, `stage_note`. `modules/crm`: `deals.ts` (guard `checkTransition`, `pipelinesAt(version?)`), `deal-service.ts` (`createDeal`, `moveDeal`), `deal-board.ts`, `deal-routes.ts` → `POST /deals`, `GET /deals/{id}`, `POST /deals/{id}/transitions` (409 reason / 412 / audit + `deal.stage_changed|won|lost.v1`), `GET /deals/boards/{pipelineKey}` (projection, `allowed_targets` per pinned version). Audit redactor allows `from_stage`/`to_stage`/`pipeline_key` codes, `pipeline_version`, `refusal` enum (`dealTransitionRefusal`).
 - T-111: migration 0009 view `sale.deal` (typed deal columns, SELECT-only; local DB migrated). `modules/crm/deal-report.ts` (pure `funnelReport`/`winLossReport`, `visibleFields`) + `report-routes.ts` → `GET /reports/sales/funnel|win-loss?pipeline_key=` (`crm.deal.view` scope; groups read with each deal's pinned version; amount/lost_reason totals omitted under a field policy). `deal-board.ts` exports `DEAL_SCOPE_COLUMNS`, `pinnedPipelines`.
+- T-120: migration 0010 (`care.ticket.consent_id/recording_id/resolution`; local DB migrated). `modules/support`: `cases.ts` (`findCase` scoped per permission, `checkReferences`), `case-service.ts` (`assignCase`, `closeCase`, `writeCaseEvent`), `case-routes.ts` → `GET /cases/{id}`, `POST /cases/{id}/assign|close` (404+audit, 412, 409 `CASE_CLOSED`/`CASE_REFUSED`); `POST /cases` stores consent (422 unknown). Consumer `support-closer` (`finishComplaint`, `case.closed.v1`): only `confirm` open → complete (`confirmed`), else Flowable `cancel` (new client method, reason `case_closed`). Starter/closer lock the ticket row. Test `apps/api/src/case.integration.test.ts`.
 
 ## How to use authz (every module)
 - Every authenticated request gets `request.access` (also on `authenticated` routes); `/me` reads it. Audit: `writeAudit(tx, entry)` from `modules/audit/index.ts` inside the same transaction as the change. Out-of-scope/denied in a handler: `sendDenied(audit, request, reply, { status: 403|404, action })`.
@@ -41,7 +42,7 @@
 - `@lavin/test-kit`: `freePort`, `disableRyukOnWindows`, `startLavinDatabase` + `withClient` + `MIGRATIONS_DIR` (Testcontainers pg16, roles as compose), `startFlowable(network)` (Flowable + listener; `rest`, `connection`, `data`). keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 
 ## Next tasks
-1. T-120 case lifecycle → T-121; T-110 after the owner picks a PDF library. Deal UI (drag-and-drop page in `apps/web`) not built yet. T-017 once T-009/T-016 are done.
+1. T-121 SLA calendar → T-122/T-123; T-110 after the owner picks a PDF library. Deal UI (drag-and-drop page in `apps/web`) not built yet. T-017 once T-009/T-016 are done.
 2. SALE-009 rest (stage velocity, agent activity, due dates, period filter) needs stage history / a close date on deals: not in any task yet.
 
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
@@ -56,5 +57,6 @@
 ## Known risks / follow-ups
 - Repo is public: gitleaks in CI. `/health/*` public, not rate-limited (probes only). `pnpm audit:security` passes with 2 moderate after the Next.js PostCSS override. Commits not pushed since T-012: CI evidence pending. A broad API integration run hit the pre-existing E2E-02 SLA/Flowable timeout (3 `slice.integration.test.ts` failures); the isolated T-107 suite is 4/4.
 - Break-glass login alerting not built (Keycloak keeps LOGIN events 90 days). AD scope changes reach the API only after `pnpm org:sync` (or the user's next token); no scheduled sync yet. Admin roles granted in the app still don't grant the Keycloak role (OTP switch).
+- Cancelled BPM tasks (case closed while open) stay as cards on the support board: the task projector handles only `bpm.task.created.v1`; needs a task-ended projection. Case assignment does not reassign the Flowable task.
 - `sale.crm_record` has no business-unit column, so `B`-scoped deal grants (analyst) match nothing on the board and reports. The deal board's `amount` ignores field policies (reports honour them).
 - Postgres RLS (ADR-003 second layer) not enabled yet; scopeFilter is the only row filter. Switching a running stack to `test-ad`: `pnpm stack:down` first. Samba test container was once unhealthy at start (passed on retry). Corteza has no Persian locale (T-020); no watermark-free BPMN designer (T-021); Rubika has no webhook signature.
