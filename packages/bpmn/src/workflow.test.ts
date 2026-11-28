@@ -47,10 +47,15 @@ describe('decision tasks (T-114)', () => {
       kind: 'businessRuleTask',
       decisionKey: 'complaint-severity',
     });
-    expect(imported.nodes.find((node) => node.id === 'sla')?.duration).toBe('${slaDuration}');
+    expect(imported.nodes.find((node) => node.id === 'sla')).toMatchObject({
+      dueDate: '${slaDueAt}',
+    });
+    expect(imported.nodes.find((node) => node.id === 'sla')?.duration).toBeUndefined();
+    expect(imported.nodes.find((node) => node.id === 'due')).toMatchObject({ topic: 'sla.due' });
     expect(simulateWorkflow(imported, { outcome: 'resolved', confirmed: true })).toEqual([
       'received',
       'severity',
+      'due',
       'handle',
       'outcome',
       'confirm',

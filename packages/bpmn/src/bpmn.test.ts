@@ -12,6 +12,15 @@ describe('BPMN designer model', () => {
         { id: 'a', kind: 'userTask', name: 'A', x: 0, y: 0 },
         { id: 'g', kind: 'exclusiveGateway', name: 'G', x: 0, y: 0 },
         { id: 't', kind: 'timerBoundary', name: 'T', x: 0, y: 0, attachedTo: 'g', duration: '4h' },
+        {
+          id: 'd',
+          kind: 'timerBoundary',
+          name: 'D',
+          x: 0,
+          y: 0,
+          attachedTo: 'a',
+          dueDate: '2026-01-01T00:00:00Z',
+        },
       ],
       edges: [{ id: 'e', source: 'a', target: 'zz' }],
     };
@@ -23,6 +32,7 @@ describe('BPMN designer model', () => {
         'e: connects unknown nodes',
         't: timer must be attached to a user task',
         't: duration must be ISO-8601 (PT4H) or a variable (${slaDuration})',
+        'd: a due date is a variable (${slaDueAt}) and replaces the duration',
       ]),
     );
   });

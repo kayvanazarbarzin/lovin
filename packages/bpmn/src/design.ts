@@ -22,6 +22,11 @@ export interface DesignNode {
   /** timerBoundary: the user task it is attached to and an ISO-8601 duration. */
   attachedTo?: string;
   duration?: string;
+  /**
+   * timerBoundary: instead of a duration, a variable holding the due instant (BPMN `timeDate`),
+   * e.g. `${slaDueAt}` computed on the working calendar by the `sla.due` service task.
+   */
+  dueDate?: string;
   /** timerBoundary: interrupting (default) or not. */
   cancelActivity?: boolean;
   /** businessRuleTask: key of the DMN decision it evaluates (outputs become process variables). */
@@ -73,7 +78,12 @@ function nodeErrors(design: Design, node: DesignNode): string[] {
     const host = design.nodes.find((item) => item.id === node.attachedTo);
     if (host?.kind !== 'userTask') errors.push(`${node.id}: timer must be attached to a user task`);
     const duration = node.duration ?? '';
-    if (!DURATION.test(duration) && !DURATION_VARIABLE.test(duration))
+    if (node.dueDate !== undefined) {
+      if (!DURATION_VARIABLE.test(node.dueDate) || node.duration !== undefined)
+        errors.push(
+          `${node.id}: a due date is a variable (\${slaDueAt}) and replaces the duration`,
+        );
+    } else if (!DURATION.test(duration) && !DURATION_VARIABLE.test(duration))
       errors.push(`${node.id}: duration must be ISO-8601 (PT4H) or a variable (\${slaDuration})`);
   }
   if (node.kind === 'businessRuleTask' && !DECISION_KEY.test(node.decisionKey ?? ''))

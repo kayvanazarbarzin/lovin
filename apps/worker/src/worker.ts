@@ -7,6 +7,7 @@ import {
   cortezaCrm,
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
+import { slaDueHandler } from '@lavin/api';
 import { connectEventBus } from '@lavin/events';
 import { loadKek, readSecret } from '@lavin/settings';
 import { externalWorkerClient, flowableClient } from '@lavin/workflow-facade';
@@ -42,19 +43,28 @@ async function crmConnector(config: WorkerConfig, lavin: pg.Pool) {
   return { client, repository: cortezaCrm(client, { namespace, lock: advisoryLock(lavin) }) };
 }
 
-/** BPM service tasks: Flowable external worker whose handlers call the Core API (T-118). */
-function externalWorker(config: WorkerConfig): ExternalWorker | null {
+/** Lead service tasks call the Core API (T-118); off without the service client config. */
+function coreApiHandlers(config: WorkerConfig) {
   const tasks = config.serviceTasks;
-  if (!tasks || !config.flowable) return null;
+  if (!tasks) return {};
   const token = serviceToken({
     tokenUrl: tasks.tokenUrl,
     clientId: tasks.clientId,
     secret: tasks.secret,
   });
+  return leadHandlers(coreApi({ baseUrl: tasks.coreApiUrl, token }));
+}
+
+/** BPM service tasks: Flowable external worker. `sla.due` (T-121) always runs with Flowable. */
+function externalWorker(config: WorkerConfig, lavin: pg.Pool): ExternalWorker | null {
+  if (!config.flowable) return null;
   return {
     client: externalWorkerClient(config.flowable),
     workerId: `lavin-worker-${hostname()}-${process.pid}`,
-    handlers: leadHandlers(coreApi({ baseUrl: tasks.coreApiUrl, token })),
+    handlers: {
+      ...coreApiHandlers(config),
+      'sla.due': slaDueHandler({ db: lavin, tenantId: config.tenantId }),
+    },
     pollMs: config.pollMs,
   };
 }
@@ -81,7 +91,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     bus,
     flowable: config.flowable ? flowableClient(config.flowable) : null,
     crm: await crmConnector(config, lavin),
-    external: externalWorker(config),
+    external: externalWorker(config, lavin),
     pollMs: config.pollMs,
   };
   const jobs = await startJobs(resources, health);

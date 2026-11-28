@@ -39,13 +39,17 @@ function UserTaskFields({ node, onNode }: NodeProps) {
 }
 
 function TimerFields({ node, onNode, userTasks }: NodeProps & { userTasks: DesignNode[] }) {
+  // A timer either waits a duration or until a computed due date (`${slaDueAt}`, T-121).
+  const byDate = node.dueDate !== undefined;
   return (
     <>
       <Input
         label={t('bpm.field.duration')}
         dir="ltr"
-        value={node.duration ?? ''}
-        onChange={(event) => onNode({ duration: event.target.value })}
+        value={(byDate ? node.dueDate : node.duration) ?? ''}
+        onChange={(event) =>
+          onNode(byDate ? { dueDate: event.target.value } : { duration: event.target.value })
+        }
       />
       <label className="flex flex-col gap-1 text-sm font-medium">
         {t('bpm.field.attachedTo')}

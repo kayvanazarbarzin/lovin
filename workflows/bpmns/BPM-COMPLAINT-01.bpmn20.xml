@@ -9,6 +9,7 @@
         </flowable:field>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="due" name="محاسبه سررسید" flowable:type="external-worker" flowable:topic="sla.due" />
     <bpmn:userTask id="handle" name="رسیدگی به شکایت" flowable:candidateGroups="lavin-support" />
     <bpmn:userTask id="supervise" name="بررسی سرپرست" flowable:candidateGroups="lavin-support-supervisors" />
     <bpmn:exclusiveGateway id="outcome" name="نتیجه" />
@@ -19,11 +20,12 @@
     <bpmn:endEvent id="supervised" name="پایان بررسی" />
     <bpmn:boundaryEvent id="sla" name="مهلت پاسخ" cancelActivity="false" attachedToRef="handle">
       <bpmn:timerEventDefinition>
-        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${slaDuration}</bpmn:timeDuration>
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">${slaDueAt}</bpmn:timeDate>
       </bpmn:timerEventDefinition>
     </bpmn:boundaryEvent>
     <bpmn:sequenceFlow id="f_received_severity" sourceRef="received" targetRef="severity" />
-    <bpmn:sequenceFlow id="f_severity_handle" sourceRef="severity" targetRef="handle" />
+    <bpmn:sequenceFlow id="f_severity_due" sourceRef="severity" targetRef="due" />
+    <bpmn:sequenceFlow id="f_due_handle" sourceRef="due" targetRef="handle" />
     <bpmn:sequenceFlow id="f_handle_outcome" sourceRef="handle" targetRef="outcome" />
     <bpmn:sequenceFlow id="f_resolved" sourceRef="outcome" targetRef="confirm">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'resolved'}</bpmn:conditionExpression>
@@ -46,6 +48,9 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="severity_di" bpmnElement="severity">
         <dc:Bounds x="100" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="due_di" bpmnElement="due">
+        <dc:Bounds x="100" y="180" width="120" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="handle_di" bpmnElement="handle">
         <dc:Bounds x="140" y="100" width="120" height="80" />
@@ -78,8 +83,12 @@
         <di:waypoint x="58" y="140" />
         <di:waypoint x="160" y="140" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_severity_handle_di" bpmnElement="f_severity_handle">
+      <bpmndi:BPMNEdge id="f_severity_due_di" bpmnElement="f_severity_due">
         <di:waypoint x="160" y="140" />
+        <di:waypoint x="160" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_due_handle_di" bpmnElement="f_due_handle">
+        <di:waypoint x="160" y="220" />
         <di:waypoint x="200" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f_handle_outcome_di" bpmnElement="f_handle_outcome">

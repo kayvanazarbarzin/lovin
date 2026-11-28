@@ -3,13 +3,37 @@
 import { randomUUID } from 'node:crypto';
 import { handleOnce, type EventEnvelope, type EventHandler } from '@lavin/events';
 import { createPerson, startFlowable, type TestIssuer, type TestPerson } from '@lavin/test-kit';
-import { flowableClient, relayEngineEvents } from '@lavin/workflow-facade';
+import { externalWorkerClient, flowableClient, relayEngineEvents } from '@lavin/workflow-facade';
 import pg from 'pg';
 import type { StartedNetwork } from 'testcontainers';
+import { slaDueHandler } from '../modules/support/index.ts';
 
 export async function startEngine(network: StartedNetwork) {
   const started = await startFlowable(network);
-  return { ...started, flowable: flowableClient(started.rest) };
+  return {
+    ...started,
+    flowable: flowableClient(started.rest),
+    jobs: externalWorkerClient(started.rest),
+  };
+}
+
+type Engine = Awaited<ReturnType<typeof startEngine>>;
+
+/**
+ * Runs the `sla.due` service-task jobs as apps/worker does (T-121) and waits for each instance's
+ * SLA timer: Flowable continues a completed external job asynchronously. Returns how many ran.
+ */
+async function runSlaJobs(bpm: Engine, lavin: pg.Pool, tenant: string) {
+  const handler = slaDueHandler({ db: lavin, tenantId: tenant });
+  const acquired = await bpm.jobs.acquire({ topic: 'sla.due', workerId: 'test', count: 10 });
+  for (const job of acquired) {
+    await bpm.jobs.complete(job.id, 'test', await handler(job));
+    for (let tries = 0; tries < 75; tries++) {
+      if ((await bpm.flowable.timers(job.processInstanceId)).length) break;
+      await new Promise((done) => setTimeout(done, 200));
+    }
+  }
+  return acquired.length;
 }
 
 type Column = [key: string, name: string, outcome: string | null, terminal: boolean];
@@ -47,6 +71,12 @@ async function createTeams(pool: pg.Pool, tenant: string) {
   await pool.query(
     "INSERT INTO orgs.team (tenant_id, id, business_unit_id, name) VALUES ($1, $2, $4, 'پشتیبانی'), ($1, $3, $4, 'برند')",
     [tenant, support, brand, unit],
+  );
+  // Round-the-clock calendar (T-121), so the short test SLAs fire whatever the day and hour.
+  await pool.query(
+    `INSERT INTO orgs.work_calendar (tenant_id, name, work_week, day_start, day_end, official_holidays)
+     VALUES ($1, '24/7', '{0,1,2,3,4,5,6}', '00:00', '24:00', false)`,
+    [tenant],
   );
   return { unit, support, brand };
 }
@@ -90,15 +120,19 @@ export async function seedOrganization(pool: pg.Pool, issuer: TestIssuer, tenant
   return { teams, people, support, content };
 }
 
-/** Relays engine events, then gives every new outbox event to every consumer twice. */
+/**
+ * Runs `sla.due` jobs, relays engine events, then gives every new outbox event to every consumer
+ * twice.
+ */
 export function eventPump(
-  pools: { lavin: pg.Pool; engine: pg.Pool },
+  pools: { lavin: pg.Pool; bpm: Engine },
   tenant: string,
   consumers: [string, EventHandler][],
 ) {
   const delivered = new Set<string>();
   const pump = async () => {
-    await relayEngineEvents(pools.engine, pools.lavin, tenant);
+    const ran = await runSlaJobs(pools.bpm, pools.lavin, tenant);
+    await relayEngineEvents(pools.bpm.data, pools.lavin, tenant);
     const { rows } = await pools.lavin.query<Record<string, unknown>>(
       'SELECT * FROM evnt.outbox WHERE tenant_id = $1 ORDER BY occurred_at',
       [tenant],
@@ -116,7 +150,7 @@ export function eventPump(
         await handleOnce({ pool: pools.lavin, consumer, handler }, event);
       }
     }
-    return fresh.length;
+    return fresh.length + ran;
   };
   return async () => {
     for (let round = 0; round < 8 && (await pump()) > 0; round++);

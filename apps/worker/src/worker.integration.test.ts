@@ -235,7 +235,15 @@ describe('worker crash and restart (T-101)', () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as { status: string; jobs: Record<string, unknown> };
     expect(Object.keys(body.jobs).sort()).toEqual(
-      ['engine-relay', 'outbox-relay', 'support-sla', 'support-starter', 'task-projector'].sort(),
+      [
+        'engine-relay',
+        'external:sla.due',
+        'outbox-relay',
+        'support-closer',
+        'support-sla',
+        'support-starter',
+        'task-projector',
+      ].sort(),
     );
   });
 

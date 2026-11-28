@@ -341,11 +341,11 @@ Done when: E2E-02 close path passes; cross-team case → 404 + audit; closing a 
 Evidence: 2026-11-28 `vitest run case.integration` 5/5 on real PG + Flowable (scoped GET 404 + denied audit ×2; assign 403/404/409/412/200; resolved case closed with consented recording → instance ends at `closed`; open case closed → instance deleted `case_closed`; closed before start → no instance); `slice.integration` 6/6; api unit 104 pass; typecheck/lint/depcruise clean; `openapi:diff` 0 problems; local DB migrated 0010.
 
 ### T-121 · SLA policies on the Jalali working calendar
-Status: todo · Size: M · Mode: single · Depends: T-120, T-114
+Status: done · Size: M · Mode: single · Depends: T-120, T-114
 Read: E09.F2, migration `care.sla_policy`, `orgs.work_calendar`, `packages/i18n`
 Do: SLA due dates in business hours (tenant time zone), Fridays and Jalali holidays (Nowruz etc.) skipped; the BPM timer uses the computed due date.
 Done when: unit tests with known dates (e.g. a case opened before Nowruz) give the expected due instant; the complaint timer fires at the computed time (integration with a short policy).
-Evidence:
+Evidence: `modules/support/sla.ts` (`businessDueAt`: tenant time zone, work week/hours, official solar holidays + calendar `holidays`, `PnD` = working days) + `sla-due.ts` (`slaDueHandler`, calendar from policy → tenant → default, start = case `created_at`); migration 0011 `orgs.work_calendar.official_holidays` (local DB migrated); BPM-COMPLAINT-01: DMN → service task `due` (topic `sla.due`) → timer `timeDate ${slaDueAt}` (`packages/bpmn` timer `dueDate`, designer field); worker runs `sla.due` whenever Flowable is configured. Unit `sla.test.ts` 7/7 (case opened 1403/12/28 16:00 + P1D → 1404/01/05 16:00 past 29 Esfand, weekend, Nowruz 1–4; lunar holiday; DST 1400 + 15 Khordad; closing-time edge; 24/7 calendar). Integration on Flowable 7.2: slice 6/6 (AT-07 timer due = case `created_at` + 1 min on the 24/7 calendar, escalation audit ≥ due), `workflow-definitions` 5/5 (DMN `PT1H`/`P3D`/`P1D` reach `sla.due`, timer dueDate = `slaDueAt`), case 1 file green, worker integration 10/10 (P0 complaint via `sla.due`, `/health` lists `external:sla.due` + `support-closer`). Unit api 111, bpmn 16, worker 13, web 10; lint, lint:deps, typecheck 22/22.
 
 ### T-122 · Escalation notifications
 Status: todo · Size: M · Mode: single · Depends: T-121, T-112

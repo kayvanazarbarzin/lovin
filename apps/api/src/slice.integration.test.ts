@@ -61,12 +61,13 @@ beforeAll(async () => {
   });
   pool = new pg.Pool({ ...database.app, max: 12 });
   org = await seedOrganization(pool, issuer, tenant);
-  // One-minute SLA for every severity, so AT-07 can watch the escalation (T-114: SLA from DMN).
+  // One-minute SLA for every severity, so AT-07 can watch the escalation (T-114: SLA from DMN;
+  // T-121: working time on the tenant's 24/7 calendar).
   const minute = { critical: 'PT1M', high: 'PT1M', medium: 'PT1M', low: 'PT1M' };
   await bpm.flowable.deploy('complaint-severity', await toDmnXml(complaintSeverity(minute)), 'dmn');
   await bpm.flowable.deploy('complaint', await toBpmnXml(supportComplaint));
   await bpm.flowable.deploy('content', await toBpmnXml(contentApproval));
-  settle = eventPump({ lavin: pool, engine: bpm.data }, tenant, [
+  settle = eventPump({ lavin: pool, bpm }, tenant, [
     ['support-starter', startComplaint(bpm.flowable)],
     ['support-sla', escalateOnTimer()],
     [
@@ -178,6 +179,16 @@ describe('E2E-02: call → case → BPM → board → escalation', () => {
   });
 
   it('AT-07: the 1-minute SLA escalates once and notifies the supervisors once', async () => {
+    // T-121: the timer waits for the due instant computed on the tenant's (24/7) calendar.
+    const opened = (
+      await pool.query<{ created_at: Date; process_instance_id: string }>(
+        'SELECT created_at, process_instance_id FROM care.ticket WHERE id = $1',
+        [caseId],
+      )
+    ).rows[0];
+    const [timer] = await bpm.flowable.timers(opened?.process_instance_id ?? '');
+    const dueAt = (opened?.created_at.getTime() ?? 0) + 60_000;
+    expect(Date.parse(timer?.dueDate ?? '')).toBe(dueAt);
     const status = async () =>
       (await pool.query('SELECT status FROM care.ticket WHERE id = $1', [caseId])).rows[0]?.status;
     await vi.waitFor(
@@ -199,11 +210,16 @@ describe('E2E-02: call → case → BPM → board → escalation', () => {
     expect(
       await count("logs.audit_event WHERE action = 'support.case.escalate' AND entity_id = $1"),
     ).toBe(1);
+    const escalated = await pool.query<{ occurred_at: Date }>(
+      "SELECT occurred_at FROM logs.audit_event WHERE action = 'support.case.escalate' AND entity_id = $1",
+      [caseId],
+    );
+    expect(escalated.rows[0]?.occurred_at.getTime()).toBeGreaterThanOrEqual(dueAt);
     const titles = (await boardTasks(org.people.supervisor, org.support.id))
       .map((task) => task.title)
       .sort();
     expect(titles).toEqual(['بررسی سرپرست', 'رسیدگی به شکایت']);
-  });
+  }, 200_000); // a 1-minute timer plus the engine's timer acquisition outlasts the default
 
   it('the supervisor resolves the case task by dragging it to “resolved”', async () => {
     const task = (await boardTasks(org.people.supervisor, org.support.id)).find(

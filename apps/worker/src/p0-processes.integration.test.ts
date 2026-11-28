@@ -2,7 +2,9 @@
 // scripted happy path and a rejection path. BPM-LEAD-01's service tasks run through the external
 // worker, which calls the real Core API (Corteza behind it) as service principal `lavin-worker`;
 // a failing service task retries and ends as a dead-letter job (incident), not a silent stop.
+// BPM-COMPLAINT-01's `sla.due` task runs the worker's SLA handler (T-121).
 import { randomUUID } from 'node:crypto';
+import { slaDueHandler } from '@lavin/api';
 import { workflowFiles } from '@lavin/bpmn';
 import type { Running } from '@lavin/events';
 import { disableRyukOnWindows, startFlowable, type StartedFlowable } from '@lavin/test-kit';
@@ -39,7 +41,10 @@ beforeAll(async () => {
   const worker = {
     client: externalWorkerClient(bpm.rest),
     workerId: 'p0-test-worker',
-    handlers: leadHandlers(api),
+    handlers: {
+      ...leadHandlers(api),
+      'sla.due': slaDueHandler({ db: pool, tenantId: core.tenant }),
+    },
     pollMs: 200,
   };
   loops = startExternalJobs(

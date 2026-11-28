@@ -20,15 +20,16 @@ import {
   withClient,
   type TestPerson,
 } from '@lavin/test-kit';
-import { flowableClient } from '@lavin/workflow-facade';
+import { externalWorkerClient, flowableClient } from '@lavin/workflow-facade';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { Network } from 'testcontainers';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { migrate } from '../../../../../tools/db-migrate/src/index.ts';
 import { buildApp } from '../../app.ts';
 import { createTokenVerifier } from '../../auth.ts';
 import { createAuditStore } from '../audit/index.ts';
+import { slaDueHandler } from '../support/index.ts';
 import { workflowRoutes } from './index.ts';
 
 disableRyukOnWindows();
@@ -245,7 +246,7 @@ async function deployDefinition(kind: 'bpmn' | 'dmn', definitionKey: string, xml
   await deployAsReviewer(id);
 }
 
-it('T-114: the complaint SLA comes from the deployed complaint-severity table', async () => {
+it('T-114/T-121: the complaint SLA comes from the deployed table, the timer from sla.due', async () => {
   const table = await toDmnXml(complaintSeverity());
   const broken = (
     await post(author, '', { key: 'DMN-BROKEN', kind: 'dmn', xml: table.replace('"PT1H"', 'PT1H') })
@@ -256,13 +257,28 @@ it('T-114: the complaint SLA comes from the deployed complaint-severity table', 
   await deployDefinition('dmn', 'DMN-COMPLAINT-SEVERITY', table);
   const process = { ...supportComplaint, key: 'BPM-COMPLAINT-01' };
   await deployDefinition('bpmn', process.key, await toBpmnXml(process));
+  // The decision's working-time SLA reaches the `sla.due` job; the timer waits for its result.
+  const jobs = externalWorkerClient(bpm.rest);
+  const handler = slaDueHandler({ db: pool, tenantId: tenant });
   const sla = async (severity: string) => {
     const instance = await engine.startInTenant(tenant, process.key, { severity });
-    const [timer] = await engine.timers(instance.id);
-    return Date.parse(timer?.dueDate ?? '') - Date.parse(timer?.createTime ?? '');
+    const [job] = await jobs.acquire({ topic: 'sla.due', workerId: 'test', count: 1 });
+    if (!job || job.processInstanceId !== instance.id) throw new Error('no sla.due job');
+    const result = await handler(job);
+    await jobs.complete(job.id, 'test', result);
+    // Flowable continues a completed external job asynchronously.
+    const timer = await vi.waitFor(
+      async () => {
+        const [pending] = await engine.timers(instance.id);
+        if (!pending) throw new Error('no SLA timer yet');
+        return pending;
+      },
+      { timeout: 15_000, interval: 200 },
+    );
+    expect(Date.parse(timer.dueDate)).toBe(Date.parse(result.slaDueAt));
+    return job.variables['slaDuration'];
   };
-  const MINUTE = 60_000;
-  expect(Math.abs((await sla('critical')) - 60 * MINUTE)).toBeLessThan(MINUTE);
-  expect(Math.abs((await sla('low')) - 3 * 24 * 60 * MINUTE)).toBeLessThan(MINUTE);
-  expect(Math.abs((await sla('unknown')) - 24 * 60 * MINUTE)).toBeLessThan(MINUTE);
+  expect(await sla('critical')).toBe('PT1H');
+  expect(await sla('low')).toBe('P3D');
+  expect(await sla('unknown')).toBe('P1D');
 });

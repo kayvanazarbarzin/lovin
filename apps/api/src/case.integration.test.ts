@@ -60,7 +60,7 @@ beforeAll(async () => {
   const hour = { critical: 'PT1H', high: 'PT1H', medium: 'PT1H', low: 'PT1H' };
   await bpm.flowable.deploy('complaint-severity', await toDmnXml(complaintSeverity(hour)), 'dmn');
   await bpm.flowable.deploy('complaint', await toBpmnXml(supportComplaint));
-  settle = eventPump({ lavin: pool, engine: bpm.data }, tenant, [
+  settle = eventPump({ lavin: pool, bpm }, tenant, [
     ['support-starter', startComplaint(bpm.flowable)],
     ['support-closer', finishComplaint(bpm.flowable)],
   ]);

@@ -117,10 +117,13 @@ function readNode(element: Element, index: number): DesignNode {
   if (kind === 'timerBoundary') {
     const timer = definitions[0];
     requireSupported(definitions.length === 1 && timer?.['$type'] === 'bpmn:TimerEventDefinition');
+    const when = timer['timeDate']
+      ? { dueDate: string(object(timer['timeDate'])['body']) }
+      : { duration: string(object(timer['timeDuration'])['body']) };
     return {
       ...node,
       attachedTo: reference(element, 'attachedToRef'),
-      duration: string(object(timer['timeDuration'])['body']),
+      ...when,
       cancelActivity: element['cancelActivity'] !== false,
     };
   }

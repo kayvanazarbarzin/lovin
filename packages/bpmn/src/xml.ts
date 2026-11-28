@@ -58,10 +58,9 @@ function flowNode(moddle: Moddle, node: DesignNode, byId: Map<string, Element>):
     element.$attrs['flowable:topic'] = node.topic ?? '';
   }
   if (node.kind === 'timerBoundary') {
-    const duration = moddle.create('bpmn:FormalExpression', { body: node.duration });
-    element['eventDefinitions'] = [
-      moddle.create('bpmn:TimerEventDefinition', { timeDuration: duration }),
-    ];
+    const body = moddle.create('bpmn:FormalExpression', { body: node.dueDate ?? node.duration });
+    const timer = node.dueDate ? { timeDate: body } : { timeDuration: body };
+    element['eventDefinitions'] = [moddle.create('bpmn:TimerEventDefinition', timer)];
     element['attachedToRef'] = byId.get(node.attachedTo ?? '');
     element['cancelActivity'] = node.cancelActivity ?? true;
   }

@@ -63,6 +63,8 @@ const COMPLAINT_NODES: Design['nodes'] = [
     y: 100,
     decisionKey: 'complaint-severity',
   },
+  // The decision's `slaDuration` counts working time: the worker turns it into the due instant.
+  { id: 'due', kind: 'serviceTask', name: 'محاسبه سررسید', x: 100, y: 180, topic: 'sla.due' },
   {
     id: 'handle',
     kind: 'userTask',
@@ -78,7 +80,7 @@ const COMPLAINT_NODES: Design['nodes'] = [
     x: 182,
     y: 162,
     attachedTo: 'handle',
-    duration: '${slaDuration}',
+    dueDate: '${slaDueAt}',
     cancelActivity: false,
   },
   {
@@ -106,7 +108,8 @@ const COMPLAINT_NODES: Design['nodes'] = [
 
 const COMPLAINT_EDGES: Design['edges'] = [
   { id: 'f_received_severity', source: 'received', target: 'severity' },
-  { id: 'f_severity_handle', source: 'severity', target: 'handle' },
+  { id: 'f_severity_due', source: 'severity', target: 'due' },
+  { id: 'f_due_handle', source: 'due', target: 'handle' },
   { id: 'f_handle_outcome', source: 'handle', target: 'outcome' },
   {
     id: 'f_resolved',
@@ -130,7 +133,8 @@ const COMPLAINT_EDGES: Design['edges'] = [
 
 /**
  * BPM-COMPLAINT-01 (E2E-02): the `complaint-severity` decision sets `slaDuration` from the case's
- * `severity`; the agent handles the case and the SLA timer escalates to a supervisor.
+ * `severity`, the `sla.due` service task turns it into `slaDueAt` on the working calendar (T-121);
+ * the agent handles the case and the SLA timer escalates to a supervisor at that instant.
  */
 export const supportComplaint: Design = {
   key: 'BPM-COMPLAINT-01',
