@@ -1,7 +1,7 @@
 import { complaintReview } from '@lavin/bpmn';
 import { t } from '@lavin/i18n';
-import { Designer } from '../../../../features/bpm/Designer.tsx';
-import { apiFetch, requireSession } from '../../../../lib/session.ts';
+import { Designer } from '../../../../../features/bpm/Designer.tsx';
+import { apiFetch, requireSession } from '../../../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
 

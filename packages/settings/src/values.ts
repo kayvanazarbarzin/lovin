@@ -147,3 +147,23 @@ export async function activeValues(
   );
   return new Map(rows.map(({ key, ...version }) => [key, version]));
 }
+
+export interface HistoryEntry extends Version {
+  approved_by: string | null;
+  created_at: Date;
+  activated_at: Date | null;
+}
+
+/** Every stored version of one setting slot, newest first. */
+export async function versionHistory(
+  db: Database,
+  ref: SettingRef,
+  limit: number,
+): Promise<HistoryEntry[]> {
+  const { rows } = await db.query<HistoryEntry>(
+    `SELECT ${COLUMNS}, approved_by, created_at, activated_at FROM conf.value
+      WHERE ${MATCH} ORDER BY version DESC LIMIT $4`,
+    [...refValues(ref), limit],
+  );
+  return rows;
+}

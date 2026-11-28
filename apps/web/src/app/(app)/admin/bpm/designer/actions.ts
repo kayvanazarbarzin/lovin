@@ -1,7 +1,7 @@
 'use server';
 
 import type { SampleVariables } from '@lavin/bpmn';
-import { apiFetch, currentSession } from '../../../../lib/session.ts';
+import { apiFetch, currentSession } from '../../../../../lib/session.ts';
 
 const DEFINITIONS = '/workflows/definitions';
 

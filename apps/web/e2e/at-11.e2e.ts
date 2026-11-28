@@ -61,6 +61,21 @@ test('calendar: Jalali month, Persian times and a mixed event title in order', a
   expect(await leftOf(page, 'calendar', '۱۰:')).toBeLessThan(await leftOf(page, 'calendar', ':۰۰'));
 });
 
+test('settings editor: fields from the definition, Jalali history, approve and rollback', async ({
+  page,
+}) => {
+  const setting = page.getByTestId('setting');
+  await expect(setting.getByLabel('مقدار')).toHaveValue('https://tapi.bale.ai');
+  await expect(setting.getByRole('button', { name: 'آزمون' })).toBeVisible();
+  await expect(setting.getByRole('button', { name: 'تأیید نسخهٔ ۴' })).toBeVisible();
+  await expect(setting.getByRole('button', { name: 'بازگشت به نسخهٔ ۱' })).toBeVisible();
+  await expect(setting.getByRole('button', { name: 'بازگشت به نسخهٔ ۲' })).toHaveCount(0);
+  await expect(setting.getByRole('table')).toContainText('فروردین ۱۴۰۴');
+  await setting.getByLabel('مقدار').fill('');
+  await setting.getByRole('button', { name: 'ذخیره' }).click();
+  await expect(setting.getByText('مقداری وارد کنید.')).toBeVisible();
+});
+
 test('axe: no serious or critical violations', async ({ page }) => {
   const results = await new AxeBuilder({ page }).analyze();
   const blocking = results.violations

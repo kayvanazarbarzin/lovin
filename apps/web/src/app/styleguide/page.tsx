@@ -2,6 +2,9 @@
 // browser tests in e2e/ check visual bidi order and accessibility (axe) on this page.
 import { fromJalali, t } from '@lavin/i18n';
 import { Bidi, Calendar, Table } from '@lavin/ui';
+import { SettingEditor } from '../../features/settings/SettingEditor.tsx';
+import { SettingHistory } from '../../features/settings/SettingHistory.tsx';
+import type { Setting, SettingVersion } from '../../features/settings/value.ts';
 
 const rows = [{ id: '1', name: 'شرکت آلفا', link: 'https://alpha.example', amount: 1250000 }];
 const meeting = {
@@ -66,6 +69,49 @@ function SampleCard() {
   );
 }
 
+const setting: Setting = {
+  key: 'channels.bale_api_url',
+  label_fa: 'نشانی API بله',
+  value_type: 'url',
+  value: 'https://tapi.bale.ai',
+  version: 3,
+  sensitivity: 'critical',
+  requires_restart: false,
+  has_test: true,
+};
+const history: SettingVersion[] = [
+  { version: 4, status: 'pending_approval', value: 'https://bale.example', activated_at: null },
+  {
+    version: 3,
+    status: 'active',
+    value: 'https://tapi.bale.ai',
+    activated_at: '2025-03-21T06:30:00Z',
+  },
+  { version: 2, status: 'failed', value: 'https://unreachable.test', activated_at: null },
+  {
+    version: 1,
+    status: 'superseded',
+    value: 'https://old.example',
+    activated_at: '2025-03-20T06:30:00Z',
+  },
+].map((entry) => ({
+  ...entry,
+  status: entry.status as SettingVersion['status'],
+  actor_id: '00000000-0000-4000-8000-000000000001',
+  approved_by: null,
+  created_at: '2025-03-20T06:00:00Z',
+}));
+
+/** Admin settings editor and history with sample data (actions need a session and fail here). */
+function SampleSetting() {
+  return (
+    <section data-testid="setting" aria-label={setting.label_fa} className="flex flex-col gap-4">
+      <SettingEditor setting={setting} canChange />
+      <SettingHistory settingKey={setting.key} entries={history} canChange canApprove />
+    </section>
+  );
+}
+
 export default function StyleGuide() {
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 p-8">
@@ -80,6 +126,7 @@ export default function StyleGuide() {
           today={meeting.start}
         />
       </section>
+      <SampleSetting />
     </main>
   );
 }

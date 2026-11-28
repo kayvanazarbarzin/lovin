@@ -1010,6 +1010,35 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Validation' }
 
+  /admin/settings/{key}/versions:
+    parameters: [ { name: key, in: path, required: true, schema: { type: string } } ]
+    get:
+      tags: [admin]
+      summary: تاریخچهٔ نسخه‌های یک تنظیم (جدیدترین اول)؛ فقط admin.settings.view در سطح سازمان
+      x-permission: admin.settings.view
+      parameters:
+        - { name: environment, in: query, schema: { type: string, enum: [dev, stage, prod], default: prod } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SettingVersion' } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/settings/{key}/test:
+    parameters: [ { name: key, in: path, required: true, schema: { type: string } } ]
+    post:
+      tags: [admin]
+      summary: اعتبارسنجی و اجرای آزمون (مثلاً اتصال) بدون ذخیرهٔ مقدار؛ تنظیم بدون آزمون → 422 SETTING_TEST_UNAVAILABLE
+      x-permission: admin.settings.change
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [value], properties: { value: {}, environment: { type: string, enum: [dev, stage, prod], default: prod } } } } }
+      responses:
+        '200': { description: نتیجهٔ آزمون, content: { application/json: { schema: { type: object, required: [ok], properties: { ok: { type: boolean }, reason: { type: string } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+
   /admin/secrets/{name}:
     parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
     put:
@@ -1504,7 +1533,7 @@ components:
         progress: { type: object, properties: { done: { type: integer }, total: { type: integer } } }
     Setting:
       type: object
-      required: [key, label_fa, value_type, value, version, sensitivity, requires_restart]
+      required: [key, label_fa, value_type, value, version, sensitivity, requires_restart, has_test]
       properties:
         key: { type: string }
         label_fa: { type: string }
@@ -1514,6 +1543,18 @@ components:
         version: { type: integer, description: نسخهٔ فعال (0 = مقدار پیش‌فرض)؛ همان If-Match تغییر بعدی }
         sensitivity: { type: string, enum: [normal, sensitive, critical] }
         requires_restart: { type: boolean }
+        has_test: { type: boolean, description: پیش از فعال شدن، آزمون (مثلاً اتصال) اجرا می‌شود؛ POST /test هم در دسترس است }
+    SettingVersion:
+      type: object
+      required: [version, status, value, actor_id, approved_by, created_at, activated_at]
+      properties:
+        version: { type: integer }
+        status: { type: string, enum: [draft, testing, pending_approval, active, superseded, failed, rolled_back] }
+        value: { description: برای secret_ref فقط fingerprint }
+        actor_id: { type: string, format: uuid }
+        approved_by: { type: [string, 'null'], format: uuid }
+        created_at: { type: string, format: date-time }
+        activated_at: { type: [string, 'null'], format: date-time, description: null = هرگز فعال نشده }
     SettingChange:
       type: object
       required: [key, version, status]

@@ -5,42 +5,28 @@ import {
   checkLeadScoring,
   LEAD_SCORING_TEST,
   secretFingerprints,
-  type Kek,
   type SettingDefinition,
 } from '@lavin/settings';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import type { Pool } from 'pg';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
-import type { AuditStore } from '../audit/index.ts';
 import * as schema from './schema.ts';
+import { authorize, type Module, type SettingsOptions } from './authorize.ts';
+import { historyRoute, testRoute } from './history.ts';
 import { secretRoute } from './secrets.ts';
 import {
   approveSetting,
   changeSetting,
   rollbackSetting,
   tenantWide,
-  type Caller,
   type Outcome,
-  type TestAction,
 } from './service.ts';
 
-export interface SettingsOptions {
-  pool: Pool;
-  audit: AuditStore;
-  kek: Kek;
-  definitions: readonly SettingDefinition[];
-  testActions?: Record<string, TestAction>;
-  testTimeoutMs?: number;
-}
+export type { SettingsOptions } from './authorize.ts';
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
 type Request = FastifyRequest<{ Params: { key: string } }>;
-interface Module {
-  options: SettingsOptions;
-  definitions: Map<string, SettingDefinition>;
-}
 type WritePermission = 'admin.settings.change' | 'admin.settings.approve';
 
 export function settingsRoutes(options: SettingsOptions): FastifyPluginAsyncZod {
@@ -56,28 +42,10 @@ export function settingsRoutes(options: SettingsOptions): FastifyPluginAsyncZod 
     changeRoute(app, module);
     approveRoute(app, module);
     rollbackRoute(app, module);
+    historyRoute(app, module);
+    testRoute(app, module);
     secretRoute(app, options);
   };
-}
-
-/** The definition and caller when the caller may act on this key; otherwise an audited refusal. */
-async function authorize(module: Module, request: Request, reply: FastifyReply, action: string) {
-  const access = request.access;
-  if (!access) throw new Error('permission guard did not run');
-  const definition = module.definitions.get(request.params.key);
-  if (!definition) {
-    await sendProblem(request, reply, { status: 404, code: 'SETTING_UNKNOWN' });
-    return null;
-  }
-  // The second approver needs approval authority, not the change rights of the author.
-  const domain = action === 'admin.settings.approve' ? action : definition.requiredPermission;
-  const permitted = tenantWide(access, action) && tenantWide(access, domain);
-  if (!permitted || !access.userId) {
-    await sendDenied(module.options.audit, request, reply, { status: 403, action });
-    return null;
-  }
-  const caller: Caller = { access, actorId: access.userId, correlationId: request.id };
-  return { definition, caller };
 }
 
 async function respond(module: Module, request: Request, reply: FastifyReply, outcome: Outcome) {
@@ -201,6 +169,7 @@ async function listSettings(
       version: values.get(item.key)?.version ?? 0,
       sensitivity: item.sensitivity,
       requires_restart: item.requiresRestart,
+      has_test: Boolean(item.testAction),
     };
   });
 }

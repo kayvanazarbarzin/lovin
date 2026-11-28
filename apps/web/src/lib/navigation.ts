@@ -1,0 +1,44 @@
+// Main navigation. Permissions from /me only hide links; every page and API call is still checked
+// on the server. Admin areas need a tenant-wide grant, as the API does.
+import type { MessageKey } from '@lavin/i18n';
+
+export type Permissions = Readonly<Record<string, string>>;
+
+export interface NavigationItem {
+  href: string;
+  label: MessageKey;
+  permission?: string;
+  /** Only a grant with this scope shows the link (admin APIs refuse narrower grants). */
+  scope?: 'tenant';
+}
+
+export const NAVIGATION: readonly NavigationItem[] = [
+  { href: '/', label: 'nav.home' },
+  {
+    href: '/admin/settings',
+    label: 'nav.settings',
+    permission: 'admin.settings.view',
+    scope: 'tenant',
+  },
+  { href: '/admin/bpm/designer', label: 'nav.bpmDesigner', permission: 'bpm.definition.design' },
+  { href: '/admin/bpm/decisions', label: 'nav.bpmDecisions', permission: 'bpm.definition.design' },
+];
+
+export function allows(permissions: Permissions, permission: string, scope?: 'tenant'): boolean {
+  const granted = permissions[permission];
+  return scope ? granted === scope : Boolean(granted);
+}
+
+export function visibleNavigation(permissions: Permissions): NavigationItem[] {
+  return NAVIGATION.filter(
+    (item) => !item.permission || allows(permissions, item.permission, item.scope),
+  );
+}
+
+/** The item for the current path: an exact match, else the longest prefix (not the home link). */
+export function activeHref(items: NavigationItem[], path: string): string | undefined {
+  const matches = items.filter(
+    (item) => item.href === path || (item.href !== '/' && path.startsWith(item.href + '/')),
+  );
+  return matches.sort((a, b) => b.href.length - a.href.length)[0]?.href;
+}

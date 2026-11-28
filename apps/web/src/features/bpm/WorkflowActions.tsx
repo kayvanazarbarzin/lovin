@@ -4,7 +4,10 @@ import { useState, useTransition } from 'react';
 import type { SampleVariables } from '@lavin/bpmn';
 import { t, type MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
-import { saveWorkflowDraft, submitWorkflowDraft } from '../../app/admin/bpm/designer/actions.ts';
+import {
+  saveWorkflowDraft,
+  submitWorkflowDraft,
+} from '../../app/(app)/admin/bpm/designer/actions.ts';
 
 /** What is saved: a BPMN process from the designer or a DMN table from the table editor. */
 export interface WorkflowSource {

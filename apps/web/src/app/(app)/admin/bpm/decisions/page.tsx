@@ -1,6 +1,6 @@
 import { t } from '@lavin/i18n';
-import { DecisionTableEditor } from '../../../../features/bpm/DecisionTableEditor.tsx';
-import { apiFetch, requireSession } from '../../../../lib/session.ts';
+import { DecisionTableEditor } from '../../../../../features/bpm/DecisionTableEditor.tsx';
+import { apiFetch, requireSession } from '../../../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
 

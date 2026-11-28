@@ -24,6 +24,8 @@ export const setting = z.object({
   version: z.int().nonnegative(),
   sensitivity: z.enum(['normal', 'sensitive', 'critical']),
   requires_restart: z.boolean(),
+  /** A test hook (e.g. a connection test) runs before the value becomes active. */
+  has_test: z.boolean(),
 });
 
 /** ETag of the active version (`"0"` when the setting has never been set). */
@@ -47,6 +49,32 @@ export const changeResult = z.object({
   version: z.int().positive(),
   status: z.enum(['active', 'pending_approval']),
 });
+
+export const historyQuery = z.strictObject({
+  environment,
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export const historyEntry = z.object({
+  version: z.int().positive(),
+  status: z.enum([
+    'draft',
+    'testing',
+    'pending_approval',
+    'active',
+    'superseded',
+    'failed',
+    'rolled_back',
+  ]),
+  /** Secret references are shown as the secret's fingerprint, as in the list. */
+  value: z.unknown(),
+  actor_id: z.uuid(),
+  approved_by: z.uuid().nullable(),
+  created_at: z.iso.datetime({ offset: true }),
+  activated_at: z.iso.datetime({ offset: true }).nullable(),
+});
+
+export const testBody = z.strictObject({ value: z.unknown(), environment });
+export const testResult = z.object({ ok: z.boolean(), reason: z.string().optional() });
 
 export const secretBody = z.strictObject({ value: z.string().min(1).max(8192) });
 export const secretResult = z.object({

@@ -216,6 +216,23 @@ async function failTest(ctx: Context, version: Version, reason: string): Promise
   return refused(422, 'SETTING_TEST_FAILED', reason);
 }
 
+/** Validates a value and runs its test hook without storing anything (the admin's "test" button). */
+export async function testSetting(
+  deps: { pool: Pool; testActions: Record<string, TestAction>; testTimeoutMs: number },
+  caller: Caller,
+  input: Omit<ChangeInput, 'expected'>,
+): Promise<TestResult | Outcome> {
+  const parsed = valueSchema(input.definition).safeParse(input.value);
+  if (!parsed.success) return refused(422, 'VALIDATION_FAILED', parsed.error.issues[0]?.message);
+  const testAction = input.definition.testAction;
+  if (!testAction) return refused(422, 'SETTING_TEST_UNAVAILABLE');
+  const hook = Object.hasOwn(deps.testActions, testAction)
+    ? deps.testActions[testAction]
+    : undefined;
+  const ctx = context(deps.pool, caller, input.definition, input.environment);
+  return runTest(ctx, hook, parsed.data, deps.testTimeoutMs);
+}
+
 export async function approveSetting(
   pool: Pool,
   caller: Caller,

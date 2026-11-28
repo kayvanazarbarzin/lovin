@@ -124,11 +124,11 @@ Done when: AT-11 Playwright test (Persian text + digits + English link render in
 Evidence: built — `packages/i18n` (Intl/ICU Jalali⇄UTC with Temporal-style DST resolution, `formatDate`/`formatJalaliMonth`/`formatNumber`, `normalizePersian`, fa/en bundles + `t()`), `packages/ui` (tokens + self-hosted Vazirmatn, Button, Input, Select, Dialog, Table, Tabs, Toast, Bidi, JalaliDatePicker, Calendar day/week/month). i18n 11/11 (leap years 1399/1403, invalid 1402/12/30, every 7h01m instant 2018–2027 round-trips, Tehran DST gap 1400/01/02 00:30 → forward, overlap 1400/06/30 23:30 → earlier, 2023 no DST); ui 8/8 (Saturday-start grid, Monday start, UTC event on the Tehran day, Jalali input parsing, server-rendered AT-11 markup: `<bdi>` around English link/title, Persian digits, `dir=rtl`); lint, typecheck, license gate (412 pkgs) pass. Browser part 2026-11-28 (Playwright + axe approved): `/styleguide` (public, sample data only) — `pnpm --filter @lavin/web test:e2e` at-11 4/4 on Chromium: table columns right→left with the URL and `۱٬۲۵۰٬۰۰۰` kept in their own LTR order, card sentence right→left around the isolated `Lavin Docs` link, calendar `فروردین ۱۴۰۴` + mixed event title + `۱۰:۰۰` in order (checked by glyph positions), axe 0 serious/critical. CI runs the e2e step.
 
 ### T-017 · App shell & admin settings UI
-Status: todo · Size: M · Mode: single · Depends: T-009, T-015, T-016
+Status: done · Size: M · Mode: single · Depends: T-009, T-015, T-016
 Read: frontend instructions, openapi `/me`, `/admin/settings*`
 Do: layout with permission-aware navigation, global search placeholder hidden until implemented (no fake UI), admin settings pages generated from definitions (validate, test, approve, rollback, history).
 Done when: AT-02/E2E-05 partial: admin changes a setting with test-connection and sees history; sales agent cannot see or call admin APIs.
-Evidence:
+Evidence: 2026-11-28 — `admin-settings.integration.test.ts` 2/2 (system_admin: POST /test fail/pass/422, PUT with test → active, failed test kept out, GET /versions newest-first seen by security_admin; sales_agent 403 + audited on list/versions/test/change/approve/rollback/secrets ×7); settings+lead-scoring integration 12/12; web unit 18/18 (nav: sales agent sees no admin link, team-scoped grant hidden); Playwright AT-11 5/5 incl. settings editor/history + axe 0 serious; session e2e 2/2 through the new shell; `next build` ok; lint/depcruise/typecheck clean; openapi:diff 0 problems.
 
 ### T-018 · Observability baseline
 Status: todo · Size: S · Mode: single · Depends: T-010
