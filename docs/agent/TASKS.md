@@ -299,11 +299,11 @@ Done when: complaint with severity `critical` gets the critical SLA, `low` gets 
 Evidence: `packages/bpmn` `dmn.ts` (table model, validation, DMN 1.3 XML via `dmn-moddle` 12.2.1, MIT), `dmn-import.ts`, `dmn-evaluate.ts`, tables `complaintSeverity()`/`leadRouting`/`discountApproval` (`decisions.ts`), decision task (`businessRuleTask` → `serviceTask flowable:type="dmn"`) + timer `${slaDuration}`; complaint process takes its SLA from `complaint-severity` (case `severity` → starter variable). Facade deploys DMN via `/dmn-api/dmn-repository/deployments` (process API refuses `.dmn`) + `timers()`. Workflows API validate/simulate/deploy for `kind: dmn`. Web `/admin/bpm/decisions` table editor (save → validate → simulate → deployment request), designer palette gains the decision task. `workflow-definitions.integration.test.ts` on Flowable 7.2: 5/5 — broken table → 422 `INVALID_DMN`; DMN + complaint BPMN deployed with two approvers; timer `dueDate − createTime`: `critical` 60 min, `low` 3 days, unknown → medium 1 day. E2E-02 slice 6/6 with SLA from DMN; facade integration 6/6; unit bpmn 13, API 87, web 10; lint, lint:deps, typecheck 22/22, license gate, `next build` green.
 
 ### T-115 · User-task forms
-Status: todo · Size: M · Mode: single · Depends: T-113, T-016
+Status: done · Size: M · Mode: single · Depends: T-113, T-016
 Read: E08.F4, frontend rules
 Do: JSON Schema per user task → RTL form (packages/ui) on the task card; the server validates `form_data` against the schema before completing the Flowable task.
 Done when: invalid form → 422 and the Flowable task stays open; valid form completes it with typed variables (integration).
-Evidence:
+Evidence: 2026-11-28 `vitest run task-form.integration` 1/1 (real Flowable 7.2: invalid → 422 FORM_INVALID with field paths, task `approve` still open, card version unchanged, transition `rejected/form_invalid`; valid → 200, next task `publish`, variables string/localDate/long/double/boolean + outcome); slice+case integration 11/11 (AT-06/AT-07 unchanged); settings 15, ui 10, api 122, web 18 unit; Playwright AT-11 5/5 incl. axe with the form on /styleguide; lint, typecheck, openapi:diff 0 problems; local DB migrated 0016.
 
 ### T-116 · Kanban board UI
 Status: todo · Size: M · Mode: single · Depends: T-009, T-016, T-101

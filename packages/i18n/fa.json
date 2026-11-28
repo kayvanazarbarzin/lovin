@@ -139,5 +139,11 @@
   "settings.status.active": "فعال",
   "settings.status.superseded": "جایگزین‌شده",
   "settings.status.failed": "آزمون ناموفق",
-  "settings.status.rolled_back": "بازگردانده‌شده"
+  "settings.status.rolled_back": "بازگردانده‌شده",
+  "taskForm.required": "این فیلد الزامی است.",
+  "taskForm.number": "عدد معتبر وارد کنید.",
+  "taskForm.integer": "عدد صحیح وارد کنید.",
+  "taskForm.choose": "انتخاب کنید",
+  "taskForm.submit": "ثبت و انتقال",
+  "styleguide.taskForm.title": "فرم وظیفه فرایند"
 }

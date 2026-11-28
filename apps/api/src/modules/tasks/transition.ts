@@ -1,9 +1,11 @@
 // RequestTransition (ADR-002 §4, PRD §10.2, AT-06): the only way a card moves. A BPM task moves only
 // if Flowable completes its user task with the target column's outcome; when the process has no
 // path for that outcome the engine refuses, nothing changes and the answer is 409. Accepted and
-// rejected attempts are both recorded (task.transition + audit).
+// rejected attempts are both recorded (task.transition + audit). A task with a user-task form
+// (T-115) moves only with `form_data` its pinned form accepts: else 422 and Flowable is not called.
 import type { Access } from '@lavin/authz';
 import { createEvent, writeOutbox } from '@lavin/events';
+import { formDataSchema, variableTypes } from '@lavin/settings';
 import { FlowableError } from '@lavin/workflow-facade';
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from '../../db.ts';
@@ -12,7 +14,11 @@ import { columnOf, lockTask, toTask, type TaskRow } from './repo.ts';
 import type { Task } from './schema.ts';
 
 export interface BpmEngine {
-  complete(taskId: string, variables: Record<string, unknown>): Promise<unknown>;
+  complete(
+    taskId: string,
+    variables: Record<string, unknown>,
+    types?: Record<string, string>,
+  ): Promise<unknown>;
 }
 export interface Caller {
   access: Access;
@@ -29,7 +35,8 @@ export type TransitionOutcome =
   | { kind: 'done'; task: Task }
   | { kind: 'not_found' }
   | { kind: 'precondition' }
-  | { kind: 'rejected'; reason: string };
+  | { kind: 'rejected'; reason: string }
+  | { kind: 'invalid_form'; errors: { path: string; message: string }[] };
 
 async function record(
   tx: PoolClient,
@@ -79,12 +86,26 @@ async function engineVerdict(
   if (task.kind !== 'bpm') return null;
   if (!outcome || !task.flowable_task_id) return 'no_outcome_for_column';
   try {
-    await engine.complete(task.flowable_task_id, { ...formData, outcome });
+    const types = task.form_schema ? variableTypes(task.form_schema) : {};
+    await engine.complete(task.flowable_task_id, { ...formData, outcome }, types);
     return null;
   } catch (error) {
     if (refusedByProcess(error)) return 'outcome_not_allowed_by_process';
     throw error; // engine down or other failure: not a business refusal
   }
+}
+
+/** Problems of `form_data` against the task's pinned form; empty when valid or the task has none. */
+function checkForm(task: TaskRow, formData: Record<string, unknown>) {
+  if (task.kind !== 'bpm' || !task.form_schema) return [];
+  const parsed = formDataSchema(task.form_schema).safeParse(formData);
+  if (parsed.success) return [];
+  return parsed.error.issues.map((issue) => ({
+    path: ['form_data', ...issue.path.map(String), ...('keys' in issue ? issue.keys : [])].join(
+      '.',
+    ),
+    message: issue.message,
+  }));
 }
 
 async function accept(
@@ -131,8 +152,18 @@ export async function transitionTask(
     if (!task) return { kind: 'not_found' };
     if (task.version !== input.expectedVersion) return { kind: 'precondition' };
     const column = await columnOf(tx, input.targetColumnId);
+    const onBoard = column?.board_id === task.board_id;
+    const formErrors = onBoard && column.bpm_outcome ? checkForm(task, input.formData ?? {}) : [];
+    if (formErrors.length) {
+      await record(tx, caller, task, {
+        column: input.targetColumnId,
+        result: 'rejected',
+        reason: 'form_invalid',
+      });
+      return { kind: 'invalid_form', errors: formErrors };
+    }
     const reason =
-      !column || column.board_id !== task.board_id
+      !column || !onBoard
         ? 'column_not_on_board'
         : await engineVerdict(deps.engine, task, column.bpm_outcome, input.formData ?? {});
     if (reason) {

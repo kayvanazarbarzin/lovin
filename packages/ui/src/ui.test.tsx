@@ -13,7 +13,10 @@ import {
   JalaliDatePicker,
   monthGrid,
   parseJalaliInput,
+  problemFieldErrors,
+  readTaskForm,
   Table,
+  TaskForm,
   weekDays,
 } from './index.ts';
 
@@ -140,5 +143,46 @@ describe('primitives (server render)', () => {
     const html = renderToStaticMarkup(<JalaliDatePicker label="تاریخ" name="due" value={value} />);
     expect(html).toContain('value="۱۴۰۳/۰۱/۱۵"');
     expect(html).toContain(`name="due" value="${value}"`);
+  });
+});
+
+describe('task form', () => {
+  const form = {
+    properties: {
+      channel: { type: 'string' as const, title: 'کانال', enum: ['site', 'bale'] },
+      publishOn: { type: 'string' as const, title: 'تاریخ انتشار', format: 'date' as const },
+      budget: { type: 'integer' as const, title: 'بودجه' },
+      urgent: { type: 'boolean' as const, title: 'فوری' },
+      note: { type: 'string' as const, title: 'یادداشت' },
+    },
+    required: ['channel', 'budget'],
+  };
+
+  it('reads typed data from Persian input and reports client errors', () => {
+    const ok = readTaskForm(form, { channel: 'bale', budget: '۱۲۰۰', publishOn: '2026-12-01' });
+    expect(ok).toEqual({
+      data: { channel: 'bale', budget: 1200, publishOn: '2026-12-01', urgent: false },
+      errors: {},
+    });
+    const bad = readTaskForm(form, { budget: '1.5', note: '  ' });
+    expect(Object.keys(bad.errors).sort()).toEqual(['budget', 'channel']);
+    expect(bad.errors['channel']).toBe('این فیلد الزامی است.');
+  });
+
+  it('maps server problem errors to fields and renders RTL labelled fields', () => {
+    expect(
+      problemFieldErrors([
+        { path: 'form_data.budget', message: 'Too small' },
+        { path: 'target_column_id', message: 'x' },
+      ]),
+    ).toEqual({ budget: 'Too small' });
+    const html = renderToStaticMarkup(
+      <TaskForm form={form} onSubmit={() => undefined} errors={{ budget: 'Too small' }} />,
+    );
+    expect(html).toContain('dir="rtl"');
+    expect(html).toContain('بودجه');
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain('Too small');
+    expect(html).toContain('ثبت و انتقال');
   });
 });

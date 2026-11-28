@@ -1,3 +1,4 @@
+import { taskFormSchema } from '@lavin/settings';
 import { z } from 'zod';
 
 export const boardParams = z.object({ boardId: z.guid() });
@@ -28,6 +29,8 @@ export const task = z.object({
   sla_due_at: z.string().nullable(),
   assignee_id: z.guid().nullable(),
   related: z.object({ type: z.string(), id: z.string() }).optional(),
+  /** The user-task form (JSON Schema subset) to fill before the card moves; absent = none. */
+  form: taskFormSchema.optional(),
   version: z.int(),
 });
 

@@ -5,6 +5,7 @@ import { Bidi, Calendar, Table } from '@lavin/ui';
 import { SettingEditor } from '../../features/settings/SettingEditor.tsx';
 import { SettingHistory } from '../../features/settings/SettingHistory.tsx';
 import type { Setting, SettingVersion } from '../../features/settings/value.ts';
+import { SampleTaskForm } from '../../features/tasks/SampleTaskForm.tsx';
 
 const rows = [{ id: '1', name: 'شرکت آلفا', link: 'https://alpha.example', amount: 1250000 }];
 const meeting = {
@@ -127,6 +128,13 @@ export default function StyleGuide() {
         />
       </section>
       <SampleSetting />
+      <section
+        data-testid="task-form"
+        aria-label={t('styleguide.taskForm.title')}
+        className="rounded-control border border-line bg-surface p-6"
+      >
+        <SampleTaskForm />
+      </section>
     </main>
   );
 }

@@ -20,5 +20,14 @@ export { Input, type InputProps } from './Input.tsx';
 export { JalaliDatePicker, type JalaliDatePickerProps } from './JalaliDatePicker.tsx';
 export { Select, type SelectOption, type SelectProps } from './Select.tsx';
 export { Table, type Column, type TableProps } from './Table.tsx';
+export {
+  problemFieldErrors,
+  readTaskForm,
+  TaskForm,
+  type TaskFormData,
+  type TaskFormField,
+  type TaskFormProps,
+  type TaskFormSpec,
+} from './TaskForm.tsx';
 export { Tabs, type TabItem, type TabsProps } from './Tabs.tsx';
 export { Toast, ToastProvider, type ToastProps } from './Toast.tsx';

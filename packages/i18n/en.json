@@ -139,5 +139,11 @@
   "settings.status.active": "Active",
   "settings.status.superseded": "Superseded",
   "settings.status.failed": "Test failed",
-  "settings.status.rolled_back": "Rolled back"
+  "settings.status.rolled_back": "Rolled back",
+  "taskForm.required": "This field is required.",
+  "taskForm.number": "Enter a valid number.",
+  "taskForm.integer": "Enter a whole number.",
+  "taskForm.choose": "Choose",
+  "taskForm.submit": "Submit and move",
+  "styleguide.taskForm.title": "Process task form"
 }

@@ -2,7 +2,9 @@
 // inbox-deduplicated consumer (`handleOnce`/`consume`), so a redelivered engine event inserts
 // nothing; `flowable_task_id` is unique as a second guard. Team and related record come from the
 // process variables the listener copied into the event (lavinTeamId/RelatedType/RelatedId).
+// The task pins its user-task form (T-115) from the active `bpm.task_forms` version.
 import { createEvent, writeOutbox, type EventEnvelope, type EventHandler } from '@lavin/events';
+import { activeVersion, TASK_FORMS_KEY, taskFormKey, taskFormsSchema } from '@lavin/settings';
 import type { ClientBase } from 'pg';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,17 +20,36 @@ async function firstColumn(tx: ClientBase, tenantId: string, boardKey: string) {
   return rows[0];
 }
 
+/** The form of `<processKey>:<taskKey>` in the active setting, or null. */
+async function formOf(
+  tx: ClientBase,
+  tenantId: string,
+  processKey: string,
+  taskKey: string | null,
+) {
+  if (!taskKey) return null;
+  const active = await activeVersion(tx, {
+    key: TASK_FORMS_KEY,
+    tenant: tenantId,
+    environment: 'prod',
+  });
+  const forms = active ? taskFormsSchema.parse(active.value).forms : {};
+  return forms[taskFormKey(processKey, taskKey)] ?? null;
+}
+
 async function insertTask(
   tx: ClientBase,
   event: EventEnvelope,
-  place: { board_id: string; column_id: string },
+  place: { board_id: string; column_id: string; processKey: string },
 ) {
   const payload = event.payload;
   const team = text(payload['team_id']);
+  const taskKey = text(payload['task_key']);
+  const form = await formOf(tx, event.tenant_id, place.processKey, taskKey);
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO task.task (tenant_id, board_id, column_id, kind, flowable_task_id, process_instance_id, title,
-       team_id, related_type, related_id)
-     VALUES ($1, $2, $3, 'bpm', $4, $5, $6, $7, $8, $9) ON CONFLICT (flowable_task_id) DO NOTHING RETURNING id`,
+       team_id, related_type, related_id, task_key, form_schema)
+     VALUES ($1, $2, $3, 'bpm', $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (flowable_task_id) DO NOTHING RETURNING id`,
     [
       event.tenant_id,
       place.board_id,
@@ -39,6 +60,8 @@ async function insertTask(
       team && UUID.test(team) ? team : null,
       text(payload['related_type']),
       text(payload['related_id']),
+      taskKey,
+      form ? JSON.stringify(form) : null,
     ],
   );
   return rows[0]?.id;
@@ -53,7 +76,7 @@ export function taskProjector(boards: Record<string, string>): EventHandler {
     if (!boardKey) return;
     const place = await firstColumn(tx, event.tenant_id, boardKey);
     if (!place) return;
-    const id = await insertTask(tx, event, place);
+    const id = await insertTask(tx, event, { ...place, processKey });
     if (!id) return;
     await writeOutbox(
       tx,

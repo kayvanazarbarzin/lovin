@@ -1,4 +1,5 @@
 // /tasks/boards/{id}, /tasks/boards/{id}/stream (SSE) and /tasks/{id}/transition.
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
 import { sendDenied } from '../../deny.ts';
@@ -7,7 +8,7 @@ import type { AuditStore } from '../audit/index.ts';
 import { boardWithTasks } from './repo.ts';
 import * as schema from './schema.ts';
 import { streamBoard } from './stream.ts';
-import { transitionTask, type BpmEngine } from './transition.ts';
+import { transitionTask, type BpmEngine, type TransitionOutcome } from './transition.ts';
 
 export interface TasksOptions {
   pool: Pool;
@@ -79,19 +80,28 @@ function transitionRoute(app: App, options: TasksOptions) {
         ...(request.body.form_data ? { formData: request.body.form_data } : {}),
       },
     );
-    if (outcome.kind === 'done') return outcome.task;
-    if (outcome.kind === 'not_found')
-      return sendDenied(options.audit, request, reply, {
-        status: 404,
-        action: 'tasks.task.transition',
-      });
-    if (outcome.kind === 'precondition')
-      return sendProblem(request, reply, { status: 412, code: 'VERSION_CONFLICT' });
+    return sendOutcome(options.audit, { request, reply }, outcome);
+  });
+}
+
+type Exchange = { request: FastifyRequest; reply: FastifyReply };
+
+function sendOutcome(audit: AuditStore, { request, reply }: Exchange, outcome: TransitionOutcome) {
+  if (outcome.kind === 'done') return outcome.task;
+  if (outcome.kind === 'not_found')
+    return sendDenied(audit, request, reply, { status: 404, action: 'tasks.task.transition' });
+  if (outcome.kind === 'invalid_form')
     return sendProblem(request, reply, {
-      status: 409,
-      code: 'TRANSITION_REJECTED',
-      detail: outcome.reason,
+      status: 422,
+      code: 'FORM_INVALID',
+      errors: outcome.errors,
     });
+  if (outcome.kind === 'precondition')
+    return sendProblem(request, reply, { status: 412, code: 'VERSION_CONFLICT' });
+  return sendProblem(request, reply, {
+    status: 409,
+    code: 'TRANSITION_REJECTED',
+    detail: outcome.reason,
   });
 }
 

@@ -1,5 +1,6 @@
 // task.* reads and writes. Every read of a task goes through scopeFilter (team, assignee, owner).
 import { scopeFilter, type Access } from '@lavin/authz';
+import type { TaskForm } from '@lavin/settings';
 import type { Pool, PoolClient } from 'pg';
 import type { Task } from './schema.ts';
 
@@ -24,11 +25,12 @@ export interface TaskRow {
   assignee_id: string | null;
   related_type: string | null;
   related_id: string | null;
+  form_schema: TaskForm | null;
   version: number;
 }
 
 const SELECT = `SELECT t.id, t.board_id, t.column_id, t.kind, t.flowable_task_id, t.title, t.priority, t.due_at,
-  t.sla_due_at, t.assignee_id, t.related_type, t.related_id, t.version::int AS version FROM task.task t`;
+  t.sla_due_at, t.assignee_id, t.related_type, t.related_id, t.form_schema, t.version::int AS version FROM task.task t`;
 
 export function toTask(row: TaskRow): Task {
   return {
@@ -43,6 +45,7 @@ export function toTask(row: TaskRow): Task {
     ...(row.related_type && row.related_id
       ? { related: { type: row.related_type, id: row.related_id } }
       : {}),
+    ...(row.form_schema ? { form: row.form_schema } : {}),
     version: row.version,
   };
 }

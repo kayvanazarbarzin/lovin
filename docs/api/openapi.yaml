@@ -452,11 +452,12 @@ paths:
                 target_column_id: { type: string, format: uuid }
                 expected_version: { type: integer }
                 position: { type: number }
-                form_data: { type: object, description: 'داده فرم user task در صورت نیاز outcome' }
+                form_data: { type: object, description: 'داده فرم user task؛ سرور آن را با فرم pin‌شده تسک (Task.form) اعتبارسنجی می‌کند (T-115)' }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
         '409': { $ref: '#/components/responses/TransitionRejected' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Validation' }
 
   /workflows/definitions:
     get:
@@ -1451,6 +1452,7 @@ components:
         assignee_id: { type: [string, 'null'], format: uuid }
         related: { type: object, properties: { type: { type: string }, id: { type: string } } }
         allowed_targets: { type: array, items: { type: string, format: uuid }, description: ستون‌های مجاز برای این کاربر (راهنمای UI) }
+        form: { type: object, description: 'فرم user task (زیرمجموعه JSON Schema از تنظیم bpm.task_forms، pin‌شده هنگام ساخت تسک)؛ نبود = بدون فرم. 422 FORM_INVALID اگر form_data معتبر نباشد' }
         version: { type: integer }
     TaskCreate:
       type: object

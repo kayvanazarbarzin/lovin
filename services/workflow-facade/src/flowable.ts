@@ -144,6 +144,17 @@ function connect(options: { baseUrl: string; username: string; password: string 
   } satisfies Senders;
 }
 
+const typedVariables = (variables: Record<string, unknown>, types: Record<string, string>) =>
+  variablesOf(variables).map((item) =>
+    types[item.name] ? { ...item, type: types[item.name] } : item,
+  );
+
+const completeTask = (send: Send, taskId: string, variables: unknown[]) =>
+  send<unknown>(
+    `/runtime/tasks/${encodeURIComponent(taskId)}`,
+    json('POST', { action: 'complete', variables }),
+  );
+
 export function flowableClient(options: { baseUrl: string; username: string; password: string }) {
   const routes = connect(options);
   const send = routes.bpmn;
@@ -176,13 +187,11 @@ export function flowableClient(options: { baseUrl: string; username: string; pas
       listOf<FlowableTask>(send, byInstance('/runtime/tasks', processInstanceId)),
     cancel: (processInstanceId: string, reason: string) =>
       cancelInstance(send, processInstanceId, reason),
-    complete: (taskId: string, variables: Record<string, unknown> = {}) =>
-      send<unknown>(
-        `/runtime/tasks/${encodeURIComponent(taskId)}`,
-        json('POST', {
-          action: 'complete',
-          variables: variablesOf(variables),
-        }),
-      ),
+    /** `types` names a REST variable type per variable (`long`, `localDate`, …); else inferred. */
+    complete: (
+      taskId: string,
+      variables: Record<string, unknown> = {},
+      types: Record<string, string> = {},
+    ) => completeTask(send, taskId, typedVariables(variables, types)),
   };
 }

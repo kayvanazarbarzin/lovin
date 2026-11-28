@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { LEAD_SCORING_KEY, LEAD_SCORING_TEST, leadScoringSchema } from './lead-scoring.ts';
 import { PIPELINES_KEY, pipelinesSchema } from './pipelines.ts';
+import { TASK_FORMS_KEY, taskFormsSchema } from './task-forms.ts';
 
 export type ValueType =
   'string' | 'int' | 'bool' | 'json' | 'duration' | 'url' | 'secret_ref' | 'enum';
@@ -77,6 +78,15 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'خطوط فروش و مراحل معامله',
   },
   {
+    key: TASK_FORMS_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'critical',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    labelFa: 'فرم‌های وظایف فرایند',
+  },
+  {
     key: NOTIFY_EMAIL_ACCOUNT,
     valueType: 'string',
     scope: 'tenant',
@@ -116,6 +126,12 @@ export const CATALOG: readonly SettingDefinition[] = [
   },
 ];
 
+const JSON_SCHEMAS: Record<string, z.ZodType> = {
+  [LEAD_SCORING_KEY]: leadScoringSchema,
+  [PIPELINES_KEY]: pipelinesSchema,
+  [TASK_FORMS_KEY]: taskFormsSchema,
+};
+
 export function valueSchema(definition: SettingDefinition): z.ZodType {
   switch (definition.valueType) {
     case 'string':
@@ -125,8 +141,7 @@ export function valueSchema(definition: SettingDefinition): z.ZodType {
     case 'bool':
       return z.boolean();
     case 'json':
-      if (definition.key === LEAD_SCORING_KEY) return leadScoringSchema;
-      return definition.key === PIPELINES_KEY ? pipelinesSchema : z.json();
+      return JSON_SCHEMAS[definition.key] ?? z.json();
     case 'duration':
       return z.string().regex(DURATION, 'ISO 8601 duration expected');
     case 'url':
