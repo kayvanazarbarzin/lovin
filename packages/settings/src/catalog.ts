@@ -26,6 +26,10 @@ export interface SettingDefinition {
   labelFa: string;
 }
 
+/** `chnl.account` ids (uuid) that send user notifications; unset = that channel is skipped. */
+export const NOTIFY_EMAIL_ACCOUNT = 'notify.email_account';
+export const NOTIFY_BALE_ACCOUNT = 'notify.bale_account';
+
 export const SETTING_KEY = /^[a-z_]+(\.[a-z0-9_]+)+$/;
 const DURATION = /^P(?=\d|T\d)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+S)?)?$/;
 
@@ -71,6 +75,24 @@ export const CATALOG: readonly SettingDefinition[] = [
     requiresRestart: false,
     requiredPermission: 'admin.settings.change',
     labelFa: 'خطوط فروش و مراحل معامله',
+  },
+  {
+    key: NOTIFY_EMAIL_ACCOUNT,
+    valueType: 'string',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    labelFa: 'حساب ایمیل ارسال اعلان‌ها',
+  },
+  {
+    key: NOTIFY_BALE_ACCOUNT,
+    valueType: 'string',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    labelFa: 'حساب بله ارسال اعلان‌ها',
   },
   {
     key: 'ops.log_level',

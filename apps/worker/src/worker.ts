@@ -55,6 +55,17 @@ function coreApiHandlers(config: WorkerConfig) {
   return leadHandlers(coreApi({ baseUrl: tasks.coreApiUrl, token }));
 }
 
+/** Email and Bale senders read their account secrets with the KEK (T-122). */
+async function channelSenders(config: WorkerConfig, lavin: pg.Pool) {
+  if (!config.channels) return null;
+  const { kekFile, publicUrl, baleApiUrl } = config.channels;
+  const kek = await loadKek(kekFile);
+  return {
+    email: { pool: lavin, kek, publicUrl },
+    bale: { pool: lavin, kek, ...(baleApiUrl ? { baseUrl: baleApiUrl } : {}) },
+  };
+}
+
 /** BPM service tasks: Flowable external worker. `sla.due` (T-121) always runs with Flowable. */
 function externalWorker(config: WorkerConfig, lavin: pg.Pool): ExternalWorker | null {
   if (!config.flowable) return null;
@@ -92,6 +103,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     flowable: config.flowable ? flowableClient(config.flowable) : null,
     crm: await crmConnector(config, lavin),
     external: externalWorker(config, lavin),
+    channels: await channelSenders(config, lavin),
     pollMs: config.pollMs,
   };
   const jobs = await startJobs(resources, health);

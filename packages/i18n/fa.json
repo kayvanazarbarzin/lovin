@@ -78,5 +78,7 @@
   "email.unsubscribe.confirm": "با تأیید، دیگر ایمیل تبلیغاتی به این نشانی فرستاده نمی‌شود. پیام‌های خدماتی (مثل پاسخ به درخواست‌های شما) همچنان می‌رسد.",
   "email.unsubscribe.button": "لغو اشتراک",
   "email.unsubscribe.done": "اشتراک شما لغو شد. دیگر ایمیل تبلیغاتی دریافت نمی‌کنید.",
-  "email.unsubscribe.footer": "برای لغو اشتراک ایمیل‌های تبلیغاتی: {url}"
+  "email.unsubscribe.footer": "برای لغو اشتراک ایمیل‌های تبلیغاتی: {url}",
+  "notification.case.escalated.subject": "ارجاع پرونده به سرپرست",
+  "notification.case.escalated.text": "مهلت رسیدگی پرونده {case_id} گذشت و پرونده برای بررسی به سرپرست ارجاع شد."
 }

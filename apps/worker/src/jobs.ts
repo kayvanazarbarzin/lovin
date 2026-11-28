@@ -1,7 +1,14 @@
 // The worker's jobs (ADR-002 §5, ADR-001 §4): engine `lavin_outbox` → evnt.outbox, evnt.outbox →
 // NATS, the API modules' consumers (inbox-deduplicated), the Corteza projection and its reconciliation. Every job
 // reports to the health registry; stopping a job lets its current batch finish.
-import { backgroundConsumers, leadScoringConsumer } from '@lavin/api';
+import { backgroundConsumers, leadScoringConsumer, type ConsumerDefinition } from '@lavin/api';
+import {
+  baleSendHandler,
+  emailSendHandler,
+  SEND_REQUESTED_EVENT,
+  type BaleSendDeps,
+  type EmailSendDeps,
+} from '@lavin/channel-gateway';
 import {
   reconcileEntity,
   syncEntity,
@@ -34,6 +41,8 @@ export interface Resources {
   crm: { client: CortezaClient; repository: CrmRepository } | null;
   /** BPM service tasks (external worker); null keeps them off. */
   external: ExternalWorker | null;
+  /** Email and Bale senders; null keeps them off. */
+  channels: { email: EmailSendDeps; bale: BaleSendDeps } | null;
   pollMs: number;
 }
 
@@ -77,8 +86,28 @@ function tracked(handler: EventHandler, report: (outcome: Outcome) => void): Eve
   };
 }
 
+/** One durable consumer per channel: a failing channel retries alone (backoff, then DLQ). */
+function channelConsumers(channels: Resources['channels']): ConsumerDefinition[] {
+  if (!channels) return [];
+  return [
+    {
+      consumer: 'channel-email',
+      eventTypes: [SEND_REQUESTED_EVENT],
+      handler: emailSendHandler(channels.email),
+    },
+    {
+      consumer: 'channel-bale',
+      eventTypes: [SEND_REQUESTED_EVENT],
+      handler: baleSendHandler(channels.bale),
+    },
+  ];
+}
+
 function consumers(resources: Resources, health: Health): Promise<Running[]> {
-  const definitions = backgroundConsumers(resources.flowable);
+  const definitions = [
+    ...backgroundConsumers(resources.flowable),
+    ...channelConsumers(resources.channels),
+  ];
   if (resources.crm)
     definitions.push(leadScoringConsumer(resources.tenantId, resources.crm.repository));
   return Promise.all(

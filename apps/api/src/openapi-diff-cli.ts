@@ -11,6 +11,7 @@ import { createAuditStore } from './modules/audit/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
+import { notifyRoutes } from './modules/notify/index.ts';
 import { supportRoutes } from './modules/support/index.ts';
 import { tasksRoutes } from './modules/tasks/index.ts';
 import { workflowRoutes } from './modules/workflows/index.ts';
@@ -35,6 +36,7 @@ const app = await buildApp({
     workflowRoutes({ pool, audit, engine: null }),
     supportRoutes({ pool, audit }),
     ctiRoutes({ pool, audit }),
+    notifyRoutes({ pool, audit }),
     crmRoutes({
       pool,
       audit,

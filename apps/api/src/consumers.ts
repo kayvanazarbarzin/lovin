@@ -8,6 +8,7 @@ import {
   type ProcessCloser,
   type ProcessStarter,
 } from './modules/support/index.ts';
+import { NOTIFICATION_REQUESTED, notificationFanout } from './modules/notify/index.ts';
 import { taskProjector } from './modules/tasks/index.ts';
 
 export interface ConsumerDefinition {
@@ -34,6 +35,11 @@ export function backgroundConsumers(
       handler: taskProjector(PROCESS_BOARDS),
     },
     { consumer: 'support-sla', eventTypes: ['bpm.timer.fired.v1'], handler: escalateOnTimer() },
+    {
+      consumer: 'notify-fanout',
+      eventTypes: [NOTIFICATION_REQUESTED],
+      handler: notificationFanout(),
+    },
   ];
   if (engine) {
     definitions.push({

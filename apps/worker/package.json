@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@lavin/api": "workspace:*",
+    "@lavin/channel-gateway": "workspace:*",
     "@lavin/crm-adapter": "workspace:*",
     "@lavin/events": "workspace:*",
     "@lavin/settings": "workspace:*",

@@ -35,6 +35,10 @@ const envSchema = z.object({
   KEYCLOAK_PORT: port.default(8080),
   WORKER_CLIENT_ID: z.string().min(1).default('lavin-worker'),
   KEYCLOAK_WORKER_CLIENT_SECRET: z.string().min(1).optional(),
+  // Channel senders (T-122): email and Bale consumers of message.send.requested.v1; on only when
+  // LAVIN_KEK_FILE (account secrets) and CHANNEL_PUBLIC_URL (unsubscribe links) are both set.
+  CHANNEL_PUBLIC_URL: z.url().optional(),
+  BALE_API_URL: z.url().optional(),
   WORKER_HEALTH_HOST: z.string().default('127.0.0.1'),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(0).default(3002),
   // Idle poll interval of the engine relay; the outbox relay wakes on NOTIFY.
@@ -85,6 +89,15 @@ function serviceTasks(e: z.infer<typeof envSchema>) {
   };
 }
 
+function channels(e: z.infer<typeof envSchema>) {
+  if (!e.LAVIN_KEK_FILE || !e.CHANNEL_PUBLIC_URL) return null;
+  return {
+    kekFile: e.LAVIN_KEK_FILE,
+    publicUrl: e.CHANNEL_PUBLIC_URL,
+    ...(e.BALE_API_URL ? { baleApiUrl: e.BALE_API_URL } : {}),
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
@@ -113,6 +126,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
         : null,
     corteza: corteza(e),
     serviceTasks: serviceTasks(e),
+    channels: channels(e),
     health: { host: e.WORKER_HEALTH_HOST, port: e.WORKER_HEALTH_PORT },
     pollMs: e.WORKER_POLL_MS,
   };

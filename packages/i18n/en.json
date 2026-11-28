@@ -78,5 +78,7 @@
   "email.unsubscribe.confirm": "After you confirm, no more marketing email is sent to this address. Service messages (such as replies to your requests) still arrive.",
   "email.unsubscribe.button": "Unsubscribe",
   "email.unsubscribe.done": "You are unsubscribed. You will not receive marketing email any more.",
-  "email.unsubscribe.footer": "To unsubscribe from marketing email: {url}"
+  "email.unsubscribe.footer": "To unsubscribe from marketing email: {url}",
+  "notification.case.escalated.subject": "Case escalated to a supervisor",
+  "notification.case.escalated.text": "Case {case_id} passed its handling deadline and was escalated to a supervisor for review."
 }

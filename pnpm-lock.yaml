@@ -175,6 +175,9 @@ importers:
       '@lavin/api':
         specifier: workspace:*
         version: link:../api
+      '@lavin/channel-gateway':
+        specifier: workspace:*
+        version: link:../../services/channel-gateway
       '@lavin/crm-adapter':
         specifier: workspace:*
         version: link:../../services/crm-adapter

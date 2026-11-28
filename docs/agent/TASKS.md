@@ -348,11 +348,11 @@ Done when: unit tests with known dates (e.g. a case opened before Nowruz) give t
 Evidence: `modules/support/sla.ts` (`businessDueAt`: tenant time zone, work week/hours, official solar holidays + calendar `holidays`, `PnD` = working days) + `sla-due.ts` (`slaDueHandler`, calendar from policy → tenant → default, start = case `created_at`); migration 0011 `orgs.work_calendar.official_holidays` (local DB migrated); BPM-COMPLAINT-01: DMN → service task `due` (topic `sla.due`) → timer `timeDate ${slaDueAt}` (`packages/bpmn` timer `dueDate`, designer field); worker runs `sla.due` whenever Flowable is configured. Unit `sla.test.ts` 7/7 (case opened 1403/12/28 16:00 + P1D → 1404/01/05 16:00 past 29 Esfand, weekend, Nowruz 1–4; lunar holiday; DST 1400 + 15 Khordad; closing-time edge; 24/7 calendar). Integration on Flowable 7.2: slice 6/6 (AT-07 timer due = case `created_at` + 1 min on the 24/7 calendar, escalation audit ≥ due), `workflow-definitions` 5/5 (DMN `PT1H`/`P3D`/`P1D` reach `sla.due`, timer dueDate = `slaDueAt`), case 1 file green, worker integration 10/10 (P0 complaint via `sla.due`, `/health` lists `external:sla.due` + `support-closer`). Unit api 111, bpmn 16, worker 13, web 10; lint, lint:deps, typecheck 22/22.
 
 ### T-122 · Escalation notifications
-Status: todo · Size: M · Mode: single · Depends: T-121, T-112
+Status: done · Size: M · Mode: single · Depends: T-121, T-112
 Read: E09.F3, ADR-005 §Channel 4
 Do: notification service consuming `notification.requested.v1`: in-app (SSE), email, Bale; per-channel retries; user preferences.
 Done when: one escalation → exactly one notification per channel even with duplicate events; a failing channel retries without blocking the others (tests).
-Evidence:
+Evidence: 2026-11-28 — `pnpm lint` (eslint + dependency-cruiser: 0 violations), `pnpm typecheck` 22/22, `pnpm test` 22/22 tasks, `pnpm openapi:diff` 0 problems (48 of 62 implemented). `apps/worker` `notification.integration.test.ts` 2/2 (PG + NATS + GreenMail + fake Bale; same escalation published twice → supervisor A: in_app/email/bale 1 each, B: in_app/email 1 each, outsider none, 3 send requests; emails delivered while Bale returned 429, then Bale sent once after retries; later duplicate changes nothing; ran twice green) + `worker.integration.test.ts` 4/4. `apps/api` `notification.integration.test.ts` 3/3 (SSE, own-only list/read: other user 404, service 403, no token 401, preference validation). channel-gateway unit 6/6 + integration 9/9 after the shared claim refactor. Local DB migrated to 0013.
 
 ### T-123 · CSAT through an allowed channel
 Status: todo · Size: S · Mode: single · Depends: T-120, T-122

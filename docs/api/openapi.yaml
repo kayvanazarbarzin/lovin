@@ -26,6 +26,7 @@ tags:
   - { name: admin }
   - { name: audit }
   - { name: iam }
+  - { name: notifications }
 
 paths:
   /me:
@@ -36,6 +37,65 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/notification-preferences:
+    get:
+      tags: [notifications]
+      summary: ترجیحات کانال اعلان کاربر جاری (in_app، email، bale)
+      x-permission: authenticated
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreferences' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [notifications]
+      summary: تغییر ترجیحات اعلان خود کاربر؛ بله فقط با chat id فعال می‌شود
+      x-permission: authenticated
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreferences' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationPreferences' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /notifications:
+    get:
+      tags: [notifications]
+      summary: اعلان‌های درون‌برنامه‌ای کاربر جاری، جدیدترین اول
+      x-permission: authenticated
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: unread, in: query, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Notification' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /notifications/stream:
+    get:
+      tags: [notifications]
+      summary: اعلان‌های تازه کاربر جاری (SSE، رویداد `notification`)
+      x-permission: authenticated
+      responses:
+        '200': { description: text/event-stream, content: { text/event-stream: { schema: { type: string } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /notifications/{id}/read:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [notifications]
+      summary: علامت خوانده‌شده؛ فقط برای اعلان خود کاربر (وگرنه 404)
+      x-permission: authenticated
+      responses:
+        '204': { description: No Content }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /leads:
     get:
@@ -988,6 +1048,32 @@ components:
         tenant_id: { type: string, format: uuid }
         teams: { type: array, items: { type: string, format: uuid } }
         permissions: { type: object, additionalProperties: { type: string, enum: [tenant, business_unit, team, assigned, own] } }
+    Notification:
+      type: object
+      required: [id, template, params, subject, text, read_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        template: { type: string, enum: [case.escalated] }
+        params: { type: object, additionalProperties: { type: string } }
+        subject: { type: string }
+        text: { type: string }
+        read_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+    NotificationPreferences:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 3
+          items:
+            type: object
+            required: [channel, enabled, address]
+            properties:
+              channel: { type: string, enum: [in_app, email, bale] }
+              enabled: { type: boolean }
+              address: { type: [string, 'null'], description: 'فقط chat id بله' }
     Source: { type: string, enum: [website, webchat, form, bale, rubika, telegram, phone, email, manual, api, import] }
     LeadStatus: { type: string, enum: [new, contacted, qualified, disqualified, converted] }
     Lead:

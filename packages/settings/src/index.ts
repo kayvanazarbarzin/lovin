@@ -1,5 +1,7 @@
 export {
   CATALOG,
+  NOTIFY_BALE_ACCOUNT,
+  NOTIFY_EMAIL_ACCOUNT,
   SETTING_KEY,
   syncDefinitions,
   valueSchema,
