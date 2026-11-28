@@ -82,5 +82,13 @@
   "notification.case.escalated.subject": "ارجاع پرونده به سرپرست",
   "notification.case.escalated.text": "مهلت رسیدگی پرونده {case_id} گذشت و پرونده برای بررسی به سرپرست ارجاع شد.",
   "csat.request.subject": "نظرسنجی رضایت: پرونده {number}",
-  "csat.request.text": "پرونده {number} شما بسته شد. از رسیدگی ما چقدر راضی بودید؟ لطفاً فقط یک عدد از ۱ (اصلاً راضی نبودم) تا ۵ (کاملاً راضی بودم) را در پاسخ همین پیام بفرستید."
+  "csat.request.text": "پرونده {number} شما بسته شد. از رسیدگی ما چقدر راضی بودید؟ لطفاً فقط یک عدد از ۱ (اصلاً راضی نبودم) تا ۵ (کاملاً راضی بودم) را در پاسخ همین پیام بفرستید.",
+  "styleguide.title": "راهنمای سبک رابط کاربری",
+  "styleguide.intro": "نمونه‌های ثابت برای بررسی راست‌به‌چپ، ارقام فارسی و دسترس‌پذیری؛ هیچ داده‌ای از سامانه نمایش داده نمی‌شود.",
+  "styleguide.table.caption": "سرنخ‌ها",
+  "styleguide.table.name": "نام",
+  "styleguide.table.website": "وب‌سایت",
+  "styleguide.table.amount": "مبلغ",
+  "styleguide.card.title": "آخرین فعالیت",
+  "styleguide.calendar.title": "تقویم"
 }

@@ -12,8 +12,9 @@ interface Me {
 
 export default async function Home() {
   const session = await requireSession('/');
-  const response = await apiFetch(session, '/me');
-  const me = response.ok ? ((await response.json()) as Me) : null;
+  // An unreachable API shows the error line instead of failing the whole page.
+  const response = await apiFetch(session, '/me').catch(() => null);
+  const me = response?.ok ? ((await response.json()) as Me) : null;
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
       <header className="flex items-center justify-between gap-4">

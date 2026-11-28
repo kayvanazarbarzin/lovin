@@ -156,6 +156,8 @@ export async function backchannelLogout(deps: AuthDeps, logoutToken: string): Pr
     issuer: deps.oidc.serverMetadata().issuer,
     audience: deps.clientId,
     maxTokenAge: '2 minutes',
+    // Keycloak's clock may run a little ahead (iat "in the future"); seen ~1 s with Docker.
+    clockTolerance: '30 seconds',
   });
   const events = payload['events'] as Record<string, unknown> | undefined;
   if (!events?.[BACKCHANNEL_EVENT] || 'nonce' in payload || typeof payload['sid'] !== 'string')

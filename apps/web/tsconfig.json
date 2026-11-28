@@ -3,12 +3,32 @@
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "jsx": "preserve",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node"],
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "types": [
+      "node"
+    ],
     "allowJs": false,
     "incremental": true,
-    "plugins": [{ "name": "next" }]
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ]
   },
-  "include": ["next-env.d.ts", "src", ".next/types/**/*.ts", "next.config.ts"],
-  "exclude": ["node_modules"]
+  "include": [
+    ".next/types/**/*.ts",
+    "e2e",
+    "next-env.d.ts",
+    "next.config.ts",
+    "playwright.config.ts",
+    "src",
+    ".next-e2e-session/types/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
 }

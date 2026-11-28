@@ -12,7 +12,10 @@ export async function POST(request: NextRequest) {
   if (typeof token !== 'string') return refuse(400);
   try {
     await backchannelLogout(auth, token);
-  } catch {
+  } catch (error) {
+    // Only the reason code is logged, never the token.
+    const code = (error as { code?: unknown }).code;
+    console.warn('back-channel logout refused', typeof code === 'string' ? code : 'invalid');
     return refuse(400);
   }
   return new NextResponse(null, { status: 200, headers: { 'cache-control': 'no-store' } });
