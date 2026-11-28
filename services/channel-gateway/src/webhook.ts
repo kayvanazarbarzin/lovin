@@ -6,6 +6,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { readSecret, type Kek } from '@lavin/settings';
 import Fastify from 'fastify';
 import type { Pool } from 'pg';
+import { registerUnsubscribe } from './email/unsubscribe-routes.ts';
 import { receiveUpdate, updateSchema, type ChannelAccount } from './inbound.ts';
 
 export const SECRET_HEADER = 'x-telegram-bot-api-secret-token';
@@ -62,5 +63,6 @@ export function webhookServer(deps: { pool: Pool; kek: Kek }) {
       return reply.code(200).send({ ok: true, duplicate: !result.stored && !result.ignored });
     },
   );
+  registerUnsubscribe(app, deps);
   return app;
 }

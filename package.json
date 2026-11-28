@@ -33,6 +33,7 @@
     "web:build": "pnpm --filter @lavin/web build",
     "stack:up:cti": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile cti up -d --build",
     "stack:up:crm": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile crm up -d --wait",
+    "stack:up:mail": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile mail up -d",
     "stack:up:ai": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile ai up -d",
     "stack:up:bpm": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile bpm up -d --wait --build"
   },

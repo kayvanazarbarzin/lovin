@@ -73,5 +73,10 @@
   "bpm.decisions.rule": "Rule",
   "bpm.decisions.cellHint": "Input cells: - means any value; text in \" \"; number comparisons such as >= 70. Output cells take a literal only.",
   "bpm.designer.addServiceTask": "Add system task (worker)",
-  "bpm.field.topic": "Worker topic"
+  "bpm.field.topic": "Worker topic",
+  "email.unsubscribe.title": "Email unsubscribe",
+  "email.unsubscribe.confirm": "After you confirm, no more marketing email is sent to this address. Service messages (such as replies to your requests) still arrive.",
+  "email.unsubscribe.button": "Unsubscribe",
+  "email.unsubscribe.done": "You are unsubscribed. You will not receive marketing email any more.",
+  "email.unsubscribe.footer": "To unsubscribe from marketing email: {url}"
 }

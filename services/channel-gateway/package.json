@@ -14,8 +14,12 @@
   },
   "dependencies": {
     "@lavin/events": "workspace:*",
+    "@lavin/i18n": "workspace:*",
     "@lavin/settings": "workspace:*",
     "fastify": "^5.12.8",
+    "imapflow": "^2.12.2",
+    "mailparser": "^3.15.0",
+    "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
     "zod": "^4.6.7"
   },

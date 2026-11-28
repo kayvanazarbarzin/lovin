@@ -278,11 +278,11 @@ Done when: report numbers equal a hand-computed fixture; a user sees only their 
 Evidence: 2026-11-28 `vitest run deal-reports.integration` 4/4 (hand-computed funnel + win/loss for team manager; agent/other-team manager see only their deals; outsider 403; field policy hides amounts); `deal-report.test.ts` 5/5 (pinned-version weighting, lost-reason order); `pnpm lint`, `pnpm typecheck`, `pnpm test --filter @lavin/api` green; `pnpm openapi:diff` 40/54, 0 problems; local DB migrated to 0009.
 
 ### T-112 · Email connector (SMTP/IMAP) and unsubscribe
-Status: todo · Size: M · Mode: single · Depends: T-104
+Status: done · Size: M · Mode: single · Depends: T-104
 Read: PRD SALE-012, ADR-005 §Channel 2
 Do: email driver via settings secret refs; outbound via outbox, inbound via IMAP into the inbox model; signed unsubscribe link. Mail libraries and a test mail server container are not chosen: ask the owner first.
 Done when: send and receive against a test mail server (integration); after unsubscribe no marketing mail is sent to that address (test).
-Evidence:
+Evidence: 2026-11-28 `pnpm --filter @lavin/channel-gateway test:integration` 9/9 on PG16 + GreenMail 2.1.15 — email 5/5: `message.send.requested.v1` → one SMTP mail for 3 deliveries (same event ×2 + same `client_msg_id`), receipts queued→sent; SMTP 421 then consumer retry → queued→failed→sent, 2 SMTP calls; IMAP poll stores 1 (Persian subject/body, attachment metadata, one `message.received.v1`), re-poll 0, resent copy with the same Message-ID → duplicate; marketing without opt-in → `suppressed`, nothing delivered; opt-in → campaign with body link + `List-Unsubscribe`/`-Post` One-Click, forged token 404, GET changes nothing, one-click POST ×2 → one opt-out row, next campaign `suppressed` and absent from the mailbox while a service mail still arrives; Bale 4/4. Unit: channel-gateway 6/6 (token tamper/foreign alias/key, limiter), api 111 (+1 skipped), i18n 13; api `lead-intake` + `case` integration 9/9 (`recordConsent` gained `address`). Migration 0012 suite 10/10, local DB migrated. `pnpm lint` (incl. lint:deps), `pnpm typecheck` 22/22, `pnpm audit:licenses` (MIT-0 allowed), `pnpm audit:security` 2 moderate / 0 high.
 
 ### T-113 · BPM definition lifecycle API
 Status: done · Size: M · Mode: single · Depends: T-101

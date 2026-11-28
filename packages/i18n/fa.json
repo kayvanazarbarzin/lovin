@@ -73,5 +73,10 @@
   "bpm.decisions.rule": "قاعده",
   "bpm.decisions.cellHint": "در خانه‌های ورودی: - یعنی هر مقدار؛ متن داخل \" \"؛ مقایسه عددی مانند >= 70. در خانه‌های خروجی فقط مقدار ثابت.",
   "bpm.designer.addServiceTask": "افزودن کار سیستمی (worker)",
-  "bpm.field.topic": "موضوع worker"
+  "bpm.field.topic": "موضوع worker",
+  "email.unsubscribe.title": "لغو اشتراک ایمیل",
+  "email.unsubscribe.confirm": "با تأیید، دیگر ایمیل تبلیغاتی به این نشانی فرستاده نمی‌شود. پیام‌های خدماتی (مثل پاسخ به درخواست‌های شما) همچنان می‌رسد.",
+  "email.unsubscribe.button": "لغو اشتراک",
+  "email.unsubscribe.done": "اشتراک شما لغو شد. دیگر ایمیل تبلیغاتی دریافت نمی‌کنید.",
+  "email.unsubscribe.footer": "برای لغو اشتراک ایمیل‌های تبلیغاتی: {url}"
 }

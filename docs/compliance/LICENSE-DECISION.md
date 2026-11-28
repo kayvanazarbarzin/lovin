@@ -61,10 +61,12 @@
 | Grafana | AGPL-3.0 | ⚠️ | استفاده بدون تغییر با تأیید حقوقی؛ جایگزین Perses |
 | Asterisk / Issabel | GPL-2.0 | ✅ | فقط ارتباط شبکه‌ای (AMI/ARI)؛ بدون link |
 | ClamAV | GPL-2.0 | ✅ | سرویس جدا، بدون link |
+| nodemailer / imapflow / mailparser | MIT-0 / MIT / MIT | ✅ | درایور ایمیل (T-112، تأیید مالک 2026-11-28) |
+| GreenMail (`greenmail/standalone`) | Apache-2.0 | ✅ | فقط تست و پروفایل `mail` |
 
 ## ۴. کنترل CI (AT-20)
 - تولید `SBOM.json` (CycloneDX) در هر build.
-- allowlist مجوز: `MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, PostgreSQL, OFL-1.1, 0BSD, MPL-2.0 (فقط بدون تغییر)`.
+- allowlist مجوز: `MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, PostgreSQL, OFL-1.1, 0BSD, MPL-2.0 (فقط بدون تغییر)`.
 - هر مجوز ناشناخته/AGPL/SSPL/BUSL/Commons-Clause → شکست release gate.
 
 ## ۵. اقدام لازم از مالک

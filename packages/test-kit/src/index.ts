@@ -15,3 +15,9 @@ export {
 } from './postgres.ts';
 export { startFlowable, type StartedFlowable } from './flowable.ts';
 export { startCorteza, type CortezaStack } from './corteza.ts';
+export {
+  GREENMAIL_IMAGE,
+  GREENMAIL_PASSWORD,
+  startGreenMail,
+  type StartedGreenMail,
+} from './greenmail.ts';
