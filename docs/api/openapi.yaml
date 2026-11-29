@@ -683,6 +683,17 @@ paths:
         '201': { description: Draft created, content: { application/json: { schema: { $ref: '#/components/schemas/WorkflowDefinition' } } } }
         '400': { $ref: '#/components/responses/Validation' }
 
+  /workflows/definitions/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [workflows]
+      summary: دریافت متن نسخه برای ویرایش
+      x-permission: bpm.definition.design
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/WorkflowDefinition' }, { type: object, required: [xml], properties: { xml: { type: string } } } ] } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /workflows/definitions/{id}/validate:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -714,7 +725,7 @@ paths:
                 variables:
                   type: object
                   maxProperties: 50
-                  propertyNames: { pattern: '^[a-z][a-z0-9_]{0,79}$' }
+                  propertyNames: { pattern: '^[a-z][A-Za-z0-9_]{0,79}$' }
                   additionalProperties:
                     anyOf: [ { type: string, maxLength: 300 }, { type: number }, { type: boolean } ]
       responses:

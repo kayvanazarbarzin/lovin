@@ -18,7 +18,7 @@ export const draftBody = z.strictObject({ key, kind, xml: z.string().min(1).max(
 export const sampleBody = z.strictObject({
   variables: z
     .record(
-      z.string().regex(/^[a-z][a-z0-9_]{0,79}$/),
+      z.string().regex(/^[a-z][A-Za-z0-9_]{0,79}$/),
       z.union([z.string().max(300), z.number(), z.boolean()]),
     )
     .refine((variables) => Object.keys(variables).length <= 50),

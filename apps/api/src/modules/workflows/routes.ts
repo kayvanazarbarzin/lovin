@@ -14,7 +14,7 @@ import {
   validateDraft,
   type Caller,
 } from './lifecycle.ts';
-import { listDefinitions } from './repo.ts';
+import { findDefinition, listDefinitions } from './repo.ts';
 import { definition, draftBody, idParams, sampleBody, simulation } from './schema.ts';
 
 export interface WorkflowOptions {
@@ -57,6 +57,29 @@ async function act<T>(
     }
     return undefined;
   }
+}
+
+function readSource(app: App, options: WorkflowOptions) {
+  app.get(
+    PATH + '/:id',
+    {
+      config: { permission: DESIGN },
+      schema: { tags, params: idParams, response: { 200: definition.extend({ xml: z.string() }) } },
+    },
+    async (request, reply) => {
+      if (!request.access) throw new Error('permission guard did not run');
+      const row = await findDefinition(options.pool, request.access, request.params.id, DESIGN);
+      if (!row) return sendDenied(options.audit, request, reply, { status: 404, action: DESIGN });
+      return {
+        id: row.id,
+        key: row.key,
+        version: row.version,
+        status: row.status,
+        kind: row.kind,
+        xml: row.xml,
+      };
+    },
+  );
 }
 
 function drafts(app: App, options: WorkflowOptions) {
@@ -175,6 +198,7 @@ function approvalRoutes(app: App, options: WorkflowOptions) {
 export function workflowRoutes(options: WorkflowOptions): FastifyPluginAsyncZod {
   return async (app) => {
     drafts(app, options);
+    readSource(app, options);
     deploymentRequest(app, options);
     validationRoutes(app, options);
     approvalRoutes(app, options);

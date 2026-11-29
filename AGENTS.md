@@ -25,6 +25,7 @@ If your context is getting long: finish the current step, do the End protocol, a
 - One task at a time. Do not start a task whose `Depends:` are not `done`.
 - A task is done only when its `Done when:` checks pass by running them. Paste the command output summary into the task's `Evidence:` line. No mocks, placeholders or TODOs for P0 behaviour.
 - Plan in ≤ 5 bullet points before editing. Touch only files the task needs.
+- For a task with unresolved cross-module choices, sensitive policy, or a hard-to-reverse change, plan before implementation. Enter Plan mode when the client permits it; otherwise ask the owner to switch if a separate planning turn would help. Routine work uses the short inline plan. Resume implementation after required decisions are settled. Plan mode is independent of single/swarm execution.
 - If a requirement is unclear or conflicts with an ADR: stop, set `Status: blocked`, write the question in STATE.md. Do not guess on security, licensing, money or data deletion.
 - Ask before: adding a dependency, adding a service/container, changing a public API/event schema, changing RBAC/permissions, or any migration that drops/renames data.
 

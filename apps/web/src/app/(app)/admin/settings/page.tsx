@@ -2,6 +2,7 @@
 import { formatNumber, t } from '@lavin/i18n';
 import { Bidi, Table, type Column } from '@lavin/ui';
 import { displayValue, type Setting } from '../../../../features/settings/value.ts';
+import { loadMe } from '../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
@@ -56,11 +57,17 @@ function SettingsTable({ namespace, settings }: { namespace: string; settings: S
 
 export default async function SettingsPage() {
   const session = await requireSession('/admin/settings');
+  const me = await loadMe();
   const response = await apiFetch(session, '/admin/settings').catch(() => null);
   const settings = response?.ok ? ((await response.json()) as Setting[]) : null;
   return (
     <main className="flex flex-col gap-6 p-6">
       <h1 className="text-xl font-semibold">{t('settings.title')}</h1>
+      {me?.permissions['bpm.definition.design'] && (
+        <a className="text-brand-700 underline" href="/admin/settings/discounts">
+          {t('discount.title')}
+        </a>
+      )}
       {settings ? (
         groups(settings).map(([namespace, items]) => (
           <SettingsTable key={namespace} namespace={namespace} settings={items} />

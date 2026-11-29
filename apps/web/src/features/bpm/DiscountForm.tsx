@@ -1,0 +1,189 @@
+'use client';
+
+import { useState, useTransition } from 'react';
+import { evaluateDecision } from '@lavin/bpmn';
+import { t, type MessageKey } from '@lavin/i18n';
+import { Button, Input, Select } from '@lavin/ui';
+import { approveDiscount, saveDiscount } from '../../app/(app)/admin/settings/discounts/actions.ts';
+import { discountPercent, policyTable, routes, type Band } from './discount-policy.ts';
+
+const routeLabel = (route: string) => t(route === 'none' ? 'discount.direct' : 'discount.manager');
+const blank = (): Band => ({ limit: '', route: '' });
+interface Props {
+  initial: Band[];
+  canDeploy: boolean;
+  pendingId?: string;
+}
+
+function RouteSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <label>
+      {t('discount.route')}{' '}
+      <select
+        className="border rounded-control p-2"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        <option value="">{t('discount.choose')}</option>
+        {routes.map((route) => (
+          <option key={route} value={route}>
+            {routeLabel(route)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+type BandEditor = { bands: Band[]; change: (bands: Band[]) => void; locked: boolean };
+
+function BandFields({ bands, change, locked }: BandEditor) {
+  const update = (index: number, patch: Partial<Band>) =>
+    change(bands.map((band, i) => (i === index ? { ...band, ...patch } : band)));
+  return (
+    <fieldset disabled={locked} className="grid gap-3">
+      {bands.map((band, index) => (
+        <div key={index} className="flex flex-wrap items-end gap-3">
+          {index + 1 < bands.length ? (
+            <Input
+              label={t('discount.limit')}
+              value={band.limit}
+              inputMode="decimal"
+              onChange={(event) => update(index, { limit: event.target.value })}
+            />
+          ) : (
+            <span>{t(bands.length === 1 ? 'discount.every' : 'discount.remaining')}</span>
+          )}
+          <RouteSelect value={band.route} onChange={(route) => update(index, { route })} />
+          {index + 1 < bands.length && (
+            <Button variant="ghost" onClick={() => change(bands.filter((_, i) => i !== index))}>
+              {t('bpm.decisions.removeRule')}
+            </Button>
+          )}
+        </div>
+      ))}
+      {bands.length > 1 && (
+        <Button onClick={() => change([...bands.slice(0, -1), blank(), ...bands.slice(-1)])}>
+          {t('bpm.decisions.addRule')}
+        </Button>
+      )}
+    </fieldset>
+  );
+}
+
+function RuleType({ bands, change, locked }: BandEditor) {
+  return (
+    <Select
+      label={t('discount.kind')}
+      disabled={locked}
+      value={bands.length === 1 ? 'single' : 'bands'}
+      options={[
+        { value: 'single', label: t('discount.every') },
+        { value: 'bands', label: t('discount.bands') },
+      ]}
+      onValueChange={(v) => change(v === 'single' ? bands.slice(-1) : [blank(), ...bands])}
+    />
+  );
+}
+
+function useDiscountActions(bands: Band[], percent: number | null, pendingId?: string) {
+  const [message, setMessage] = useState<MessageKey>();
+  const [busy, start] = useTransition();
+  const run = (submit: boolean) =>
+    start(async () => {
+      try {
+        const result = await saveDiscount(bands, percent ?? -1, submit);
+        setMessage(
+          result === 'saved'
+            ? 'bpm.designer.saved'
+            : result === 'requested'
+              ? 'bpm.designer.requested'
+              : 'bpm.designer.submitFailed',
+        );
+      } catch {
+        setMessage('common.error');
+      }
+    });
+  const approve = () =>
+    start(async () => {
+      try {
+        setMessage(
+          (await approveDiscount(pendingId ?? ''))
+            ? 'discount.published'
+            : 'discount.approvalFailed',
+        );
+      } catch {
+        setMessage('common.error');
+      }
+    });
+  return { busy, message, run, approve };
+}
+
+function FormButtons({
+  pendingId,
+  canDeploy,
+  disabled,
+  run,
+  approve,
+}: {
+  pendingId: string | undefined;
+  canDeploy: boolean;
+  disabled: boolean;
+  run: (submit: boolean) => void;
+  approve: () => void;
+}) {
+  return (
+    <div className="flex gap-2">
+      {pendingId ? (
+        canDeploy && (
+          <Button disabled={disabled} onClick={approve}>
+            {t('discount.approve')}
+          </Button>
+        )
+      ) : (
+        <>
+          <Button disabled={disabled} onClick={() => run(false)}>
+            {t('bpm.designer.saveDraft')}
+          </Button>
+          {canDeploy && (
+            <Button disabled={disabled} onClick={() => run(true)}>
+              {t('bpm.designer.submit')}
+            </Button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function DiscountForm({ initial, canDeploy, pendingId }: Props) {
+  const [bands, change] = useState(initial);
+  const [sample, setSample] = useState('۱۰');
+  const table = policyTable(bands);
+  const percent = discountPercent(sample);
+  const outcome =
+    table && percent !== null && evaluateDecision(table, { discountPercent: percent });
+  const { run, approve, busy, message } = useDiscountActions(bands, percent, pendingId);
+  return (
+    <section className="grid gap-4">
+      <RuleType bands={bands} change={change} locked={busy || !!pendingId} />
+      <BandFields bands={bands} change={change} locked={busy || !!pendingId} />
+      {!table && <p role="alert">{t('discount.invalid')}</p>}
+      <Input
+        label={t('discount.sample')}
+        inputMode="decimal"
+        value={sample}
+        onChange={(e) => setSample(e.target.value)}
+      />
+      {outcome && <output>{routeLabel(String(outcome.outputs['approver']))}</output>}
+      <FormButtons
+        pendingId={pendingId}
+        canDeploy={canDeploy}
+        disabled={busy || !outcome}
+        run={run}
+        approve={approve}
+      />
+      <p role="status">{message && t(message)}</p>
+    </section>
+  );
+}

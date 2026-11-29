@@ -19,6 +19,7 @@ describe('permission-aware navigation', () => {
       '/',
       '/admin/bpm/designer',
       '/admin/bpm/decisions',
+      '/admin/settings/discounts',
     ]);
   });
 

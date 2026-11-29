@@ -23,6 +23,11 @@ export const NAVIGATION: readonly NavigationItem[] = [
   },
   { href: '/admin/bpm/designer', label: 'nav.bpmDesigner', permission: 'bpm.definition.design' },
   { href: '/admin/bpm/decisions', label: 'nav.bpmDecisions', permission: 'bpm.definition.design' },
+  {
+    href: '/admin/settings/discounts',
+    label: 'discount.title',
+    permission: 'bpm.definition.design',
+  },
 ];
 
 export function allows(permissions: Permissions, permission: string, scope?: 'tenant'): boolean {

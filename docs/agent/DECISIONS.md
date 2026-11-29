@@ -124,3 +124,4 @@ Format: `date | task | decision | why`. Big decisions also get an ADR.
 
 2026-11-29 | OWNER | T-119: approved GET /reports/tasks/flow with required board_id, optional from/to, and existing tasks.task.view permission.
 2026-11-29 | OWNER / T-110 | Approved worker playwright-core 1.65.1 to print offline PDFs and the /sales/documents and /public/sales/documents/{token} API families with existing permissions; pdfjs-dist verifies extraction. The bundled PDF font is a weight-400 instance of the existing OFL Vazirmatn font with Arabic presentation-form cmap aliases removed so Chromium emits logical Unicode for shaped glyphs.
+2026-11-29 | OWNER / T-110 | Manage discount limits and approval routing centrally through a role-gated form backed by the existing discount-approval DMN and two-person deployment. Approved reading scoped workflow source and camelCase simulation inputs. AGENTS.md now describes when to request Plan mode.

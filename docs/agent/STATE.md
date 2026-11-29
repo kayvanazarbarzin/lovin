@@ -1,7 +1,7 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 **Updated:** 2026-11-29 during T-110
 **Phase:** F2 (CRM, BPM & Kanban, Support)
-**Active task:** T-110 blocked: discount-approval returns director above 15%, but BPM-QUOTE-01 routes to sales managers and RBAC has no director. Owner decision pending. T-119 complete: GET /reports/tasks/flow reports scoped board/team lead and cycle times and non-terminal column dwell times; integration 4/4.
+**Active task:** T-110 doing. Offline Persian PDF and central discount form (/admin/settings/discounts) implemented. Authorized designers edit one route or percent bands; a second deployer approves the DMN for BPM-QUOTE-01. Unmapped legacy director requires explicit selection. Integration 6/6.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -45,7 +45,7 @@
 - Node 22 (`.nvmrc`), pnpm 10.34.9; `minimumReleaseAge` 7 days, `trustPolicy: no-downgrade`, `blockExoticSubdeps`; images ≥7 days old. New deps: only if named in the task's `Do:`; otherwise ask. @types/node@22 pre-approved. Missing peers → declare explicitly. Local installs need `CI=true`.
 - `@lavin/test-kit`: `freePort`, `disableRyukOnWindows`, `startLavinDatabase` + `withClient` + `MIGRATIONS_DIR` (Testcontainers pg16, roles as compose), `startFlowable(network)` (Flowable + listener; `rest`, `connection`, `data`). keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 ## Next tasks
-1. T-110 (Chromium PDF; runtime needs `playwright-core` in the worker — confirm when starting). Then the F2 end-of-epic full suite and T-200. Deal UI (drag-and-drop page in `apps/web`) not built yet. SALE-009 rest (stage velocity, agent activity, due dates, period filter) needs stage history / a close date on deals: not in any task yet.
+1. T-110: implement versioned sales documents (Corteza metadata per ADR-001), wire approved PDF worker to current document versions, gate sending via tenant BPM-QUOTE-01, then signed view/accept with expiry and atomic single use. Worker dependency and sales API approved. Then F2 end-of-epic suite and T-200.
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
 - `.env` exists (gitignored): 11 stack passwords carried over from the old session file the stack was started with, plus realm/API variables (new secrets, new `LAVIN_TENANT_ID`). Values never go into chat/logs; `Read(./.env)` deny stays.
 - Scripts reading `.env` (`pnpm stack:up|db:migrate|authz:seed|api:dev`) need the sandbox disabled. Order: `db:migrate && authz:seed && org:install`. Local DB through 0008, seeded, tenant installed; `.secrets/lavin.kek` + `LAVIN_KEK_FILE` in `.env`; realm applied; API smoke green.

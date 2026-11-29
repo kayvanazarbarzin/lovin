@@ -26,6 +26,7 @@ import pg from 'pg';
 import { Network } from 'testcontainers';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { migrate } from '../../../../../tools/db-migrate/src/index.ts';
+import { checkQuoteRoutes, exampleDiscountPolicy } from '../../test-support/discount-workflow.ts';
 import { buildApp } from '../../app.ts';
 import { createTokenVerifier } from '../../auth.ts';
 import { createAuditStore } from '../audit/index.ts';
@@ -125,6 +126,10 @@ it('keeps draft lists tenant-scoped and prevents deployment before validation an
   expect(saved.statusCode).toBe(201);
   const { id } = saved.json<{ id: string }>();
   expect(saved.json()).toMatchObject({ status: 'draft', key });
+  const source = (who: TestPerson) => app.inject({ url: path + '/' + id, headers: who.headers });
+  expect((await source(author)).json().xml).toContain(key);
+  expect((await source(outsider)).statusCode).toBe(403);
+  expect((await source(anotherTenant)).statusCode).toBe(404);
   expect((await draft('Denied', outsider)).statusCode).toBe(403);
   expect((await post(anotherTenant, `/${id}/deploy`)).statusCode).toBe(404);
   expect((await post(outsider, `/${id}/deploy`)).statusCode).toBe(403);
@@ -245,6 +250,21 @@ async function deployDefinition(kind: 'bpmn' | 'dmn', definitionKey: string, xml
   expect((await post(author, `/${id}/deploy`)).statusCode).toBe(202);
   await deployAsReviewer(id);
 }
+
+it('routes quotes using the tenant discount limits published by a second administrator', async () => {
+  const xml = await exampleDiscountPolicy();
+  const { id } = (await post(author, '', { key: 'DMN-DISCOUNT-APPROVAL', kind: 'dmn', xml })).json<{
+    id: string;
+  }>();
+  expect((await post(author, `/${id}/validate`)).statusCode).toBe(200);
+  expect(
+    (await post(author, `/${id}/simulate`, { variables: { discountPercent: 12.5 } })).json(),
+  ).toEqual({ path: ['discount-approval', 'low'] });
+  expect((await post(author, `/${id}/deploy`)).statusCode).toBe(202);
+  expect((await post(author, `/${id}/approve`)).statusCode).toBe(403);
+  await deployAsReviewer(id);
+  await checkQuoteRoutes(engine, tenant);
+});
 
 it('T-114/T-121: the complaint SLA comes from the deployed table, the timer from sla.due', async () => {
   const table = await toDmnXml(complaintSeverity());
