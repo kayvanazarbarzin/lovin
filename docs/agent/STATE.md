@@ -1,7 +1,7 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
 **Updated:** 2026-11-29 during T-110
 **Phase:** F2 (CRM, BPM & Kanban, Support)
-**Active task:** T-110 doing. Offline Persian PDF and central discount form (/admin/settings/discounts) implemented. Authorized designers edit one route or percent bands; a second deployer approves the DMN for BPM-QUOTE-01. Unmapped legacy director requires explicit selection. Integration 6/6.
+**Active task:** T-110 blocked pending approval to amend ADR-006 (only current non-projection table is lead_merge) for operational document snapshots and link consumption, and to add sale.document.changed.v1. Corteza quote/contract metadata now scoped and tested; link signature and path redaction tested. The PDF worker renderer and central discount form are implemented.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).

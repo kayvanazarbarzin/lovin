@@ -106,5 +106,8 @@ describe('log redactor', () => {
       '/cb?code=1&access_token=%5BREDACTED%5D&state=s',
     );
     expect(redactUrl('/plain/path')).toBe('/plain/path');
+    expect(redactUrl('/api/v1/public/sales/documents/example/accept?token=x')).toBe(
+      '/api/v1/public/sales/documents/[REDACTED]/accept?token=%5BREDACTED%5D',
+    );
   });
 });

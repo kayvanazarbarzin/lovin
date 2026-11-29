@@ -7,7 +7,7 @@ import { CrmConflictError, localLock, type Locker } from './lock.ts';
 import { fromCorteza, toCorteza } from './mapping.ts';
 import { inScope, scopeQuery } from './scope.ts';
 
-export type CrmEntity = 'lead' | 'account' | 'contact' | 'deal';
+export type CrmEntity = 'lead' | 'account' | 'contact' | 'deal' | 'quote' | 'contract';
 export interface Ownership {
   teamId: string | null;
   ownerUserId: string;

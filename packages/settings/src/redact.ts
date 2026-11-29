@@ -13,6 +13,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 export function redactUrl(url: string): string {
+  url = url.replace(/(\/public\/sales\/documents\/)[^/?#]+/gi, '$1' + REDACTED);
   const query = url.indexOf('?');
   if (query < 0) return url;
   const params = new URLSearchParams(url.slice(query + 1));

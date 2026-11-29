@@ -12,7 +12,16 @@ const ownership: CortezaField[] = ['tenant_id', 'team_id', 'bu_id', 'owner_user_
 
 const text = (name: string, label: string): CortezaField => ({ name, kind: 'String', label });
 
+const documentFields = [
+  text('title', 'عنوان'),
+  text('deal_id', 'معامله'),
+  text('contact_id', 'مخاطب'),
+  text('template_key', 'قالب سند'),
+];
+
 export const CORE_MODULES: Record<string, { name: string; fields: CortezaField[] }> = {
+  quote: { name: 'Quote', fields: documentFields },
+  contract: { name: 'Contract', fields: documentFields },
   lead: {
     name: 'Lead',
     fields: [

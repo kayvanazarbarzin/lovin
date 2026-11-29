@@ -65,6 +65,33 @@ const lead = async (title: string) => {
 };
 
 describe('T-103: Corteza adapter hardening', () => {
+  it.each(['quote', 'contract'] as const)(
+    'stores %s metadata only in its CRM scope',
+    async (entity) => {
+      const scoped = (teamId: string): Access => ({
+        ...access,
+        grants: Object.fromEntries(
+          ['create', 'view'].map((action) => [
+            `crm.${entity}.${action}`,
+            [[{ scope: 'team', ids: [teamId] }]],
+          ]),
+        ),
+      });
+      const fields = {
+        title: 'سند فروش',
+        deal_id: randomUUID(),
+        contact_id: randomUUID(),
+        template_key: entity,
+      };
+      const other = scoped(randomUUID());
+      expect(await crm.create(other, entity, fields, owner)).toBeNull();
+      const record = await crm.create(scoped(team), entity, fields, owner);
+      if (!record) throw new Error('Document metadata was refused');
+      expect((await crm.get(scoped(team), entity, record.id))?.fields).toMatchObject(fields);
+      expect(await crm.get(other, entity, record.id)).toBeNull();
+    },
+  );
+
   it('the service account sees only lavin_crm; Corteza refuses another namespace', async () => {
     const other = await ensureCrmSchema(admin, 'other_crm');
     const otherModule = (await admin.modules(other)).set[0];
