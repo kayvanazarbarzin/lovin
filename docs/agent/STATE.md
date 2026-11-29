@@ -1,7 +1,7 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
-**Updated:** 2026-11-29 after T-117
+**Updated:** 2026-11-29 during T-119
 **Phase:** F2 (CRM, BPM & Kanban, Support)
-**Active task:** none — next T-119 (lead/cycle time reports), then T-110 (PDF = Chromium HTML→PDF, owner 2026-11-28).
+**Active task:** T-119 blocked on owner approval of the draft public GET /reports/tasks/flow operation. Implementation and tests in working tree; focused integration 4/4, quality gates passed. On approval, commit the draft and close T-119, then T-110 (PDF = Chromium HTML→PDF, owner 2026-11-28).
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
