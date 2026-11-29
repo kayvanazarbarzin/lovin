@@ -1,6 +1,14 @@
 // Setting definitions live in code and are mirrored into conf.definition (FK target of
 // conf.value). Every value is parsed here before a version is stored.
 import { z } from 'zod';
+import {
+  allowedTypesSchema,
+  FILE_POLICY_DEFAULTS,
+  FILES_ALLOWED_TYPES,
+  FILES_ANTIVIRUS,
+  FILES_MAX_UPLOAD_MB,
+  maxUploadSchema,
+} from './files.ts';
 import { LEAD_SCORING_KEY, LEAD_SCORING_TEST, leadScoringSchema } from './lead-scoring.ts';
 import { PIPELINES_KEY, pipelinesSchema } from './pipelines.ts';
 import { TASK_FORMS_KEY, taskFormsSchema } from './task-forms.ts';
@@ -105,6 +113,37 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'حساب بله ارسال اعلان‌ها',
   },
   {
+    key: FILES_MAX_UPLOAD_MB,
+    valueType: 'int',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: FILE_POLICY_DEFAULTS.maxUploadMb,
+    labelFa: 'بیشینهٔ حجم فایل پیوست (مگابایت)',
+  },
+  {
+    key: FILES_ALLOWED_TYPES,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: FILE_POLICY_DEFAULTS.allowedTypes,
+    labelFa: 'انواع مجاز فایل پیوست',
+  },
+  {
+    key: FILES_ANTIVIRUS,
+    valueType: 'enum',
+    options: ['off', 'clamav'],
+    scope: 'tenant',
+    sensitivity: 'critical',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: FILE_POLICY_DEFAULTS.antivirus,
+    labelFa: 'اسکن آنتی‌ویروس فایل‌های پیوست',
+  },
+  {
     key: 'ops.log_level',
     valueType: 'enum',
     options: ['error', 'warn', 'info', 'debug'],
@@ -126,7 +165,10 @@ export const CATALOG: readonly SettingDefinition[] = [
   },
 ];
 
-const JSON_SCHEMAS: Record<string, z.ZodType> = {
+/** Per-key value schemas for `json` and `int` settings that need more than the base type. */
+const KEY_SCHEMAS: Record<string, z.ZodType> = {
+  [FILES_MAX_UPLOAD_MB]: maxUploadSchema,
+  [FILES_ALLOWED_TYPES]: allowedTypesSchema,
   [LEAD_SCORING_KEY]: leadScoringSchema,
   [PIPELINES_KEY]: pipelinesSchema,
   [TASK_FORMS_KEY]: taskFormsSchema,
@@ -137,11 +179,11 @@ export function valueSchema(definition: SettingDefinition): z.ZodType {
     case 'string':
       return z.string().max(2000);
     case 'int':
-      return z.int();
+      return KEY_SCHEMAS[definition.key] ?? z.int();
     case 'bool':
       return z.boolean();
     case 'json':
-      return JSON_SCHEMAS[definition.key] ?? z.json();
+      return KEY_SCHEMAS[definition.key] ?? z.json();
     case 'duration':
       return z.string().regex(DURATION, 'ISO 8601 duration expected');
     case 'url':

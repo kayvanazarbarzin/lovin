@@ -16,6 +16,7 @@
     "@lavin/channel-gateway": "workspace:*",
     "@lavin/crm-adapter": "workspace:*",
     "@lavin/events": "workspace:*",
+    "@lavin/files": "workspace:*",
     "@lavin/settings": "workspace:*",
     "@lavin/workflow-facade": "workspace:*",
     "pg": "^8.23.1",

@@ -17,6 +17,7 @@ export interface PendingForm {
 export type Message = { tone: 'error' | 'success'; text: string } | null;
 
 const REFUSALS: Record<string, MessageKey> = {
+  blocked_by_dependency: 'tasks.refused.blocked_by_dependency',
   outcome_not_allowed_by_process: 'tasks.refused.outcome_not_allowed_by_process',
   wip_limit_reached: 'tasks.refused.wip_limit_reached',
   no_outcome_for_column: 'tasks.refused.no_outcome_for_column',

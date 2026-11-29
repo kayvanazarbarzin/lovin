@@ -6,6 +6,10 @@ const TEMPLATES = {
     subject: 'notification.case.escalated.subject',
     text: 'notification.case.escalated.text',
   },
+  'task.mentioned': {
+    subject: 'notification.task.mentioned.subject',
+    text: 'notification.task.mentioned.text',
+  },
 } satisfies Record<string, { subject: MessageKey; text: MessageKey }>;
 
 export type TemplateName = keyof typeof TEMPLATES;

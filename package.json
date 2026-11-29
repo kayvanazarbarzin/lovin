@@ -36,7 +36,8 @@
     "stack:up:mail": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile mail up -d",
     "stack:up:ai": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile ai up -d",
     "stack:up:bpm": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile bpm up -d --wait --build",
-    "stack:up:meet": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile meet up -d"
+    "stack:up:meet": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile meet up -d",
+    "stack:up:av": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile av up -d"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

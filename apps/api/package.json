@@ -18,6 +18,7 @@
     "@lavin/bpmn": "workspace:*",
     "@lavin/crm-adapter": "workspace:*",
     "@lavin/events": "workspace:*",
+    "@lavin/files": "workspace:*",
     "@lavin/i18n": "workspace:*",
     "@lavin/settings": "workspace:*",
     "@lavin/workflow-facade": "workspace:*",

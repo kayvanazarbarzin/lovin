@@ -9,6 +9,7 @@ import {
 } from '@lavin/crm-adapter';
 import { slaDueHandler } from '@lavin/api';
 import { connectEventBus } from '@lavin/events';
+import { objectStore } from '@lavin/files';
 import { loadKek, readSecret } from '@lavin/settings';
 import { externalWorkerClient, flowableClient } from '@lavin/workflow-facade';
 import { hostname } from 'node:os';
@@ -104,6 +105,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     crm: await crmConnector(config, lavin),
     external: externalWorker(config, lavin),
     channels: await channelSenders(config, lavin),
+    attachmentScan: attachmentScanner(config, lavin),
     pollMs: config.pollMs,
   };
   const jobs = await startJobs(resources, health);
@@ -123,3 +125,8 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
 }
 
 export type Worker = Awaited<ReturnType<typeof startWorker>>;
+
+function attachmentScanner(config: WorkerConfig, lavin: pg.Pool) {
+  if (!config.files?.clamd) return null;
+  return { pool: lavin, store: objectStore(config.files.store), clamd: config.files.clamd };
+}

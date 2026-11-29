@@ -313,11 +313,11 @@ Done when: Playwright AT-06 UI test (illegal drag rolls back with the reason sho
 Evidence: 2026-11-28 Playwright `pnpm --filter @lavin/web test:e2e` 8/8 incl. `e2e/at-06.e2e.ts` (real realm login, Flowable 7.2 + API in-process: drag awaiting → published refused, reason "فرایند این انتقال را مجاز نمی‌داند…" shown, card back; → approved kept; next task "انتشار" via SSE; axe 0 serious/critical); `vitest run board.integration` 3/3 (WIP limit 1 → second move 409 TRANSITION_REJECTED/wip_limit_reached, card unchanged; board list, swimlane, lane_names; saved views owner-only, 409 duplicate, 404 other user); task-form, slice, case integration 15/15 total; unit api 126, web 21, ui 10, i18n 13; lint, typecheck, openapi:diff 0 problems; audit:licenses ok; audit:security 2 moderate (known); local DB migrated 0017.
 
 ### T-117 · Board extras
-Status: todo · Size: M · Mode: single · Depends: T-116
+Status: done · Size: M · Mode: single · Depends: T-116
 Read: E08.F5
 Do: checklist, attachments (size/type checks, signed URLs ≤ 5 min), subtasks, dependencies, mentions (notifications), bulk operations with per-card authz.
 Done when: dependency cycle refused; oversized attachment → 413; mention creates one notification; bulk transition skips cards the user may not move and reports them (tests).
-Evidence:
+Evidence: 2026-11-29 — integration board-extras 7/7 (cycle direct/indirect/self → 409, terminal column blocked by open dependency, cross-scope link 404, one notification per mention, bulk transition moves allowed + reports skipped), attachment 6/6 (signed URL ≤ 5 min after authz, oversized → 413 incl. chunked HTTP, type/signature 415, AV pending/infected/revoke), files store 1/1; regressions board/task-form/notification/slice 13/13; unit api 137 + settings 15 + files 5 + worker 13; typecheck/lint/depcruise ✔; openapi:diff 0 problems; audit:licenses ✔; audit:security 2 moderate (unchanged).
 
 ### T-118 · P0 processes and external worker
 Status: done · Size: M · Mode: single · Depends: T-113, T-114

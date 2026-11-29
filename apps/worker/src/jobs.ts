@@ -1,7 +1,13 @@
 // The worker's jobs (ADR-002 §5, ADR-001 §4): engine `lavin_outbox` → evnt.outbox, evnt.outbox →
 // NATS, the API modules' consumers (inbox-deduplicated), the Corteza projection and its reconciliation. Every job
 // reports to the health registry; stopping a job lets its current batch finish.
-import { backgroundConsumers, leadScoringConsumer, type ConsumerDefinition } from '@lavin/api';
+import {
+  backgroundConsumers,
+  leadScoringConsumer,
+  scanPendingAttachments,
+  type ConsumerDefinition,
+  type ScanDeps,
+} from '@lavin/api';
 import {
   baleSendHandler,
   emailSendHandler,
@@ -43,12 +49,15 @@ export interface Resources {
   external: ExternalWorker | null;
   /** Email and Bale senders; null keeps them off. */
   channels: { email: EmailSendDeps; bale: BaleSendDeps } | null;
+  /** Deferred antivirus scan of attachments (T-117); null without S3 + clamd. */
+  attachmentScan: ScanDeps | null;
   pollMs: number;
 }
 
 const ENGINE_BATCH = 100;
 const CRM_POLL_MS = 500;
 const CRM_RECONCILE_MS = 15 * 60_000;
+const SCAN_IDLE_MS = 60_000;
 const CRM_ENTITIES: CrmEntity[] = ['lead', 'account', 'contact', 'deal'];
 
 function engineRelay(resources: Resources, health: Health): Running | null {
@@ -158,6 +167,16 @@ function crmReconciliation(resources: Resources, health: Health): Running | null
   });
 }
 
+function attachmentScan(resources: Resources, health: Health): Running | null {
+  const deps = resources.attachmentScan;
+  if (!deps) return null;
+  return startLoop({
+    step: () => scanPendingAttachments(deps),
+    idleMs: SCAN_IDLE_MS,
+    report: health.reporter('attachment-scan'),
+  });
+}
+
 export async function startJobs(resources: Resources, health: Health): Promise<Running[]> {
   const jobs = [
     engineRelay(resources, health),
@@ -165,6 +184,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     ...(await consumers(resources, health)),
     crmProjector(resources, health),
     crmReconciliation(resources, health),
+    attachmentScan(resources, health),
     ...(resources.external ? startExternalJobs(resources.external, health) : []),
   ];
   return jobs.filter((job): job is Running => job !== null);

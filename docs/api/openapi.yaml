@@ -493,6 +493,152 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Validation' }
 
+  /tasks/bulk/transition:
+    post:
+      tags: [tasks]
+      summary: انتقال گروهی (T-117)؛ هر کارت جداگانه از RequestTransition با authz خودش؛ کارت‌های ردشده در skipped گزارش می‌شوند
+      x-permission: tasks.task.transition
+      x-events: [task.transitioned.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_column_id, items]
+              properties:
+                target_column_id: { type: string, format: uuid }
+                items: { type: array, minItems: 1, maxItems: 100, items: { type: object, required: [id, expected_version], properties: { id: { type: string, format: uuid }, expected_version: { type: integer } } } }
+      responses:
+        '200':
+          description: 'moved = جابه‌جاشده؛ skipped.reason ∈ not_found (بیرون از scope هم همین)، version_conflict، form_required، wip_limit_reached، blocked_by_dependency، …'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  moved: { type: array, items: { $ref: '#/components/schemas/Task' } }
+                  skipped: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, reason: { type: string } } } }
+
+  /tasks/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [tasks]
+      summary: جزئیات کارت (T-117)؛ زیرکارها scope-filter؛ پیش‌نیاز بیرون از scope فقط id و done
+      x-permission: tasks.task.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TaskDetail' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /tasks/{id}/checklist:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [tasks]
+      x-permission: tasks.task.edit
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [title], properties: { title: { type: string, maxLength: 200 }, position: { type: integer } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ChecklistItem' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /tasks/{id}/checklist/{itemId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [tasks]
+      x-permission: tasks.task.edit
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [expected_version], properties: { title: { type: string }, done: { type: boolean }, expected_version: { type: integer } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ChecklistItem' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+    delete:
+      tags: [tasks]
+      x-permission: tasks.task.edit
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /tasks/{id}/subtasks:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [tasks]
+      summary: زیرکار روی همان برد، ستون اول، تیم والد؛ مسئول پیش‌فرض = فراخوان (scope ویرایش والد + scope ساخت کارت جدید)
+      x-permission: tasks.task.create
+      x-events: [task.created.v1]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [title], properties: { title: { type: string, maxLength: 300 }, assignee_id: { type: string, format: uuid }, due_at: { type: string, format: date-time }, priority: { type: integer, minimum: 1, maximum: 5 } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: UNKNOWN_ASSIGNEE }
+
+  /tasks/{id}/dependencies:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [tasks]
+      summary: این کارت به depends_on_id وابسته می‌شود؛ تا پایان آن، ورود به ستون پایانی رد می‌شود (blocked_by_dependency)
+      x-permission: tasks.task.edit
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [depends_on_id], properties: { depends_on_id: { type: string, format: uuid } } } } } }
+      responses:
+        '204': { description: Linked }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: DEPENDENCY_CYCLE, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /tasks/{id}/dependencies/{dependsOnId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: dependsOnId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [tasks]
+      x-permission: tasks.task.edit
+      responses:
+        '204': { description: Unlinked }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /tasks/{id}/comments:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [tasks]
+      summary: یادداشت با mention؛ برای هر یادداشت یک notification.requested.v1 به کاربران نام‌برده (جز نویسنده)
+      x-permission: tasks.task.edit
+      x-events: [notification.requested.v1]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [body], properties: { body: { type: string, maxLength: 4000 }, mentions: { type: array, maxItems: 20, items: { type: string, format: uuid } } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/TaskComment' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: UNKNOWN_MENTION }
+
+  /tasks/{id}/attachments:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [tasks]
+      summary: 'بارگذاری پیوست: بدنه = خود فایل، Content-Type = نوع آن. سقف حجم، انواع مجاز و اسکن آنتی‌ویروس از تنظیمات files.* مدیر'
+      x-permission: tasks.task.edit
+      parameters:
+        - { name: file_name, in: query, required: true, schema: { type: string, maxLength: 200 } }
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Attachment' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { description: FILE_TOO_LARGE }
+        '415': { description: FILE_TYPE_NOT_ALLOWED (نوع مجاز نیست یا محتوا با برچسب نمی‌خواند) }
+        '422': { description: FILE_EMPTY | FILE_INFECTED }
+        '503': { description: STORAGE_NOT_CONFIGURED }
+
+  /tasks/{id}/attachments/{attachmentId}/url:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: attachmentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [tasks]
+      summary: نشانی امضاشده دانلود (حداکثر ۵ دقیقه) پس از authz؛ فقط فایل پاک (یا اسکن‌نشده وقتی آنتی‌ویروس خاموش است)
+      x-permission: tasks.task.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { url: { type: string, format: uri }, expires_at: { type: string, format: date-time } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: FILE_NOT_SCANNED | FILE_INFECTED }
+
   /workflows/definitions:
     get:
       tags: [workflows]
@@ -1503,6 +1649,43 @@ components:
         allowed_targets: { type: array, items: { type: string, format: uuid }, description: ستون‌های مجاز برای این کاربر (راهنمای UI) }
         form: { type: object, description: 'فرم user task (زیرمجموعه JSON Schema از تنظیم bpm.task_forms، pin‌شده هنگام ساخت تسک)؛ نبود = بدون فرم. 422 FORM_INVALID اگر form_data معتبر نباشد' }
         version: { type: integer }
+    TaskDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Task' }
+        - type: object
+          properties:
+            parent_id: { type: [string, 'null'], format: uuid }
+            checklist: { type: array, items: { $ref: '#/components/schemas/ChecklistItem' } }
+            attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' } }
+            subtasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
+            depends_on: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, title: { type: [string, 'null'], description: 'null = بیرون از scope' }, done: { type: boolean } } } }
+            comments: { type: array, items: { $ref: '#/components/schemas/TaskComment' } }
+    ChecklistItem:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        done: { type: boolean }
+        position: { type: integer }
+        version: { type: integer }
+    Attachment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        file_name: { type: string }
+        file_type: { type: string, enum: [pdf, png, jpeg, webp, txt, csv, docx, xlsx] }
+        size_bytes: { type: integer }
+        scan_status: { type: string, enum: [not_scanned, pending, clean, infected] }
+        uploaded_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    TaskComment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        author_id: { type: string, format: uuid }
+        body: { type: string }
+        mentions: { type: array, items: { type: string, format: uuid } }
+        created_at: { type: string, format: date-time }
     TaskCreate:
       type: object
       required: [board_id, title]

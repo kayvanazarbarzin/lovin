@@ -13,6 +13,8 @@ volumes:
   postgres-data: {}
   valkey-data: {}
   nats-data: {}
+  seaweedfs-data: {}
+  clamav-db: {}
   # PEM CA certificates Keycloak trusts (AD LDAPS). The test-ad profile writes the Samba CA here.
   keycloak-truststores: {}
   ollama-models: {}
@@ -76,6 +78,33 @@ services:
       - nats-data:/data
     healthcheck:
       test: ['CMD-SHELL', 'wget -qO- "http://127.0.0.1:8222/healthz?js-enabled-only=true" | grep -q ok']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Object storage (ADR-000, T-117): SeaweedFS with the S3 API; one identity from .env. Objects are
+  # private; browsers get presigned URLs (≤ 5 min) for S3_PUBLIC_URL.
+  seaweedfs:
+    profiles: [core]
+    image: chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
+    restart: unless-stopped
+    networks: [data]
+    ports: ['127.0.0.1:${S3_PORT:-8333}:8333']
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set in .env}
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        printf '{"identities":[{"name":"lavin","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$$S3_ACCESS_KEY" "$$S3_SECRET_KEY" > /tmp/s3.json &&
+        exec weed server -dir=/data -ip.bind=0.0.0.0 -volume.max=0 -master.volumeSizeLimitMB=1024
+        -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+    volumes:
+      - seaweedfs-data:/data
+    healthcheck:
+      # Unsigned requests answer 403 once the S3 gateway is up with its identities.
+      test: ['CMD-SHELL', "curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8333/ | grep -q 403"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -229,6 +258,18 @@ services:
     ports: ['127.0.0.1:${GREENMAIL_SMTP_PORT:-3025}:3025', '127.0.0.1:${GREENMAIL_IMAP_PORT:-3143}:3143']
     environment:
       GREENMAIL_OPTS: -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.hostname=0.0.0.0 -Dgreenmail.users.login=email
+
+  # Profile av (`pnpm stack:up:av`, T-117): ClamAV daemon for attachment scans (GPL-2.0, separate
+  # service, spoken to over clamd INSTREAM only). Signatures download on first start (several
+  # minutes); the admin turns scanning on with the tenant setting files.antivirus.
+  clamav:
+    profiles: [av]
+    image: clamav/clamav:1.5.4-debian@sha256:6982509b9e1415bf23cb49d0c55872fdd57fd2b92be33fa26d487da42d322076
+    restart: unless-stopped
+    networks: [app]
+    ports: ['127.0.0.1:${CLAMAV_PORT:-3310}:3310']
+    volumes:
+      - clamav-db:/var/lib/clamav
 
   # Profile ai (`pnpm stack:up:ai`, ADR-004, T-024): local LLM runtime, CPU by default. For an NVIDIA
   # GPU add infra/compose/docker-compose.gpu.yml (driver 550+). Models are pulled into the volume.

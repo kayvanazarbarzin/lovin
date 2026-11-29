@@ -1,5 +1,6 @@
 // Worker configuration from the environment (validated at boot; values never logged). Engine and
 // CRM jobs are optional: they run only when their connection settings are present.
+import { loadFileConfig } from '@lavin/files';
 import { z } from 'zod';
 
 const port = z.coerce.number().int().positive();
@@ -127,6 +128,8 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     corteza: corteza(e),
     serviceTasks: serviceTasks(e),
     channels: channels(e),
+    // Antivirus re-scan of attachments (T-117): on with S3_* and CLAMAV_HOST.
+    files: loadFileConfig(env),
     health: { host: e.WORKER_HEALTH_HOST, port: e.WORKER_HEALTH_PORT },
     pollMs: e.WORKER_POLL_MS,
   };

@@ -3,6 +3,7 @@
 // path for that outcome the engine refuses, nothing changes and the answer is 409. Accepted and
 // rejected attempts are both recorded (task.transition + audit). A task with a user-task form
 // (T-115) moves only with `form_data` its pinned form accepts: else 422 and Flowable is not called.
+// A card with an unfinished dependency cannot enter a terminal column (T-117).
 import type { Access } from '@lavin/authz';
 import { createEvent, writeOutbox } from '@lavin/events';
 import { formDataSchema, variableTypes } from '@lavin/settings';
@@ -10,6 +11,7 @@ import { FlowableError } from '@lavin/workflow-facade';
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from '../../db.ts';
 import { writeAudit } from '../audit/index.ts';
+import { hasOpenDependency } from './dependencies.ts';
 import { lockColumn, lockTask, toTask, type TaskRow } from './repo.ts';
 import type { Task } from './schema.ts';
 
@@ -166,6 +168,8 @@ async function refusal(
   const column = await lockColumn(tx, input.targetColumnId);
   if (column?.board_id !== task.board_id) return refused('column_not_on_board');
   if (await wipReached(tx, column, task)) return refused('wip_limit_reached');
+  if (column.is_terminal && (await hasOpenDependency(tx, task.id)))
+    return refused('blocked_by_dependency');
   const errors = column.bpm_outcome ? checkForm(task, input.formData ?? {}) : [];
   if (errors.length) return { kind: 'invalid_form', errors };
   const reason = await engineVerdict(engine, task, column.bpm_outcome, input.formData ?? {});

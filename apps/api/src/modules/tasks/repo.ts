@@ -5,7 +5,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { Task } from './schema.ts';
 
 type Database = Pick<Pool, 'query'>;
-const COLUMNS = {
+export const SCOPE_COLUMNS = {
   tenant: 't.tenant_id',
   team: 't.team_id',
   assignee: 't.assignee_id',
@@ -30,7 +30,7 @@ export interface TaskRow {
   version: number;
 }
 
-const SELECT = `SELECT t.id, t.board_id, t.column_id, t.kind, t.flowable_task_id, t.title, t.priority, t.due_at,
+export const TASK_SELECT = `SELECT t.id, t.board_id, t.column_id, t.kind, t.flowable_task_id, t.title, t.priority, t.due_at,
   t.sla_due_at, t.assignee_id, t.team_id, t.related_type, t.related_id, t.form_schema, t.version::int AS version FROM task.task t`;
 
 export function toTask(row: TaskRow): Task {
@@ -93,9 +93,12 @@ export async function boardWithTasks(db: Database, access: Access, boardId: stri
     'SELECT id, name, wip_limit, bpm_outcome AS outcome FROM task.board_column WHERE board_id = $1 ORDER BY position',
     [boardId],
   );
-  const scope = scopeFilter(access, 'tasks.task.view', { columns: COLUMNS, firstParameter: 2 });
+  const scope = scopeFilter(access, 'tasks.task.view', {
+    columns: SCOPE_COLUMNS,
+    firstParameter: 2,
+  });
   const tasks = await db.query<TaskRow>(
-    `${SELECT} WHERE t.board_id = $1 AND ${scope.text} ORDER BY t.position, t.created_at`,
+    `${TASK_SELECT} WHERE t.board_id = $1 AND ${scope.text} ORDER BY t.position, t.created_at`,
     [boardId, ...scope.values],
   );
   return {
@@ -109,26 +112,30 @@ export async function boardWithTasks(db: Database, access: Access, boardId: stri
   };
 }
 
-/** The task row locked for a transition, or null when missing or outside the caller's scope. */
-export async function lockTask(tx: PoolClient, access: Access, id: string) {
-  const scope = scopeFilter(access, 'tasks.task.transition', {
-    columns: COLUMNS,
+/** The task when it is inside the caller's scope for `permission`, else null; `lock` = FOR UPDATE. */
+export async function scopedTask(
+  db: Database,
+  access: Access,
+  input: { id: string; permission: string; lock?: boolean },
+) {
+  const scope = scopeFilter(access, input.permission, {
+    columns: SCOPE_COLUMNS,
     firstParameter: 2,
   });
-  const { rows } = await tx.query<TaskRow>(
-    `${SELECT} WHERE t.id = $1 AND ${scope.text} FOR UPDATE OF t`,
-    [id, ...scope.values],
+  const { rows } = await db.query<TaskRow>(
+    `${TASK_SELECT} WHERE t.id = $1 AND ${scope.text}${input.lock ? ' FOR UPDATE OF t' : ''}`,
+    [input.id, ...scope.values],
   );
   return rows[0] ?? null;
 }
 
-export async function visibleTask(db: Database, access: Access, id: string) {
-  const scope = scopeFilter(access, 'tasks.task.view', { columns: COLUMNS, firstParameter: 2 });
-  const { rows } = await db.query<TaskRow>(`${SELECT} WHERE t.id = $1 AND ${scope.text}`, [
-    id,
-    ...scope.values,
-  ]);
-  return rows[0] ?? null;
+/** The task row locked for a transition, or null when missing or outside the caller's scope. */
+export function lockTask(tx: PoolClient, access: Access, id: string) {
+  return scopedTask(tx, access, { id, permission: 'tasks.task.transition', lock: true });
+}
+
+export function visibleTask(db: Database, access: Access, id: string) {
+  return scopedTask(db, access, { id, permission: 'tasks.task.view' });
 }
 
 /** The target column, locked so concurrent moves see each other's WIP count. */
@@ -138,8 +145,9 @@ export async function lockColumn(tx: PoolClient, id: string) {
     board_id: string;
     bpm_outcome: string | null;
     wip_limit: number | null;
+    is_terminal: boolean;
   }>(
-    'SELECT id, board_id, bpm_outcome, wip_limit FROM task.board_column WHERE id = $1 FOR UPDATE',
+    'SELECT id, board_id, bpm_outcome, wip_limit, is_terminal FROM task.board_column WHERE id = $1 FOR UPDATE',
     [id],
   );
   return rows[0] ?? null;

@@ -14,12 +14,17 @@ export const NOTIFICATION_REQUESTED = 'notification.requested.v1';
 /** NOTIFY channel with the recipient's user id; wakes their in-app stream. */
 export const NOTIFICATION_CHANNEL = 'chnl_notification';
 
-const requestSchema = z.object({
-  to_group: z.string().min(1).max(200),
-  template: z.enum(TEMPLATE_NAMES),
-  case_id: z.uuid().optional(),
-  reason: z.string().max(100).optional(),
-});
+/** Exactly one audience: a directory group (`to_group`) or users by id (`to_users`, T-117). */
+const requestSchema = z
+  .object({
+    to_group: z.string().min(1).max(200).optional(),
+    to_users: z.array(z.uuid()).min(1).max(50).optional(),
+    template: z.enum(TEMPLATE_NAMES),
+    case_id: z.uuid().optional(),
+    task_id: z.uuid().optional(),
+    reason: z.string().max(100).optional(),
+  })
+  .refine((request) => !request.to_group !== !request.to_users, 'one audience expected');
 type Request = z.infer<typeof requestSchema>;
 type Channel = 'in_app' | 'email' | 'bale';
 
@@ -123,10 +128,16 @@ export function notificationFanout(): EventHandler {
   return async (event, tx) => {
     if (event.event_type !== NOTIFICATION_REQUESTED) return;
     const request = requestSchema.parse(event.payload);
-    const params = request.case_id ? { case_id: request.case_id } : {};
+    const params = {
+      ...(request.case_id ? { case_id: request.case_id } : {}),
+      ...(request.task_id ? { task_id: request.task_id } : {}),
+    };
+    const audience = request.to_users
+      ? { userIds: [...new Set(request.to_users)] }
+      : { group: request.to_group ?? '' };
     const accounts = await sendingAccounts(tx, event.tenant_id);
     const context = { tx, event, request, params, accounts };
-    for (const recipient of await recipientsOf(tx, event.tenant_id, request.to_group))
+    for (const recipient of await recipientsOf(tx, event.tenant_id, audience))
       await notifyRecipient(context, recipient);
   };
 }

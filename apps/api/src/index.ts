@@ -9,4 +9,10 @@ export { createAuditStore } from './modules/audit/index.ts';
 export { crmRoutes } from './modules/crm/index.ts';
 // Browser tests of apps/web (T-116) run the tasks API in-process against real Keycloak tokens.
 export { loginAuthorizer } from './modules/orgs/index.ts';
-export { taskProjector, tasksRoutes } from './modules/tasks/index.ts';
+export {
+  scanPendingAttachments,
+  taskProjector,
+  tasksRoutes,
+  type FileServices,
+  type ScanDeps,
+} from './modules/tasks/index.ts';

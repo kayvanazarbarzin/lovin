@@ -64,12 +64,16 @@ export async function writePreferences(
   return readPreferences(pool, owner.userId);
 }
 
-/** Active members of a directory group (token group name, e.g. lavin-support-supervisors). */
+/** Who a request reaches: members of a directory group, or listed users (e.g. mentions). */
+export type Audience = { group: string } | { userIds: string[] };
+
+/** Active users of the audience (token group name, e.g. lavin-support-supervisors, or ids). */
 export async function recipientsOf(
   db: Database,
   tenantId: string,
-  group: string,
+  audience: Audience,
 ): Promise<Recipient[]> {
+  const byGroup = 'group' in audience;
   const { rows } = await db.query<{
     id: string;
     email: string | null;
@@ -81,9 +85,9 @@ export async function recipientsOf(
        FROM orgs.user_profile p
        LEFT JOIN chnl.notification_preference n ON n.user_id = p.id
       WHERE p.tenant_id = $1 AND p.status = 'active' AND p.directory_active
-        AND $2 = ANY (p.directory_groups)
+        AND ${byGroup ? '$2 = ANY (p.directory_groups)' : 'p.id = ANY ($2::uuid[])'}
       GROUP BY p.id ORDER BY p.id`,
-    [tenantId, group],
+    [tenantId, byGroup ? audience.group : audience.userIds],
   );
   return rows.map((row) => {
     const preferences = merged(row.preferences);

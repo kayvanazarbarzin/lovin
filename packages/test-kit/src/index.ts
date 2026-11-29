@@ -21,3 +21,4 @@ export {
   startGreenMail,
   type StartedGreenMail,
 } from './greenmail.ts';
+export { SEAWEED_COMMAND, SEAWEED_IMAGE, startSeaweed, type StartedSeaweed } from './seaweed.ts';

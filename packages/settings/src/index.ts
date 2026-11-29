@@ -64,3 +64,14 @@ export {
   type TaskFormField,
   type TaskForms,
 } from './task-forms.ts';
+export {
+  FILE_POLICY_DEFAULTS,
+  FILE_TYPE_OPTIONS,
+  FILES_ALLOWED_TYPES,
+  FILES_ANTIVIRUS,
+  FILES_MAX_UPLOAD_MB,
+  UPLOAD_CEILING_MB,
+  type FilePolicy,
+  type FileTypeOption,
+} from './files.ts';
+export { readFilePolicy } from './file-policy.ts';

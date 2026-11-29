@@ -1,12 +1,20 @@
-// /tasks/boards, /tasks/boards/{id}, /tasks/boards/{id}/stream (SSE), saved views and
-// /tasks/{id}/transition.
+// /tasks/boards, /tasks/boards/{id}, /tasks/boards/{id}/stream (SSE), saved views,
+// /tasks/{id}/transition and the card extras of T-117 (detail, checklist, subtasks, dependencies,
+// comments with mentions, attachments, bulk transition).
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import type { AuditStore } from '../audit/index.ts';
+import { attachmentRoutes, type FileServices } from './attachments.ts';
+import { bulkRoute } from './bulk.ts';
+import { checklistRoutes } from './checklist.ts';
+import { commentRoutes } from './comments.ts';
+import { dependencyRoutes } from './dependencies.ts';
+import { detailRoute } from './detail.ts';
 import { boardWithTasks, listBoards } from './repo.ts';
+import { subtaskRoutes } from './subtasks.ts';
 import * as schema from './schema.ts';
 import { streamBoard } from './stream.ts';
 import { viewRoutes } from './views.ts';
@@ -16,6 +24,8 @@ export interface TasksOptions {
   pool: Pool;
   audit: AuditStore;
   engine: BpmEngine;
+  /** Object storage (+ optional clamd) for attachments; null → upload/download answer 503. */
+  files?: FileServices | null;
 }
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
@@ -130,5 +140,12 @@ export function tasksRoutes(options: TasksOptions): FastifyPluginAsyncZod {
     streamRoute(app, options);
     viewRoutes(app, options);
     transitionRoute(app, options);
+    bulkRoute(app, options);
+    detailRoute(app, options);
+    checklistRoutes(app, options);
+    subtaskRoutes(app, options);
+    dependencyRoutes(app, options);
+    commentRoutes(app, options);
+    await attachmentRoutes(app, { ...options, files: options.files ?? null });
   };
 }

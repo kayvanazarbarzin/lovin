@@ -8,6 +8,7 @@ import {
   cortezaCrm,
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
+import { loadFileConfig, objectStore } from '@lavin/files';
 import { CATALOG, loadKek, readSecret, syncDefinitions } from '@lavin/settings';
 import { Redis } from 'ioredis';
 import pg from 'pg';
@@ -53,6 +54,7 @@ const engine = flowable ?? {
 // Engine-event relays and the slice consumers run in apps/worker (backgroundConsumers).
 const crm = config.corteza ? crmRepository(config.corteza) : null;
 const audit = createAuditStore(pool);
+const files = await fileServices();
 const app = await buildApp({
   verifyToken: createTokenVerifier(config.oidc),
   authorizer: loginAuthorizer(pool, authorizer),
@@ -62,7 +64,7 @@ const app = await buildApp({
   logger: true,
   modules: [
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
-    tasksRoutes({ pool, audit, engine }),
+    tasksRoutes({ pool, audit, engine, files }),
     workflowRoutes({ pool, audit, engine: flowable }),
     supportRoutes({ pool, audit }),
     ctiRoutes({ pool, audit }),
@@ -107,4 +109,13 @@ function crmRepository(settings: NonNullable<typeof config.corteza>) {
     token: clientCredentialsToken({ baseUrl, clientId, secret }),
   });
   return cortezaCrm(client, { namespace: settings.namespace, lock: advisoryLock(pool) });
+}
+
+/** Attachment storage (S3_*, T-117); null when not configured (upload/download answer 503). */
+async function fileServices() {
+  const settings = loadFileConfig(process.env);
+  if (!settings) return null;
+  const store = objectStore(settings.store);
+  await store.ensureBucket();
+  return { store, clamd: settings.clamd };
 }
