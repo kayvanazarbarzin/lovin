@@ -1,7 +1,7 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
-**Updated:** 2026-11-29 during T-119
+**Updated:** 2026-11-29 after T-119
 **Phase:** F2 (CRM, BPM & Kanban, Support)
-**Active task:** T-119 blocked on owner approval of the draft public GET /reports/tasks/flow operation. Implementation and tests in working tree; focused integration 4/4, quality gates passed. On approval, commit the draft and close T-119, then T-110 (PDF = Chromium HTML→PDF, owner 2026-11-28).
+**Active task:** T-110 (Chromium PDF). T-119 complete: GET /reports/tasks/flow reports scoped board/team lead and cycle times and non-terminal column dwell times; integration 4/4.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -45,7 +45,7 @@
 - Node 22 (`.nvmrc`), pnpm 10.34.9; `minimumReleaseAge` 7 days, `trustPolicy: no-downgrade`, `blockExoticSubdeps`; images ≥7 days old. New deps: only if named in the task's `Do:`; otherwise ask. @types/node@22 pre-approved. Missing peers → declare explicitly. Local installs need `CI=true`.
 - `@lavin/test-kit`: `freePort`, `disableRyukOnWindows`, `startLavinDatabase` + `withClient` + `MIGRATIONS_DIR` (Testcontainers pg16, roles as compose), `startFlowable(network)` (Flowable + listener; `rest`, `connection`, `data`). keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 ## Next tasks
-1. T-119, T-110 (Chromium PDF; runtime needs `playwright-core` in the worker — confirm when starting). Then the F2 end-of-epic full suite and T-200. Deal UI (drag-and-drop page in `apps/web`) not built yet. SALE-009 rest (stage velocity, agent activity, due dates, period filter) needs stage history / a close date on deals: not in any task yet.
+1. T-110 (Chromium PDF; runtime needs `playwright-core` in the worker — confirm when starting). Then the F2 end-of-epic full suite and T-200. Deal UI (drag-and-drop page in `apps/web`) not built yet. SALE-009 rest (stage velocity, agent activity, due dates, period filter) needs stage history / a close date on deals: not in any task yet.
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
 - `.env` exists (gitignored): 11 stack passwords carried over from the old session file the stack was started with, plus realm/API variables (new secrets, new `LAVIN_TENANT_ID`). Values never go into chat/logs; `Read(./.env)` deny stays.
 - Scripts reading `.env` (`pnpm stack:up|db:migrate|authz:seed|api:dev`) need the sandbox disabled. Order: `db:migrate && authz:seed && org:install`. Local DB through 0008, seeded, tenant installed; `.secrets/lavin.kek` + `LAVIN_KEK_FILE` in `.env`; realm applied; API smoke green.

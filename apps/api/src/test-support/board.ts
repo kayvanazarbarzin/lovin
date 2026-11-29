@@ -154,6 +154,7 @@ export async function startBoardApi() {
     tenant,
     teams,
     people,
+    issuer,
     board,
     store,
     files,

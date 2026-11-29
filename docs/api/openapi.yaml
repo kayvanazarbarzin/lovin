@@ -401,6 +401,24 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WinLoss' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /reports/tasks/flow:
+    get:
+      tags: [tasks]
+      summary: Lead time و cycle time یک برد (کل، به تفکیک تیم) و میانگین ماندن در هر ستون، فقط روی کارت‌های داخل scope — E08.F7
+      description: >-
+        فقط انتقال‌های پذیرفته‌شده حساب می‌شوند. کارت تمام‌شده = کارتی که در ستون پایانی است؛ زمان پایان = آخرین ورود پذیرفته‌شده به آن ستون
+        که باید در [from, to) باشد. Lead = ایجاد → پایان. Cycle = اولین خروج از ستون اول برد → پایان (اگر کارت هرگز در ستون اول نبوده: ایجاد → پایان).
+        زمان ستون = ماندن‌هایی در ستون‌های غیرپایانی که در [from, to) تمام شده‌اند. پیش‌فرض: ۳۰ روز گذشته تا اکنون.
+      x-permission: tasks.task.view
+      parameters:
+        - { name: board_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TaskFlowReport' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /tasks/boards:
     get:
       tags: [tasks]
@@ -1598,6 +1616,46 @@ components:
             allOf:
               - $ref: '#/components/schemas/DealTotal'
               - properties: { reason: { type: [string, 'null'] } }
+    DurationStats:
+      type: object
+      required: [avg_seconds, p50_seconds, p85_seconds]
+      properties:
+        avg_seconds: { type: number }
+        p50_seconds: { type: number }
+        p85_seconds: { type: number }
+    TaskFlowReport:
+      type: object
+      description: آمارها بدون کارت تمام‌شده null هستند. تیم‌ها و ستون‌ها فقط از کارت‌های داخل scope کاربر ساخته می‌شوند.
+      required: [board_id, from, to, completed, lead_time, cycle_time, by_team, by_column]
+      properties:
+        board_id: { type: string, format: uuid }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        completed: { type: integer }
+        lead_time: { oneOf: [ { $ref: '#/components/schemas/DurationStats' }, { type: 'null' } ] }
+        cycle_time: { oneOf: [ { $ref: '#/components/schemas/DurationStats' }, { type: 'null' } ] }
+        by_team:
+          type: array
+          items:
+            type: object
+            required: [team_id, team_name, completed, lead_time, cycle_time]
+            properties:
+              team_id: { type: [string, 'null'], format: uuid }
+              team_name: { type: [string, 'null'] }
+              completed: { type: integer }
+              lead_time: { $ref: '#/components/schemas/DurationStats' }
+              cycle_time: { $ref: '#/components/schemas/DurationStats' }
+        by_column:
+          type: array
+          items:
+            type: object
+            required: [column_id, key, name, samples, avg_seconds]
+            properties:
+              column_id: { type: string, format: uuid }
+              key: { type: string }
+              name: { type: string }
+              samples: { type: integer }
+              avg_seconds: { type: [number, 'null'] }
     DealTotal:
       type: object
       required: [deals]

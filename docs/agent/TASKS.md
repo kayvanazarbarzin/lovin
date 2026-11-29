@@ -327,11 +327,11 @@ Done when: each process deploys and passes a scripted happy path and one rejecti
 Evidence: designer models `packages/bpmn/src/processes.ts` (BPM-LEAD-01: lead-routing DMN → `lead.assign` → follow-up + 1-day escalation → `lead.status` → qualified/disqualified; BPM-QUOTE-01: draft → discount-approval DMN → manager approval → dispatch → customer answer; BPM-AI-CHANGE-01: golden-set eval → owner approval → staged release → monitor → rollback) and hardened `samples.ts` (COMPLAINT-01: customer confirmation, not confirmed → reopened; CONTENT-01: revision returns to approval; keys `BPM-*`); new node `serviceTask` (external-worker topic) in model/XML/importer/designer; `workflows/bpmns/*.bpmn20.xml` + `workflows/dmn/*.dmn` via `pnpm workflows:export` (drift test). Facade `externalWorkerClient` (acquire/complete/fail/deadLetters) + `endEvents`; worker `external-jobs.ts`, `handlers.ts`, `core-api.ts`, `service-token.ts`, config `CORE_API_URL`. `apps/worker/src/p0-processes.integration.test.ts` on Flowable 7.2 + Corteza + Core API over HTTP: 6/6 — QUOTE accepted / rejected, AI-CHANGE released / rejected, COMPLAINT reopened→closed / rejected, CONTENT revise→published / illegal publish refused; LEAD-01 through the worker as `lavin-worker`: owner assigned + `qualified` / `disqualified` on the Corteza lead; unknown lead → 3 attempts with backoff → dead-letter job on `assign` with `Core API GET /leads/… → 404`, process not ended. Re-runs: E2E-02 slice 6/6, workflows 5/5, T-101 worker 4/4, facade 6/6; unit bpmn 16, api 87, worker 13, web 10, facade 2; lint, lint:deps, typecheck 22/22.
 
 ### T-119 · Lead time and cycle time reports
-Status: blocked · Size: S · Mode: single · Depends: T-117
+Status: done · Size: S · Mode: single · Depends: T-117
 Read: E08.F7
 Do: reports from `task.transition` timestamps per board/column/team, scoped.
 Done when: numbers equal a fixture; cross-team data hidden.
-Evidence: Local draft: flow-report.integration.test.ts 4/4 (fixture, team isolation, forbidden role, invalid period/board); API unit 138 passed, 1 skipped; lint passed, typecheck 23/23, openapi:diff 0 problems. Awaiting owner approval of the new public operation.
+Evidence: flow-report.integration.test.ts 4/4 (fixture, team isolation, forbidden role, invalid period/board); API unit 138 passed, 1 skipped; lint passed, typecheck 23/23, openapi:diff 0 problems.
 
 ### T-120 · Case lifecycle
 Status: done · Size: S · Mode: single · Depends: T-101

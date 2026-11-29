@@ -1,6 +1,6 @@
 // /tasks/boards, /tasks/boards/{id}, /tasks/boards/{id}/stream (SSE), saved views,
 // /tasks/{id}/transition and the card extras of T-117 (detail, checklist, subtasks, dependencies,
-// comments with mentions, attachments, bulk transition).
+// comments with mentions, attachments, bulk transition) and the T-119 flow report.
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
@@ -13,6 +13,7 @@ import { checklistRoutes } from './checklist.ts';
 import { commentRoutes } from './comments.ts';
 import { dependencyRoutes } from './dependencies.ts';
 import { detailRoute } from './detail.ts';
+import { flowReportRoute } from './flow-report.ts';
 import { boardWithTasks, listBoards } from './repo.ts';
 import { subtaskRoutes } from './subtasks.ts';
 import * as schema from './schema.ts';
@@ -146,6 +147,7 @@ export function tasksRoutes(options: TasksOptions): FastifyPluginAsyncZod {
     subtaskRoutes(app, options);
     dependencyRoutes(app, options);
     commentRoutes(app, options);
+    flowReportRoute(app, options);
     await attachmentRoutes(app, { ...options, files: options.files ?? null });
   };
 }
