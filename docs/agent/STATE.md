@@ -1,7 +1,7 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
-**Updated:** 2026-11-29 after T-119
+**Updated:** 2026-11-29 during T-110
 **Phase:** F2 (CRM, BPM & Kanban, Support)
-**Active task:** T-110 (Chromium PDF). T-119 complete: GET /reports/tasks/flow reports scoped board/team lead and cycle times and non-terminal column dwell times; integration 4/4.
+**Active task:** T-110 blocked: discount-approval returns director above 15%, but BPM-QUOTE-01 routes to sales managers and RBAC has no director. Owner decision pending. T-119 complete: GET /reports/tasks/flow reports scoped board/team lead and cycle times and non-terminal column dwell times; integration 4/4.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).

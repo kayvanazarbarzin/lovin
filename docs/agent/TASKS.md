@@ -264,11 +264,11 @@ Done when: illegal stage jump → 409 with reason; consecutive transitions emit 
 Evidence: `deals.integration.test.ts` 4/4 on Corteza + PostgreSQL: jump new→won and lost without reason → 409 `TRANSITION_REJECTED` with `stage_jump_not_allowed`/`lost_reason_required` (audited refusal codes, no events), stale → 412, other team 404, no permission 403; new→qualified→proposal(note)→won emits `deal.stage_changed.v1` at 3 strictly increasing `aggregate_version`s + `deal.won.v1`, stage history in the audit trail; after v2 (qualified removed) a v1 deal still moves to `qualified`, a v2 deal gets `unknown_stage`, board shows both with per-version `allowed_targets`. Related API integrations 27/27 (7 files), CRM adapter integrations 8/8, units api 94/1 skipped + settings 12 + crm-adapter 10 + guards 4, lint clean, typecheck 22/22, lint:deps clean, OpenAPI diff 0 problems.
 
 ### T-110 · Quotes and contracts with Persian PDF and signed link
-Status: todo · Size: M · Mode: single · Depends: T-109, T-118
+Status: blocked · Size: M · Mode: single · Depends: T-109, T-118
 Read: PRD SALE-008, ADR-002 (BPM-QUOTE-01)
-Do: quote templates, Persian PDF (RTL shaping, Vazirmatn embedded), approval through BPM-QUOTE-01, signed customer link (≤ 7 days, single use for acceptance). PDF library is not chosen: ask the owner before adding one.
+Do: quote templates, Persian PDF (RTL shaping, Vazirmatn embedded), approval through BPM-QUOTE-01, signed customer link (≤ 7 days, single use for acceptance). Chromium via playwright-core approved by owner.
 Done when: generated PDF text extracts in correct Persian order (test); quote needs BPM approval before sending; expired or reused link → 410.
-Evidence:
+Evidence: PDF slice: worker sales-document-pdf.integration.test.ts 1/1 (embedded font and exact extracted Persian text); worker unit 13/13, lint, typecheck 23/23, license and security gates passed (2 moderate advisories). BPM, API and single-use link checks pending.
 
 ### T-111 · Funnel and win/loss reports
 Status: done · Size: S · Mode: single · Depends: T-102, T-109
