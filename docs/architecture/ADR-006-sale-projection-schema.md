@@ -24,11 +24,16 @@ owner's approval.
 5. `lavin_app` gets DML on `sale` (default privileges as for the other schemas). Scope filters apply
    to it like to any other table (`team_id`, `owner_user_id` are uuids).
 
-6. **Amendment (T-106, 2026-11-27):** `sale.lead_merge` (migration 0007) is the one table here that
-   is not a projection. Corteza keeps no merge history, so the API crm module writes the merge
+6. **Amendment (T-106, 2026-11-27):** `sale.lead_merge` (migration 0007) stores operational
+   merge history. Corteza keeps no merge history, so the API crm module writes the merge
    record: snapshot of the kept lead, merged ids, and the moved task links needed for a rollback.
 
+7. **Amendment (T-110, owner approval 2026-11-30):** the sales module owns immutable issue content, rendered PDF,
+workflow progress and signed-link consumption in `sale.document_version`. State, audit and
+`sale.document.changed.v1` commit together. Quote and contract metadata remain in Corteza.
+
 ## Alternatives considered
+
 - Read Corteza live for every list and report: too slow for reports and Timeline joins (gate 1 PoC).
 - Tables in `cust` (customer identity map): mixes the identity map with CRM records of all entities.
 - Copy into Lavin-owned CRM tables and write there: two systems of record; rejected in ADR-001.

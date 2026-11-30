@@ -3,6 +3,7 @@
 // reports to the health registry; stopping a job lets its current batch finish.
 import {
   backgroundConsumers,
+  documentConsumer,
   leadScoringConsumer,
   scanPendingAttachments,
   type ConsumerDefinition,
@@ -34,6 +35,7 @@ import {
 import { relayEngineEvents, type FlowableClient } from '@lavin/workflow-facade';
 import type pg from 'pg';
 import { startExternalJobs, type ExternalWorker } from './external-jobs.ts';
+import { salesDocumentPdf } from './sales-document-pdf.ts';
 import type { Health } from './health.ts';
 import { startLoop, type Outcome } from './loop.ts';
 
@@ -115,6 +117,9 @@ function channelConsumers(channels: Resources['channels']): ConsumerDefinition[]
 function consumers(resources: Resources, health: Health): Promise<Running[]> {
   const definitions = [
     ...backgroundConsumers(resources.flowable),
+    ...(resources.flowable
+      ? [documentConsumer(resources.tenantId, resources.flowable, salesDocumentPdf)]
+      : []),
     ...channelConsumers(resources.channels),
   ];
   if (resources.crm)

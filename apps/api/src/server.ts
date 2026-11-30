@@ -20,6 +20,7 @@ import { createAuditStore, startAuditVerification } from './modules/audit/index.
 import { loginAuthorizer } from './modules/orgs/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
+import { salesRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
 import { jitsiMinter, meetingRoutes } from './modules/meetings/index.ts';
 import { notifyRoutes } from './modules/notify/index.ts';
@@ -69,7 +70,7 @@ const app = await buildApp({
     supportRoutes({ pool, audit }),
     ctiRoutes({ pool, audit }),
     notifyRoutes({ pool, audit }),
-    ...(crm ? [crmRoutes({ pool, audit, crm })] : []),
+    ...(crm ? [crmRoutes({ pool, audit, crm }), salesRoutes({ pool, audit, crm, kek })] : []),
     ...(crm && config.jitsi
       ? [
           meetingRoutes({

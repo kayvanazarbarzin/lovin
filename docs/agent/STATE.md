@@ -1,7 +1,7 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
-**Updated:** 2026-11-29 during T-110
+**Updated:** 2026-11-30 after T-110
 **Phase:** F2 (CRM, BPM & Kanban, Support)
-**Active task:** T-110 blocked pending approval to amend ADR-006 (only current non-projection table is lead_merge) for operational document snapshots and link consumption, and to add sale.document.changed.v1. Corteza quote/contract metadata now scoped and tested; link signature and path redaction tested. The PDF worker renderer and central discount form are implemented.
+**Active task:** T-110 done. Sales documents support tenant-scoped versions, BPM approval, Persian PDFs and signed links. Migration 0019 is current locally. See the task evidence for integration and authorization results.
 
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
@@ -45,7 +45,7 @@
 - Node 22 (`.nvmrc`), pnpm 10.34.9; `minimumReleaseAge` 7 days, `trustPolicy: no-downgrade`, `blockExoticSubdeps`; images ≥7 days old. New deps: only if named in the task's `Do:`; otherwise ask. @types/node@22 pre-approved. Missing peers → declare explicitly. Local installs need `CI=true`.
 - `@lavin/test-kit`: `freePort`, `disableRyukOnWindows`, `startLavinDatabase` + `withClient` + `MIGRATIONS_DIR` (Testcontainers pg16, roles as compose), `startFlowable(network)` (Flowable + listener; `rest`, `connection`, `data`). keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 ## Next tasks
-1. T-110: implement versioned sales documents (Corteza metadata per ADR-001), wire approved PDF worker to current document versions, gate sending via tenant BPM-QUOTE-01, then signed view/accept with expiry and atomic single use. Worker dependency and sales API approved. Then F2 end-of-epic suite and T-200.
+1. Run F2 end-of-epic verification before starting T-200. T-110 passed its scoped gates. A runtime deployment needs the Corteza document fields, tenant BPM-QUOTE-01 and discount-approval definitions, and Chromium for the worker.
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
 - `.env` exists (gitignored): 11 stack passwords carried over from the old session file the stack was started with, plus realm/API variables (new secrets, new `LAVIN_TENANT_ID`). Values never go into chat/logs; `Read(./.env)` deny stays.
 - Scripts reading `.env` (`pnpm stack:up|db:migrate|authz:seed|api:dev`) need the sandbox disabled. Order: `db:migrate && authz:seed && org:install`. Local DB through 0008, seeded, tenant installed; `.secrets/lavin.kek` + `LAVIN_KEK_FILE` in `.env`; realm applied; API smoke green.

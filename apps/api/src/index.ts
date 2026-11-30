@@ -2,6 +2,7 @@ export { API_PREFIX, buildApp, type AppOptions, type RoutePermission } from './a
 export { backgroundConsumers, PROCESS_BOARDS, type ConsumerDefinition } from './consumers.ts';
 export { leadScoringConsumer } from './modules/crm/index.ts';
 export { slaDueHandler } from './modules/support/index.ts';
+export { documentConsumer, salesRoutes } from './modules/sales/index.ts';
 export { createTokenVerifier, type Principal, type VerifyToken } from './auth.ts';
 export { databaseCheck, natsCheck, type ReadinessCheck } from './health.ts';
 // Building blocks for other apps' integration tests (apps/worker runs BPM service tasks against them).

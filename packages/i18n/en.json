@@ -208,5 +208,8 @@
   "discount.approvalFailed": "Publication failed. A different authorized account must approve.",
   "discount.active": "Published version: {version}",
   "discount.editing": "Version under review: {version}",
-  "discount.unsupported": "This version contains custom rules that the simple form cannot edit."
+  "discount.unsupported": "This version contains custom rules that the simple form cannot edit.",
+  "sale.template.quote": "Quotation",
+  "sale.template.proposal": "Proposal",
+  "sale.template.contract": "Contract"
 }

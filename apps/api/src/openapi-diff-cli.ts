@@ -10,6 +10,7 @@ import { cortezaClient, cortezaCrm } from '@lavin/crm-adapter';
 import { createAuditStore } from './modules/audit/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
+import { salesRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
 import { meetingRoutes } from './modules/meetings/index.ts';
 import { notifyRoutes } from './modules/notify/index.ts';
@@ -42,6 +43,7 @@ const app = await buildApp({
     ctiRoutes({ pool, audit }),
     notifyRoutes({ pool, audit }),
     crmRoutes({ pool, audit, crm }),
+    salesRoutes({ pool, audit, crm, kek }),
     meetingRoutes({ pool, audit, crm, minter: { mint: async () => null } }),
   ],
   issuer: 'https://sso.example.internal/realms/lavin',

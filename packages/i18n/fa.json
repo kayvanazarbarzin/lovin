@@ -208,5 +208,8 @@
   "discount.approvalFailed": "انتشار انجام نشد. تأیید باید با حساب مجاز دیگری انجام شود.",
   "discount.active": "نسخهٔ منتشرشده: {version}",
   "discount.editing": "نسخهٔ در حال بررسی: {version}",
-  "discount.unsupported": "این نسخه شامل قواعد سفارشی است و در فرم ساده قابل ویرایش نیست."
+  "discount.unsupported": "این نسخه شامل قواعد سفارشی است و در فرم ساده قابل ویرایش نیست.",
+  "sale.template.quote": "پیش‌فاکتور",
+  "sale.template.proposal": "پیشنهاد تجاری",
+  "sale.template.contract": "قرارداد"
 }

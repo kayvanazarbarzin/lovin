@@ -92,17 +92,29 @@ async function deployVersion(
 /** Starts once per business key: an instance that already exists is returned instead. */
 async function startOnce(
   send: Send,
-  input: { key: string; variables: Record<string, unknown>; businessKey?: string },
+  input: {
+    key: string;
+    variables: Record<string, unknown>;
+    businessKey?: string;
+    tenantId?: string;
+  },
 ) {
   const { key, businessKey } = input;
   if (businessKey) {
-    const query = `?processDefinitionKey=${encodeURIComponent(key)}&businessKey=${encodeURIComponent(businessKey)}`;
+    const query =
+      '?' +
+      new URLSearchParams({
+        processDefinitionKey: key,
+        businessKey,
+        ...(input.tenantId ? { tenantId: input.tenantId } : { withoutTenantId: 'true' }),
+      });
     const existing = await send<{ data: { id: string }[] }>('/runtime/process-instances' + query);
     if (existing.data[0]) return existing.data[0];
   }
   const body = {
     processDefinitionKey: key,
     variables: variablesOf(input.variables),
+    ...(input.tenantId ? { tenantId: input.tenantId } : {}),
     ...(businessKey ? { businessKey } : {}),
   };
   return send<{ id: string }>('/runtime/process-instances', json('POST', body));
@@ -164,14 +176,15 @@ export function flowableClient(options: { baseUrl: string; username: string; pas
       deployResource(routes, { name, xml, ...(kind ? { kind } : {}) }),
     deployVersion: (input: { id: string; xml: string; tenantId: string; kind?: DefinitionKind }) =>
       deployVersion(routes, input),
-    startInTenant: (tenantId: string, key: string, variables: Record<string, unknown> = {}) =>
-      send<{ id: string }>(
-        '/runtime/process-instances',
-        json('POST', {
-          tenantId,
-          processDefinitionKey: key,
-          variables: variablesOf(variables),
-        }),
+    startInTenant: (
+      tenantId: string,
+      key: string,
+      variables: Record<string, unknown> = {},
+      businessKey?: string,
+    ) => startOnce(send, { tenantId, key, variables, ...(businessKey ? { businessKey } : {}) }),
+    processVariable: (id: string, name: string) =>
+      send<{ value: unknown }>(
+        `/runtime/process-instances/${encodeURIComponent(id)}/variables/${encodeURIComponent(name)}`,
       ),
     /** Pending timers of an instance (SLA due dates; times are the engine's clock). */
     timers: (processInstanceId: string) =>

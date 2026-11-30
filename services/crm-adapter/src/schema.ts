@@ -13,6 +13,8 @@ const ownership: CortezaField[] = ['tenant_id', 'team_id', 'bu_id', 'owner_user_
 const text = (name: string, label: string): CortezaField => ({ name, kind: 'String', label });
 
 const documentFields = [
+  text('issue_key', 'شناسه درخواست'),
+  text('issue_hash', 'اثر انگشت درخواست'),
   text('title', 'عنوان'),
   text('deal_id', 'معامله'),
   text('contact_id', 'مخاطب'),
