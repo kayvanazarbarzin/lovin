@@ -131,11 +131,11 @@ Done when: AT-02/E2E-05 partial: admin changes a setting with test-connection an
 Evidence: 2026-11-28 — `admin-settings.integration.test.ts` 2/2 (system_admin: POST /test fail/pass/422, PUT with test → active, failed test kept out, GET /versions newest-first seen by security_admin; sales_agent 403 + audited on list/versions/test/change/approve/rollback/secrets ×7); settings+lead-scoring integration 12/12; web unit 18/18 (nav: sales agent sees no admin link, team-scoped grant hidden); Playwright AT-11 5/5 incl. settings editor/history + axe 0 serious; session e2e 2/2 through the new shell; `next build` ok; lint/depcruise/typecheck clean; openapi:diff 0 problems.
 
 ### T-018 · Observability baseline
-Status: todo · Size: S · Mode: single · Depends: T-010
+Status: done · Size: S · Mode: single · Depends: T-010
 Read: ADR-000 §4
 Do: OpenTelemetry SDK in api/worker/web (traces + metrics), structured JSON logs with correlation id and redaction, `obs` compose profile (collector + Prometheus + Tempo/Loki or license-approved alternative).
 Done when: one request is traceable from web → api → DB → outbox → consumer by correlation id.
-Evidence:
+Evidence: 2026-12-03 — `apps/api/src/trace.integration.test.ts` 1/1: one PUT /admin/settings (web hop as `apiFetch`: `web.api` span + traceparent + X-Correlation-ID) yields spans `web.api`, `api.request`, `db.transaction`, `outbox.write`, `consumer.process` with one `lavin.correlation_id`; web→api→DB→outbox share one W3C trace id; outbox row + consumer see the same id. Live `pnpm stack:up:obs`: Collector 0.166.0 ready; same id found in Jaeger (`/api/v3/traces`, attribute filter), Prometheus `lavin_operations_total{stage,outcome}`, VictoriaLogs records with `lavin.correlation_id`/`trace_id`/`span_id`. lint/depcruise/typecheck 23/23; unit api 147 (+1 skip), web 23, worker 13, events 4, observability 2; settings+trace integration 8/8, events integration 3/3; `next build` ok; license gate 554 allowed. `pnpm audit:security`: 1 critical (eslint>cross-spawn) + 3 moderate (testcontainers>archiver), dev-only, none from OTel.
 
 ## Sprint 0 PoCs (can run in parallel after T-005)
 

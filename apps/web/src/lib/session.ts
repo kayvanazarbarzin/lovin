@@ -1,5 +1,5 @@
 // Session access for Server Components: the access token stays on the server.
-import { randomUUID } from 'node:crypto';
+import { correlationId, observed, traceHeaders } from '@lavin/observability';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { freshSession, safeReturnTo, SESSION_COOKIE } from './auth/flow.ts';
@@ -22,13 +22,16 @@ export async function requireSession(returnTo: string): Promise<Session> {
 export async function apiFetch(session: Session, path: string, init: RequestInit = {}) {
   const { config } = await server();
   const incoming = (await headers()).get('x-correlation-id');
-  return fetch(new URL('/api/v1' + path, config.apiUrl), {
-    ...init,
-    cache: 'no-store',
-    headers: {
-      ...init.headers,
-      authorization: 'Bearer ' + session.accessToken,
-      'x-correlation-id': incoming ?? randomUUID(),
-    },
+  const id = correlationId(incoming);
+  const outgoing = new Headers(init.headers);
+  outgoing.set('authorization', 'Bearer ' + session.accessToken);
+  outgoing.set('x-correlation-id', id);
+  return observed('web.api', id, () => {
+    for (const [key, value] of Object.entries(traceHeaders())) outgoing.set(key, value);
+    return fetch(new URL('/api/v1' + path, config.apiUrl), {
+      ...init,
+      cache: 'no-store',
+      headers: outgoing,
+    });
   });
 }

@@ -20,6 +20,7 @@
     "@lavin/events": "workspace:*",
     "@lavin/files": "workspace:*",
     "@lavin/i18n": "workspace:*",
+    "@lavin/observability": "workspace:*",
     "@lavin/settings": "workspace:*",
     "@lavin/workflow-facade": "workspace:*",
     "@nats-io/transport-node": "^3.5.0",

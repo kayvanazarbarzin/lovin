@@ -17,6 +17,7 @@
     "@lavin/crm-adapter": "workspace:*",
     "@lavin/events": "workspace:*",
     "@lavin/files": "workspace:*",
+    "@lavin/observability": "workspace:*",
     "@lavin/settings": "workspace:*",
     "@lavin/workflow-facade": "workspace:*",
     "pg": "^8.23.1",

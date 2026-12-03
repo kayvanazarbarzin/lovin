@@ -2,6 +2,7 @@
 // OpenAPI generated from the route schemas. Dependencies are injected so tests use real ones.
 import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
+import { operation } from '@lavin/observability';
 import { hasPermission, type Access } from '@lavin/authz';
 import { redactLogObject, redactUrl } from '@lavin/settings';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -68,9 +69,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     // Default deny starts here: a route that does not say who may call it does not start.
     if (!route.config?.permission) throw new Error(`${route.method} ${route.url}: no permission`);
   });
-  app.addHook('onRequest', async (request, reply) => {
-    reply.header('x-correlation-id', request.id);
-  });
+  app.addHook('onRequest', traceRequest);
   registerProblemHandlers(app);
   await app.register(swagger, openApiOptions(options.issuer));
   await app.register(healthRoutes(options.readiness));
@@ -114,6 +113,18 @@ function guard({ verifyToken, authorizer, audit }: AppOptions) {
       return sendProblem(request, reply, { status: 403, code: 'AUTHZ_DENIED' });
     }
   };
+}
+
+/** Correlation id back to the caller; the request span continues the caller's W3C trace. */
+function traceRequest(request: FastifyRequest, reply: FastifyReply, done: () => void) {
+  reply.header('x-correlation-id', request.id);
+  const incoming = request.headers.traceparent;
+  const traceparent = typeof incoming === 'string' ? incoming : undefined;
+  const measurement = operation('api.request', request.id, traceparent);
+  reply.raw.once('close', () =>
+    measurement.end(!reply.raw.writableFinished || reply.statusCode >= 500),
+  );
+  measurement.run(done);
 }
 
 /** Log lines pass the redactor; request URLs lose secret-like query values. */

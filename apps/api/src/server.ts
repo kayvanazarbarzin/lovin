@@ -29,6 +29,9 @@ import { tasksRoutes } from './modules/tasks/index.ts';
 import { workflowRoutes } from './modules/workflows/index.ts';
 import { flowableClient } from '@lavin/workflow-facade';
 
+import { startTelemetry, stopTelemetry } from '@lavin/observability/sdk';
+
+startTelemetry('lavin-api');
 const config = loadConfig(process.env);
 const kek = await loadKek(config.kekFile);
 const pool = new pg.Pool({ ...config.database, max: 10, connectionTimeoutMillis: 2_000 });
@@ -90,6 +93,7 @@ app.addHook('onClose', async () => {
   await bus.connection.drain();
   valkey.disconnect();
   await pool.end();
+  await stopTelemetry();
 });
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => void app.close());

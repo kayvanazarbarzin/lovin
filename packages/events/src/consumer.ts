@@ -1,4 +1,5 @@
 import { AckPolicy, DeliverPolicy, type JsMsg } from '@nats-io/jetstream';
+import { observed } from '@lavin/observability';
 import type { ClientBase, Pool } from 'pg';
 import { backoffDelay, DEFAULT_BACKOFF, type BackoffOptions } from './backoff.ts';
 import { eventEnvelopeSchema, subjectFor, type EventEnvelope } from './envelope.ts';
@@ -86,7 +87,10 @@ async function processOnce(
       'INSERT INTO evnt.inbox (consumer, event_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
       [options.consumer, event.event_id],
     );
-    if (inbox.rowCount === 1) await options.handler(event, client); // 0 rows = duplicate delivery
+    if (inbox.rowCount === 1)
+      await observed('consumer.process', event.correlation_id, () =>
+        options.handler(event, client),
+      );
     await client.query('COMMIT');
     return inbox.rowCount === 1;
   } catch (error) {

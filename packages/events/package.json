@@ -12,6 +12,7 @@
     "test:integration": "vitest run integration"
   },
   "dependencies": {
+    "@lavin/observability": "workspace:*",
     "@nats-io/jetstream": "^3.5.0",
     "@nats-io/transport-node": "^3.5.0",
     "pg": "^8.23.1",
