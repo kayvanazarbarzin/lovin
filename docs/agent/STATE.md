@@ -2,7 +2,6 @@
 **Updated:** 2026-12-03 after T-018
 **Phase:** F2 (CRM, BPM & Kanban, Support)
 **Active task:** T-018 done (observability baseline). Next: F2 end-of-epic verification, then T-200.
-
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
 - T-002 monorepo: pnpm workspaces, Turborepo, TS 6 strict (+ `erasableSyntaxOnly`), ESLint flat (AGENTS size limits), Prettier, Vitest 5, dependency-cruiser (`pnpm lint:deps`). T-003 Ruflo: fork tag `lavin-pin-2026-11-26`; 8 project skills in `.agents/skills`; session skills `start-task`, `finish-task`, `review-task`, `new-adr` there too (were `.github/prompts`). Not a dependency — `npx -y ruflo@3.80.8`.
@@ -35,13 +34,11 @@
 - Repo: `scopeFilter(access, key, { columns: { tenant, businessUnit?, team?, assignee?, owner? }, firstParameter? })` → `{ text, values }`; out-of-scope → 404.
 - Response: `applyFieldPolicy(access, 'crm.contact', record)`; redactable fields optional in Zod.
 - Any change to roles, bindings, field policies → `writeOutbox(tx, createEvent({ event_type: AUTHZ_CHANGED_EVENT, … }))` in the same transaction.
-
 ## Identity facts
 - Issuer `<keycloak>/realms/lavin`. Tokens: `tenant_id`, `groups` (short names `lavin-*`), `aud` ∋ `lavin-api`, `azp`; service tokens also `principal_type: service` (scope `lavin-service`). Access token 5 min, refresh rotation.
 - `lavin-web`: confidential, PKCE S256, back-channel logout via `KEYCLOAK_WEB_BACKCHANNEL_URL`. No password grant anywhere. Service clients: `lavin-worker`, `lavin-channel-gateway`, `lavin-cti-gateway`, `lavin-eval-service` (client credentials).
 - Role bindings: user → `orgs.user_profile.id` (created on first request), group → token group name, AD profiles also via `auth.group_role_mapping` (DN / name / path), service → client id. Realm roles in tokens grant nothing in the app.
 - Admin OTP switch `KEYCLOAK_ADMIN_OTP_REQUIREMENT=CONDITIONAL` for `super_admin|security_admin|system_admin`; granting these in the app must also grant the Keycloak role (not built). API pins issuer via `OIDC_ISSUER`; `localhost` vs `127.0.0.1` mismatch → 401.
-
 ## Toolchain facts (owner decisions)
 - Node 22 (`.nvmrc`), pnpm 10.34.9; `minimumReleaseAge` 7 days, `trustPolicy: no-downgrade`, `blockExoticSubdeps`; images ≥7 days old. New deps: only if named in the task's `Do:`; otherwise ask. @types/node@22 pre-approved. Missing peers → declare explicitly. Local installs need `CI=true`.
 - `@lavin/test-kit`: `freePort`, `disableRyukOnWindows`, `startLavinDatabase` + `withClient` + `MIGRATIONS_DIR` (Testcontainers pg16, roles as compose), `startFlowable(network)` (Flowable + listener; `rest`, `connection`, `data`). keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
@@ -54,7 +51,6 @@
 - Production role for service account `lavin-worker` (BPM service tasks call `/leads` with view/edit/assign tenant-wide). Proposed: a `workflow_worker` row in the permission matrix with only `crm.lead.view/edit/assign`; tests bind `super_admin` in the test DB only.
 - T-022 live Bale check deferred by the owner (needs `BALE_TEST_BOT_TOKEN` + `BALE_TEST_CHAT_ID` in `.env`).
 - `pnpm audit:security` now reports 1 critical `eslint>cross-spawn` (<7.1.0, Windows command injection, dev-only): approve a pnpm override `cross-spawn>=7.1.0`?
-
 ## Known risks / follow-ups
 - Repo is public: gitleaks in CI. `/health/*` public, not rate-limited (probes only). `pnpm audit:security` passes with 2 moderate after the Next.js PostCSS override. Commits not pushed since T-012: CI evidence pending. AT-07 now has its own 200 s test timeout (was the E2E-02 timeout under `--testTimeout=60000`).
 - Break-glass login alerting not built (Keycloak keeps LOGIN events 90 days). AD scope changes reach the API only after `pnpm org:sync` (or the user's next token); no scheduled sync yet. Admin roles granted in the app still don't grant the Keycloak role (OTP switch).
