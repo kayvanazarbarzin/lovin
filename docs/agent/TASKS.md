@@ -369,7 +369,144 @@ Done when: user without the permission → 403 for a token; an invited customer'
 Evidence: 2026-11-28 `vitest run meeting.integration` 4/4 on Corteza 2024.9.10 + PG16 (migration 0015): deal meeting → `meeting.created.v1`, shown in `GET /contacts/{id}/timeline?types=meeting`; other team → 404 on read/token/create (2 denied audits); unknown user invitee 422; user without `meeting.room.join` → 403; user token HS256 (iss lavin, aud jitsi, sub meet.jitsi) with `room` = this meeting only, invalid before nbf (start − 15 min), creator moderator; customer link names the invitee, room only this meeting, exp = end + 30 min and rejected after it; user invitee / other team → 404; ended meeting → 409. Timeline integration 4/4; migrations 10/10; api unit 120 (+1 skipped); `pnpm openapi:diff` 52/66, 0 problems; `pnpm lint` (incl. lint:deps) + typecheck pass. Real stack `pnpm stack:up:meet` (jitsi stable-11031 ×4): Prosody BOSH SASL with a token of the same claims — valid → success, wrong secret → `Invalid signature`, expired → `Not acceptable by exp`. Local DB migrated to 0015.
 
 ### T-200 · EXPAND F3: Channels & Inbox (E10), CTI (E11)
-Status: todo · Depends: F2 done · same format as T-100.
+Status: done · Size: S · Mode: single · Depends: T-100 (F2 done)
+Read: `docs/backlog/epics.md` E10–E11, ADR-005, `docs/poc/bale.md`, `docs/poc/asterisk.md`
+Do: write T-2xx tasks in this file using the same format (≤ M each), ordered by dependency.
+Done when: every feature F of those epics maps to ≥ 1 task with a runnable `Done when`.
+Evidence: 2026-12-03 — F2 end-of-epic suite: lint/typecheck ok, unit 23/23 packages, integration all packages green (api 97, worker 16 after updating the stale job list for csat/sales consumers, authz 14, channel 9, crm 10, cti 3, migrate 10, events 3, files 1, web 5, workflow 6, realm 8), license gate ok. T-201…T-219 below. Map: E10 F1→T-201,T-202 · F2→T-203 · F3→T-022 (blocked: real check) + T-204 · F4→T-205 · F5→T-112 (done) + T-206 · F6→T-208 · F7→T-209,T-210 · F8→T-207 · F9→T-211 · KPI-09→T-212; E11 F1→T-213 · F2→T-214 · F3→T-215 · F4→T-216 · F5→T-217 · F6→T-218 · F7→T-219. AC: AT-03→T-022/T-204 · AT-04→T-204,T-205 · AT-13→T-204 · AT-14→T-202 · AT-05→T-023/T-213 · AT-18→T-218 · §9.3→T-214. Owner decisions flagged in T-203 (Telegram reachability), T-205 (Rubika test bot), T-208 (widget delivery), T-210 (inbox UI scope), T-216 (originate AMI account), T-218 (retention defaults).
+
+### T-201 · Channel connector framework, capability matrix and health
+Status: todo · Size: M · Mode: single · Depends: T-112, T-122
+Read: ADR-005 §Channel 1, 2, 6; PRD §8.1 (search); `services/channel-gateway/src`
+Do: one `ChannelConnector` contract (§8.1 methods; missing capability → `UNSUPPORTED_CAPABILITY`); move the Bale and email drivers behind it; `chnl.account.capabilities` with `verified_at` per capability (unverified = off); `health` per account into `chnl.account` status; worker job runs health checks.
+Done when: Bale and email integration suites still pass through the contract; an unverified capability is refused with `UNSUPPORTED_CAPABILITY` and nothing is sent (test); health job marks a dead stand-in account `down` and a live one `up` (integration).
+Evidence:
+
+### T-202 · Channel account admin API with versioned test-and-activate
+Status: todo · Size: M · Mode: single · Depends: T-201
+Read: ADR-005 §Channel 7; openapi `/channels/accounts*`; T-015 settings versioning (`modules/settings`)
+Do: `GET/POST /channels/accounts`, `PUT /channels/accounts/{id}` (new version `pending` → test connection → `active`, old `superseded`), `POST /channels/accounts/{id}/test`; credentials only as write-only secret refs; permissions `channels.account.view|configure`; audit + `channel.account.changed.v1` in the same transaction.
+Done when: AT-14: a failed test keeps the previous active version, audit row written, rollback works (integration); secret never appears in any response/log/audit/outbox (test); viewer → 403, other tenant → 404.
+Evidence:
+
+### T-203 · Telegram driver
+Status: todo · Size: S · Mode: single · Depends: T-201
+Read: ADR-005 §Channel 2–4; `services/channel-gateway/src/bale.ts`
+Do: Telegram Bot API driver sharing the Bale Bot-API code path (base URL per provider); webhook with `secret_token`; text + media in/out. Whether the server can reach `api.telegram.org` (proxy?) is an owner question: ask before adding any proxy setting.
+Done when: AT-03 equivalent for Telegram (10 parallel duplicate webhooks → 1 message, 1 event) and outbound idempotency against a local Bot API stand-in (integration); real check CLI prints per-capability results without the token.
+Evidence:
+
+### T-204 · Bale completion: media, channel posts, send reconciliation
+Status: todo · Size: M · Mode: single · Depends: T-201
+Read: `docs/poc/bale.md` (Notes for F3); ADR-005 §Channel 4, 6; PRD AT-04, AT-13
+Do: media in/out (files via `packages/files` + AV policy); channel-post capability only after a verified admin-bot check, else `manual_handoff`; rule for sends stuck in `queued` after a timeout (reconcile or manual resend, never an automatic second send).
+Done when: AT-13: worker killed mid-send then restarted → at most one Bot API call per `client_msg_id` (integration); AT-04 for Bale: unverified channel-post → `manual_handoff` shown, verified → real receipt stored (test with stand-in); stuck `queued` surfaces for manual resend (test).
+Evidence:
+
+### T-205 · Rubika driver (webhook + polling)
+Status: todo · Size: M · Mode: single · Depends: T-201
+Read: ADR-005 §Channel 2–3 (Rubika rules)
+Do: driver for `botapi.rubika.ir/v3/{token}/{method}`; webhook with secret path, optional IP allowlist, anti-replay window by timestamp/`message_id` (no claimed signature check); polling mode as alternative; receipts. A Rubika test bot/token is an owner input: ask before the real check.
+Done when: AT-04 for Rubika: message send stores a real receipt (stand-in; real check CLI when token given); channel post without permission → `manual_handoff`; replayed update outside the window → ignored, duplicate → one message (integration); polling and webhook produce identical rows.
+Evidence:
+
+### T-206 · Inbound processing pipeline and IMAP runtime
+Status: todo · Size: M · Mode: single · Depends: T-201
+Read: `docs/poc/bale.md` (Notes for F3); `services/channel-gateway/src/email`; `apps/worker/src/config.ts`
+Do: worker consumer for `message.received.v1` → conversation routing (open/reopen, SLA start) → `inbox.conversation.updated.v1`; worker job runs `pollMailbox` per active email account on a schedule.
+Done when: an inbound Bale, email (IMAP poll in worker) and webchat-shaped message each create/reopen exactly one conversation and one update event, replayed delivery changes nothing (integration on worker runtime).
+Evidence:
+
+### T-207 · Identity resolution with confidence
+Status: todo · Size: M · Mode: single · Depends: T-206, T-106
+Read: ADR-005 §Channel 8; `cust.identity` (0001); PRD §8 identity (search)
+Do: `cust.identity(channel, external_user_id) → contact_id` with `confidence` and `verified_by`; exact phone/email match → high confidence link; weaker matches → suggestion only; never auto-merge contacts; agent confirm/unlink endpoints (`channels.inbox.assign`), audited.
+Done when: known phone from Bale → linked with high confidence; ambiguous match → suggestion, no link, no merge; confirm/unlink audited; other team cannot see the suggestion (integration).
+Evidence:
+
+### T-208 · Webchat widget
+Status: todo · Size: M · Mode: single · Depends: T-206
+Read: ADR-005 §Channel 2; security instructions (CSP, rate limit)
+Do: public embeddable widget + `/public/webchat/*` routes: origin allowlist per account, strict CSP, rate limit, anonymous visitor token, consent text; messages enter the same inbox pipeline. Delivery form (script from Lavin host vs. npm bundle) is an owner question.
+Done when: allowed origin can open a session and send; other origin → 403; flood → 429; reply from inbox reaches the widget (Playwright e2e + integration).
+Evidence:
+
+### T-209 · Unified inbox API
+Status: todo · Size: M · Mode: single · Depends: T-206, T-207
+Read: E10.F7; permission matrix `channels.*`; openapi (add `/inbox/*` — public API change: owner approval)
+Do: list/filter conversations (scope), assign (`channels.inbox.assign`), internal note, tags, canned replies (tenant setting), SLA due + breach event, merge conversations of one contact, AI/human takeover flag, send reply via outbox; SSE stream of updates.
+Done when: assign/note/tag/reply/merge each audited and scoped (allow, deny, cross-team tests); reply goes out once via outbox; SLA breach event on overdue first response (integration).
+Evidence:
+
+### T-210 · Inbox UI
+Status: todo · Size: M · Mode: single · Depends: T-209
+Read: frontend instructions; `apps/web/src/features/tasks` (pattern)
+Do: `/inbox` page in the app shell: conversation list with filters, thread view, composer with canned replies, assign/tag/note, live updates over the SSE relay; Persian/RTL, Jalali times. Screen scope (which panels first) is an owner question.
+Done when: Playwright e2e: agent sees only scoped conversations, replies, assigns, sees a new inbound message live; axe 0 serious.
+Evidence:
+
+### T-211 · Broadcast with consent, frequency cap and approval
+Status: todo · Size: M · Mode: single · Depends: T-209
+Read: E10.F9; `modules/consent`; permission `channels.broadcast.approve`
+Do: broadcast draft (audience from contacts/segment, channel, text) → approval by a second user with `channels.broadcast.approve` → fan-out via outbox; recipients without opt-in consent or over the tenant frequency cap are skipped with a reason.
+Done when: no approval → nothing sent; creator cannot approve own broadcast; opted-out and capped recipients get receipt `suppressed` with reason; worker restart mid fan-out → no double send (integration).
+Evidence:
+
+### T-212 · Per-account rate limit and channel circuit breaker
+Status: todo · Size: S · Mode: single · Depends: T-201
+Read: ADR-005 §Channel 5; PRD KPI-09
+Do: Valkey token bucket per account (provider limits as settings); circuit breaker per channel (open after N failures, half-open probe); open breaker queues sends without blocking other channels.
+Done when: KPI-09: Rubika stand-in down → Bale and email sends continue at normal latency, Rubika sends wait and resume once after recovery (integration); rate limit holds across two worker processes.
+Evidence:
+
+### T-213 · PbxDriver and CTI runtime
+Status: todo · Size: M · Mode: single · Depends: T-101
+Read: ADR-005 §CTI 1–4; `docs/poc/asterisk.md`; `services/cti-gateway/src`
+Do: `PbxDriver` contract (`subscribeEvents, originate, transfer, hangup, getQueueStatus, getAgentState, health`) with `AsteriskAmiDriver` from the PoC client; gateway runs one connection worker per active `call.pbx_connection`, secrets via `conf.secret_ref`; processing errors logged (PoC finding 3); compose/runtime entry for the gateway.
+Done when: AT-05 still green through the driver (two PBX, same linkedids → separate calls); adding/disabling a connection row starts/stops its worker without restart (integration).
+Evidence:
+
+### T-214 · CDR/CEL normalization and transfer correlation
+Status: todo · Size: M · Mode: single · Depends: T-213
+Read: ADR-005 §CTI 2, 4; PRD §9.3; PoC findings 2, 4
+Do: handle `DialBegin/End`, `BridgeEnter/Leave`, `Cdr`, `Cel`; legs for transfers between extensions; missed-call disposition; reconcile end times from CDR after an outage.
+Done when: §9.3 reference test with SIPp on two PBX: inbound, transfer between extensions, missed call, network cut — correct legs/dispositions, no duplicate rows or events, logical order by `aggregate_version` (integration).
+Evidence:
+
+### T-215 · Screen pop to the right agent with field policy
+Status: todo · Size: S · Mode: single · Depends: T-213, T-207
+Read: ADR-005 §CTI 5; `apps/api/src/modules/cti`
+Do: map extension → `agent_user_id` (admin-set); screen pop SSE only to the agent of that extension; contact lookup via `cust.identity(type=phone)`; fields through `applyFieldPolicy`.
+Done when: call on extension 101 → only the 101 agent's stream gets the pop; restricted field hidden for a policy-limited role; other agents get nothing (integration).
+Evidence:
+
+### T-216 · Click-to-call
+Status: todo · Size: S · Mode: single · Depends: T-213
+Read: ADR-005 §CTI 3; openapi `/cti/calls/dial`
+Do: `POST /cti/calls/dial` (`cti.call.dial`) → `originate` through a separate AMI account with `write=originate`; idempotency key; audit. Adding that account to the test PBX image is an owner question (privileged credential).
+Done when: permitted user dials → SIPp leg rings once even when the request is retried with the same key; without permission → 403; the read-only account cannot originate (integration).
+Evidence:
+
+### T-217 · Missed call → task, complaint call → case
+Status: todo · Size: S · Mode: single · Depends: T-214, T-120
+Read: E11.F5; `modules/support`, `modules/tasks`
+Do: consumer on `call.ended.v1`: missed inbound → callback task on the team board; call flagged complaint (IVR digit/queue setting) → case via the existing case starter; both linked to the call and the contact.
+Done when: missed call → exactly one task (replay-safe); complaint call → one case with SLA started; both visible in Timeline 360 (integration).
+Evidence:
+
+### T-218 · Recording references, signed URLs and retention
+Status: todo · Size: M · Mode: single · Depends: T-213
+Read: ADR-005 §CTI 6; PRD AT-18; `packages/files`
+Do: `call.recording` refs (PBX path or encrypted copy in SeaweedFS); `GET /cti/recordings/{id}/url` after `cti.recording.view/download` + explicit deny → presigned URL ≤ 5 min, audited; retention job deletes per tenant policy (defaults: owner decision).
+Done when: AT-18: arbitrary id from another scope or explicit deny → no URL, 404 + audit; permitted → URL works once within expiry; retention job removes expired copies and keeps the audit (integration).
+Evidence:
+
+### T-219 · PBX admin panel
+Status: todo · Size: M · Mode: single · Depends: T-213
+Read: E11.F7; permission `cti.connection.configure`; frontend instructions
+Do: API + `/admin/cti` UI: list PBX connections with live status, add/edit (AMI secrets write-only), test connection, enable/disable; extension → user mapping (feeds T-215).
+Done when: admin adds a second PBX, test passes and status turns `connected`; failed test keeps the previous version (AT-14 pattern); non-admin → 403 (integration + Playwright).
+Evidence:
 
 ### T-300 · EXPAND F4: Content & Brand (E12), Marketing (E13), AI/RAG (E14), Analytics (E16)
 Status: todo · Depends: F3 done · same format.
