@@ -120,3 +120,18 @@ export {
   type BroadcastCap,
 } from './broadcast-cap.ts';
 export { readBroadcastCap } from './broadcast-cap-read.ts';
+export {
+  AI_MODELS_DEFAULT,
+  AI_MODELS_KEY,
+  AI_PROVIDERS,
+  AI_PURPOSES,
+  AI_REMOTE_PROVIDER_KEY,
+  aiModelsSchema,
+  aiRemoteProviderSchema,
+  type AiModelChoice,
+  type AiModels,
+  type AiProvider,
+  type AiPurpose,
+  type AiRemoteProvider,
+} from './ai.ts';
+export { readAiModels, readAiRemoteProvider, type RemoteProviderState } from './ai-read.ts';

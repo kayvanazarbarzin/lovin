@@ -1,6 +1,14 @@
 // Setting definitions live in code and are mirrored into conf.definition (FK target of
 // conf.value). Every value is parsed here before a version is stored.
 import { z } from 'zod';
+import type { SettingDefinition } from './definition.ts';
+import {
+  AI_MODELS_KEY,
+  AI_REMOTE_PROVIDER_KEY,
+  AI_SETTING_DEFINITIONS,
+  aiModelsSchema,
+  aiRemoteProviderSchema,
+} from './ai.ts';
 import {
   allowedTypesSchema,
   FILE_POLICY_DEFAULTS,
@@ -28,27 +36,7 @@ import { LEAD_SCORING_KEY, LEAD_SCORING_TEST, leadScoringSchema } from './lead-s
 import { PIPELINES_KEY, pipelinesSchema } from './pipelines.ts';
 import { TASK_FORMS_KEY, taskFormsSchema } from './task-forms.ts';
 
-export type ValueType =
-  'string' | 'int' | 'bool' | 'json' | 'duration' | 'url' | 'secret_ref' | 'enum';
-export type Sensitivity = 'normal' | 'sensitive' | 'critical';
-
-export interface SettingDefinition {
-  key: string;
-  valueType: ValueType;
-  /** `global`: one value for the installation; `tenant`: one value per tenant. */
-  scope: 'global' | 'tenant';
-  /** `critical` values need a second approver before they become active. */
-  sensitivity: Sensitivity;
-  requiresRestart: boolean;
-  /** Registered test hook run before activation, e.g. `channels.test_connection`. */
-  testAction?: string;
-  /** Needed in addition to admin.settings.view/change to see or change this key. */
-  requiredPermission: string;
-  defaultValue?: unknown;
-  /** Allowed values of an `enum` setting. */
-  options?: readonly [string, ...string[]];
-  labelFa: string;
-}
+export type { SettingDefinition, Sensitivity, ValueType } from './definition.ts';
 
 /** `chnl.account` ids (uuid) that send user notifications; unset = that channel is skipped. */
 export const NOTIFY_EMAIL_ACCOUNT = 'notify.email_account';
@@ -239,6 +227,7 @@ export const CATALOG: readonly SettingDefinition[] = [
     defaultValue: 'gateway',
     labelFa: 'محل اجرای آزمون اتصال PBX',
   },
+  ...AI_SETTING_DEFINITIONS,
   {
     key: 'ops.log_level',
     valueType: 'enum',
@@ -274,6 +263,8 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [CANNED_REPLIES_KEY]: cannedRepliesSchema,
   [CALL_FOLLOW_UP_KEY]: callFollowUpSchema,
   [RECORDING_RETENTION_KEY]: recordingRetentionSchema,
+  [AI_MODELS_KEY]: aiModelsSchema,
+  [AI_REMOTE_PROVIDER_KEY]: aiRemoteProviderSchema,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {

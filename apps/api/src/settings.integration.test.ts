@@ -228,6 +228,26 @@ describe('settings control plane', () => {
     expect((await approve(people.superAdmin)).statusCode).toBe(404);
   });
 
+  it('remote LLM provider needs DLP review and a second approver (T-302)', async () => {
+    const key = 'ai.remote_provider';
+    const value = { enabled: true, dlp_approved: true, base_url: 'https://llm.example.test/v1' };
+    const noDlp = await change(people.superAdmin, key, { ...value, dlp_approved: false }, '"0"');
+    expect(noDlp.statusCode).toBe(422);
+    expect((await change(people.system, key, value, '"0"')).statusCode).toBe(403);
+    expect((await change(people.superAdmin, key, value, '"0"')).statusCode).toBe(202);
+    const approve = (who: Person) =>
+      call(who, { method: 'POST', url: `/admin/settings/${key}/approve`, payload: { version: 1 } });
+    const self = await approve(people.superAdmin);
+    expect(self.statusCode).toBe(403);
+    expect(self.json()).toMatchObject({ code: 'SECOND_APPROVER_REQUIRED' });
+    expect(await approve(people.security)).toMatchObject({ statusCode: 200 });
+    const row = await pool.query(
+      "SELECT actor_id <> approved_by AS two_people FROM conf.value WHERE key = $1 AND status = 'active'",
+      [key],
+    );
+    expect(row.rows).toEqual([{ two_people: true }]);
+  });
+
   it('rejects callers without tenant-wide settings rights and isolates tenants', async () => {
     expect((await call(people.marketing, { url: '/admin/settings' })).statusCode).toBe(403);
     const teamAdmin = await person('system_admin', { team: randomUUID() });

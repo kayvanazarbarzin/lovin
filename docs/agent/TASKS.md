@@ -523,11 +523,11 @@ Done when: `docs/architecture/ADR-008-content-marketing-boundary.md` status Acce
 Evidence:
 
 ### T-302 · AI gateway providers, model config and response trace
-Status: todo · Size: M · Mode: single · Depends: T-300
+Status: done · Size: M · Mode: single · Depends: T-300
 Read: ADR-004 §1, §8; `docs/poc/llm.md`; `services/ai-gateway/src`; PRD §11 AI-005, AI-010 (search); permission `ai.model.configure`
 Do: `services/ai-gateway` HTTP service: `chat` (streaming), `embed`, `rerank` behind one provider contract; drivers `ollama` (default), `vllm`, `openai_compatible_remote` (disabled unless critical setting `ai.remote_provider` approved by a second `security_admin` + DLP flag); model choice per purpose (chat, fast, embed) from `packages/settings`; service token auth; every call writes `aiml.response_trace` (model version, tokens, duration, correlation id); compose profile `ai` wired.
 Done when: integration against real Ollama (`qwen2.5:7b` or `phi4-mini`, `bge-m3`): streamed reply arrives in chunks, embed returns 1024 dims, trace row written; remote driver refused while setting off and when approved by the same user (two-person rule); unauthenticated call → 401; `pnpm --filter @lavin/ai-gateway test` + `test:integration` green.
-Evidence:
+Evidence: 2026-12-05 — `pnpm --filter @lavin/ai-gateway test:integration` 8/8 green against real Ollama 0.40.16 (`qwen2.5:7b`, `bge-m3`) + migrated pg16: chat SSE >3 `delta` events spread over time then `done` with trace id, trace row `ollama:qwen2.5:7b@<digest>` with tokens/duration; embed 2×1024 dims, trace keeps caller `x-correlation-id`; rerank orders the relevant document first; `vllm` driver streamed via Ollama's OpenAI-compatible `/v1`; no token / bad token → 401, user token → 403; remote chat refused 403 `REMOTE_PROVIDER_REFUSED` when not configured, disabled, pending approval; `approved_by = actor_id` rejected by DB (`value_second_approver`); two-person-approved value passes the gate (unreachable endpoint → 502). API `settings.integration` (incl. new `ai.remote_provider` case: no DLP → 422, system_admin → 403, self-approve → 403 `SECOND_APPROVER_REQUIRED`, security_admin approve → active) 8/8; `@lavin/ai-gateway test` 9/9, `@lavin/settings test` 15/15; `pnpm lint` (incl. lint:deps) + `pnpm typecheck` green; `pnpm ai:dev` boot: `/health/live` 200, unauthenticated `/v1/embed` 401.
 
 ### T-303 · Prompt registry with versions and rollback
 Status: todo · Size: S · Mode: single · Depends: T-302

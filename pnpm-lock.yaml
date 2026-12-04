@@ -452,6 +452,31 @@ importers:
       '@lavin/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@lavin/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      fastify:
+        specifier: ^5.12.8
+        version: 5.12.8
+      jose:
+        specifier: ^6.2.18
+        version: 6.2.18
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@lavin/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
+      '@lavin/test-kit':
+        specifier: workspace:*
+        version: link:../../packages/test-kit
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
 
   services/channel-gateway:
     dependencies:

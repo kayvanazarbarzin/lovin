@@ -8,10 +8,21 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run",
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration --testTimeout=600000 --hookTimeout=300000",
     "bench:llm": "node src/bench/llm-bench.ts"
   },
   "dependencies": {
-    "@lavin/i18n": "workspace:*"
+    "@lavin/i18n": "workspace:*",
+    "@lavin/settings": "workspace:*",
+    "fastify": "^5.12.8",
+    "jose": "^6.2.18",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@lavin/authz": "workspace:*",
+    "@lavin/test-kit": "workspace:*",
+    "@types/pg": "^8.23.1"
   }
 }

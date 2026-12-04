@@ -1,0 +1,201 @@
+// AI gateway HTTP API (ADR-004 §1). Service tokens only. `POST /v1/chat` streams Server-Sent
+// Events (`delta`, then `done` or `error`); `/v1/embed` and `/v1/rerank` answer JSON. Every
+// successful call writes one aiml.response_trace row with the caller's correlation id.
+import { randomUUID } from 'node:crypto';
+import type { ServerResponse } from 'node:http';
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import type { VerifyServiceToken } from './auth.ts';
+import { resolveModel, writeTrace, type GatewayDeps } from './gateway.ts';
+import { UpstreamError, type ChatEvent, type Usage } from './provider.ts';
+
+export interface ServerOptions extends GatewayDeps {
+  verify: VerifyServiceToken;
+  /** Upper bound for one upstream call (CPU chat can take minutes). */
+  timeoutMs?: number;
+  onError?: (error: unknown) => void;
+}
+
+const message = z.strictObject({
+  role: z.enum(['system', 'user', 'assistant']),
+  content: z.string().max(100_000),
+});
+const chatBody = z.strictObject({
+  purpose: z.enum(['chat', 'fast']).default('chat'),
+  messages: z.array(message).min(1).max(100),
+  temperature: z.number().min(0).max(2).optional(),
+  max_tokens: z.int().min(1).max(8192).optional(),
+});
+const embedBody = z.strictObject({ texts: z.array(z.string().max(20_000)).min(1).max(64) });
+const rerankBody = z.strictObject({
+  query: z.string().min(1).max(20_000),
+  documents: z.array(z.string().max(20_000)).min(1).max(100),
+});
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function buildServer(options: ServerOptions) {
+  const app = Fastify({
+    logger: false,
+    bodyLimit: 2 * 1024 * 1024,
+    genReqId: (request) => {
+      const incoming = request.headers['x-correlation-id'];
+      return typeof incoming === 'string' && UUID.test(incoming) ? incoming : randomUUID();
+    },
+  });
+  app.addHook('onRequest', async (request, reply) => {
+    reply.header('x-correlation-id', request.id);
+    if (request.url.startsWith('/health/')) return;
+    const verified = await options.verify(request.headers.authorization);
+    if (verified.ok) {
+      request.tenantId = verified.principal.tenantId;
+      return;
+    }
+    const status = { invalid: 401, forbidden: 403, unavailable: 503 }[verified.reason];
+    return problem(
+      reply,
+      status,
+      verified.reason === 'unavailable' ? 'AUTHN_UNAVAILABLE' : 'AUTHN_FAILED',
+    );
+  });
+  app.get('/health/live', async () => ({ status: 'ok' }));
+  app.post('/v1/chat', (request, reply) => chat(options, request, reply));
+  app.post('/v1/embed', (request, reply) => embed(options, request, reply));
+  app.post('/v1/rerank', (request, reply) => rerank(options, request, reply));
+  app.setErrorHandler(async (error, _request, reply) => {
+    if (error instanceof UpstreamError) return problem(reply, 502, 'UPSTREAM_FAILED');
+    if ((error as { statusCode?: number }).statusCode === 400) {
+      return problem(reply, 400, 'INVALID_REQUEST');
+    }
+    options.onError?.(error);
+    return problem(reply, 500, 'INTERNAL');
+  });
+  return app;
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    tenantId: string;
+  }
+}
+
+function problem(reply: FastifyReply, status: number, code: string, extra?: object) {
+  return reply
+    .code(status)
+    .type('application/problem+json')
+    .send({ status, code, ...extra });
+}
+
+const signal = (options: ServerOptions) => AbortSignal.timeout(options.timeoutMs ?? 600_000);
+
+async function chat(options: ServerOptions, request: FastifyRequest, reply: FastifyReply) {
+  const body = chatBody.safeParse(request.body);
+  if (!body.success) return problem(reply, 400, 'INVALID_REQUEST');
+  const resolved = await resolveModel(options, request.tenantId, body.data.purpose);
+  if (!resolved.ok)
+    return problem(reply, resolved.status, resolved.code, { reason: resolved.reason });
+  const started = performance.now();
+  const disconnected = new AbortController();
+  const events = resolved.provider
+    .chat({
+      model: resolved.model,
+      messages: body.data.messages,
+      ...(body.data.temperature !== undefined ? { temperature: body.data.temperature } : {}),
+      ...(body.data.max_tokens !== undefined ? { maxTokens: body.data.max_tokens } : {}),
+      signal: AbortSignal.any([signal(options), disconnected.signal]),
+    })
+    [Symbol.asyncIterator]();
+  // The first event is awaited before the stream opens, so a dead runtime is a plain 502.
+  const first = await events.next();
+  reply.hijack();
+  reply.raw.on('close', () => disconnected.abort());
+  reply.raw.writeHead(200, {
+    'content-type': 'text/event-stream; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-correlation-id': request.id,
+  });
+  const context = { tenantId: request.tenantId, correlationId: request.id, started };
+  await pipeEvents(options, reply.raw, context, { first, events });
+}
+
+/** Writes SSE events; the trace row is written when the runtime reports its usage. */
+async function pipeEvents(
+  options: ServerOptions,
+  raw: ServerResponse,
+  context: { tenantId: string; correlationId: string; started: number },
+  stream: { first: IteratorResult<ChatEvent>; events: AsyncIterator<ChatEvent> },
+) {
+  const send = (event: string, data: object) =>
+    raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  try {
+    for (let next = stream.first; !next.done; next = await stream.events.next()) {
+      const event = next.value;
+      if (event.type === 'delta') {
+        send('delta', { text: event.text });
+        continue;
+      }
+      const durationMs = performance.now() - context.started;
+      const traceId = await writeTrace(options.pool, {
+        ...context,
+        usage: event.usage,
+        durationMs,
+      });
+      send('done', { trace_id: traceId, ...usageJson(event.usage) });
+    }
+  } catch (error) {
+    if (raw.destroyed) return;
+    if (!(error instanceof UpstreamError)) options.onError?.(error);
+    send('error', { code: error instanceof UpstreamError ? 'UPSTREAM_FAILED' : 'INTERNAL' });
+  }
+  raw.end();
+}
+
+function usageJson(usage: Usage) {
+  return {
+    model_version: usage.modelVersion,
+    input_tokens: usage.inputTokens,
+    output_tokens: usage.outputTokens,
+  };
+}
+
+async function embed(options: ServerOptions, request: FastifyRequest, reply: FastifyReply) {
+  const body = embedBody.safeParse(request.body);
+  if (!body.success) return problem(reply, 400, 'INVALID_REQUEST');
+  const resolved = await resolveModel(options, request.tenantId, 'embed');
+  if (!resolved.ok)
+    return problem(reply, resolved.status, resolved.code, { reason: resolved.reason });
+  const started = performance.now();
+  const result = await resolved.provider.embed({
+    model: resolved.model,
+    texts: body.data.texts,
+    signal: signal(options),
+  });
+  const traceId = await writeTrace(options.pool, {
+    tenantId: request.tenantId,
+    correlationId: request.id,
+    usage: result.usage,
+    durationMs: performance.now() - started,
+  });
+  return { vectors: result.vectors, trace_id: traceId, ...usageJson(result.usage) };
+}
+
+async function rerank(options: ServerOptions, request: FastifyRequest, reply: FastifyReply) {
+  const body = rerankBody.safeParse(request.body);
+  if (!body.success) return problem(reply, 400, 'INVALID_REQUEST');
+  const resolved = await resolveModel(options, request.tenantId, 'rerank');
+  if (!resolved.ok)
+    return problem(reply, resolved.status, resolved.code, { reason: resolved.reason });
+  const started = performance.now();
+  const result = await resolved.provider.rerank({
+    model: resolved.model,
+    ...body.data,
+    signal: signal(options),
+  });
+  const traceId = await writeTrace(options.pool, {
+    tenantId: request.tenantId,
+    correlationId: request.id,
+    usage: result.usage,
+    durationMs: performance.now() - started,
+  });
+  return { scores: result.scores, trace_id: traceId, ...usageJson(result.usage) };
+}
