@@ -5,8 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
-import type { BotProvider } from './bot-api.ts';
-import { BotAccountError, loadBotAccount } from './bot-send.ts';
+import { BotAccountError, loadBotAccount, type SendProvider } from './bot-send.ts';
 import type { ChannelConnector, Health } from './connector.ts';
 import { loadEmailAccount } from './email/account.ts';
 import { emailConnector, type MailSender } from './email/connector.ts';
@@ -17,14 +16,14 @@ export interface HealthDeps {
   pool: Pool;
   kek: Kek;
   /** Bot API base URL per provider; default the public API. */
-  baseUrls?: Partial<Record<BotProvider, string>>;
+  baseUrls?: Partial<Record<SendProvider, string>>;
   sender?: MailSender;
 }
 
 interface AccountRow {
   id: string;
   tenant_id: string;
-  provider: BotProvider | 'email';
+  provider: SendProvider | 'email';
   health: string;
 }
 
@@ -89,7 +88,7 @@ async function record(pool: Pool, row: AccountRow, result: Health) {
 export async function checkChannelHealth(deps: HealthDeps): Promise<number> {
   const { rows } = await deps.pool.query<AccountRow>(
     `SELECT a.id, a.tenant_id, a.provider, a.health FROM chnl.account a
-      WHERE a.status = 'active' AND a.provider IN ('bale', 'telegram', 'email')
+      WHERE a.status = 'active' AND a.provider IN ('bale', 'telegram', 'rubika', 'email')
       ORDER BY a.id`,
   );
   for (const row of rows) await record(deps.pool, row, await probe(deps, row));

@@ -1,5 +1,5 @@
-// Outbound Bot API text for Bale and Telegram (ADR-005 §Channel 4): only from
-// `message.send.requested.v1` with `channel: 'bale' | 'telegram'`. Same idempotency as email
+// Outbound bot messages for Bale, Telegram and Rubika (ADR-005 §Channel 4): only from
+// `message.send.requested.v1` with `channel: 'bale' | 'telegram' | 'rubika'`. Same idempotency as email
 // (claim.ts): a duplicate request never reaches the provider twice; a failed attempt is recorded
 // and thrown, so the consumer retries it with backoff without holding up other channels. The bot
 // token is the account's `credential_ref` secret; calls go through the tenant's proxy when the
@@ -14,12 +14,17 @@ import { botConnector, type BotConnectorOptions } from './bot-connector.ts';
 import { claimOutbound, receipt } from './claim.ts';
 import { capabilityRefusal, type CapabilityMatrix, type ChannelConnector } from './connector.ts';
 import { proxyDispatcher } from './proxy.ts';
+import { rubikaConnector } from './rubika/connector.ts';
+
+/** Bot providers that send through this module (Rubika has its own API, same contract). */
+export type SendProvider = BotProvider | 'rubika';
 
 export const botSendSchema = z.object({
-  channel: z.enum(['bale', 'telegram']),
+  channel: z.enum(['bale', 'telegram', 'rubika']),
   account_id: z.uuid(),
-  /** Chat id, or for `target: 'channel'` also a public `@channel` name. */
-  chat_id: z.string().regex(/^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$/),
+  /** Chat id (Bot API: number; Rubika: letters and digits), or for `target: 'channel'` also a
+   * public `@channel` name. */
+  chat_id: z.string().regex(/^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31}|[A-Za-z][A-Za-z0-9]{7,63})$/),
   /** `channel` = a post in a channel (AT-04): needs the verified `channel_post` capability. */
   target: z.enum(['chat', 'channel']).default('chat'),
   text: z.string().min(1).max(4096),
@@ -43,24 +48,24 @@ export interface BotSendDeps {
   /** File store for outbound attachments; without it media sends are `unsupported`. */
   store?: ObjectStore;
   /** Bot API base URL per provider; default the public API. */
-  baseUrls?: Partial<Record<BotProvider, string>>;
+  baseUrls?: Partial<Record<SendProvider, string>>;
 }
 
 export class BotAccountError extends Error {}
 
 export interface BotAccount {
   tenantId: string;
-  provider: BotProvider;
+  provider: SendProvider;
   capabilities: CapabilityMatrix;
   connector: ChannelConnector;
-  /** For Bot API calls outside the contract (file download, channel check). */
-  options: BotConnectorOptions;
+  /** For API calls outside the contract (file download, channel check, polling). */
+  options: Omit<BotConnectorOptions, 'provider'>;
 }
 
 /** The active account of `provider`, with its connector (token + tenant proxy). */
 export async function loadBotAccount(
   deps: BotSendDeps,
-  input: { accountId: string; provider: BotProvider },
+  input: { accountId: string; provider: SendProvider },
 ): Promise<BotAccount> {
   const { rows } = await deps.pool.query<{
     tenant_id: string;
@@ -78,12 +83,14 @@ export async function loadBotAccount(
   const token = await readSecret(deps.pool, deps.kek, { tenantId, name: row.name });
   if (!token) throw new BotAccountError(`${input.provider} account secret missing`);
   const options = {
-    provider: input.provider,
     token,
     baseUrl: deps.baseUrls?.[input.provider],
     dispatcher: await proxyDispatcher(deps, tenantId, input.provider),
   };
-  const connector = botConnector(options);
+  const connector =
+    input.provider === 'rubika'
+      ? rubikaConnector(options)
+      : botConnector({ ...options, provider: input.provider });
   return { tenantId, provider: input.provider, capabilities: row.capabilities, connector, options };
 }
 
@@ -149,7 +156,7 @@ export async function sendBot(deps: BotSendDeps, input: BotSend): Promise<BotSen
 }
 
 /** Consumer handler for one provider; requests for other channels are left to their drivers. */
-export function botSendHandler(deps: BotSendDeps, provider: BotProvider): EventHandler {
+export function botSendHandler(deps: BotSendDeps, provider: SendProvider): EventHandler {
   return async (event) => {
     if ((event.payload as { channel?: unknown }).channel !== provider) return;
     await sendBot(deps, event.payload as BotSend);

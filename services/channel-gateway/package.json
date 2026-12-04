@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --exclude \"**/*.integration.test.ts\"",
     "test:integration": "vitest run integration --testTimeout=60000 --hookTimeout=300000",
-    "bot:check": "node --env-file=../../.env src/bot-check-cli.ts"
+    "bot:check": "node --env-file=../../.env src/bot-check-cli.ts",
+    "rubika:check": "node --env-file=../../.env src/rubika/check-cli.ts"
   },
   "dependencies": {
     "@lavin/events": "workspace:*",

@@ -16,8 +16,16 @@ export {
   type BotSend,
   type BotSendDeps,
   type BotSendResult,
+  type SendProvider,
 } from './bot-send.ts';
-export { receiveUpdate, updateSchema, type ChannelAccount, type Update } from './inbound.ts';
+export {
+  receiveUpdate,
+  storeInbound,
+  updateSchema,
+  type ChannelAccount,
+  type InboundMessage,
+  type Update,
+} from './inbound.ts';
 export {
   botConnector,
   botInbound,
@@ -77,3 +85,7 @@ export {
 } from './test-connection.ts';
 export { fetchInboundMedia, type MediaDeps } from './media.ts';
 export { listStuckSends, markStuckSends, STUCK_AFTER_MS, type StuckSend } from './stuck.ts';
+export { rubikaApi, RubikaApiError, RUBIKA_API_BASE, type RubikaUpdate } from './rubika/api.ts';
+export { rubikaConnector } from './rubika/connector.ts';
+export { REPLAY_WINDOW_S } from './rubika/inbound.ts';
+export { pollRubika } from './rubika/poll.ts';

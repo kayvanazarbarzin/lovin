@@ -15,6 +15,7 @@ import {
   emailSendHandler,
   fetchInboundMedia,
   markStuckSends,
+  pollRubika,
   SEND_REQUESTED_EVENT,
   type BotSendDeps,
   type EmailSendDeps,
@@ -114,7 +115,7 @@ function channelConsumers(channels: Resources['channels']): ConsumerDefinition[]
       eventTypes: [SEND_REQUESTED_EVENT],
       handler: emailSendHandler(channels.email),
     },
-    ...(['bale', 'telegram'] as const).map((provider) => ({
+    ...(['bale', 'telegram', 'rubika'] as const).map((provider) => ({
       consumer: `channel-${provider}`,
       eventTypes: [SEND_REQUESTED_EVENT],
       handler: botSendHandler(channels.bot, provider),
@@ -204,7 +205,8 @@ function channelHealth(resources: Resources, health: Health): Running | null {
   });
 }
 
-/** T-204: inbound media downloads and the stuck-send marker (never a second automatic send). */
+/** T-204: inbound media downloads and the stuck-send marker (never a second automatic send);
+ * T-205: Rubika accounts in polling mode. */
 function channelMaintenance(resources: Resources, health: Health): Running[] {
   const channels = resources.channels;
   if (!channels) return [];
@@ -217,13 +219,18 @@ function channelMaintenance(resources: Resources, health: Health): Running[] {
     idleMs: CHANNEL_HEALTH_MS,
     report: health.reporter('channel-stuck'),
   });
-  if (!media) return [stuck];
+  const rubika = startLoop({
+    step: async () => (await pollRubika(channels.bot)) > 0,
+    idleMs: CHANNEL_MEDIA_MS,
+    report: health.reporter('channel-rubika-poll'),
+  });
+  if (!media) return [stuck, rubika];
   const fetcher = startLoop({
     step: async () => (await fetchInboundMedia(media, MEDIA_BATCH)) === MEDIA_BATCH,
     idleMs: CHANNEL_MEDIA_MS,
     report: health.reporter('channel-media'),
   });
-  return [stuck, fetcher];
+  return [stuck, rubika, fetcher];
 }
 
 export async function startJobs(resources: Resources, health: Health): Promise<Running[]> {

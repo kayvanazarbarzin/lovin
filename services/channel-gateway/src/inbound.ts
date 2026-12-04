@@ -40,7 +40,20 @@ type Message = NonNullable<Update['message']>;
 export interface ChannelAccount {
   id: string;
   tenantId: string;
-  provider: 'bale' | 'telegram';
+  provider: 'bale' | 'telegram' | 'rubika';
+}
+
+/** One inbound message in provider-neutral form: webhook and polling of every Bot API provider
+ * end here, so the same message always produces the same rows. */
+export interface InboundMessage {
+  chatId: string;
+  /** Unique per account: `<chat>:<provider message id>`. */
+  externalId: string;
+  senderId: string | null;
+  text: string | null;
+  attachments: object[];
+  /** Unix seconds. */
+  date: number;
 }
 
 /** The largest photo size (last in the array) or the document, as an attachment reference. */
@@ -61,14 +74,18 @@ function attachmentsOf(message: Message) {
   ];
 }
 
-async function upsertConversation(tx: PoolClient, account: ChannelAccount, message: Message) {
+async function upsertConversation(
+  tx: PoolClient,
+  account: ChannelAccount,
+  message: InboundMessage,
+) {
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO chnl.conversation (tenant_id, account_id, external_chat_id, last_message_at)
      VALUES ($1, $2, $3, to_timestamp($4))
      ON CONFLICT (tenant_id, account_id, external_chat_id) DO UPDATE SET last_message_at =
        greatest(chnl.conversation.last_message_at, excluded.last_message_at)
      RETURNING id`,
-    [account.tenantId, account.id, String(message.chat.id), message.date],
+    [account.tenantId, account.id, message.chatId, message.date],
   );
   return rows[0]?.id ?? '';
 }
@@ -77,7 +94,7 @@ async function insertMessage(
   tx: PoolClient,
   account: ChannelAccount,
   conversationId: string,
-  message: Message,
+  message: InboundMessage,
 ) {
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO chnl.message (tenant_id, conversation_id, account_id, direction, external_message_id,
@@ -89,10 +106,10 @@ async function insertMessage(
       account.tenantId,
       conversationId,
       account.id,
-      `${message.chat.id}:${message.message_id}`,
-      message.from ? String(message.from.id) : null,
-      message.text ?? message.caption ?? null,
-      JSON.stringify(attachmentsOf(message)),
+      message.externalId,
+      message.senderId,
+      message.text,
+      JSON.stringify(message.attachments),
       message.date,
     ],
   );
@@ -117,9 +134,21 @@ function received(account: ChannelAccount, messageId: string, conversationId: st
   });
 }
 
-export async function receiveUpdate(pool: Pool, account: ChannelAccount, update: Update) {
+/** Telegram/Bale `Update` → InboundMessage; null when it carries no message. */
+export function fromBotUpdate(update: Update): InboundMessage | null {
   const message = update.message;
-  if (!message) return { stored: false, ignored: true };
+  if (!message) return null;
+  return {
+    chatId: String(message.chat.id),
+    externalId: `${message.chat.id}:${message.message_id}`,
+    senderId: message.from ? String(message.from.id) : null,
+    text: message.text ?? message.caption ?? null,
+    attachments: attachmentsOf(message),
+    date: message.date,
+  };
+}
+
+export async function storeInbound(pool: Pool, account: ChannelAccount, message: InboundMessage) {
   const tx = await pool.connect();
   try {
     await tx.query('BEGIN');
@@ -134,4 +163,10 @@ export async function receiveUpdate(pool: Pool, account: ChannelAccount, update:
   } finally {
     tx.release();
   }
+}
+
+export async function receiveUpdate(pool: Pool, account: ChannelAccount, update: Update) {
+  const message = fromBotUpdate(update);
+  if (!message) return { stored: false, ignored: true };
+  return storeInbound(pool, account, message);
 }

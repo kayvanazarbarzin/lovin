@@ -43,8 +43,9 @@ const open = (attachment: Attachment) => !attachment.object_key && !attachment.r
 type Outcome = Partial<Attachment>;
 
 async function download(account: BotAccount, attachment: Attachment, maxBytes: number) {
+  // Only Bale/Telegram rows are selected (see fetchInboundMedia); Rubika has no media capability.
   const api = botApi({
-    provider: account.provider,
+    provider: account.provider as BotProvider,
     token: account.options.token,
     ...(account.options.baseUrl ? { baseUrl: account.options.baseUrl } : {}),
     ...(account.options.dispatcher ? { dispatcher: account.options.dispatcher } : {}),

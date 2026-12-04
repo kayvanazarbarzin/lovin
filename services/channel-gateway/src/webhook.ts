@@ -1,13 +1,14 @@
 // Public webhook ingress (ADR-005 §Channel 3). Order matters: (1) account by random path alias and
 // provider, (2) secret header checked in constant time BEFORE the body is parsed (AGENTS §8),
 // (3) schema validation, (4) idempotent store, (5) fast 200. Unknown alias → 404, bad secret → 401;
-// neither response says which part was wrong.
+// neither response says which part was wrong. Rubika has no secret header: see rubika/webhook.ts.
 import { readSecret, type Kek } from '@lavin/settings';
 import Fastify from 'fastify';
 import type { Pool } from 'pg';
 import { registerUnsubscribe } from './email/unsubscribe-routes.ts';
 import { botInbound } from './bot-connector.ts';
 import { receiveUpdate, type ChannelAccount, type Update } from './inbound.ts';
+import { rubikaWebhook } from './rubika/webhook.ts';
 
 interface AccountRow {
   id: string;
@@ -35,6 +36,10 @@ export function webhookServer(deps: { pool: Pool; kek: Kek }) {
     '/api/v1/channels/:provider/webhook/:alias',
     async (request, reply) => {
       const provider = request.params.provider;
+      if (provider === 'rubika') {
+        const { alias } = request.params;
+        return rubikaWebhook(deps.pool, { alias, ip: request.ip, body: request.body }, reply);
+      }
       if (provider !== 'bale' && provider !== 'telegram') return reply.code(404).send();
       const row = await findAccount(deps.pool, provider, request.params.alias);
       if (!row) return reply.code(404).send();
