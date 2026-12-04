@@ -1,5 +1,6 @@
 // Shared request helpers of the channel account routes.
 import type { Access } from '@lavin/authz';
+import type { BotProvider } from '@lavin/channel-gateway';
 import type { Kek } from '@lavin/settings';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
@@ -11,8 +12,8 @@ import type { Actor } from './changes.ts';
 import type * as schema from './schema.ts';
 
 export interface ConnectionOptions {
-  /** Bale Bot API base URL; default tapi.bale.ai. */
-  baleBaseUrl?: string;
+  /** Bot API base URL per provider; default the public API. */
+  baseUrls?: Partial<Record<BotProvider, string>>;
 }
 
 export interface ChannelOptions {

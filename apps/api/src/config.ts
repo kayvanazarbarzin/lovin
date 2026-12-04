@@ -38,6 +38,7 @@ const envSchema = z.object({
   // Channel accounts (T-202): public ingress shown as webhook URLs; Bot API base for connection tests.
   CHANNEL_PUBLIC_URL: z.url().optional(),
   BALE_API_URL: z.url().optional(),
+  TELEGRAM_API_URL: z.url().optional(),
 });
 
 function corteza(e: z.infer<typeof envSchema>) {
@@ -54,7 +55,12 @@ function corteza(e: z.infer<typeof envSchema>) {
 function channels(e: z.infer<typeof envSchema>) {
   return {
     ...(e.CHANNEL_PUBLIC_URL ? { publicUrl: e.CHANNEL_PUBLIC_URL } : {}),
-    connection: e.BALE_API_URL ? { baleBaseUrl: e.BALE_API_URL } : {},
+    connection: {
+      baseUrls: {
+        ...(e.BALE_API_URL ? { bale: e.BALE_API_URL } : {}),
+        ...(e.TELEGRAM_API_URL ? { telegram: e.TELEGRAM_API_URL } : {}),
+      },
+    },
   };
 }
 

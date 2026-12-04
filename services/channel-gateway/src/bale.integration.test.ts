@@ -1,6 +1,6 @@
 // @integration — AT-03 on a migrated database: identical Bale webhooks processed in parallel store
 // one message and one downstream event. Outbound and health go through the ChannelConnector contract
-// against a local Bot API stand-in (the real-service check is `pnpm bale:check`, with a bot token).
+// against a local Bot API stand-in (the real-service check is `pnpm bot:check bale`, with a bot token).
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { kekFromBytes, storeSecret } from '@lavin/settings';
@@ -20,7 +20,7 @@ import {
   checkChannelHealth,
   HEALTH_CHANGED_EVENT,
   SECRET_HEADER,
-  sendBale,
+  sendBot,
   webhookServer,
 } from './index.ts';
 
@@ -173,8 +173,8 @@ describe('Bale webhook (AT-03)', () => {
 });
 
 const send = (accountId: string, chatId: string, clientMsgId: string = randomUUID()) =>
-  sendBale(
-    { pool, kek, baseUrl: baleUrl },
+  sendBot(
+    { pool, kek, baseUrls: { bale: baleUrl } },
     {
       channel: 'bale',
       account_id: accountId,
@@ -250,7 +250,7 @@ describe('channel health (PRD §8.1)', () => {
   const changes = () => count(`evnt.outbox WHERE event_type = '${HEALTH_CHANGED_EVENT}'`);
 
   it('marks a dead account down and a live one up; only a change writes an event', async () => {
-    expect(await checkChannelHealth({ pool, kek, baleBaseUrl: baleUrl })).toBe(3);
+    expect(await checkChannelHealth({ pool, kek, baseUrls: { bale: baleUrl } })).toBe(3);
     expect(await healthOf(account)).toEqual({ health: 'up', health_detail: null, checked: true });
     const down = await healthOf(dead);
     expect(down?.health).toBe('down');
@@ -258,7 +258,7 @@ describe('channel health (PRD §8.1)', () => {
     expect(down?.health_detail).not.toContain(deadToken);
     expect(await changes()).toBe(3);
 
-    await checkChannelHealth({ pool, kek, baleBaseUrl: baleUrl });
+    await checkChannelHealth({ pool, kek, baseUrls: { bale: baleUrl } });
     expect(await changes()).toBe(3);
     const { rows } = await pool.query<{ payload: { previous: string; health: string } }>(
       `SELECT payload FROM evnt.outbox WHERE event_type = $1 AND aggregate_id = $2`,

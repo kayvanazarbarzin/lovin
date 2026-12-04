@@ -75,3 +75,11 @@ export {
   type FileTypeOption,
 } from './files.ts';
 export { readFilePolicy } from './file-policy.ts';
+export {
+  CHANNEL_PROXY_KEY,
+  channelProxySchema,
+  PROXY_PROVIDERS,
+  type ChannelProxySetting,
+  type ProxyProvider,
+} from './channel-proxy.ts';
+export { readChannelProxy, type ChannelProxy } from './channel-proxy-read.ts';

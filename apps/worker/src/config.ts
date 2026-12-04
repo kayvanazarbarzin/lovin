@@ -40,6 +40,7 @@ const envSchema = z.object({
   // LAVIN_KEK_FILE (account secrets) and CHANNEL_PUBLIC_URL (unsubscribe links) are both set.
   CHANNEL_PUBLIC_URL: z.url().optional(),
   BALE_API_URL: z.url().optional(),
+  TELEGRAM_API_URL: z.url().optional(),
   WORKER_HEALTH_HOST: z.string().default('127.0.0.1'),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(0).default(3002),
   // Idle poll interval of the engine relay; the outbox relay wakes on NOTIFY.
@@ -95,7 +96,10 @@ function channels(e: z.infer<typeof envSchema>) {
   return {
     kekFile: e.LAVIN_KEK_FILE,
     publicUrl: e.CHANNEL_PUBLIC_URL,
-    ...(e.BALE_API_URL ? { baleApiUrl: e.BALE_API_URL } : {}),
+    baseUrls: {
+      ...(e.BALE_API_URL ? { bale: e.BALE_API_URL } : {}),
+      ...(e.TELEGRAM_API_URL ? { telegram: e.TELEGRAM_API_URL } : {}),
+    },
   };
 }
 

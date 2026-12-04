@@ -75,7 +75,7 @@ function updateRoute(options: ChannelOptions): FastifyPluginAsyncZod {
       return transaction(options.pool, async (tx) => {
         const account = await lockedAccount(options, { tx, request, reply });
         if (!account) return reply;
-        if (credentials && 'token' in credentials !== (account.provider === 'bale'))
+        if (credentials && 'token' in credentials === (account.provider === 'email'))
           return sendProblem(request, reply, { status: 422, code: 'CREDENTIALS_MISMATCH' });
         const input = {
           display_name: body.display_name,

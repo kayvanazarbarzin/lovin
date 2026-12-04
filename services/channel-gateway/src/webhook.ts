@@ -6,7 +6,7 @@ import { readSecret, type Kek } from '@lavin/settings';
 import Fastify from 'fastify';
 import type { Pool } from 'pg';
 import { registerUnsubscribe } from './email/unsubscribe-routes.ts';
-import { baleInbound } from './bale-connector.ts';
+import { botInbound } from './bot-connector.ts';
 import { receiveUpdate, type ChannelAccount, type Update } from './inbound.ts';
 
 interface AccountRow {
@@ -34,12 +34,13 @@ export function webhookServer(deps: { pool: Pool; kek: Kek }) {
   app.post<{ Params: { provider: string; alias: string }; Body: string }>(
     '/api/v1/channels/:provider/webhook/:alias',
     async (request, reply) => {
-      if (request.params.provider !== 'bale') return reply.code(404).send();
-      const row = await findAccount(deps.pool, request.params.provider, request.params.alias);
+      const provider = request.params.provider;
+      if (provider !== 'bale' && provider !== 'telegram') return reply.code(404).send();
+      const row = await findAccount(deps.pool, provider, request.params.alias);
       if (!row) return reply.code(404).send();
       const address = { tenantId: row.tenant_id, name: row.secret_name };
       const secret = await readSecret(deps.pool, deps.kek, address);
-      if (!secret || !baleInbound.verifyInbound(request.headers, secret))
+      if (!secret || !botInbound.verifyInbound(request.headers, secret))
         return reply.code(401).send();
       let json: unknown;
       try {
@@ -47,9 +48,9 @@ export function webhookServer(deps: { pool: Pool; kek: Kek }) {
       } catch {
         return reply.code(400).send();
       }
-      const update = baleInbound.receive(json) as Update | null;
+      const update = botInbound.receive(json) as Update | null;
       if (!update) return reply.code(400).send();
-      const account: ChannelAccount = { id: row.id, tenantId: row.tenant_id };
+      const account: ChannelAccount = { id: row.id, tenantId: row.tenant_id, provider };
       const result = await receiveUpdate(deps.pool, account, update);
       return reply.code(200).send({ ok: true, duplicate: !result.stored && !result.ignored });
     },

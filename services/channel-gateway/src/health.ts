@@ -3,9 +3,10 @@
 // writes `channel.health.changed.v1` in the same transaction. A broken secret counts as `down`.
 import { randomUUID } from 'node:crypto';
 import { createEvent, writeOutbox } from '@lavin/events';
-import { readSecret, type Kek } from '@lavin/settings';
+import type { Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
-import { baleConnector } from './bale-connector.ts';
+import type { BotProvider } from './bot-api.ts';
+import { BotAccountError, loadBotAccount } from './bot-send.ts';
 import type { ChannelConnector, Health } from './connector.ts';
 import { loadEmailAccount } from './email/account.ts';
 import { emailConnector, type MailSender } from './email/connector.ts';
@@ -15,17 +16,16 @@ export const HEALTH_CHANGED_EVENT = 'channel.health.changed.v1';
 export interface HealthDeps {
   pool: Pool;
   kek: Kek;
-  /** Bale Bot API base URL; default tapi.bale.ai. */
-  baleBaseUrl?: string;
+  /** Bot API base URL per provider; default the public API. */
+  baseUrls?: Partial<Record<BotProvider, string>>;
   sender?: MailSender;
 }
 
 interface AccountRow {
   id: string;
   tenant_id: string;
-  provider: 'bale' | 'email';
+  provider: BotProvider | 'email';
   health: string;
-  credential_name: string | null;
 }
 
 async function connectorFor(deps: HealthDeps, row: AccountRow): Promise<ChannelConnector | null> {
@@ -33,13 +33,12 @@ async function connectorFor(deps: HealthDeps, row: AccountRow): Promise<ChannelC
     const account = await loadEmailAccount(deps.pool, deps.kek, { id: row.id });
     return account ? emailConnector(account, deps.sender) : null;
   }
-  if (!row.credential_name) return null;
-  const token = await readSecret(deps.pool, deps.kek, {
-    tenantId: row.tenant_id,
-    name: row.credential_name,
-  });
-  if (!token) return null;
-  return baleConnector({ token, ...(deps.baleBaseUrl ? { baseUrl: deps.baleBaseUrl } : {}) });
+  try {
+    return (await loadBotAccount(deps, { accountId: row.id, provider: row.provider })).connector;
+  } catch (error) {
+    if (error instanceof BotAccountError) return null;
+    throw error;
+  }
 }
 
 async function probe(deps: HealthDeps, row: AccountRow): Promise<Health> {
@@ -89,10 +88,8 @@ async function record(pool: Pool, row: AccountRow, result: Health) {
 /** One pass over all active accounts that have a driver; returns how many were checked. */
 export async function checkChannelHealth(deps: HealthDeps): Promise<number> {
   const { rows } = await deps.pool.query<AccountRow>(
-    `SELECT a.id, a.tenant_id, a.provider, a.health, c.name AS credential_name
-       FROM chnl.account a
-       LEFT JOIN conf.secret_ref c ON c.id = a.credential_ref AND c.revoked_at IS NULL
-      WHERE a.status = 'active' AND a.provider IN ('bale', 'email')
+    `SELECT a.id, a.tenant_id, a.provider, a.health FROM chnl.account a
+      WHERE a.status = 'active' AND a.provider IN ('bale', 'telegram', 'email')
       ORDER BY a.id`,
   );
   for (const row of rows) await record(deps.pool, row, await probe(deps, row));

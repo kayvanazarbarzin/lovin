@@ -9,6 +9,7 @@ import {
   FILES_MAX_UPLOAD_MB,
   maxUploadSchema,
 } from './files.ts';
+import { CHANNEL_PROXY_KEY, channelProxySchema } from './channel-proxy.ts';
 import { LEAD_SCORING_KEY, LEAD_SCORING_TEST, leadScoringSchema } from './lead-scoring.ts';
 import { PIPELINES_KEY, pipelinesSchema } from './pipelines.ts';
 import { TASK_FORMS_KEY, taskFormsSchema } from './task-forms.ts';
@@ -144,6 +145,15 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'اسکن آنتی‌ویروس فایل‌های پیوست',
   },
   {
+    key: CHANNEL_PROXY_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    labelFa: 'پروکسی خروجی شبکه‌های اجتماعی',
+  },
+  {
     key: 'ops.log_level',
     valueType: 'enum',
     options: ['error', 'warn', 'info', 'debug'],
@@ -172,6 +182,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [LEAD_SCORING_KEY]: leadScoringSchema,
   [PIPELINES_KEY]: pipelinesSchema,
   [TASK_FORMS_KEY]: taskFormsSchema,
+  [CHANNEL_PROXY_KEY]: channelProxySchema,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {

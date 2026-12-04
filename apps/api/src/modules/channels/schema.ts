@@ -6,17 +6,17 @@ import { z } from 'zod';
 
 const displayName = z.string().trim().min(1).max(200).transform(normalizePersian);
 const mode = z.enum(['webhook', 'polling']);
-export const baleCredentials = z.strictObject({
+export const botCredentials = z.strictObject({
   token: z.string().regex(/^\d{1,20}:[\w-]{10,200}$/),
 });
 
 export const createBody = z.discriminatedUnion('provider', [
   z.strictObject({
-    provider: z.literal('bale'),
+    provider: z.enum(['bale', 'telegram']),
     display_name: displayName,
     mode: mode.default('webhook'),
     business_unit_id: z.guid().optional(),
-    credentials: baleCredentials,
+    credentials: botCredentials,
   }),
   z.strictObject({
     provider: z.literal('email'),
@@ -31,7 +31,7 @@ export const updateBody = z.strictObject({
   display_name: displayName,
   mode: mode.optional(),
   /** Omitted = keep the latest version's credential. */
-  credentials: z.union([baleCredentials, emailSettingsSchema]).optional(),
+  credentials: z.union([botCredentials, emailSettingsSchema]).optional(),
 });
 
 export const testBody = z

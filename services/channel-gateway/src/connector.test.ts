@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { baleConnector, requireCapability, UnsupportedCapabilityError } from './index.ts';
+import { botConnector, requireCapability, UnsupportedCapabilityError } from './index.ts';
 
-const bale = baleConnector({ token: '1:x', baseUrl: 'http://127.0.0.1:9' });
+const bale = botConnector({ provider: 'bale', token: '1:x', baseUrl: 'http://127.0.0.1:9' });
+const telegram = botConnector({ provider: 'telegram', token: '1:x' });
 const verified = { verified_at: '2026-12-01T00:00:00Z' };
 
 describe('ChannelConnector capabilities', () => {
@@ -16,8 +17,9 @@ describe('ChannelConnector capabilities', () => {
     );
   });
 
-  it('methods a driver does not offer answer UNSUPPORTED_CAPABILITY, not a fake success', () => {
+  it('methods a driver does not offer answer UNSUPPORTED_CAPABILITY, not a fake success', async () => {
     const file = { name: 'a.png', contentType: 'image/png', content: Buffer.from('') };
-    expect(() => bale.sendMedia({ to: '1', file })).toThrow(UnsupportedCapabilityError);
+    await expect(bale.sendMedia({ to: '1', file })).rejects.toThrow(UnsupportedCapabilityError);
+    expect(telegram.listCapabilities()).toContain('media');
   });
 });

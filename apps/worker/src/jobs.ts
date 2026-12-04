@@ -10,11 +10,11 @@ import {
   type ScanDeps,
 } from '@lavin/api';
 import {
-  baleSendHandler,
+  botSendHandler,
   checkChannelHealth,
   emailSendHandler,
   SEND_REQUESTED_EVENT,
-  type BaleSendDeps,
+  type BotSendDeps,
   type EmailSendDeps,
 } from '@lavin/channel-gateway';
 import {
@@ -50,8 +50,8 @@ export interface Resources {
   crm: { client: CortezaClient; repository: CrmRepository } | null;
   /** BPM service tasks (external worker); null keeps them off. */
   external: ExternalWorker | null;
-  /** Email and Bale senders; null keeps them off. */
-  channels: { email: EmailSendDeps; bale: BaleSendDeps } | null;
+  /** Email and Bot API (Bale, Telegram) senders; null keeps them off. */
+  channels: { email: EmailSendDeps; bot: BotSendDeps } | null;
   /** Deferred antivirus scan of attachments (T-117); null without S3 + clamd. */
   attachmentScan: ScanDeps | null;
   pollMs: number;
@@ -108,11 +108,11 @@ function channelConsumers(channels: Resources['channels']): ConsumerDefinition[]
       eventTypes: [SEND_REQUESTED_EVENT],
       handler: emailSendHandler(channels.email),
     },
-    {
-      consumer: 'channel-bale',
+    ...(['bale', 'telegram'] as const).map((provider) => ({
+      consumer: `channel-${provider}`,
       eventTypes: [SEND_REQUESTED_EVENT],
-      handler: baleSendHandler(channels.bale),
-    },
+      handler: botSendHandler(channels.bot, provider),
+    })),
   ];
 }
 
@@ -188,10 +188,9 @@ function attachmentScan(resources: Resources, health: Health): Running | null {
 function channelHealth(resources: Resources, health: Health): Running | null {
   const channels = resources.channels;
   if (!channels) return null;
-  const { pool, kek, baseUrl } = channels.bale;
   return startLoop({
     step: async () => {
-      await checkChannelHealth({ pool, kek, ...(baseUrl ? { baleBaseUrl: baseUrl } : {}) });
+      await checkChannelHealth(channels.bot);
       return false;
     },
     idleMs: CHANNEL_HEALTH_MS,

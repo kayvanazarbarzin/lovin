@@ -1987,11 +1987,11 @@ components:
       type: object
       required: [provider, display_name, credentials]
       properties:
-        provider: { type: string, enum: [bale, email] }
+        provider: { type: string, enum: [bale, telegram, email] }
         display_name: { type: string }
         mode: { type: string, enum: [webhook, polling] }
         business_unit_id: { type: string, format: uuid }
-        credentials: { type: object, writeOnly: true, description: 'bale: {token}; email: {from, smtp, imap}' }
+        credentials: { type: object, writeOnly: true, description: 'bale/telegram: {token}; email: {from, smtp, imap}' }
     ChannelAccountUpdate:
       type: object
       required: [display_name]

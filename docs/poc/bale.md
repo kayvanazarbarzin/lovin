@@ -15,7 +15,7 @@
   An unknown alias gets 404 and a wrong or missing secret gets 401. Neither response says which part was wrong.
 - **`inbound.ts`**: one transaction that upserts `chnl.conversation` and inserts `chnl.message`. The insert uses `ON CONFLICT … WHERE direction = 'in' DO NOTHING` on the unique index `(tenant_id, account_id, external_message_id)`, where the external id is `chat_id:message_id`. `message.received.v1` goes to the outbox only when the insert happened.
 - **`outbound.ts`**: writes the message row (key `(conversation_id, client_msg_id)`) and a `queued` receipt before calling Bale. A retry with the same key never calls Bale again. The result becomes a real receipt: `sent` with Bale's `message_id`, or `failed` with Bale's description.
-- **`bale-check-cli.ts`** (`pnpm --filter @lavin/channel-gateway bale:check`): the real capability check. It runs `getMe`, `getWebhookInfo`, then `setWebhook` with a secret token and `deleteWebhook` (only if `BALE_TEST_WEBHOOK_URL` is set), then `sendMessage` (only if `BALE_TEST_CHAT_ID` is set). It prints verified or failed per capability and never prints the token.
+- **`bot-check-cli.ts`** (`pnpm --filter @lavin/channel-gateway bot:check bale`): the real capability check. It runs `getMe`, `getWebhookInfo`, then `setWebhook` with a secret token and `deleteWebhook` (only if `BALE_TEST_WEBHOOK_URL` is set), then `sendMessage` (only if `BALE_TEST_CHAT_ID` is set). It prints verified or failed per capability and never prints the token.
 
 ## Measurements
 
@@ -41,7 +41,7 @@ Outbound tests use a local stand-in for the Bot API, which answers like Bale: su
 | `sendMessage` text + `message_id` returned | pending: needs `BALE_TEST_CHAT_ID` |
 | Channel posts, media, edits | out of scope for this PoC (AT-04 in F3) |
 
-**To finish:** put `BALE_TEST_BOT_TOKEN` (and optionally `BALE_TEST_CHAT_ID` and `BALE_TEST_WEBHOOK_URL`) into the local `.env`, then run `pnpm --filter @lavin/channel-gateway bale:check`. Paste the printed table here. Until a capability is verified it stays off in `chnl.account.capabilities` (ADR-005 §Channel 6).
+**To finish:** put `BALE_TEST_BOT_TOKEN` (and optionally `BALE_TEST_CHAT_ID` and `BALE_TEST_WEBHOOK_URL`) into the local `.env`, then run `pnpm --filter @lavin/channel-gateway bot:check bale`. Paste the printed table here. Until a capability is verified it stays off in `chnl.account.capabilities` (ADR-005 §Channel 6).
 
 ## Notes for F3
 

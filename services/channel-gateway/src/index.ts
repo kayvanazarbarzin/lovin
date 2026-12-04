@@ -1,14 +1,29 @@
-export { BALE_API, baleApi, BaleError, type BaleApi } from './bale.ts';
 export {
-  BaleAccountError,
-  baleSendHandler,
-  baleSendSchema,
-  sendBale,
-  type BaleSend,
-  type BaleSendDeps,
-} from './bale-send.ts';
+  BOT_API_BASE,
+  botApi,
+  BotApiError,
+  type BotApi,
+  type BotFile,
+  type BotProvider,
+} from './bot-api.ts';
+export {
+  BotAccountError,
+  botSendHandler,
+  botSendSchema,
+  loadBotAccount,
+  sendBot,
+  type BotAccount,
+  type BotSend,
+  type BotSendDeps,
+} from './bot-send.ts';
 export { receiveUpdate, updateSchema, type ChannelAccount, type Update } from './inbound.ts';
-export { baleConnector, baleInbound, SECRET_HEADER } from './bale-connector.ts';
+export {
+  botConnector,
+  botInbound,
+  SECRET_HEADER,
+  type BotConnectorOptions,
+} from './bot-connector.ts';
+export { proxyDispatcher } from './proxy.ts';
 export {
   CAPABILITIES,
   capabilityRefusal,

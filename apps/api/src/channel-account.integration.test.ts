@@ -147,7 +147,7 @@ beforeAll(async () => {
         audit,
         kek,
         publicUrl: 'https://channels.lavin.test',
-        connection: { baleBaseUrl: await startBale() },
+        connection: { baseUrls: { bale: await startBale() } },
       }),
     ],
   });

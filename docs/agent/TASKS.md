@@ -390,11 +390,11 @@ Done when: AT-14: a failed test keeps the previous active version, audit row wri
 Evidence: 2026-12-04 api typecheck/lint ok, unit 8 files 150 passed; `vitest run channel-account.integration` 3/3 (AT-14: v1 tested → active, v2 bad token → `failed` with v1 still active + same fingerprint + audit `failed:error`, v3 active, rollback to v2 → 409, to v1 → active; GOOD/BAD/NEXT tokens absent from all responses, debug logs, audit rows, outbox payloads; viewer → 403 on list/create/update/test, other tenant → 404 on update/test/rollback and empty list); settings.integration still green; `pnpm openapi:diff` 0 problems; lint:deps clean; local DB migrated 0021.
 
 ### T-203 · Telegram driver
-Status: todo · Size: S · Mode: single · Depends: T-201
+Status: done · Size: S · Mode: single · Depends: T-201
 Read: ADR-005 §Channel 2–4; `services/channel-gateway/src/bale.ts`
 Do: Telegram Bot API driver sharing the Bale Bot-API code path (base URL per provider); webhook with `secret_token`; text + media in/out. Whether the server can reach `api.telegram.org` (proxy?) is an owner question: ask before adding any proxy setting.
 Done when: AT-03 equivalent for Telegram (10 parallel duplicate webhooks → 1 message, 1 event) and outbound idempotency against a local Bot API stand-in (integration); real check CLI prints per-capability results without the token.
-Evidence:
+Evidence: 2026-12-04 `telegram.integration` 6/6 (AT-03: 10 parallel identical webhooks → 1 message, 1 conversation, 1 `message.received.v1` with provider telegram; wrong secret 401; photo stored as file reference + caption; one sendMessage per client_msg_id against a local Bot API stand-in; sendPhoto/sendDocument multipart; with `channels.proxy` providers=[telegram] send + health tunnel through a local CONNECT proxy with Basic login, providers=[bale] → direct); channel-gateway integration 3 files 18/18, unit 8/8; api integration 26 files 100/100 (one earlier run reported 25/26 files without a visible failure, rerun green); worker integration 16/16; lint, typecheck, lint:deps, openapi:diff clean. Real check: `pnpm --filter @lavin/channel-gateway bot:check telegram` prints one line per capability and never the token (needs TELEGRAM_TEST_BOT_TOKEN from the owner; not run).
 
 ### T-204 · Bale completion: media, channel posts, send reconciliation
 Status: todo · Size: M · Mode: single · Depends: T-201

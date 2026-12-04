@@ -117,7 +117,8 @@ afterAll(async () => {
 describe('admin settings UI contract', () => {
   it('admin tests a connection, changes the setting with its test and sees the history', async () => {
     const listed = await call(admin, { url: '/admin/settings?namespace=channels' });
-    expect(listed.json()).toEqual([expect.objectContaining({ key: KEY, has_test: true })]);
+    const ours = listed.json<{ key: string }[]>().filter((entry) => entry.key === KEY);
+    expect(ours).toEqual([expect.objectContaining({ key: KEY, has_test: true })]);
     expect((await test(admin, 'https://unreachable.test')).json()).toEqual({
       ok: false,
       reason: 'connection_refused',

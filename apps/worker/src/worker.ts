@@ -56,14 +56,14 @@ function coreApiHandlers(config: WorkerConfig) {
   return leadHandlers(coreApi({ baseUrl: tasks.coreApiUrl, token }));
 }
 
-/** Email and Bale senders read their account secrets with the KEK (T-122). */
+/** Email and Bot API senders read their account secrets with the KEK (T-122). */
 async function channelSenders(config: WorkerConfig, lavin: pg.Pool) {
   if (!config.channels) return null;
-  const { kekFile, publicUrl, baleApiUrl } = config.channels;
+  const { kekFile, publicUrl, baseUrls } = config.channels;
   const kek = await loadKek(kekFile);
   return {
     email: { pool: lavin, kek, publicUrl },
-    bale: { pool: lavin, kek, ...(baleApiUrl ? { baseUrl: baleApiUrl } : {}) },
+    bot: { pool: lavin, kek, baseUrls },
   };
 }
 

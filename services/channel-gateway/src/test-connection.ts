@@ -3,12 +3,13 @@
 // a check that exercised it: the login (`connect`) verifies the inbound path the driver uses
 // (webhook/polling); `text` needs a real test message to `recipient`. Everything else the driver
 // offers stays `supported` but unverified, i.e. off. Results never carry the credential.
-import { baleConnector } from './bale-connector.ts';
+import type { Dispatcher } from 'undici';
+import { botConnector } from './bot-connector.ts';
 import type { CapabilityMatrix, ChannelConnector } from './connector.ts';
 import { emailSettingsSchema } from './email/account.ts';
 import { emailConnector, type MailSender } from './email/connector.ts';
 
-export const TESTABLE_PROVIDERS = ['bale', 'email'] as const;
+export const TESTABLE_PROVIDERS = ['bale', 'telegram', 'email'] as const;
 export type TestableProvider = (typeof TESTABLE_PROVIDERS)[number];
 
 export interface ConnectionTest {
@@ -17,7 +18,10 @@ export interface ConnectionTest {
   credential: string;
   /** Chat id or address that receives one test message; without it `text` stays unverified. */
   recipient?: string;
-  baleBaseUrl?: string;
+  /** Bot API base URL for this provider; default the public API. */
+  baseUrl?: string;
+  /** The tenant's proxy when the admin picked this provider. */
+  dispatcher?: Dispatcher;
   sender?: MailSender;
 }
 
@@ -38,10 +42,12 @@ const INBOUND = new Set(['webhook', 'polling']);
 const TEST_TEXT = 'آزمون اتصال لاوین — Lavin connection test';
 
 function connectorFor(test: ConnectionTest): ChannelConnector | null {
-  if (test.provider === 'bale') {
-    return baleConnector({
+  if (test.provider !== 'email') {
+    return botConnector({
+      provider: test.provider,
       token: test.credential,
-      ...(test.baleBaseUrl ? { baseUrl: test.baleBaseUrl } : {}),
+      baseUrl: test.baseUrl,
+      dispatcher: test.dispatcher,
     });
   }
   const settings = emailSettingsSchema.safeParse(parseJson(test.credential));

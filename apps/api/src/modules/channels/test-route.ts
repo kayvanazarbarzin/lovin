@@ -2,6 +2,7 @@
 // connector, outside any transaction (it is network I/O), then applies the result under the account
 // lock. A version that stopped being pending meanwhile → 409, nothing changes.
 import {
+  proxyDispatcher,
   TESTABLE_PROVIDERS,
   testConnection,
   type ConnectionTestResult,
@@ -36,12 +37,16 @@ async function runTest(
   const address = { tenantId: account.tenant_id, name: pending.credential_name };
   const credential = await readSecret(options.pool, options.kek, address);
   if (!credential) throw new Error('channel account credential missing');
-  const baleBaseUrl = options.connection?.baleBaseUrl;
+  if (provider === 'email')
+    return testConnection({ provider, credential, ...(recipient ? { recipient } : {}) });
+  const baseUrl = options.connection?.baseUrls?.[provider];
+  const dispatcher = await proxyDispatcher(options, account.tenant_id, provider);
   return testConnection({
     provider,
     credential,
     ...(recipient ? { recipient } : {}),
-    ...(baleBaseUrl ? { baleBaseUrl } : {}),
+    ...(baseUrl ? { baseUrl } : {}),
+    ...(dispatcher ? { dispatcher } : {}),
   });
 }
 
