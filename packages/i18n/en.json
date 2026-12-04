@@ -82,6 +82,7 @@
   "notification.case.escalated.subject": "Case escalated to a supervisor",
   "notification.case.escalated.text": "Case {case_id} passed its handling deadline and was escalated to a supervisor for review.",
   "notification.task.mentioned.subject": "You were mentioned on a task",
+  "inbox.reply.subject": "Reply to your message",
   "notification.task.mentioned.text": "You were mentioned on task {task_id}. Open the task board to see it.",
   "csat.request.subject": "Satisfaction survey: case {number}",
   "csat.request.text": "Your case {number} was closed. How satisfied were you with our handling? Please reply to this message with a single number from 1 (not at all satisfied) to 5 (very satisfied).",

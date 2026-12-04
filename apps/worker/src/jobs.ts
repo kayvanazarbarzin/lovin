@@ -5,6 +5,7 @@ import {
   backgroundConsumers,
   documentConsumer,
   leadScoringConsumer,
+  markSlaBreaches,
   scanPendingAttachments,
   type ConsumerDefinition,
   type ScanDeps,
@@ -76,6 +77,8 @@ const SCAN_IDLE_MS = 60_000;
 const CHANNEL_HEALTH_MS = 60_000;
 const CHANNEL_MEDIA_MS = 5_000;
 const MEDIA_BATCH = 20;
+const INBOX_SLA_MS = 30_000;
+const INBOX_SLA_BATCH = 100;
 const CRM_ENTITIES: CrmEntity[] = ['lead', 'account', 'contact', 'deal'];
 
 function engineRelay(resources: Resources, health: Health): Running | null {
@@ -258,6 +261,15 @@ function channelMaintenance(resources: Resources, health: Health): Running[] {
   return [stuck, ...pollers, fetcher];
 }
 
+/** T-209: first-response SLA breaches of inbox conversations (one event per breach). */
+function inboxSla(resources: Resources, health: Health): Running {
+  return startLoop({
+    step: async () => (await markSlaBreaches(resources.lavin, INBOX_SLA_BATCH)) === INBOX_SLA_BATCH,
+    idleMs: INBOX_SLA_MS,
+    report: health.reporter('inbox-sla'),
+  });
+}
+
 export async function startJobs(resources: Resources, health: Health): Promise<Running[]> {
   const jobs = [
     engineRelay(resources, health),
@@ -267,6 +279,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     crmReconciliation(resources, health),
     attachmentScan(resources, health),
     channelHealth(resources, health),
+    inboxSla(resources, health),
     ...channelMaintenance(resources, health),
     ...(resources.external ? startExternalJobs(resources.external, health) : []),
   ];

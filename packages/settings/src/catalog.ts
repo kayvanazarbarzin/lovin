@@ -9,6 +9,7 @@ import {
   FILES_MAX_UPLOAD_MB,
   maxUploadSchema,
 } from './files.ts';
+import { CANNED_REPLIES_KEY, cannedRepliesSchema } from './canned-replies.ts';
 import { CHANNEL_PROXY_KEY, channelProxySchema } from './channel-proxy.ts';
 import { LEAD_SCORING_KEY, LEAD_SCORING_TEST, leadScoringSchema } from './lead-scoring.ts';
 import { PIPELINES_KEY, pipelinesSchema } from './pipelines.ts';
@@ -166,6 +167,16 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'مهلت نخستین پاسخ گفتگو (زمان کاری)',
   },
   {
+    key: CANNED_REPLIES_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'normal',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: [],
+    labelFa: 'پاسخ‌های آماده صندوق گفتگو',
+  },
+  {
     key: 'ops.log_level',
     valueType: 'enum',
     options: ['error', 'warn', 'info', 'debug'],
@@ -195,6 +206,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [PIPELINES_KEY]: pipelinesSchema,
   [TASK_FORMS_KEY]: taskFormsSchema,
   [CHANNEL_PROXY_KEY]: channelProxySchema,
+  [CANNED_REPLIES_KEY]: cannedRepliesSchema,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {

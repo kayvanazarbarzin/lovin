@@ -151,7 +151,7 @@ async function events(conversationId: string) {
 
 async function audits(conversationId: string) {
   const { rows } = await pool.query<{ action: string; changes: Record<string, unknown> }>(
-    `SELECT action, changes FROM logs.audit_event WHERE entity_id = $1 AND outcome = 'success' ORDER BY id`,
+    `SELECT action, changes FROM logs.audit_event WHERE entity_id = $1 AND outcome = 'success' ORDER BY seq`,
     [conversationId],
   );
   return rows;

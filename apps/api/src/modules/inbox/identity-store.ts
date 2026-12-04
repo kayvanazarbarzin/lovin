@@ -7,7 +7,7 @@ import { recordAggregateId } from '@lavin/crm-adapter';
 import type { ClientBase } from 'pg';
 import { channelIdentity, linkIdentity, setIdentity } from './identity.ts';
 
-export const ASSIGN = 'channels.inbox.assign';
+export const ASSIGN = 'channels.inbox.assign' as const;
 
 export interface ScopedConversation {
   id: string;

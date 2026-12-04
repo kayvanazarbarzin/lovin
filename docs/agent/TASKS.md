@@ -432,11 +432,11 @@ Done when: allowed origin can open a session and send; other origin → 403; flo
 Evidence: 2026-12-04 Playwright `pnpm --filter @lavin/web exec playwright test webchat` 2 passed (Chromium: shop page on the allowed origin loads `/public/webchat/widget.js` from the gateway, consent → session, message sent and stored as inbound (normalized digits), reply via `sendWebchat` shown in the widget; other origin: `/config` → 403 without CORS header, no widget). `pnpm --filter @lavin/channel-gateway test:integration` 6 files / 31 tests (new `webchat.integration.test.ts` 5/5: widget served with `default-src 'none'` CSP and no innerHTML/eval; allowed origin config/preflight/session (consent required, 400 without), send → 1 `message.received.v1`, same client_msg_id → duplicate, missing/forged token 401; other origins `https://evil.example`, `http://shop.example`, none → 403 on config/sessions/preflight, unknown alias 404; 25 sends from one IP → 20×202 then 5×429, another IP still 202; reply sent once (`duplicate` on repeat), visitor reads in+out, another visitor reads nothing). worker unit 13/13 + integration 18/18; i18n 13/13; tsc + eslint clean; `pnpm lint:deps` 0 violations; `pnpm audit:licenses` all allowed; migration 0026 applied locally.
 
 ### T-209 · Unified inbox API
-Status: todo · Size: M · Mode: single · Depends: T-206, T-207
+Status: done · Size: M · Mode: single · Depends: T-206, T-207
 Read: E10.F7; permission matrix `channels.*`; openapi (add `/inbox/*` — public API change: owner approval)
 Do: list/filter conversations (scope), assign (`channels.inbox.assign`), internal note, tags, canned replies (tenant setting), SLA due + breach event, merge conversations of one contact, AI/human takeover flag, send reply via outbox; SSE stream of updates.
 Done when: assign/note/tag/reply/merge each audited and scoped (allow, deny, cross-team tests); reply goes out once via outbox; SLA breach event on overdue first response (integration).
-Evidence:
+Evidence: 2026-12-04 `vitest run inbox.integration inbox-merge.integration` 7/7 (scope list A/B/agent, assign 403/404/412/200 audited+evented, note/tag/takeover 404 other team, reply 202 idempotent → 1 send request, `sendWebchat` sent then duplicate → receipts queued,sent; SLA breach event once, cleared by reply; SSE only to team A; merge 403/404/422/200, source hidden + 409, next inbound routed to target; canned replies). identity/notification/board integration 8/8, worker inbox 10/10, channel-gateway all pass (1 file skipped: live tokens); `pnpm lint`, `pnpm typecheck`, `lint:deps`, `openapi:diff` 0 problems; local DB migrated 0027.
 
 ### T-210 · Inbox UI
 Status: todo · Size: M · Mode: single · Depends: T-209

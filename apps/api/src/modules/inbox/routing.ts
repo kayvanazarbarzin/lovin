@@ -4,6 +4,7 @@
 // (back to the assignee if any, else to AI); otherwise `message`. The first-response SLA starts
 // whenever no response is pending (`sla_due_at` empty), in the tenant's working time
 // (`inbox.first_response`, default PT1H). Each routed message writes one `inbox.conversation.updated.v1`.
+// A message on a conversation merged into another (T-209) routes that target instead.
 import { createEvent, writeOutbox, type EventEnvelope, type EventHandler } from '@lavin/events';
 import { activeValues, INBOX_FIRST_RESPONSE } from '@lavin/settings';
 import type { ClientBase } from 'pg';
@@ -23,18 +24,36 @@ export interface ConversationRow {
   version: number;
 }
 
-export type Change = 'opened' | 'reopened' | 'message' | 'identity_linked' | 'identity_unlinked';
+export type Change =
+  | 'opened'
+  | 'reopened'
+  | 'message'
+  | 'identity_linked'
+  | 'identity_unlinked'
+  // Inbox actions (T-209).
+  | 'assigned'
+  | 'tagged'
+  | 'note'
+  | 'replied'
+  | 'takeover'
+  | 'merged';
 
 export const CONVERSATION_COLUMNS =
   'id, account_id, handled_by, assignee_id, team_id, sla_due_at, opened_at, version';
 
-async function lockConversation(tx: ClientBase, tenantId: string, id: string) {
-  const { rows } = await tx.query<ConversationRow>(
-    `SELECT id, account_id, handled_by, assignee_id, team_id, sla_due_at, opened_at, version
+async function lockConversation(
+  tx: ClientBase,
+  tenantId: string,
+  id: string,
+): Promise<ConversationRow | undefined> {
+  const { rows } = await tx.query<ConversationRow & { merged_into_id: string | null }>(
+    `SELECT ${CONVERSATION_COLUMNS}, merged_into_id
        FROM chnl.conversation WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
     [id, tenantId],
   );
-  return rows[0];
+  const row = rows[0];
+  // Merges are flat (a target is never merged itself), so one hop is enough.
+  return row?.merged_into_id ? lockConversation(tx, tenantId, row.merged_into_id) : row;
 }
 
 async function firstResponseDue(tx: ClientBase, tenantId: string, start: Date) {
@@ -55,7 +74,7 @@ function nextState(row: ConversationRow) {
 export function conversationUpdated(
   cause: Pick<EventEnvelope, 'tenant_id' | 'correlation_id'> & { event_id?: string },
   row: ConversationRow,
-  detail: { change: Change; messageId?: string; actor?: EventEnvelope['actor'] },
+  detail: { change: Change; messageId?: string | undefined; actor?: EventEnvelope['actor'] },
 ) {
   return createEvent({
     tenant_id: cause.tenant_id,
@@ -94,7 +113,10 @@ export function inboxRouter(): EventHandler {
     const { rows } = await tx.query<ConversationRow>(
       `UPDATE chnl.conversation
           SET handled_by = $2, sla_due_at = $3, version = version + 1,
-              opened_at = CASE WHEN $4 THEN $5 ELSE opened_at END
+              sla_breached_at = CASE WHEN $3::timestamptz IS DISTINCT FROM sla_due_at
+                                     THEN NULL ELSE sla_breached_at END,
+              opened_at = CASE WHEN $4 THEN $5 ELSE opened_at END,
+              last_message_at = greatest(last_message_at, $5)
         WHERE id = $1
         RETURNING ${CONVERSATION_COLUMNS}`,
       [row.id, handledBy, slaDueAt, change !== 'message', now],

@@ -2,6 +2,7 @@
 // to the caller's own profile id, so nobody can read or mark another user's notifications.
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
+import { openEventStream } from '../../sse.ts';
 import { NOTIFICATION_CHANNEL } from './fanout.ts';
 import { renderNotification } from './templates.ts';
 
@@ -62,37 +63,26 @@ export async function streamNotifications(
   reply: FastifyReply,
   owner: Owner,
 ) {
-  const listener = await pool.connect();
   const sent = new Set<string>();
   let since = new Date(Date.now() - 1_000);
-  reply.hijack();
-  reply.raw.writeHead(200, {
-    'content-type': 'text/event-stream',
-    'cache-control': 'no-store',
-    connection: 'keep-alive',
-  });
-  reply.raw.write(': connected\n\n');
-  const flush = async () => {
-    const { rows } = await pool.query<Row>(`${SELECT} AND created_at >= $3 ORDER BY created_at`, [
-      owner.tenantId,
-      owner.userId,
-      since,
-    ]);
-    for (const row of rows) {
-      since = row.created_at > since ? row.created_at : since;
-      if (sent.has(row.id)) continue;
-      sent.add(row.id);
-      const data = JSON.stringify(toNotification(row));
-      reply.raw.write(`id: ${row.id}\nevent: notification\ndata: ${data}\n\n`);
-    }
-  };
-  listener.on('notification', (message) => {
-    if (message.payload === owner.userId) void flush().catch(() => reply.raw.end());
-  });
-  await listener.query(`LISTEN ${NOTIFICATION_CHANNEL}`);
-  const heartbeat = setInterval(() => reply.raw.write(': ping\n\n'), 15_000);
-  request.raw.on('close', () => {
-    clearInterval(heartbeat);
-    void listener.query(`UNLISTEN ${NOTIFICATION_CHANNEL}`).finally(() => listener.release());
-  });
+  await openEventStream(
+    pool,
+    { request, reply },
+    {
+      channel: NOTIFICATION_CHANNEL,
+      wakes: (payload) => payload === owner.userId,
+      flush: async (send) => {
+        const { rows } = await pool.query<Row>(
+          `${SELECT} AND created_at >= $3 ORDER BY created_at`,
+          [owner.tenantId, owner.userId, since],
+        );
+        for (const row of rows) {
+          since = row.created_at > since ? row.created_at : since;
+          if (sent.has(row.id)) continue;
+          sent.add(row.id);
+          send({ id: row.id, event: 'notification', data: toNotification(row) });
+        }
+      },
+    },
+  );
 }

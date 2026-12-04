@@ -5,12 +5,13 @@ import type { Access } from '@lavin/authz';
 import { writeOutbox } from '@lavin/events';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { ClientBase, Pool } from 'pg';
+import type { ClientBase } from 'pg';
 import { z } from 'zod';
 import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
-import { writeAudit, type AuditStore } from '../audit/index.ts';
+import { writeAudit } from '../audit/index.ts';
+import type { InboxOptions } from './change.ts';
 import {
   ASSIGN,
   confirmSuggestion,
@@ -21,10 +22,7 @@ import {
 } from './identity-store.ts';
 import { conversationUpdated, type Change, type ConversationRow } from './routing.ts';
 
-export interface InboxOptions {
-  pool: Pool;
-  audit: AuditStore;
-}
+export type { InboxOptions };
 
 const params = z.object({ id: z.guid() });
 const view = z.object({

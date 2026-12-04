@@ -84,3 +84,4 @@ export {
   type ProxyProvider,
 } from './channel-proxy.ts';
 export { readChannelProxy, type ChannelProxy } from './channel-proxy-read.ts';
+export { CANNED_REPLIES_KEY, cannedRepliesSchema, type CannedReply } from './canned-replies.ts';

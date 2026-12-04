@@ -1172,27 +1172,134 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: IDENTITY_NOT_LINKED }
 
-  /conversations/{id}/messages:
+  /inbox/conversations:
+    get:
+      tags: [inbox]
+      summary: فهرست گفتگوهای صندوق یکپارچه در محدودهٔ کاربر (تازه‌ترین فعالیت اول؛ گفتگوهای ادغام‌شده پنهان) (T-209)
+      x-permission: channels.message.view
+      parameters:
+        - { name: handled_by, in: query, schema: { type: string, enum: [ai, human, closed] } }
+        - { name: assignee, in: query, schema: { type: string }, description: 'me | none | شناسهٔ کاربر' }
+        - { name: team_id, in: query, schema: { type: string, format: uuid } }
+        - { name: tag, in: query, schema: { type: string, maxLength: 50 } }
+        - { name: provider, in: query, schema: { type: string, enum: [bale, telegram, rubika, email, webchat] } }
+        - { name: breached, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items, next_cursor], properties: { items: { type: array, items: { $ref: '#/components/schemas/InboxConversation' } }, next_cursor: { type: string, nullable: true } } } } } }
+  /inbox/conversations/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [inbox]
+      summary: یک گفتگو؛ ETag = version
+      x-permission: channels.message.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/InboxConversation' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /inbox/conversations/{id}/messages:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [inbox]
+      summary: رشتهٔ پیام‌ها (همراه پیام‌های گفتگوهای ادغام‌شده و یادداشت‌های داخلی)، قدیمی‌ترین اول، ۱۰۰تایی
+      x-permission: channels.message.view
+      parameters: [ { name: after, in: query, schema: { type: string, format: uuid } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items, next_after], properties: { items: { type: array, items: { $ref: '#/components/schemas/InboxMessage' } }, next_after: { type: string, format: uuid, nullable: true } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [inbox]
+      summary: پاسخ عامل؛ پیام و message.send.requested.v1 در یک تراکنش، ارسال واقعی async و فقط یک‌بار؛ تکرار با همان client_msg_id همان پیام را برمی‌گرداند؛ SLA پاسخ نخست پایان می‌یابد (audit)
+      x-permission: channels.message.send
+      parameters: [ { $ref: '#/components/parameters/IfMatchOptional' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text, client_msg_id], properties: { text: { type: string, maxLength: 4096 }, client_msg_id: { type: string, format: uuid } } } } } }
+      responses:
+        '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationChange' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: CONVERSATION_CLOSED | CONVERSATION_MERGED }
+        '412': { description: VERSION_MISMATCH }
+        '422': { description: UNSUPPORTED_CHANNEL }
+  /inbox/conversations/{id}/notes:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
-      tags: [channels]
-      summary: ارسال پاسخ عامل از inbox؛ ارسال واقعی async از outbox
+      tags: [inbox]
+      summary: یادداشت داخلی (هرگز ارسال نمی‌شود؛ متن در audit نمی‌آید)
       x-permission: channels.message.send
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/CorrelationId' } ]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [client_msg_id, body]
-              properties:
-                client_msg_id: { type: string, format: uuid }
-                body: { type: string, maxLength: 4096 }
-                internal_note: { type: boolean, default: false }
+      parameters: [ { $ref: '#/components/parameters/IfMatchOptional' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [text], properties: { text: { type: string, maxLength: 10000 } } } } } }
       responses:
-        '202': { description: Queued }
-        '422': { description: 'UNSUPPORTED_CAPABILITY یا عدم consent', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationChange' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: CONVERSATION_MERGED }
+        '412': { description: VERSION_MISMATCH }
+  /inbox/conversations/{id}/tags:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      tags: [inbox]
+      summary: جایگزینی برچسب‌ها (نرمال‌سازی فارسی، یکتا، حداکثر ۲۰) (audit)
+      x-permission: channels.message.send
+      parameters: [ { $ref: '#/components/parameters/IfMatchOptional' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [tags], properties: { tags: { type: array, maxItems: 20, items: { type: string, maxLength: 50 } } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationChange' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: CONVERSATION_MERGED }
+        '412': { description: VERSION_MISMATCH }
+  /inbox/conversations/{id}/assign:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [inbox]
+      summary: تخصیص/تخصیص مجدد به کاربر و/یا تیم (null = برداشتن) (audit)
+      x-permission: channels.inbox.assign
+      parameters: [ { $ref: '#/components/parameters/IfMatchOptional' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { assignee_id: { type: string, format: uuid, nullable: true }, team_id: { type: string, format: uuid, nullable: true } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationChange' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: CONVERSATION_MERGED }
+        '412': { description: VERSION_MISMATCH }
+        '422': { description: ASSIGNEE_UNKNOWN | TEAM_UNKNOWN }
+  /inbox/conversations/{id}/takeover:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [inbox]
+      summary: تحویل گفتگو به انسان یا AI؛ انسان بدون مسئول → کاربر فعلی مسئول می‌شود (audit)
+      x-permission: channels.message.send
+      parameters: [ { $ref: '#/components/parameters/IfMatchOptional' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [handled_by], properties: { handled_by: { type: string, enum: [human, ai] } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationChange' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: CONVERSATION_CLOSED | CONVERSATION_MERGED }
+        '412': { description: VERSION_MISMATCH }
+  /inbox/conversations/{id}/merge:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [inbox]
+      summary: ادغام گفتگوی دیگری از همان مخاطب در این گفتگو؛ پیام‌ها جابه‌جا نمی‌شوند، گفتگوی مبدأ بسته و پنهان می‌شود (audit)
+      x-permission: channels.inbox.assign
+      parameters: [ { $ref: '#/components/parameters/IfMatchOptional' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [source_id], properties: { source_id: { type: string, format: uuid } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationChange' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: CONVERSATION_MERGED }
+        '412': { description: VERSION_MISMATCH }
+        '422': { description: CONTACT_MISMATCH | MERGE_SAME_CONVERSATION }
+  /inbox/canned-replies:
+    get:
+      tags: [inbox]
+      summary: پاسخ‌های آمادهٔ مستأجر (تنظیم inbox.canned_replies)
+      x-permission: channels.message.send
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [key, title, text], properties: { key: { type: string }, title: { type: string }, text: { type: string } } } } } } } } }
+  /inbox/stream:
+    get:
+      tags: [inbox]
+      summary: 'SSE: رویداد conversation برای هر تغییر/نقض SLA گفتگویی که کاربر اکنون مجاز به دیدنش است (داده = گفتگوی فعلی + change)'
+      x-permission: channels.message.view
+      responses:
+        '200': { description: text/event-stream }
 
   /cti/connections/{id}/test:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -1468,6 +1575,7 @@ components:
     Sort: { name: sort, in: query, schema: { type: string, pattern: '^-?[a-z_]+(,-?[a-z_]+)*$' } }
     IdempotencyKey: { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 128 } }
     CorrelationId: { name: X-Correlation-ID, in: header, required: false, schema: { type: string, format: uuid } }
+    IfMatchOptional: { name: If-Match, in: header, required: false, schema: { type: string }, description: 'نسخهٔ گفتگو؛ ناهمخوان → 412' }
     IfMatch: { name: If-Match, in: header, required: true, schema: { type: string }, description: 'نسخه (ETag) برای optimistic locking' }
 
   responses:
@@ -2015,6 +2123,44 @@ components:
           additionalProperties:
             type: object
             properties: { supported: { type: boolean }, verified_at: { type: [string, 'null'], format: date-time } }
+    InboxConversation:
+      type: object
+      required: [id, account_id, provider, contact_id, assignee_id, team_id, handled_by, tags, sla_due_at, sla_breached_at, last_message_at, opened_at, merged_into_id, version]
+      properties:
+        id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        provider: { type: string }
+        contact_id: { type: string, format: uuid, nullable: true }
+        assignee_id: { type: string, format: uuid, nullable: true }
+        team_id: { type: string, format: uuid, nullable: true }
+        handled_by: { type: string, enum: [ai, human, closed] }
+        tags: { type: array, items: { type: string } }
+        sla_due_at: { type: string, format: date-time, nullable: true }
+        sla_breached_at: { type: string, format: date-time, nullable: true }
+        last_message_at: { type: string, format: date-time, nullable: true }
+        opened_at: { type: string, format: date-time, nullable: true }
+        merged_into_id: { type: string, format: uuid, nullable: true }
+        version: { type: integer }
+    ConversationChange:
+      type: object
+      required: [conversation, message_id]
+      properties:
+        conversation: { $ref: '#/components/schemas/InboxConversation' }
+        message_id: { type: string, format: uuid, nullable: true }
+    InboxMessage:
+      type: object
+      required: [id, conversation_id, direction, author_type, author_id, subject, body, attachments, created_at, delivery]
+      properties:
+        id: { type: string, format: uuid }
+        conversation_id: { type: string, format: uuid }
+        direction: { type: string, enum: [in, out, note] }
+        author_type: { type: string, enum: [contact, agent, ai, system] }
+        author_id: { type: string, nullable: true }
+        subject: { type: string, nullable: true }
+        body: { type: string, nullable: true }
+        attachments: { type: array, items: {} }
+        created_at: { type: string, format: date-time }
+        delivery: { type: string, nullable: true, description: 'آخرین وضعیت ارسال (فقط out)؛ requested = هنوز به gateway نرسیده' }
     ConversationIdentity:
       type: object
       required: [linked, suggestions]

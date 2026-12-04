@@ -5,6 +5,7 @@ import type { Access } from '@lavin/authz';
 import { OUTBOX_CHANNEL } from '@lavin/events';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
+import { openEventStream } from '../../sse.ts';
 import { toTask, visibleTask } from './repo.ts';
 
 const TYPES = ['task.created.v1', 'task.transitioned.v1'];
@@ -31,33 +32,22 @@ export async function streamBoard(
   input: { access: Access; boardId: string },
 ) {
   const { access, boardId } = input;
-  const listener = await pool.connect();
   const sent = new Set<string>();
   let since = new Date(Date.now() - 1_000);
-  reply.hijack();
-  reply.raw.writeHead(200, {
-    'content-type': 'text/event-stream',
-    'cache-control': 'no-store',
-    connection: 'keep-alive',
-  });
-  reply.raw.write(': connected\n\n');
-  const flush = async () => {
-    for (const event of await pending(pool, access, boardId, since)) {
-      since = event.occurred_at > since ? event.occurred_at : since;
-      if (sent.has(event.id)) continue;
-      sent.add(event.id);
-      const task = await visibleTask(pool, access, event.aggregate_id);
-      if (task)
-        reply.raw.write(
-          `id: ${event.id}\nevent: ${event.event_type}\ndata: ${JSON.stringify(toTask(task))}\n\n`,
-        );
-    }
-  };
-  listener.on('notification', () => void flush().catch(() => reply.raw.end()));
-  await listener.query(`LISTEN ${OUTBOX_CHANNEL}`);
-  const heartbeat = setInterval(() => reply.raw.write(': ping\n\n'), 15_000);
-  request.raw.on('close', () => {
-    clearInterval(heartbeat);
-    void listener.query(`UNLISTEN ${OUTBOX_CHANNEL}`).finally(() => listener.release());
-  });
+  await openEventStream(
+    pool,
+    { request, reply },
+    {
+      channel: OUTBOX_CHANNEL,
+      flush: async (send) => {
+        for (const event of await pending(pool, access, boardId, since)) {
+          since = event.occurred_at > since ? event.occurred_at : since;
+          if (sent.has(event.id)) continue;
+          sent.add(event.id);
+          const task = await visibleTask(pool, access, event.aggregate_id);
+          if (task) send({ id: event.id, event: event.event_type, data: toTask(task) });
+        }
+      },
+    },
+  );
 }

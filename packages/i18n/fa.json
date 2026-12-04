@@ -82,6 +82,7 @@
   "notification.case.escalated.subject": "ارجاع پرونده به سرپرست",
   "notification.case.escalated.text": "مهلت رسیدگی پرونده {case_id} گذشت و پرونده برای بررسی به سرپرست ارجاع شد.",
   "notification.task.mentioned.subject": "نام شما در یک کار آمد",
+  "inbox.reply.subject": "پاسخ به پیام شما",
   "notification.task.mentioned.text": "در کار {task_id} از شما نام برده شد. برای دیدن آن به برد کارها بروید.",
   "csat.request.subject": "نظرسنجی رضایت: پرونده {number}",
   "csat.request.text": "پرونده {number} شما بسته شد. از رسیدگی ما چقدر راضی بودید؟ لطفاً فقط یک عدد از ۱ (اصلاً راضی نبودم) تا ۵ (کاملاً راضی بودم) را در پاسخ همین پیام بفرستید.",

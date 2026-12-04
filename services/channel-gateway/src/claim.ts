@@ -1,6 +1,8 @@
 // Outbound idempotency shared by the channel drivers (ADR-005 §Channel 4, AT-13): the message row
 // and a `queued` receipt are committed under (conversation, client_msg_id) before the provider is
-// called. A repeated request sends again only when the last attempt `failed`.
+// called. A repeated request sends again only when the last attempt `failed`. A row without any
+// receipt was written by the inbox (T-209: agent reply, same transaction as the send request) and is
+// sent on its first claim; the receipt is inserted under the row lock, so only one claim sends it.
 import type { Pool } from 'pg';
 
 export interface OutboundClaim {
@@ -46,7 +48,33 @@ export async function claimOutbound(pool: Pool, request: OutboundClaim): Promise
   const row = rows[0];
   if (!row) throw new Error('outbound message not claimed');
   if (row.created) await receipt(pool, row.id, { status: 'queued' });
+  if (!row.created && row.last === null)
+    return { messageId: row.id, send: await queueFirst(pool, row.id) };
   return { messageId: row.id, send: row.created || row.last === 'failed' };
+}
+
+/** `queued` receipt for a pre-written message; false when another claim got there first. The
+ * existence check runs after the row lock, in a fresh statement snapshot. */
+async function queueFirst(pool: Pool, messageId: string) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT 1 FROM chnl.message WHERE id = $1 FOR UPDATE', [messageId]);
+    const { rows } = await client.query<{ id: string }>(
+      `INSERT INTO chnl.delivery_receipt (message_id, status)
+       SELECT $1, 'queued' WHERE NOT EXISTS
+         (SELECT 1 FROM chnl.delivery_receipt WHERE message_id = $1)
+       RETURNING id`,
+      [messageId],
+    );
+    await client.query('COMMIT');
+    return rows.length === 1;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function receipt(
