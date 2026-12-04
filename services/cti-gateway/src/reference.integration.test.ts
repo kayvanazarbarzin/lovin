@@ -79,11 +79,13 @@ interface CallRow {
   disposition: string | null;
   extension: string | null;
   answered: boolean;
+  end_estimated: boolean;
 }
 
 async function callsOf(name: Name, service: string) {
   const { rows } = await pool.query<CallRow & { open: boolean }>(
-    `SELECT id, disposition, extension, answered_at IS NOT NULL AS answered, ended_at IS NULL AS open
+    `SELECT id, disposition, extension, answered_at IS NOT NULL AS answered, ended_at IS NULL AS open,
+            end_estimated
        FROM call.call WHERE connection_id = $1 AND callee_number = $2`,
     [pbx[name].id, service],
   );
@@ -187,7 +189,12 @@ describe('PRD §9.3 reference test on two PBXs', () => {
     }
     for (const name of ['a', 'b'] as const) {
       const call = await ended(name, '2000');
-      expect(call).toMatchObject({ disposition: 'answered', extension: '102', answered: true });
+      expect(call).toMatchObject({
+        disposition: 'answered',
+        extension: '102',
+        answered: true,
+        end_estimated: false,
+      });
       expect(await legs(call.id)).toEqual([
         { extension: '101', disposition: 'answered', answered: true },
         { extension: '102', disposition: 'answered', answered: true },

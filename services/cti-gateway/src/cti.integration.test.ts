@@ -223,7 +223,8 @@ describe('CTI gateway on two Asterisk PBXs', () => {
       interval: 100,
     });
     expect((await placing).exitCode).toBe(0);
-    expect(await calls('a', true)).toHaveLength(2);
+    const missed = (await calls('a', true)).map((call) => call.id);
+    expect(missed).toHaveLength(2);
     const status = await pool.query<{ status: string }>(
       'SELECT status FROM call.pbx_connection WHERE id = $1',
       [connections.a.id],
@@ -233,6 +234,12 @@ describe('CTI gateway on two Asterisk PBXs', () => {
     await connected('a');
     await settled('a', 10);
     expect(await duplicates()).toBe(0);
+    // Their hangups were never seen: closed at the resync, end time marked estimated (T-214 b).
+    const closed = await pool.query<{ end_estimated: boolean }>(
+      'SELECT end_estimated FROM call.call WHERE id = ANY($1) AND ended_at IS NOT NULL',
+      [missed],
+    );
+    expect(closed.rows).toEqual([{ end_estimated: true }, { end_estimated: true }]);
     await vi.waitFor(async () => {
       const { rows } = await pool.query<{ status: string }>(
         'SELECT status FROM call.pbx_connection WHERE id = $1',

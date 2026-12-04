@@ -136,20 +136,23 @@ async function answer(tx: PoolClient, connection: Connection, linkedid: string, 
     await emit(tx, connection, { type: 'answered', call: rows[0], payload: { linkedid } });
 }
 
-/** Ends calls of this connection; `linkedids` null = every open call not in `keep`. */
+/**
+ * Ends calls of this connection: one `linkedid`, or every open call not in `keep`. `estimated`:
+ * `at` is when the gateway noticed (resync after an outage), not the real hangup time.
+ */
 async function endCalls(
   tx: PoolClient,
   connection: Connection,
   at: Date,
-  which: { linkedid?: string; keep?: string[] },
+  which: { linkedid?: string; keep?: string[]; estimated?: boolean },
 ) {
   const { rows } = await tx.query<CallRow & { linkedid: string; disposition: string }>(
-    `UPDATE call.call SET ended_at = $2, version = version + 1,
+    `UPDATE call.call SET ended_at = $2, version = version + 1, end_estimated = $5,
             disposition = ${END_DISPOSITION}
       WHERE connection_id = $1 AND ended_at IS NULL
         AND ($3::text IS NULL OR linkedid = $3) AND ($4::text[] IS NULL OR linkedid <> ALL($4))
       RETURNING id, version::int AS version, linkedid, disposition`,
-    [connection.id, at, which.linkedid ?? null, which.keep ?? null],
+    [connection.id, at, which.linkedid ?? null, which.keep ?? null, which.estimated ?? false],
   );
   for (const call of rows) {
     await tx.query('UPDATE call.leg SET ended_at = $2 WHERE call_id = $1 AND ended_at IS NULL', [
@@ -214,7 +217,10 @@ export function applyCallEvent(
   return transaction(pool, (tx) => apply(tx, connection, event));
 }
 
-/** After a (re)connect: upsert what the PBX reports as live; calls missing from it ended meanwhile. */
+/**
+ * After a (re)connect: upsert what the PBX reports as live; calls missing from it ended meanwhile,
+ * at an unknown time — they end now with `end_estimated` (owner decision, T-214 option b).
+ */
 export async function reconcile(
   pool: Pool,
   connection: Connection,
@@ -223,5 +229,5 @@ export async function reconcile(
 ) {
   for (const channel of live) await applyCallEvent(pool, connection, { kind: 'channel', channel });
   const keep = [...new Set(live.map((channel) => channel.linkedid))];
-  await transaction(pool, (tx) => endCalls(tx, connection, at, { keep }));
+  await transaction(pool, (tx) => endCalls(tx, connection, at, { keep, estimated: true }));
 }
