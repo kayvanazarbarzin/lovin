@@ -63,3 +63,50 @@ describe('call normalization', () => {
     expect(toCallEvent({ Event: 'Hangup' })).toBeNull();
   });
 });
+
+describe('transfer and missed-call facts', () => {
+  const caller = { Uniqueid: '17.0', Linkedid: '17.0', Timestamp: '1732700000.5' };
+  const at = new Date(1732700000500);
+
+  it('DialBegin names the dialed leg; DialEnd closes it with its outcome', () => {
+    const dial = { ...caller, DestUniqueid: '17.3', DestChannel: 'PJSIP/101-00000001' };
+    expect(toCallEvent({ ...dial, Event: 'DialBegin', DialString: '101' })).toEqual({
+      kind: 'dial',
+      uniqueid: '17.3',
+      linkedid: '17.0',
+      extension: '101',
+      at,
+    });
+    expect(
+      toCallEvent({ ...dial, Event: 'DialBegin', DialString: 'PJSIP/102@agents' }),
+    ).toMatchObject({
+      extension: '102',
+    });
+    const end = (DialStatus: string) => toCallEvent({ ...dial, Event: 'DialEnd', DialStatus });
+    expect(end('ANSWER')).toMatchObject({
+      kind: 'dialEnd',
+      uniqueid: '17.3',
+      disposition: 'answered',
+    });
+    expect(end('NOANSWER')).toMatchObject({ disposition: 'missed' });
+    expect(end('CANCEL')).toMatchObject({ disposition: 'missed' });
+    expect(end('BUSY')).toMatchObject({ disposition: 'busy' });
+    expect(end('CHANUNAVAIL')).toMatchObject({ disposition: 'failed' });
+    expect(end('RINGING')).toBeNull();
+  });
+
+  it('BridgeEnter marks a talking leg; CEL LINKEDID_END ends the call', () => {
+    expect(toCallEvent({ ...caller, Event: 'BridgeEnter' })).toMatchObject({ kind: 'bridged' });
+    expect(
+      toCallEvent({
+        Event: 'CEL',
+        EventName: 'LINKEDID_END',
+        UniqueID: '17.13',
+        LinkedID: '17.0',
+        Timestamp: '1732700000.5',
+      }),
+    ).toEqual({ kind: 'callEnd', linkedid: '17.0', at });
+    expect(toCallEvent({ Event: 'CEL', EventName: 'HANGUP', LinkedID: '17.0' })).toBeNull();
+    expect(toCallEvent({ ...caller, Event: 'Cdr' })).toBeNull();
+  });
+});

@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { Pool, PoolClient } from 'pg';
 import type { CallEvent, ChannelSnapshot } from './calls.ts';
+import { bridgeLeg, dialLeg, END_DISPOSITION, endDial } from './legs.ts';
 
 export interface Connection {
   id: string;
@@ -117,7 +118,7 @@ async function endCalls(
 ) {
   const { rows } = await tx.query<CallRow & { linkedid: string; disposition: string }>(
     `UPDATE call.call SET ended_at = $2, version = version + 1,
-            disposition = CASE WHEN answered_at IS NULL THEN 'missed' ELSE 'answered' END
+            disposition = ${END_DISPOSITION}
       WHERE connection_id = $1 AND ended_at IS NULL
         AND ($3::text IS NULL OR linkedid = $3) AND ($4::text[] IS NULL OR linkedid <> ALL($4))
       RETURNING id, version::int AS version, linkedid, disposition`,
@@ -133,28 +134,54 @@ async function endCalls(
   }
 }
 
+async function hangup(
+  tx: PoolClient,
+  connection: Connection,
+  event: { uniqueid: string; linkedid: string; at: Date },
+) {
+  await tx.query(
+    `UPDATE call.leg SET ended_at = $3 FROM call.call c
+      WHERE leg.call_id = c.id AND c.connection_id = $1 AND leg.uniqueid = $2 AND leg.ended_at IS NULL`,
+    [connection.id, event.uniqueid, event.at],
+  );
+  // The originating channel (uniqueid = linkedid) ending ends the call; with CEL on,
+  // LINKEDID_END may end it later or earlier — whichever comes first wins, the other is a no-op.
+  if (event.uniqueid === event.linkedid)
+    await endCalls(tx, connection, event.at, { linkedid: event.linkedid });
+}
+
+async function apply(tx: PoolClient, connection: Connection, event: CallEvent) {
+  const key = (e: { uniqueid: string; linkedid: string }) => ({
+    connectionId: connection.id,
+    linkedid: e.linkedid,
+    uniqueid: e.uniqueid,
+  });
+  switch (event.kind) {
+    case 'channel':
+      await ensureCall(tx, connection, event.channel);
+      if (event.channel.up) await answer(tx, connection, event.channel.linkedid, event.channel.at);
+      return;
+    case 'answered':
+      return answer(tx, connection, event.linkedid, event.at);
+    case 'hangup':
+      return hangup(tx, connection, event);
+    case 'dial':
+      return dialLeg(tx, key(event), event.extension, event.at);
+    case 'dialEnd':
+      return endDial(tx, key(event), event.disposition, event.at);
+    case 'bridged':
+      return bridgeLeg(tx, key(event), event.at);
+    case 'callEnd':
+      return endCalls(tx, connection, event.at, { linkedid: event.linkedid });
+  }
+}
+
 export function applyCallEvent(
   pool: Pool,
   connection: Connection,
   event: CallEvent,
 ): Promise<void> {
-  return transaction(pool, async (tx) => {
-    if (event.kind === 'channel') {
-      await ensureCall(tx, connection, event.channel);
-      if (event.channel.up) await answer(tx, connection, event.channel.linkedid, event.channel.at);
-    } else if (event.kind === 'answered') {
-      await answer(tx, connection, event.linkedid, event.at);
-    } else {
-      await tx.query(
-        `UPDATE call.leg SET ended_at = $3 FROM call.call c
-          WHERE leg.call_id = c.id AND c.connection_id = $1 AND leg.uniqueid = $2 AND leg.ended_at IS NULL`,
-        [connection.id, event.uniqueid, event.at],
-      );
-      // The originating channel (uniqueid = linkedid) ending ends the call.
-      if (event.uniqueid === event.linkedid)
-        await endCalls(tx, connection, event.at, { linkedid: event.linkedid });
-    }
-  });
+  return transaction(pool, (tx) => apply(tx, connection, event));
 }
 
 /** After a (re)connect: upsert what the PBX reports as live; calls missing from it ended meanwhile. */

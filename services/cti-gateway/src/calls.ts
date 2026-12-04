@@ -1,5 +1,8 @@
-// AMI events → call facts (ADR-005 §CTI 4). A call is `(pbx connection, linkedid)`; every channel
-// (`uniqueid`) is a leg. Pure: no I/O, so ordering and duplicates are handled by the store.
+// AMI events → call facts (ADR-005 §CTI 2, 4). A call is `(pbx connection, linkedid)`; every
+// channel (`uniqueid`) is a leg; DialBegin/End name and close agent legs, so a transfer between
+// extensions is one more leg of the same call. BridgeLeave adds nothing (Hangup/DialEnd close
+// legs). `Cdr` is not used: AMI never replays it, so it cannot repair an outage (see T-214 notes).
+// Pure: no I/O, so ordering and duplicates are handled by the store.
 import type { AmiMessage } from './ami-protocol.ts';
 
 export interface ChannelSnapshot {
@@ -13,10 +16,20 @@ export interface ChannelSnapshot {
   at: Date;
 }
 
+/** Outcome of one dialed leg (Asterisk `DialStatus`). */
+export type LegDisposition = 'answered' | 'missed' | 'busy' | 'failed';
+
 export type CallEvent =
   | { kind: 'channel'; channel: ChannelSnapshot }
   | { kind: 'answered'; uniqueid: string; linkedid: string; at: Date }
-  | { kind: 'hangup'; uniqueid: string; linkedid: string; at: Date };
+  | { kind: 'hangup'; uniqueid: string; linkedid: string; at: Date }
+  /** A leg dialed to an extension (`uniqueid` = the dialed channel). */
+  | { kind: 'dial'; uniqueid: string; linkedid: string; extension: string | null; at: Date }
+  | { kind: 'dialEnd'; uniqueid: string; linkedid: string; disposition: LegDisposition; at: Date }
+  /** The leg joined a bridge: it is talking (covers transfers that do not dial). */
+  | { kind: 'bridged'; uniqueid: string; linkedid: string; at: Date }
+  /** CEL `LINKEDID_END`: the last channel of the call is gone (exact end, also after transfers). */
+  | { kind: 'callEnd'; linkedid: string; at: Date };
 
 /** Iranian numbers to E.164 (`0912…` → `+98912…`, `0098…` → `+98…`); anything else is null. */
 export function e164(raw: string | undefined, countryCode = '98'): string | null {
@@ -48,7 +61,39 @@ export function channelOf(message: AmiMessage, now = new Date()): ChannelSnapsho
   };
 }
 
+const DIAL_STATUS: Record<string, LegDisposition> = {
+  ANSWER: 'answered',
+  BUSY: 'busy',
+  CHANUNAVAIL: 'failed',
+  CONGESTION: 'failed',
+};
+
+/** `PJSIP/101` → `101`, `101@agents` → `101`: the dialed extension. */
+function extensionOf(dialString: string | undefined): string | null {
+  const target = (dialString ?? '').split('&')[0]?.split('/').pop()?.split('@')[0] ?? '';
+  return target || null;
+}
+
+function celEvent(message: AmiMessage, now: Date): CallEvent | null {
+  const linkedid = message['LinkedID'];
+  if (message['EventName'] !== 'LINKEDID_END' || !linkedid) return null;
+  return { kind: 'callEnd', linkedid, at: instant(message, now) };
+}
+
+function dialEvent(message: AmiMessage, linkedid: string, at: Date): CallEvent | null {
+  const uniqueid = message['DestUniqueid'];
+  if (!uniqueid) return null;
+  if (message['Event'] === 'DialBegin') {
+    return { kind: 'dial', uniqueid, linkedid, extension: extensionOf(message['DialString']), at };
+  }
+  // DialEnd without a final status (e.g. forwarded) changes nothing.
+  const status = message['DialStatus'] ?? '';
+  if (!status || status === 'PROGRESS' || status === 'RINGING') return null;
+  return { kind: 'dialEnd', uniqueid, linkedid, disposition: DIAL_STATUS[status] ?? 'missed', at };
+}
+
 export function toCallEvent(message: AmiMessage, now = new Date()): CallEvent | null {
+  if (message['Event'] === 'CEL') return celEvent(message, now);
   const uniqueid = message['Uniqueid'];
   const linkedid = message['Linkedid'];
   if (!uniqueid || !linkedid) return null;
@@ -64,6 +109,11 @@ export function toCallEvent(message: AmiMessage, now = new Date()): CallEvent | 
         : null;
     case 'Hangup':
       return { kind: 'hangup', uniqueid, linkedid, at };
+    case 'DialBegin':
+    case 'DialEnd':
+      return dialEvent(message, linkedid, at);
+    case 'BridgeEnter':
+      return { kind: 'bridged', uniqueid, linkedid, at };
     default:
       return null;
   }

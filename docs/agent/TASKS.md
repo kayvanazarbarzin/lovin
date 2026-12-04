@@ -467,11 +467,11 @@ Done when: AT-05 still green through the driver (two PBX, same linkedids → sep
 Evidence: 2026-12-04 `pnpm --filter @lavin/cti-gateway test:integration` 5/5 in 34.5 s (two Asterisk 20 + SIPp + pg16): rows added → workers start; AT-05 5+5 calls stored separately via `AsteriskAmiDriver`, 0 duplicate events; TCP stall reconnect; `disabled` row → worker stops, status stays disabled, re-enable closes ended calls once → `connected`; driver reads ok, originate without control account → `PbxControlUnavailableError`. Unit 9/9, lint, typecheck, lint:deps, openapi:diff green; migration 0028 applied locally.
 
 ### T-214 · CDR/CEL normalization and transfer correlation
-Status: todo · Size: M · Mode: single · Depends: T-213
+Status: review · Size: M · Mode: single · Depends: T-213
 Read: ADR-005 §CTI 2, 4; PRD §9.3; PoC findings 2, 4
 Do: handle `DialBegin/End`, `BridgeEnter/Leave`, `Cdr`, `Cel`; legs for transfers between extensions; missed-call disposition; reconcile end times from CDR after an outage.
 Done when: §9.3 reference test with SIPp on two PBX: inbound, transfer between extensions, missed call, network cut — correct legs/dispositions, no duplicate rows or events, logical order by `aggregate_version` (integration).
-Evidence:
+Evidence: 2026-12-04 `pnpm --filter @lavin/cti-gateway test:integration` 8/8 twice (cti 5 + `reference.integration.test.ts` 3, ~75 s): on PBX A and B inbound 2000 → legs 101/102 answered, call `answered`, extension 102, events v1 started → v2 answered → v3 ended; missed 3000 → leg 103 `missed`, call `missed`, v1 started → v2 ended; AMI cut (connection disabled 4 s) during a transfer → one call, `answered`, 1-2-3 order, 0 duplicate (aggregate, type) or (aggregate, version). Unit 11/11, lint, typecheck; migration 0029 applied locally. OPEN: exact end times after an outage — AMI never replays Cdr/CEL; needs the PBX CDR store (owner question in STATE).
 
 ### T-215 · Screen pop to the right agent with field policy
 Status: todo · Size: S · Mode: single · Depends: T-213, T-207

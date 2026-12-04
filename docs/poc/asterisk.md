@@ -39,3 +39,10 @@ The test is `services/cti-gateway/src/cti.integration.test.ts` (`pnpm --filter @
 - `PbxDriver` actions such as originate and transfer, which need the separate `write=originate` account. Queue and agent events, and screen pop over SSE are also out of scope; they belong to T-025 and F3.
 - AMI over TLS (`tls` column) and real PBX credentials management UI.
 - Mapping `agent_user_id` from the extension.
+
+## T-214 additions (2026-12-04)
+
+- Test PBX: agent endpoints 101–103 (SIPp user agents in the `sipp` container, ports 5071–5073, `direct_media = no`; with direct media Asterisk re-INVITEs the caller and SIPp aborts). `from-trunk` 2000 = agent 101 talks 2 s (`Dial(...,gS(2))`), then the caller is dialed to 102; 3000 = agent 103 rings 3 s, caller gets 480. `cdr_manager` and CEL (`cel_manager`, events ALL) are on.
+- Mapping: `DialBegin` names the dialed leg (`DialString` → extension), `DialEnd` sets the leg outcome (`ANSWER/NOANSWER/CANCEL/BUSY/CHANUNAVAIL/CONGESTION` → answered/missed/busy/failed) and the call's `extension` (last answering agent), `BridgeEnter` marks a talking leg, CEL `LINKEDID_END` ends the call exactly. An unanswered call ends as busy/failed from its legs, else missed.
+- **Finding 6: CDRs cannot repair an outage over AMI.** `Cdr` (and CEL) events are emitted once at call end and never replayed; `Cdr` has no `LinkedID`. A call that ends while AMI is down still gets the reconnect time as `ended_at`. Exact times need a readable CDR store on the PBX (e.g. Issabel's MySQL `asteriskcdrdb.cdr`) — owner decision.
+- Two PBXs calling one SIPp agent instance at the same moment made that SIPp exit non-zero (cause not isolated); the reference test runs the agent scenarios one PBX at a time.
