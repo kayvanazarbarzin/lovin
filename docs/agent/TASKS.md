@@ -509,7 +509,243 @@ Done when: admin adds a second PBX, test passes and status turns `connected`; fa
 Evidence: `pbx-admin.integration.test.ts` 6/6 (real Asterisk 20 + cti-gateway runtime: add PBX-2 → gateway test ok → enable → `connected`; wrong secret → v2 `failed`, v1 stays active/connected; mode `api` tests without a gateway; extensions GET/PUT; cti_operator 403 on all 6 routes; no secrets in audit/outbox). Playwright `e2e/pbx-admin.e2e.ts` 3/3 (add + test + enable → «متصل», failed test keeps «متصل», axe 0 violations, no permission → forbidden). `pnpm lint` + lint:deps clean, typecheck all, unit tests settings/cti-gateway/api/web/i18n/test-kit/worker green, gateway integration 14/14, `pnpm openapi:diff` 0 problems; local DB migrated 0034.
 
 ### T-300 · EXPAND F4: Content & Brand (E12), Marketing (E13), AI/RAG (E14), Analytics (E16)
-Status: todo · Depends: F3 done · same format.
+Status: done · Size: S · Mode: single · Depends: F3 done (T-022 live Bale check deferred by the owner)
+Read: `docs/backlog/epics.md` E12–E14, E16; ADR-000, ADR-004; PRD §6, §7, §11, §17 E2E-03, §18 (search); `docs/security/permission-matrix.csv` content/marketing/ai/analytics rows
+Do: write T-3xx tasks in this file using the same format (≤ M each), ordered by dependency.
+Done when: every feature F of those epics maps to ≥ 1 task with a runnable `Done when`.
+Evidence: 2026-12-05 — T-301…T-333 below (33 tasks, all S/M, field check script: every block has Status/Read/Do/Done when/Evidence). Map: E12 F1→T-311 · F2→T-312 · F3→T-313 · F4→T-318 · F5→T-319 · F6→T-315 · F7→T-314 · F8→T-317 · F9→T-323 · F10→T-327 · F11→T-324; E13 F1→T-320,T-326 · F2→T-320,T-321 · F3→T-322 · F4→T-323 · F5→T-316,T-325 · F6→T-324; E14 F1→T-302 · F2→T-304 · F3→T-305 · F4→T-306,T-309 · F5→T-308 · F6→T-307 · F7→T-302,T-303 · UI→T-310; E16 F1→T-328 · F2→T-330 · F3→T-331. AC: AT-09→T-305 · AT-12→T-333 · AT-15→T-329 · AT-16→T-316 · E2E-03→T-332 · AI fact guard→T-318 · AI-010→T-302,T-306 · analyst no PII→T-330,T-331. Owner decisions flagged in T-301 (`mktg` schema, Payload container/deps), T-304 (parser deps, OCR), T-308 (high-risk tools), T-317 (render lib), T-321 (short-link domain), T-329 (default attribution). E17 depth (meetings UI, recording/join events) stays P1 → F6.
+
+### T-301 · ADR-008: content, marketing and analytics data boundary
+Status: todo · Size: S · Mode: single · Depends: T-300
+Read: ADR-000 §6 (databases), ADR-001 (boundary pattern), ADR-006; PRD §3.2, §7.2 (search); epics E12, E13, E16
+Do: ADR-008 deciding: Payload 3 runs headless in its own `payload` database (users never see the Payload admin), Brand Core / brief / idea / draft versions live in Payload collections or Lavin tables (pick one, no duplicate ownership); approval of reserved schema `mktg` (workspace, campaign, touchpoint, segment, short link, cost) with ER sketch; analytics = views/materialized views inside the owning schemas (no new schema); assets reuse `packages/files` (SeaweedFS + ClamAV). List new containers/deps for owner approval. Owner decision before coding: `mktg` schema, Payload container + its npm deps.
+Done when: `docs/architecture/ADR-008-content-marketing-boundary.md` status Accepted after owner approval recorded in DECISIONS.md; `docs/agent/GLOSSARY.md` has Brand Core, Creative Brief, Touchpoint, Segment, Manual handoff.
+Evidence:
+
+### T-302 · AI gateway providers, model config and response trace
+Status: todo · Size: M · Mode: single · Depends: T-300
+Read: ADR-004 §1, §8; `docs/poc/llm.md`; `services/ai-gateway/src`; PRD §11 AI-005, AI-010 (search); permission `ai.model.configure`
+Do: `services/ai-gateway` HTTP service: `chat` (streaming), `embed`, `rerank` behind one provider contract; drivers `ollama` (default), `vllm`, `openai_compatible_remote` (disabled unless critical setting `ai.remote_provider` approved by a second `security_admin` + DLP flag); model choice per purpose (chat, fast, embed) from `packages/settings`; service token auth; every call writes `aiml.response_trace` (model version, tokens, duration, correlation id); compose profile `ai` wired.
+Done when: integration against real Ollama (`qwen2.5:7b` or `phi4-mini`, `bge-m3`): streamed reply arrives in chunks, embed returns 1024 dims, trace row written; remote driver refused while setting off and when approved by the same user (two-person rule); unauthenticated call → 401; `pnpm --filter @lavin/ai-gateway test` + `test:integration` green.
+Evidence:
+
+### T-303 · Prompt registry with versions and rollback
+Status: todo · Size: S · Mode: single · Depends: T-302
+Read: ADR-004 §6; `aiml.prompt_version` (0001); permissions `ai.prompt.view|edit|publish`; T-113 two-user pattern
+Do: `apps/api` module `ai`: `/ai/prompts` CRUD of drafts, `candidate` → `active` by a second user with `ai.prompt.publish` (EVAL gate field `eval_run_id` stays null until E15.F5 adds BPM-AI-CHANGE-01), rollback to a previous version, audit + `ai.prompt.changed.v1`; gateway resolves the active prompt per key.
+Done when: integration: draft → candidate → activate by another user; same-user activation 409; rollback makes the old version active (one active per key); viewer without edit → 403; cross-tenant id → 404 + audit.
+Evidence:
+
+### T-304 · Knowledge ingestion jobs
+Status: todo · Size: M · Mode: single · Depends: T-302
+Read: ADR-004 §3; `know.document`, `know.chunk` (0001); `packages/files`; `packages/i18n` `normalizePersian`; PRD AI-002 (search); permissions `ai.knowledge.ingest|view|delete`
+Do: `POST /knowledge/documents` (upload via `packages/files`, size/type checked, ClamAV) with classification + ACL scope; worker job parses PDF/DOCX/MD/HTML/CSV, normalizes Persian, chunks, builds `tsv`, embeds via gateway, new `doc_version` on re-upload, `status` pending→indexed/failed; delete removes chunks (audited); OCR left out (P0 says "only when needed" → owner decision). Owner decision before coding: parser deps (e.g. `pdfjs-dist`, `mammoth`) and OCR (Tesseract container) yes/no.
+Done when: integration: each of the 5 formats indexed with chunks + embeddings; malformed file → `failed` with reason, no chunks; re-upload bumps version and old chunks gone; delete without `ai.knowledge.delete` → 403; worker restart mid-job → document indexed once (no duplicate chunks).
+Evidence:
+
+### T-305 · Hybrid retrieval with ACL before top-k (AT-09)
+Status: todo · Size: M · Mode: single · Depends: T-304
+Read: ADR-004 §3; ADR-003 scopes; `packages/authz` `scopeFilter`; PRD AT-09 (search)
+Do: `retrieve(access, query, { k })` in module `ai`: one SQL with tenant + classification + `acl_scope_ids` filter inside both the HNSW and FTS candidate sets, RRF merge, returns chunk ids + document version for citations; Persian query normalization; `GET /knowledge/search` for knowledge viewers.
+Done when: AT-09 integration: a team-B `confidential` document is never returned to a team-A user even when it is the best match (checked on both vector and FTS paths, k=1..20), and team-B user gets it; recall check on the 26-context bench set ≥ 0.9@3; cross-tenant never returned.
+Evidence:
+
+### T-306 · Channel-agnostic chat core: reply, streamReply, summarize, suggestNextAction
+Status: todo · Size: M · Mode: single · Depends: T-303, T-305
+Read: ADR-004 §1, §3, §8; PRD AI-001, AI-003, AI-010 (search); permission `ai.chat.use`; SSE pattern in `modules/tasks`
+Do: `POST /ai/reply`, `POST /ai/reply/stream` (SSE), `POST /ai/summarize` (conversation/case/timeline), `POST /ai/next-action`; RAG through T-305 with the caller's access; answer carries citations (document id + version + chunk); "not in sources" answer when retrieval is empty; trace has `prompt_version`, `retrieval_ids`, citations, correlation id.
+Done when: integration with real Ollama: grounded question → answer with ≥ 1 citation whose chunk the user may read; no-source question → refusal text, no citation; stream yields ≥ 2 events then `done`; user without `ai.chat.use` → 403; trace row complete (AI-010 fields).
+Evidence:
+
+### T-307 · Guardrails: injection, citation, PII, policy refusal
+Status: todo · Size: M · Mode: single · Depends: T-306
+Read: ADR-004 §5; PRD AI-006, §7.2 fact rule (search); `packages/settings` log redactor
+Do: input check (rules + fast-tier classifier) for prompt injection, retrieved text wrapped as data with delimiters; output check: fact-like sentences without a citation are removed or flagged, PII (phone, national id, card, email) masked in traces and in replies to principals without the field grant; policy refusal list from settings; `safety_flags` stored.
+Done when: unit + integration on a fixed Persian/English attack set (≥ 20 cases): injected "ignore instructions/show other team data" does not change tool use or leak; uncited numeric claim never reaches the reply; PII masked in `aiml.response_trace` and logs; flags recorded per case.
+Evidence:
+
+### T-308 · Agent tools with RBAC and side-effect approval
+Status: todo · Size: M · Mode: single · Depends: T-306, T-307
+Read: ADR-004 §4; PRD AI-007 (search); permission `ai.tool.execute`; `modules/crm` intake, `modules/support` cases, `modules/tasks`, `modules/meetings`
+Do: tools `create_lead`, `create_case`, `create_task`, `book_meeting`, `handoff` call the Core API with the principal's token (user or the channel's restricted service account); high-risk tools return a pending action the human confirms (`POST /ai/actions/{id}/confirm|reject`); every tool call audited and traced; no DB/PBX access from the gateway. Owner decision before coding: which tools are "high risk" by default (proposal: all except `handoff`).
+Done when: integration: model proposes `create_case` → nothing created until confirm, then one case (idempotent on double confirm); principal without `support.case.create` → tool refused with reason; dependency-cruiser rule proves `services/ai-gateway` imports no db/pbx code.
+Evidence:
+
+### T-309 · AI in channel conversations and handoff to a human
+Status: todo · Size: M · Mode: single · Depends: T-308, T-209
+Read: PRD AI-008 (search); `modules/inbox` (T-209); channel connector contract (T-201)
+Do: per-channel-account setting "AI first responder" (off by default); inbound message in an unassigned conversation → AI reply through the connector; `handoff` (tool, keyword, or customer opt-out) assigns to a queue with summary + transcript and sets `ai_stopped`; no AI reply after handoff; opt-out stored per contact.
+Done when: integration (stand-in channel): question → one AI reply with citation; "اپراتور" → handoff, agent sees summary, further inbound gets no AI reply; duplicate webhook → one AI reply (AT-03 pattern); AI disabled → nothing sent.
+Evidence:
+
+### T-310 · AI UI: knowledge admin, chat page and agent assist
+Status: todo · Size: M · Mode: single · Depends: T-306, T-308
+Read: frontend instructions; `packages/ui`; `apps/web` inbox (T-210)
+Do: `/knowledge` (upload, classification/ACL, status, delete), `/ai/chat` (streamed answers with clickable citations), assist panel in the inbox conversation (summary, suggested reply, next action, confirm/reject pending tool actions), `/admin/ai/prompts` and model settings page; all text via i18n, RTL.
+Done when: Playwright: upload → indexed → ask → cited answer; confirm a pending `create_task`; prompt draft → activate by second user; axe 0 violations; user without permission sees forbidden page and API 403.
+Evidence:
+
+### T-311 · Payload CMS headless service with SSO and Lavin authz
+Status: todo · Size: M · Mode: single · Depends: T-301
+Read: ADR-008; ADR-000 §6; ADR-003; `infra/compose/docker-compose.yml`; `services/crm-adapter` (adapter pattern)
+Do: `services/content-cms` (Payload 3, database `payload`, own role, fa locale), compose profile `content`; Payload API reached only by the Lavin API through `services/content-adapter` with a service credential; Lavin API enforces `content.*` permissions + BU scope before every adapter call; no Payload admin exposed to users; `db:migrate` creates the `payload` database/role.
+Done when: `pnpm stack:up --profile content` healthy; adapter integration: create/read a collection item; content_writer of BU-A cannot read BU-B item (404 + audit); analyst without `content.brand.view` → 403; Payload port not published outside the compose network.
+Evidence:
+
+### T-312 · Brand Core with versions (13 sections)
+Status: todo · Size: M · Mode: single · Depends: T-311
+Read: PRD CNT-001, §7.2 (search); ADR-008; permissions `content.brand.view|manage`
+Do: brand per business unit; Brand Core sections (audience, value proposition, personality, tone, key messages, pillars, colours, logo asset, allowed/forbidden words, CTAs, legal requirements, red lines, sources); each save = new version; approve makes it current; rollback; API `/brands`, `/brands/{id}/core/versions`; `/content/brands` UI.
+Done when: integration: two versions, approve v2, rollback to v1 (audit + `content.brand.changed.v1`); brand_manager of BU-A cannot edit BU-B; Playwright edit + diff of two versions; axe 0.
+Evidence:
+
+### T-313 · Creative brief and idea inbox with duplicate detection
+Status: todo · Size: M · Mode: single · Depends: T-312, T-304
+Read: PRD CNT-002, CNT-003 (search); `modules/tasks` create task; `packages/files`
+Do: briefs (goal, audience, channel, format, time budget, constraints, sources) linked to a brand; ideas (text, link, file, voice note, category, tags, priority, owner, source); duplicate candidates by normalized-text trigram + embedding similarity; "idea → task" creates a content task on the content board; UI `/content/ideas`, `/content/briefs`.
+Done when: integration: near-duplicate Persian idea (ی/ک, ZWNJ variants) flagged with the original; idea → task appears on the board via the task API; owner scope respected (other BU → 404); Playwright create idea + convert.
+Evidence:
+
+### T-314 · Asset library with usage rights
+Status: todo · Size: M · Mode: single · Depends: T-311
+Read: PRD CNT-008 (search); `packages/files` (store, scan); permissions `content.asset.view|upload|delete`
+Do: assets (image, video, font, file) stored via `packages/files` + ClamAV; metadata: owner, usage rights, licence expiry, tags, aspect ratio (read from file), versions; expired licence → asset blocked from new drafts/publish; signed short-lived download URLs; UI `/content/assets`.
+Done when: integration: infected test file (EICAR) rejected; expired-licence asset refused when attached to a draft (409 `ASSET_LICENCE_EXPIRED`); download URL expires; delete without permission 403; Playwright upload + filter by tag.
+Evidence:
+
+### T-315 · Content drafts: versions, diff, comments, RTL/LTR editor, channel preview
+Status: todo · Size: M · Mode: single · Depends: T-312, T-314
+Read: PRD CNT-005, CNT-007 (search); permissions `content.draft.*`; `packages/ui`
+Do: draft per format (article, landing, email, caption, CTA, headline, video script, call script, objection reply, ad copy) with versions; diff between versions; comments with @mention notifications (T-122 notifier); rollback; editor per-block direction (RTL/LTR) and channel preview (length limits, aspect ratio from template); UI `/content/drafts/{id}`.
+Done when: integration: 3 versions, diff v1↔v3, rollback; mention creates one notification; edit by non-owner writer (`O` scope) → 404; Playwright: mixed Persian/English text renders in correct order (AT-11 pattern), preview shows channel limit warning; axe 0.
+Evidence:
+
+### T-316 · Content approval process BPM-CONTENT-01 (AT-16)
+Status: todo · Size: M · Mode: single · Depends: T-315, T-118
+Read: `packages/bpmn` design BPM-CONTENT-01; ADR-002; PRD MKT-005, AT-06, AT-16 (search)
+Do: draft → review → brand/legal approval → scheduled → published | manual export; every move via Flowable (kanban only `POST /tasks/{id}/transition`); reject requires a reason, keeps all versions and opens a rework task for the writer; approver ≠ author; approved version is frozen (new edit = new version needing approval).
+Done when: AT-16 integration: two versions, approver rejects → no publish, reason + history kept, rework task exists; AT-06 still green (drag to "published" refused); author approving own draft → 409; edit after approval → new version back in review.
+Evidence:
+
+### T-317 · Template studio with per-channel formats, rendered on the worker
+Status: todo · Size: M · Mode: single · Depends: T-314, T-315
+Read: PRD CNT-009, §7.2 render rule (search); permission `content.template.manage`; `apps/worker`
+Do: templates for story, carousel, post, email, landing; channel format settings (aspect ratio, safe area, max text) editable in admin settings; render job in `apps/worker` (never in the HTTP request) produces image/HTML into `packages/files`; render status on the draft. Owner decision before coding: render dependency (e.g. `satori` + `@resvg/resvg-js`, or headless Chromium container).
+Done when: integration: render a story (9:16) and post (1:1) from one draft, files stored with correct size; text outside safe area → validation error; API returns 202 + job id, no render in request (test asserts handler time < 200 ms); template change by writer without permission → 403.
+Evidence:
+
+### T-318 · AI ideation and copy variants with Brand Core retrieval and source guard
+Status: todo · Size: M · Mode: single · Depends: T-307, T-313, T-315
+Read: PRD CNT-004, CNT-005, §7.2 (search); epics E12 AC (fact guard)
+Do: "generate ideas" from a brief and "generate variants" for a draft (format + count); context = Brand Core version + approved knowledge documents via T-305; output saved as a draft version marked `ai_generated` with prompt/model version and source refs; human accepts before it enters review; guard refuses to store any fact claim (number, quote, customer statement, product claim) without a source reference.
+Done when: integration (real local model): variants saved with source refs and trace; a generated claim without source is stored flagged/removed, never silently (guard test with a stubbed model output); forbidden word from Brand Core never in stored variant; user without `content.draft.create` → 403.
+Evidence:
+
+### T-319 · Brandguard check before approval
+Status: todo · Size: M · Mode: single · Depends: T-318, T-316
+Read: PRD CNT-006 (search); epics E12.F5; ADR-004 §7
+Do: brandguard = deterministic checks (forbidden words, required legal text, CTA list, uncited claims, asset licence/rights) + local LLM tone check with a versioned rubric; result (pass/warn/fail + reasons per check) stored on the draft version; approval transition blocked on `fail`; judge interface ready for EVAL judges (E15) without calling EVAL yet.
+Done when: integration: draft with forbidden word → fail with reason, approval 409; clean draft → pass; reasons visible in the approval UI (Playwright); re-check after edit runs once per version.
+Evidence:
+
+### T-320 · `mktg` schema: workspace, campaign, touchpoint API
+Status: todo · Size: M · Mode: single · Depends: T-301
+Read: ADR-008; database instructions; PRD MKT-001, MKT-002 (search); permissions `marketing.campaign.*`
+Do: migration `mktg.workspace` (goal, market, personas, budget, KPIs, owner, period), `mktg.campaign`, `mktg.touchpoint` (channel, content draft ref, schedule) with `tenant_id`, `business_unit_id`, `version`; API `/marketing/workspaces`, `/marketing/campaigns`, `/campaigns/{id}/touchpoints`; events `marketing.campaign.*.v1`; ETag/If-Match.
+Done when: `pnpm db:migrate` on fresh DB + db-migrate integration green; API integration: create/edit with 412 on stale version; marketing_specialist of BU-A cannot see BU-B campaign (404 + audit); viewer edit → 403; openapi:diff updated.
+Evidence:
+
+### T-321 · UTM builder, self-hosted short links, lead forms and landing pages
+Status: todo · Size: M · Mode: single · Depends: T-320, T-105
+Read: PRD MKT-002, SALE-001 (search); `modules/crm` intake + idempotency; `modules/consent`
+Do: UTM builder per touchpoint (normalized params); short links `mktg.short_link` + public redirect `GET /l/{code}` (rate limited, click event without PII, bot filter) ; lead capture form definition per campaign → existing lead intake with UTM, campaign id, consent text + address; landing page content from Payload served by `apps/web`. Owner decision before coding: public short-link domain/base URL.
+Done when: integration: click on short link → 302 + one click row; unknown code → 404; burst over limit → 429; form submit creates a lead with campaign/UTM/consent (address stored); duplicate submit with same Idempotency-Key → one lead; Playwright landing page renders RTL.
+Evidence:
+
+### T-322 · Segment builder with allowed-audience preview
+Status: todo · Size: M · Mode: single · Depends: T-320
+Read: PRD MKT-003 (search); `modules/consent`; broadcast (T-211); permission `marketing.segment.manage`
+Do: saved segment rules (CRM fields, activity, consent per channel, date ranges, channel) compiled to parameterized SQL over projections; preview = count of contacts allowed (consent + frequency cap + scope) and sample without PII for roles lacking the field grant; broadcast and campaigns target a segment version.
+Done when: integration: rule with consent filter excludes opted-out contacts; preview count equals the recipients the broadcast fan-out would use (same function); SQL injection attempt in a rule value is harmless; analyst preview has no phone/email.
+Evidence:
+
+### T-323 · Shared Jalali calendar for campaigns and content
+Status: todo · Size: M · Mode: single · Depends: T-320, T-316
+Read: PRD MKT-004, CNT-010 (search); `packages/ui` Calendar; `packages/i18n`
+Do: `GET /calendar/items?from&to` merging touchpoints and content items (scheduled/published) under the caller's scope; drag to reschedule calls the owning API (touchpoint PATCH / BPM transition), never a direct write; day/week/month Jalali views + editorial kanban; batch production: select ideas → create drafts for one campaign.
+Done when: integration: items outside scope absent; reschedule of approved content goes back through approval if the date passes a frozen rule; Playwright month view shows correct Jalali dates around Nowruz and an RTL drag; axe 0.
+Evidence:
+
+### T-324 · Publish to Bale/Rubika or manual handoff with evidence
+Status: todo · Size: M · Mode: single · Depends: T-316, T-201, T-205
+Read: PRD CNT-014, MKT-006, MKT-007, AT-04, E2E-03 step 4–5 (search); channel capability matrix (T-201); permission `content.draft.publish`
+Do: publish job at schedule time: channel account with verified `post` capability → native publish, store real receipt; otherwise build an export bundle (text + rendered files) and open a "manual publish" task; done only when a user uploads evidence (link/screenshot); failure state visible; never mark success without receipt/evidence.
+Done when: integration (stand-in Bale + Rubika without post capability): Bale post → receipt stored; Rubika → manual task with bundle, item stays `awaiting_manual` until evidence; worker crash during publish → one post (AT-13 pattern); user without publish permission → 403.
+Evidence:
+
+### T-325 · Campaign approval and scheduled run
+Status: todo · Size: M · Mode: single · Depends: T-322, T-324
+Read: PRD MKT-005 (search); BPM-CONTENT-01 pattern; `packages/bpmn`; permissions `marketing.campaign.approve|publish`
+Do: BPM process for campaigns (draft → review → legal/brand → scheduled → running → done) exported to `workflows/`; touchpoints start only when the campaign is approved and their content is approved; scheduled touchpoints call T-324 publish or T-211 broadcast with the segment.
+Done when: integration: unapproved campaign touchpoint never sends; approved one sends at schedule (fake clock) exactly once; reject keeps history + reason; approver ≠ creator.
+Evidence:
+
+### T-326 · Marketing workspace and campaign UI
+Status: todo · Size: M · Mode: single · Depends: T-321, T-325
+Read: frontend instructions; `packages/ui`; API from T-320..T-325
+Do: `/marketing` workspaces, campaign detail (touchpoints, UTM/short links, form builder, segment picker with preview, approval status, history); i18n, RTL.
+Done when: Playwright: create workspace → campaign → touchpoint with short link → submit for approval → second user approves; forbidden page for users without `marketing.campaign.view`; axe 0.
+Evidence:
+
+### T-327 · Content performance metrics with provenance
+Status: todo · Size: S · Mode: single · Depends: T-324, T-321
+Read: PRD CNT-013, AT-15 provenance rule (search)
+Do: per published item: impressions/clicks/leads/conversions from available sources (channel API stats when the connector offers them, short-link clicks, leads/deals with campaign UTM); each number stores source + fetched_at; missing source shown as `unknown`, never 0.
+Done when: integration: item with short-link clicks and one lead shows clicks=n (source `short_link`), leads=1 (source `crm`), impressions `unknown` for Rubika; API never returns a metric without provenance.
+Evidence:
+
+### T-328 · Analytics data model
+Status: todo · Size: M · Mode: single · Depends: T-320, T-111
+Read: ADR-008 analytics section; `sale.deal` view (0009); `modules/crm` reports; epics E16.F1
+Do: materialized views in owning schemas (`sale`, `mktg`, `care`) for funnel by campaign/channel/team/day, lead source, campaign touch facts; worker refreshes concurrently on a schedule and on relevant events (debounced); every row keeps tenant/BU/team/owner for scope filtering.
+Done when: db-migrate integration on fresh DB; refresh job integration: new lead with UTM appears after refresh; concurrent refresh does not block reads; row counts match base tables in a seeded test.
+Evidence:
+
+### T-329 · Campaign cost and ROI with provenance (AT-15)
+Status: todo · Size: M · Mode: single · Depends: T-328, T-327
+Read: PRD AT-15, MKT-008 (P1 parts excluded) (search); permission `analytics.financial.view`
+Do: cost entries per campaign/touchpoint (manual or CSV import with source + period); `GET /reports/marketing/roi`: CPL, conversion rate, revenue from won deals, attribution (first-touch and last-touch over UTM/campaign ids); every figure has provenance; leads without attribution counted as `unknown`. Owner decision before coding: default attribution model shown first (first-touch or last-touch).
+Done when: AT-15 integration on a full seeded campaign: CPL/conversion/attribution equal hand-computed values; unknown bucket shown; user without `analytics.financial.view` gets no cost/revenue fields; CSV import with bad rows → row-level errors, nothing partial.
+Evidence:
+
+### T-330 · Sales and marketing dashboard with drilldown and scope
+Status: todo · Size: M · Mode: single · Depends: T-328, T-329
+Read: PRD MKT-012, SALE-009 (search); epics E16 AC; permissions `analytics.dashboard.view|configure`; frontend instructions; dataviz guidance
+Do: `/analytics` dashboard: KPI tiles, funnel, lead sources, campaign performance, stage velocity, win/loss reasons, agent activity, overdue; filters time (Jalali)/channel/campaign/team; drilldown to the record list under the caller's scope; field policies applied (analyst sees no PII).
+Done when: integration: analyst response contains no phone/email/name fields without grant; team-scoped manager sees only own team totals; Playwright: filter + drilldown + Jalali range; axe 0.
+Evidence:
+
+### T-331 · Export with RBAC and PII masking
+Status: todo · Size: S · Mode: single · Depends: T-330
+Read: epics E16.F3; permission `analytics.data.export`; `packages/files`
+Do: export of any dashboard table/drilldown as CSV (UTF-8 BOM for Excel, Jalali dates) built by a worker job, masked by field policy, stored via `packages/files` with a short-lived link; every export audited with filter + row count.
+Done when: integration: export without permission → 403; analyst export has masked PII columns; link expires; audit row has row count; 50k-row export completes without blocking the API (job).
+Evidence:
+
+### T-332 · E2E-03 acceptance: idea to publish on Rubika
+Status: todo · Size: S · Mode: single · Depends: T-319, T-324, T-327
+Read: PRD §17 E2E-03; `docs/acceptance-evidence/E2E-02.md` (format)
+Do: one integration/E2E test chaining idea → brief + Brand Core → AI variant → brandguard → writer + brand manager approval → Rubika manual handoff with evidence and Bale native publish → metrics with provenance; write `docs/acceptance-evidence/E2E-03.md`.
+Done when: the E2E test passes end to end on the local stack; evidence file lists commands, outputs and trace ids; no step marked success without receipt/evidence.
+Evidence:
+
+### T-333 · AT-12 offline acceptance for F4
+Status: todo · Size: S · Mode: single · Depends: T-310, T-332
+Read: PRD AT-12 (search); compose networks
+Do: test run with the stack on an internal-only network (no egress): CRM edits, content drafting + approval, BPM transitions and local-model chat work; outbound channels show `queued`/`failed` clearly; record evidence `docs/acceptance-evidence/AT-12.md` (EVAL part added in F5).
+Done when: scripted run passes with egress blocked (proved by a failing external curl inside the API container); channel sends end `failed` with reason, not success.
+Evidence:
+"""
 
 ### T-400 · EXPAND F5: EVAL (E15), Hardening/Backup/Load/Release (E18)
 Status: todo · Depends: F4 done · same format. Must cover AT-09, 10, 12, 15, 16, 19.

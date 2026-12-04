@@ -1,6 +1,6 @@
 # STATE — read me first (keep ≤ 60 lines; rewrite at the end of every session)
-**Updated:** 2026-12-05 after T-211 (done) · **Phase:** F3 done except blocked T-022 live Bale check
-**Active task:** none in progress; next T-300 (expand F4 into tasks: E12 content, E13 marketing, E14 AI/RAG, E16 analytics).
+**Updated:** 2026-12-05 after T-300 (done) · **Phase:** F4 planned (T-301…T-333); F3 done except blocked T-022 live Bale check
+**Active task:** none in progress; next T-302 (AI gateway, no blockers) while the owner decides T-301 (ADR-008: `mktg` schema, Payload container).
 ## Done so far
 - Planning docs: PRD analysis, ADR-000..005, OpenAPI draft, permission matrix, migration `0001_platform_core.sql`. T-001 repo https://github.com/kayvanazarbarzin/lovin (public, proprietary LICENSE); `main` protected: PR + 1 review, required check `ci-ok`, admins bypass (agent commits directly to main).
 - T-002 monorepo: pnpm workspaces, Turborepo, TS 6 strict (+ `erasableSyntaxOnly`), ESLint flat (AGENTS size limits), Prettier, Vitest 5, dependency-cruiser (`pnpm lint:deps`). T-003 Ruflo: fork tag `lavin-pin-2026-11-26`; 8 project skills in `.agents/skills`; session skills `start-task`, `finish-task`, `review-task`, `new-adr` there too (were `.github/prompts`). Not a dependency — `npx -y ruflo@3.80.8`. T-004 CI (`.github/workflows/ci.yml`): lint/typecheck/test/test:integration, license gate, SBOM, pnpm audit, gitleaks, semgrep.
@@ -44,7 +44,7 @@
 - Node 22 (`.nvmrc`), pnpm 10.34.9; `minimumReleaseAge` 7 days, `trustPolicy: no-downgrade`, `blockExoticSubdeps`; images ≥7 days old. New deps: only if named in the task's `Do:`; otherwise ask. @types/node@22 pre-approved. Missing peers → declare explicitly. Local installs need `CI=true`.
 - `@lavin/test-kit`: `freePort`, `disableRyukOnWindows`, `startLavinDatabase` + `withClient` + `MIGRATIONS_DIR` (Testcontainers pg16, roles as compose), `startFlowable(network)` (Flowable + listener; `rest`, `connection`, `data`). keycloak-config-cli substitutes `$(env:X)` even in YAML comments. No TS parameter properties/enums (`erasableSyntaxOnly`).
 ## Next tasks
-1. T-300 expand F4 (write the F4 task blocks in TASKS.md, same format). Owner inputs still needed: real Bale/Telegram/Rubika checks need test tokens (`<P>_TEST_BOT_TOKEN` + chat id; `pnpm bot:check`, `pnpm rubika:check`; T-022 live Bale check deferred by the owner).
+1. T-302 AI gateway providers (then T-303…T-310 AI/RAG chain). 2. T-301 ADR-008 needs owner approval (`mktg` schema, Payload 3 container + deps) before content/marketing tasks T-311+ / T-320+. Other owner calls flagged in T-304, T-308, T-317, T-321, T-329 (see T-300 evidence). Owner inputs still needed: real Bale/Telegram/Rubika checks need test tokens (`<P>_TEST_BOT_TOKEN` + chat id; `pnpm bot:check`, `pnpm rubika:check`; T-022 live Bale check deferred by the owner).
 ## Local environment (owner authorized the agent to manage `.env` and run DB commands, 2026-11-27)
 - `.env` exists (gitignored): 11 stack passwords carried over from the old session file the stack was started with, plus realm/API variables (new secrets, new `LAVIN_TENANT_ID`). Values never go into chat/logs; `Read(./.env)` deny stays.
 - Scripts reading `.env` (`pnpm stack:up|db:migrate|authz:seed|api:dev`) need the sandbox disabled. Order: `db:migrate && authz:seed && org:install`. Local DB through 0008, seeded, tenant installed; `.secrets/lavin.kek` + `LAVIN_KEK_FILE` in `.env`; realm applied; API smoke green.
