@@ -502,11 +502,11 @@ Done when: AT-18: arbitrary id from another scope or explicit deny → no URL, 4
 Evidence: 2026-12-05 — api `recording.integration` 6/6 (AT-18: one-time link ≤5 min serves decrypted audio once; other tenant / other agent (own scope) / no permission / explicit deny → 404 + denied audit, no grant row; attachment needs download; pbx ref → 409; retention removes copy, keeps audit, kills unused link); cti-gateway `recording.integration` 3/3 (ref + sealed SeaweedFS copy, 180-day default, path-traversal linkedid ignored, vanished PBX file → deleted); api cti/call-follow-up integration 8/8; db-migrate integration 10/10; unit files/settings/api/worker/cti-gateway green; lint + typecheck 23/23; openapi:diff 0 problems; local DB migrated through 0033.
 
 ### T-219 · PBX admin panel
-Status: todo · Size: M · Mode: single · Depends: T-213
+Status: done · Size: M · Mode: single · Depends: T-213
 Read: E11.F7; permission `cti.connection.configure`; frontend instructions
 Do: API + `/admin/cti` UI: list PBX connections with live status, add/edit (AMI secrets write-only), test connection, enable/disable; extension → user mapping (feeds T-215).
 Done when: admin adds a second PBX, test passes and status turns `connected`; failed test keeps the previous version (AT-14 pattern); non-admin → 403 (integration + Playwright).
-Evidence:
+Evidence: `pbx-admin.integration.test.ts` 6/6 (real Asterisk 20 + cti-gateway runtime: add PBX-2 → gateway test ok → enable → `connected`; wrong secret → v2 `failed`, v1 stays active/connected; mode `api` tests without a gateway; extensions GET/PUT; cti_operator 403 on all 6 routes; no secrets in audit/outbox). Playwright `e2e/pbx-admin.e2e.ts` 3/3 (add + test + enable → «متصل», failed test keeps «متصل», axe 0 violations, no permission → forbidden). `pnpm lint` + lint:deps clean, typecheck all, unit tests settings/cti-gateway/api/web/i18n/test-kit/worker green, gateway integration 14/14, `pnpm openapi:diff` 0 problems; local DB migrated 0034.
 
 ### T-300 · EXPAND F4: Content & Brand (E12), Marketing (E13), AI/RAG (E14), Analytics (E16)
 Status: todo · Depends: F3 done · same format.

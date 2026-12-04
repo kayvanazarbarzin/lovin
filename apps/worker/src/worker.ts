@@ -122,9 +122,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     external: externalWorker(config, lavin),
     channels: await channelSenders(config, lavin, valkey),
     attachmentScan: attachmentScanner(config, lavin),
-    recordingRetention: config.files
-      ? { pool: lavin, store: objectStore(config.files.store) }
-      : null,
+    recordingRetention: recordingRetention(config, lavin),
     pollMs: config.pollMs,
   };
   const jobs = await startJobs(resources, health);
@@ -145,6 +143,10 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
 }
 
 export type Worker = Awaited<ReturnType<typeof startWorker>>;
+
+function recordingRetention(config: WorkerConfig, lavin: pg.Pool) {
+  return config.files ? { pool: lavin, store: objectStore(config.files.store) } : null;
+}
 
 function attachmentScanner(config: WorkerConfig, lavin: pg.Pool) {
   if (!config.files?.clamd) return null;

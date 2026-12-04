@@ -1301,16 +1301,82 @@ paths:
       responses:
         '200': { description: text/event-stream }
 
+  /cti/connections:
+    get:
+      tags: [cti]
+      summary: فهرست اتصال‌های PBX در scope مدیر با وضعیت زنده (T-219)؛ حساب‌های AMI هرگز برگردانده نمی‌شوند
+      x-permission: cti.connection.configure
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PbxConnection' } } } } }
+    post:
+      tags: [cti]
+      summary: افزودن PBX (غیرفعال + نسخهٔ pending ۱)؛ فقط با grant سطح tenant
+      x-permission: cti.connection.configure
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnectionCreate' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnection' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: NAME_TAKEN }
+
+  /cti/connections/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      tags: [cti]
+      summary: 'نسخهٔ pending جدید (AT-14)؛ تا قبول شدن آزمون، پیکربندی فعال عوض نمی‌شود. حساب حذف‌شده = حساب فعال حفظ می‌شود؛ `control_account: null` حذف می‌کند'
+      x-permission: cti.connection.configure
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnectionUpdate' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnection' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: NAME_TAKEN }
+        '422': { description: EVENTS_ACCOUNT_REQUIRED }
+
   /cti/connections/{id}/test:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
       tags: [cti]
+      summary: آزمون نسخهٔ pending — در cti-gateway (پیش‌فرض) یا در خود API اگر تنظیم `cti.connection_test_mode` = api؛ موفق → فعال، ناموفق → نسخهٔ قبلی می‌ماند
       x-permission: cti.connection.configure
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConnectionTestResult' } } } }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnectionTestResult' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: NO_PENDING_VERSION یا VERSION_CHANGED }
+        '504': { description: TEST_TIMEOUT (هیچ gateway پاسخ نداد) }
+
+  /cti/connections/{id}/enable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [cti]
+      summary: فعال‌سازی (gateway وصل می‌شود)؛ فقط با نسخهٔ فعال آزموده‌شده
+      x-permission: cti.connection.configure
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnection' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: NO_ACTIVE_VERSION }
+
+  /cti/connections/{id}/disable:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [cti]
+      summary: غیرفعال‌سازی (gateway اتصال را می‌بندد)
+      x-permission: cti.connection.configure
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnection' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /cti/connections/{id}/extensions:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [cti]
+      summary: نگاشت فعلی extension به کاربر
+      x-permission: cti.connection.configure
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AgentExtensions' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [cti]
       summary: نگاشت extension به کاربر (جایگزینی کامل فهرست) — مبنای screen pop
@@ -2249,6 +2315,60 @@ components:
         display_name: { type: string }
         mode: { type: string, enum: [webhook, polling] }
         credentials: { type: object, writeOnly: true, description: نبود = اعتبارنامهٔ نسخهٔ قبلی }
+    AmiAccount:
+      type: object
+      description: فقط-نوشتنی؛ در conf.secret_ref مهر می‌شود
+      required: [username, secret]
+      properties:
+        username: { type: string, maxLength: 64 }
+        secret: { type: string, maxLength: 256, writeOnly: true }
+    PbxConnectionUpdate:
+      type: object
+      required: [host, port]
+      properties:
+        name: { type: string, maxLength: 120 }
+        host: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        tls: { type: boolean, default: true }
+        timezone: { type: string, default: Asia/Tehran }
+        inbound_contexts: { type: array, items: { type: string } }
+        outbound_context: { type: string, default: from-internal }
+        events_account: { $ref: '#/components/schemas/AmiAccount' }
+        control_account: { allOf: [ { $ref: '#/components/schemas/AmiAccount' } ], nullable: true }
+    PbxConnectionCreate:
+      allOf:
+        - $ref: '#/components/schemas/PbxConnectionUpdate'
+        - type: object
+          required: [name, events_account]
+          properties:
+            business_unit_id: { type: string, format: uuid }
+    PbxConnection:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        driver: { type: string }
+        status: { type: string, enum: [connected, disconnected, disabled, error] }
+        host: { type: string }
+        port: { type: integer }
+        tls: { type: boolean }
+        timezone: { type: string }
+        inbound_contexts: { type: array, items: { type: string } }
+        outbound_context: { type: string }
+        has_control_account: { type: boolean }
+        business_unit_id: { type: string, format: uuid, nullable: true }
+        version: { type: integer, description: نسخهٔ فعال؛ ۰ = هنوز آزموده نشده }
+        pending_version: { type: integer, nullable: true }
+    PbxConnectionTestResult:
+      type: object
+      properties:
+        ok: { type: boolean }
+        latency_ms: { type: integer }
+        checks: { type: array, items: { type: object, properties: { name: { type: string, enum: [events_login, control_login] }, ok: { type: boolean }, detail: { type: string } } } }
+        version: { type: integer }
+        state: { type: string, enum: [active, failed] }
+        mode: { type: string, enum: [gateway, api] }
+        connection: { $ref: '#/components/schemas/PbxConnection' }
     AgentExtensions:
       type: object
       required: [extensions]

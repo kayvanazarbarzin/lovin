@@ -107,3 +107,9 @@ export {
   recordingRetentionSchema,
 } from './call-recording.ts';
 export { readRecordingRetention } from './call-recording-read.ts';
+export {
+  CONNECTION_TEST_MODE_KEY,
+  CONNECTION_TEST_MODES,
+  type ConnectionTestMode,
+} from './call-connection-test.ts';
+export { readConnectionTestMode } from './call-connection-test-read.ts';

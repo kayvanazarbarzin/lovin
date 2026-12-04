@@ -2,14 +2,15 @@
 // re-read every `pollMs`; a new or re-enabled row starts its worker, `disabled` or a deleted row
 // stops it, and a changed endpoint or rotated credential restarts it — no process restart needed.
 import { setTimeout as sleep } from 'node:timers/promises';
-import { readSecret, type Kek } from '@lavin/settings';
+import type { Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
-import type { AmiEndpoint } from './ami-client.ts';
 import { asteriskAmiDriver } from './asterisk-ami-driver.ts';
+import { amiEndpoint } from './connection-test.ts';
 import { dialPending } from './dialer.ts';
 import { collectRecordings, type RecordingCopier } from './recordings.ts';
 import type { PbxDriver } from './driver.ts';
 import { startConnection } from './gateway.ts';
+import { testRequestedVersions } from './version-tests.ts';
 
 interface ConnectionRow {
   id: string;
@@ -32,6 +33,8 @@ export interface CtiRuntimeOptions {
   pollMs?: number;
   /** How often click-to-call requests are picked up (T-216); default 500 ms. */
   dialPollMs?: number;
+  /** How often connection tests requested by the API are picked up (T-219); default 500 ms. */
+  testPollMs?: number;
   heartbeatMs?: number;
   /** Recording copies (T-218); off without a mounted recording folder and an object store. */
   recordings?: (Omit<RecordingCopier, 'pool' | 'kek'> & { pollMs?: number }) | undefined;
@@ -48,16 +51,8 @@ const ACTIVE = `
     LEFT JOIN conf.secret_ref k ON k.id = c.control_cred_ref AND k.revoked_at IS NULL
    WHERE c.status <> 'disabled'`;
 
-/** AMI credentials are stored as JSON `{"username","secret"}` in conf.secret_ref. */
-async function endpoint(options: CtiRuntimeOptions, row: ConnectionRow, name: string | null) {
-  if (!name) return undefined;
-  const value = await readSecret(options.pool, options.kek, { tenantId: row.tenant_id, name });
-  const parsed: unknown = JSON.parse(value ?? 'null');
-  const { username, secret } = (parsed ?? {}) as { username?: unknown; secret?: unknown };
-  if (typeof username !== 'string' || typeof secret !== 'string') {
-    throw new Error(`secret ${name} must be JSON {"username","secret"}`);
-  }
-  return { host: row.host, port: row.port, tls: row.tls, username, secret } satisfies AmiEndpoint;
+function endpoint(options: CtiRuntimeOptions, row: ConnectionRow, name: string | null) {
+  return name ? amiEndpoint(options, row, name) : Promise.resolve(undefined);
 }
 
 async function openWorker(options: CtiRuntimeOptions, row: ConnectionRow): Promise<PbxDriver> {
@@ -141,6 +136,9 @@ export function startCtiRuntime(options: CtiRuntimeOptions) {
     repeat(stopping.signal, options.pollMs ?? 5_000, () => sync(options, workers).catch(failed)),
     repeat(stopping.signal, options.dialPollMs ?? 500, () =>
       dialPending(options.pool, runningDrivers(workers)).catch(failed),
+    ),
+    repeat(stopping.signal, options.testPollMs ?? 500, () =>
+      testRequestedVersions(options).then(() => undefined, failed),
     ),
     recordingLoop(options, stopping.signal),
   ]);

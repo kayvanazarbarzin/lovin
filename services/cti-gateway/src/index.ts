@@ -15,7 +15,15 @@ export {
   type PbxEventHandlers,
   type QueueStatus,
 } from './driver.ts';
+export {
+  amiEndpoint,
+  testConnectionVersion,
+  type AmiTarget,
+  type ConnectionCheck,
+  type ConnectionTestResult,
+} from './connection-test.ts';
 export { startConnection } from './gateway.ts';
+export { testRequestedVersions, TEST_TTL_SECONDS } from './version-tests.ts';
 export { startCtiRuntime, type CtiRuntimeOptions } from './runtime.ts';
 export { applyCallEvent, reconcile, type Connection } from './store.ts';
 export {

@@ -1,6 +1,7 @@
 // PUT /cti/connections/{id}/extensions (T-215): the admin sets which user answers which extension
 // of a PBX connection; the list replaces the previous one. The connection must be in the caller's
 // cti.connection.configure scope (404 otherwise) and every user must be an active user of the tenant.
+// GET returns the current list (T-219 admin panel).
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool, PoolClient } from 'pg';
@@ -86,8 +87,44 @@ async function replaceMappings(
   });
 }
 
+async function readMappings(pool: Pool, access: Access, id: string) {
+  const scope = scopeFilter(access, CONFIGURE, {
+    columns: { tenant: 'c.tenant_id', businessUnit: 'c.business_unit_id' },
+    firstParameter: 2,
+  });
+  const { rows } = await pool.query<Mapping & { connection_id: string }>(
+    `SELECT c.id AS connection_id, e.extension, e.user_id
+       FROM call.pbx_connection c
+       LEFT JOIN call.agent_extension e ON e.connection_id = c.id
+      WHERE c.id = $1 AND ${scope.text} ORDER BY e.extension`,
+    [id, ...scope.values],
+  );
+  if (rows.length === 0) return null;
+  return rows.flatMap(({ extension, user_id }) => (extension ? [{ extension, user_id }] : []));
+}
+
+function readRoute(options: { pool: Pool; audit: AuditStore }): FastifyPluginAsyncZod {
+  return async (app) => {
+    app.get(
+      '/cti/connections/:id/extensions',
+      {
+        config: { permission: CONFIGURE },
+        schema: { tags: ['cti'], params: z.object({ id: z.guid() }), response: { 200: body } },
+      },
+      async (request, reply) => {
+        const access = request.access as Access;
+        const items = await readMappings(options.pool, access, request.params.id);
+        if (!items)
+          return sendDenied(options.audit, request, reply, { status: 404, action: CONFIGURE });
+        return { extensions: items };
+      },
+    );
+  };
+}
+
 export function extensionRoutes(options: { pool: Pool; audit: AuditStore }): FastifyPluginAsyncZod {
   return async (app) => {
+    await app.register(readRoute(options));
     const schema = {
       tags: ['cti'],
       params: z.object({ id: z.guid() }),

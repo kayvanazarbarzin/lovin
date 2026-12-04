@@ -19,6 +19,7 @@ import {
   RECORDING_RETENTION_KEY,
   recordingRetentionSchema,
 } from './call-recording.ts';
+import { CONNECTION_TEST_MODE_KEY, CONNECTION_TEST_MODES } from './call-connection-test.ts';
 import { CANNED_REPLIES_KEY, cannedRepliesSchema } from './canned-replies.ts';
 import { CHANNEL_PROXY_KEY, channelProxySchema } from './channel-proxy.ts';
 import { CHANNEL_RATE_LIMITS_KEY, channelRateLimitsSchema } from './channel-rate-limits.ts';
@@ -215,6 +216,17 @@ export const CATALOG: readonly SettingDefinition[] = [
     requiredPermission: 'admin.settings.change',
     defaultValue: RECORDING_RETENTION_DEFAULT,
     labelFa: 'مدت نگهداری ضبط تماس (روز)',
+  },
+  {
+    key: CONNECTION_TEST_MODE_KEY,
+    valueType: 'enum',
+    options: CONNECTION_TEST_MODES,
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'cti.connection.configure',
+    defaultValue: 'gateway',
+    labelFa: 'محل اجرای آزمون اتصال PBX',
   },
   {
     key: 'ops.log_level',

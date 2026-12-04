@@ -22,6 +22,12 @@ export const NAVIGATION: readonly NavigationItem[] = [
     permission: 'admin.settings.view',
     scope: 'tenant',
   },
+  {
+    href: '/admin/cti',
+    label: 'nav.pbx',
+    permission: 'cti.connection.configure',
+    scope: 'tenant',
+  },
   { href: '/admin/bpm/designer', label: 'nav.bpmDesigner', permission: 'bpm.definition.design' },
   { href: '/admin/bpm/decisions', label: 'nav.bpmDecisions', permission: 'bpm.definition.design' },
   {

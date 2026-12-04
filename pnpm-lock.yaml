@@ -62,6 +62,9 @@ importers:
       '@lavin/crm-adapter':
         specifier: workspace:*
         version: link:../../services/crm-adapter
+      '@lavin/cti-gateway':
+        specifier: workspace:*
+        version: link:../../services/cti-gateway
       '@lavin/events':
         specifier: workspace:*
         version: link:../../packages/events
@@ -102,9 +105,6 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
-      '@lavin/cti-gateway':
-        specifier: workspace:*
-        version: link:../../services/cti-gateway
       '@lavin/test-kit':
         specifier: workspace:*
         version: link:../../packages/test-kit
@@ -178,6 +178,9 @@ importers:
       '@lavin/channel-gateway':
         specifier: workspace:*
         version: link:../../services/channel-gateway
+      '@lavin/cti-gateway':
+        specifier: workspace:*
+        version: link:../../services/cti-gateway
       '@lavin/events':
         specifier: workspace:*
         version: link:../../packages/events

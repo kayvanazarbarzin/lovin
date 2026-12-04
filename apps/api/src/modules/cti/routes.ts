@@ -2,10 +2,12 @@
 // (own/assigned) or the whole tenant; the contact is returned as a CRM id + confidence only.
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import type { AuditStore } from '../audit/index.ts';
+import { connectionRoutes } from './connection-routes.ts';
 import { dialRoutes } from './dial.ts';
 import { extensionRoutes } from './extensions.ts';
 import { recordingRoutes, type RecordingDeps } from './recordings.ts';
@@ -67,6 +69,8 @@ async function findCall(pool: Pool, access: Access, id: string) {
 export interface CtiOptions {
   pool: Pool;
   audit: AuditStore;
+  /** PBX connection admin (T-219): needs the KEK to seal AMI accounts; off without it. */
+  connections?: { kek: Kek; testTimeoutMs?: number };
   /** Recording links (T-218): need the KEK; without an object store they answer 503. */
   recordings?: Pick<RecordingDeps, 'kek' | 'store'>;
 }
@@ -91,6 +95,8 @@ export function ctiRoutes(options: CtiOptions): FastifyPluginAsyncZod {
     });
     await app.register(extensionRoutes(options));
     await app.register(dialRoutes(options));
+    if (options.connections)
+      await app.register(connectionRoutes({ ...options, ...options.connections }));
     if (options.recordings)
       await app.register(recordingRoutes({ ...options, ...options.recordings }));
   };
