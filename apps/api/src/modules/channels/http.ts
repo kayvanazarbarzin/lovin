@@ -1,0 +1,76 @@
+// Shared request helpers of the channel account routes.
+import type { Access } from '@lavin/authz';
+import type { Kek } from '@lavin/settings';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Pool } from 'pg';
+import type { z } from 'zod';
+import { sendDenied } from '../../deny.ts';
+import type { AuditStore } from '../audit/index.ts';
+import { CONFIGURE, findAccount, type AccountRow } from './accounts.ts';
+import type { Actor } from './changes.ts';
+import type * as schema from './schema.ts';
+
+export interface ConnectionOptions {
+  /** Bale Bot API base URL; default tapi.bale.ai. */
+  baleBaseUrl?: string;
+}
+
+export interface ChannelOptions {
+  pool: Pool;
+  audit: AuditStore;
+  kek: Kek;
+  /** Public base URL of the channel ingress; shown as each webhook account's `webhook_url`. */
+  publicUrl?: string;
+  connection?: ConnectionOptions;
+}
+
+export function toView(
+  account: AccountRow,
+  publicUrl?: string,
+): z.infer<typeof schema.accountView> {
+  const webhook = publicUrl && account.mode === 'webhook';
+  return {
+    id: account.id,
+    provider: account.provider,
+    display_name: account.display_name,
+    mode: account.mode,
+    status: account.status,
+    health: account.health,
+    version: account.config_version,
+    pending_version: account.pending_version,
+    ...(webhook
+      ? {
+          webhook_url: `${publicUrl.replace(/\/$/, '')}/api/v1/channels/${account.provider}/webhook/${account.alias}`,
+        }
+      : {}),
+    credential_fingerprint: account.credential_fingerprint,
+    capabilities: account.capabilities as z.infer<typeof schema.accountView>['capabilities'],
+  };
+}
+
+/** The stored form of a credential: Bale → the token, email → the settings JSON. */
+export function credentialText(credentials: { token: string } | object): string {
+  return 'token' in credentials && typeof credentials.token === 'string'
+    ? credentials.token
+    : JSON.stringify(credentials);
+}
+
+export function actorOf(request: FastifyRequest): Actor | null {
+  const access = request.access as Access;
+  return access.userId ? { access, actorId: access.userId, correlationId: request.id } : null;
+}
+
+type IdRequest = FastifyRequest<{ Params: { id: string } }>;
+
+/** The account in CONFIGURE scope, locked, or a sent 404. */
+export async function lockedAccount(
+  options: ChannelOptions,
+  context: { tx: Parameters<typeof findAccount>[0]; request: IdRequest; reply: FastifyReply },
+) {
+  const { tx, request, reply } = context;
+  const access = request.access as Access;
+  const id = request.params.id;
+  const account = await findAccount(tx, { access, id, permission: CONFIGURE, lock: true });
+  if (!account) await sendDenied(options.audit, request, reply, { status: 404, action: CONFIGURE });
+  return account;
+}

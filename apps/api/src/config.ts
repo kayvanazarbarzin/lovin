@@ -35,6 +35,9 @@ const envSchema = z.object({
   JITSI_PUBLIC_URL: z.url().optional(),
   JITSI_APP_ID: z.string().min(1).default('lavin'),
   JITSI_DOMAIN: z.string().min(1).default('meet.jitsi'),
+  // Channel accounts (T-202): public ingress shown as webhook URLs; Bot API base for connection tests.
+  CHANNEL_PUBLIC_URL: z.url().optional(),
+  BALE_API_URL: z.url().optional(),
 });
 
 function corteza(e: z.infer<typeof envSchema>) {
@@ -45,6 +48,13 @@ function corteza(e: z.infer<typeof envSchema>) {
     clientId: e.CORTEZA_CLIENT_ID,
     namespace: e.CORTEZA_NAMESPACE,
     tenantId: e.LAVIN_TENANT_ID,
+  };
+}
+
+function channels(e: z.infer<typeof envSchema>) {
+  return {
+    ...(e.CHANNEL_PUBLIC_URL ? { publicUrl: e.CHANNEL_PUBLIC_URL } : {}),
+    connection: e.BALE_API_URL ? { baleBaseUrl: e.BALE_API_URL } : {},
   };
 }
 
@@ -82,6 +92,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
           }
         : null,
     corteza: corteza(e),
+    channels: channels(e),
     jitsi: e.JITSI_PUBLIC_URL
       ? { publicUrl: e.JITSI_PUBLIC_URL, appId: e.JITSI_APP_ID, domain: e.JITSI_DOMAIN }
       : null,

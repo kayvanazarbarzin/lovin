@@ -1077,6 +1077,26 @@ paths:
       x-permission: channels.account.view
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ChannelAccount' } } } } }
+    post:
+      tags: [channels]
+      summary: حساب کانال جدید (غیرفعال) با نسخهٔ pending ۱؛ اعتبارنامه فقط نوشتنی است
+      x-permission: channels.account.configure
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelAccountCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelAccount' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /channels/accounts/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      tags: [channels]
+      summary: نسخهٔ pending جدید؛ نسخهٔ فعال تا تست موفق دست نمی‌خورد (AT-14)
+      x-permission: channels.account.configure
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelAccountUpdate' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelAccount' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: CREDENTIALS_MISMATCH }
 
   /channels/accounts/{id}/test:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -1084,8 +1104,24 @@ paths:
       tags: [channels]
       summary: تست اتصال نسخه pending تنظیمات؛ در شکست نسخه فعال قبلی دست نمی‌خورد (AT-14)
       x-permission: channels.account.configure
+      requestBody: { content: { application/json: { schema: { type: object, properties: { test_recipient: { type: string, description: شناسهٔ چت یا نشانی ایمیل برای یک پیام آزمون (تأیید text) } } } } } }
       responses:
         '200': { description: نتیجه تست + capability matrix به‌روز, content: { application/json: { schema: { $ref: '#/components/schemas/ConnectionTestResult' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: NO_PENDING_VERSION | VERSION_CHANGED }
+        '422': { description: UNSUPPORTED_CAPABILITY }
+
+  /channels/accounts/{id}/rollback:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [channels]
+      summary: بازگشت به نسخهٔ superseded که قبلاً تست موفق داشته
+      x-permission: channels.account.configure
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version], properties: { version: { type: integer, minimum: 1 } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelAccount' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: VERSION_NOT_RESTORABLE }
 
   /channels/{provider}/webhook/{accountAlias}:
     parameters:
@@ -1935,20 +1971,43 @@ components:
         id: { type: string, format: uuid }
         provider: { type: string, enum: [bale, rubika, telegram, email, webchat] }
         display_name: { type: string }
+        mode: { type: string, enum: [webhook, polling] }
         status: { type: string, enum: [active, disabled, degraded] }
+        health: { type: string, enum: [unknown, up, down] }
+        version: { type: integer, description: نسخهٔ فعال (0 = هنوز فعال نشده) }
+        pending_version: { type: [integer, 'null'] }
         webhook_url: { type: string, format: uri }
-        credential_fingerprint: { type: string }
+        credential_fingerprint: { type: [string, 'null'] }
         capabilities:
           type: object
           additionalProperties:
             type: object
             properties: { supported: { type: boolean }, verified_at: { type: [string, 'null'], format: date-time } }
+    ChannelAccountCreate:
+      type: object
+      required: [provider, display_name, credentials]
+      properties:
+        provider: { type: string, enum: [bale, email] }
+        display_name: { type: string }
+        mode: { type: string, enum: [webhook, polling] }
+        business_unit_id: { type: string, format: uuid }
+        credentials: { type: object, writeOnly: true, description: 'bale: {token}; email: {from, smtp, imap}' }
+    ChannelAccountUpdate:
+      type: object
+      required: [display_name]
+      properties:
+        display_name: { type: string }
+        mode: { type: string, enum: [webhook, polling] }
+        credentials: { type: object, writeOnly: true, description: نبود = اعتبارنامهٔ نسخهٔ قبلی }
     ConnectionTestResult:
       type: object
       properties:
         ok: { type: boolean }
         latency_ms: { type: integer }
         checks: { type: array, items: { type: object, properties: { name: { type: string }, ok: { type: boolean }, detail: { type: string } } } }
+        version: { type: integer }
+        state: { type: string, enum: [active, failed] }
+        account: { $ref: '#/components/schemas/ChannelAccount' }
     Call:
       type: object
       properties:

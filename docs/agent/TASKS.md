@@ -383,11 +383,11 @@ Done when: Bale and email integration suites still pass through the contract; an
 Evidence: 2026-12-04 channel-gateway typecheck/lint ok, unit 3 files 8/8 (connector.test: unverified/unsupported → UNSUPPORTED_CAPABILITY), test:integration 2 files 12/12 (Bale AT-03 + outbound via connector, unverified `text` → receipt `unsupported` with 0 sendMessage calls, health: dead token → `down`, live → `up`, one `channel.health.changed.v1` per change; email suite + SMTP health `up`); worker typecheck, unit 13/13, test:integration 5 files 16/16; lint:deps clean; local DB migrated 0020.
 
 ### T-202 · Channel account admin API with versioned test-and-activate
-Status: todo · Size: M · Mode: single · Depends: T-201
+Status: done · Size: M · Mode: single · Depends: T-201
 Read: ADR-005 §Channel 7; openapi `/channels/accounts*`; T-015 settings versioning (`modules/settings`)
 Do: `GET/POST /channels/accounts`, `PUT /channels/accounts/{id}` (new version `pending` → test connection → `active`, old `superseded`), `POST /channels/accounts/{id}/test`; credentials only as write-only secret refs; permissions `channels.account.view|configure`; audit + `channel.account.changed.v1` in the same transaction.
 Done when: AT-14: a failed test keeps the previous active version, audit row written, rollback works (integration); secret never appears in any response/log/audit/outbox (test); viewer → 403, other tenant → 404.
-Evidence:
+Evidence: 2026-12-04 api typecheck/lint ok, unit 8 files 150 passed; `vitest run channel-account.integration` 3/3 (AT-14: v1 tested → active, v2 bad token → `failed` with v1 still active + same fingerprint + audit `failed:error`, v3 active, rollback to v2 → 409, to v1 → active; GOOD/BAD/NEXT tokens absent from all responses, debug logs, audit rows, outbox payloads; viewer → 403 on list/create/update/test, other tenant → 404 on update/test/rollback and empty list); settings.integration still green; `pnpm openapi:diff` 0 problems; lint:deps clean; local DB migrated 0021.
 
 ### T-203 · Telegram driver
 Status: todo · Size: S · Mode: single · Depends: T-201

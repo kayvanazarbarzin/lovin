@@ -1,0 +1,72 @@
+// Edge validation for /channels/accounts (T-202). Credentials are accepted in requests only and
+// never appear in a response schema.
+import { emailSettingsSchema } from '@lavin/channel-gateway';
+import { normalizePersian } from '@lavin/i18n';
+import { z } from 'zod';
+
+const displayName = z.string().trim().min(1).max(200).transform(normalizePersian);
+const mode = z.enum(['webhook', 'polling']);
+export const baleCredentials = z.strictObject({
+  token: z.string().regex(/^\d{1,20}:[\w-]{10,200}$/),
+});
+
+export const createBody = z.discriminatedUnion('provider', [
+  z.strictObject({
+    provider: z.literal('bale'),
+    display_name: displayName,
+    mode: mode.default('webhook'),
+    business_unit_id: z.guid().optional(),
+    credentials: baleCredentials,
+  }),
+  z.strictObject({
+    provider: z.literal('email'),
+    display_name: displayName,
+    mode: z.literal('polling').default('polling'),
+    business_unit_id: z.guid().optional(),
+    credentials: emailSettingsSchema,
+  }),
+]);
+
+export const updateBody = z.strictObject({
+  display_name: displayName,
+  mode: mode.optional(),
+  /** Omitted = keep the latest version's credential. */
+  credentials: z.union([baleCredentials, emailSettingsSchema]).optional(),
+});
+
+export const testBody = z
+  .strictObject({
+    /** Bale chat id or email address that receives one test message (verifies `text`). */
+    test_recipient: z.string().trim().min(1).max(320).optional(),
+  })
+  .default({});
+
+export const rollbackBody = z.strictObject({ version: z.number().int().min(1) });
+export const idParams = z.object({ id: z.guid() });
+
+export const accountView = z.object({
+  id: z.guid(),
+  provider: z.enum(['bale', 'rubika', 'telegram', 'email', 'webchat']),
+  display_name: z.string(),
+  mode,
+  status: z.enum(['active', 'disabled', 'degraded']),
+  health: z.enum(['unknown', 'up', 'down']),
+  /** Active version; 0 = none activated yet. */
+  version: z.number().int(),
+  pending_version: z.number().int().nullable(),
+  webhook_url: z.string().optional(),
+  credential_fingerprint: z.string().nullable(),
+  capabilities: z.record(
+    z.string(),
+    z.object({ supported: z.boolean().optional(), verified_at: z.string().nullable().optional() }),
+  ),
+});
+
+export const testResult = z.object({
+  ok: z.boolean(),
+  latency_ms: z.number().int(),
+  checks: z.array(z.object({ name: z.string(), ok: z.boolean(), detail: z.string().optional() })),
+  version: z.number().int(),
+  state: z.enum(['active', 'failed']),
+  account: accountView,
+});

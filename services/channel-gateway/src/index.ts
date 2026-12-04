@@ -50,3 +50,11 @@ export {
   unsubscribeUrl,
   verifyUnsubscribeToken,
 } from './email/unsubscribe.ts';
+export {
+  testConnection,
+  TESTABLE_PROVIDERS,
+  type ConnectionCheck,
+  type ConnectionTest,
+  type ConnectionTestResult,
+  type TestableProvider,
+} from './test-connection.ts';

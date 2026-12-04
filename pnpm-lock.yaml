@@ -56,6 +56,9 @@ importers:
       '@lavin/bpmn':
         specifier: workspace:*
         version: link:../../packages/bpmn
+      '@lavin/channel-gateway':
+        specifier: workspace:*
+        version: link:../../services/channel-gateway
       '@lavin/crm-adapter':
         specifier: workspace:*
         version: link:../../services/crm-adapter
