@@ -3,27 +3,22 @@
 // webchat account, the inbox API listening on a free port (for SSE) and helpers that read the
 // audit trail and the outbox.
 import { randomBytes, randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
+import { loadAccess } from '@lavin/authz';
 import { storeInbound } from '@lavin/channel-gateway';
 import { handleOnce, type EventEnvelope } from '@lavin/events';
-import { CATALOG, syncDefinitions } from '@lavin/settings';
 import {
   createPerson,
   createTestIssuer,
   disableRyukOnWindows,
-  MIGRATIONS_DIR,
-  startLavinDatabase,
-  withClient,
   type TestPerson,
 } from '@lavin/test-kit';
-import pg from 'pg';
-import { migrate } from '../../../../tools/db-migrate/src/index.ts';
+import type pg from 'pg';
 import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
 import { inboxRouter, inboxRoutes } from '../modules/inbox/index.ts';
+import { startMigratedDatabase } from './database.ts';
+import { openStream } from './stream.ts';
 
 disableRyukOnWindows();
 
@@ -57,22 +52,8 @@ async function seedOrg(pool: pg.Pool) {
   return { tenant, teamA, teamB, account };
 }
 
-async function startDatabase() {
-  const database = await startLavinDatabase();
-  const matrix = parseMatrix(
-    await readFile(resolve(MIGRATIONS_DIR, '../../docs/security/permission-matrix.csv'), 'utf8'),
-  );
-  await withClient(database.migrator, async (client) => {
-    await migrate(client, MIGRATIONS_DIR);
-    await seedMatrix(client, matrix);
-  });
-  const pool = new pg.Pool({ ...database.app, max: 8 });
-  await syncDefinitions(pool, CATALOG);
-  return { database, pool };
-}
-
 export async function startInboxApi() {
-  const { database, pool } = await startDatabase();
+  const { database, pool } = await startMigratedDatabase(8);
   const org = await seedOrg(pool);
   const issuer = await createTestIssuer();
   const person = (role: string, team: string) =>
@@ -210,28 +191,6 @@ function readers(pool: pg.Pool) {
         [conversationId],
       );
       return rows.map((row) => row.payload);
-    },
-  };
-}
-
-/** Reads an SSE response in the background; `until` resolves with the text seen so far. */
-function openStream(url: string, who: TestPerson) {
-  const controller = new AbortController();
-  let text = '';
-  const reading = (async () => {
-    const response = await fetch(url, { headers: who.headers, signal: controller.signal });
-    const decoder = new TextDecoder();
-    for await (const chunk of response.body as AsyncIterable<Uint8Array>)
-      text += decoder.decode(chunk, { stream: true });
-  })().catch(() => undefined);
-  return {
-    until: async (done: (data: string) => boolean, timeoutMs = 10_000) => {
-      const end = Date.now() + timeoutMs;
-      while (!done(text) && Date.now() < end)
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      controller.abort();
-      await reading;
-      return text;
     },
   };
 }

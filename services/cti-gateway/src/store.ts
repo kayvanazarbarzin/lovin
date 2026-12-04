@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { Pool, PoolClient } from 'pg';
 import type { CallEvent, ChannelSnapshot } from './calls.ts';
-import { bridgeLeg, dialLeg, END_DISPOSITION, endDial } from './legs.ts';
+import { bridgeLeg, dialLeg, END_DISPOSITION, endDial, type RingingLeg } from './legs.ts';
 
 export interface Connection {
   id: string;
@@ -55,6 +55,33 @@ async function emit(
       correlation_id: randomUUID(),
       actor: { type: 'service', id: 'cti-gateway' },
       payload: { connection_id: connection.id, ...change.payload },
+    }),
+  );
+}
+
+/** `call.ringing.v1`: an extension starts ringing; its own aggregate (the leg), so call versions stay. */
+async function emitRinging(
+  tx: PoolClient,
+  connection: Connection,
+  leg: RingingLeg & { linkedid: string },
+) {
+  await writeOutbox(
+    tx,
+    createEvent({
+      tenant_id: connection.tenantId,
+      event_type: 'call.ringing.v1',
+      schema_version: 1,
+      aggregate_type: 'call_leg',
+      aggregate_id: leg.id,
+      aggregate_version: 1,
+      correlation_id: randomUUID(),
+      actor: { type: 'service', id: 'cti-gateway' },
+      payload: {
+        connection_id: connection.id,
+        call_id: leg.call_id,
+        linkedid: leg.linkedid,
+        extension: leg.extension,
+      },
     }),
   );
 }
@@ -165,8 +192,11 @@ async function apply(tx: PoolClient, connection: Connection, event: CallEvent) {
       return answer(tx, connection, event.linkedid, event.at);
     case 'hangup':
       return hangup(tx, connection, event);
-    case 'dial':
-      return dialLeg(tx, key(event), event.extension, event.at);
+    case 'dial': {
+      const ringing = await dialLeg(tx, key(event), event.extension, event.at);
+      if (ringing) await emitRinging(tx, connection, { ...ringing, linkedid: event.linkedid });
+      return;
+    }
     case 'dialEnd':
       return endDial(tx, key(event), event.disposition, event.at);
     case 'bridged':

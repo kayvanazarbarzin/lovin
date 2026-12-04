@@ -474,11 +474,11 @@ Done when: §9.3 reference test with SIPp on two PBX: inbound, transfer between 
 Evidence: 2026-12-04 `pnpm --filter @lavin/cti-gateway test:integration` 8/8 twice (cti 5 + `reference.integration.test.ts` 3, ~75 s): on PBX A and B inbound 2000 → legs 101/102 answered, call `answered`, extension 102, events v1 started → v2 answered → v3 ended; missed 3000 → leg 103 `missed`, call `missed`, v1 started → v2 ended; AMI cut (connection disabled 4 s) during a transfer → one call, `answered`, 1-2-3 order, 0 duplicate (aggregate, type) or (aggregate, version). Unit 11/11, lint, typecheck; migration 0029 applied locally. OPEN: exact end times after an outage — AMI never replays Cdr/CEL; needs the PBX CDR store (owner question in STATE).
 
 ### T-215 · Screen pop to the right agent with field policy
-Status: todo · Size: S · Mode: single · Depends: T-213, T-207
+Status: done · Size: S · Mode: single · Depends: T-213, T-207
 Read: ADR-005 §CTI 5; `apps/api/src/modules/cti`
 Do: map extension → `agent_user_id` (admin-set); screen pop SSE only to the agent of that extension; contact lookup via `cust.identity(type=phone)`; fields through `applyFieldPolicy`.
 Done when: call on extension 101 → only the 101 agent's stream gets the pop; restricted field hidden for a policy-limited role; other agents get nothing (integration).
-Evidence:
+Evidence: 2026-12-04 `vitest run cti.integration` 3/3 (13 s): PUT extensions 403 (cti_operator) / 404 (other tenant's connection) / 422 UNKNOWN_USER / 200 + audit; call ringing on 101 (dial event applied twice) → exactly one `screen_pop` on the 101 cti_operator's stream with contact name/email and `phone` hidden by policy (`crm.contact.edit`), 102/103 streams got nothing; 102 supervisor sees the phone; answered 102 → `call.agent_user_id` = its agent. Regression: inbox/inbox-merge/board/board-extras integration 17/17, api unit 165, cti-gateway unit 11 + integration 8/8 (real Asterisk), `pnpm lint` + `lint:deps` clean, `openapi:diff` 0 problems.
 
 ### T-216 · Click-to-call
 Status: todo · Size: S · Mode: single · Depends: T-213

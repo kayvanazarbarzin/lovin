@@ -1,4 +1,4 @@
-// GET /cti/calls/{id}: screen-pop data (ADR-005 §CTI 5). Scope: cti.call.view on the call's agent
+// GET /cti/calls/{id}: call data (ADR-005 §CTI 5). Scope: cti.call.view on the call's agent
 // (own/assigned) or the whole tenant; the contact is returned as a CRM id + confidence only.
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -6,6 +6,8 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import type { AuditStore } from '../audit/index.ts';
+import { extensionRoutes } from './extensions.ts';
+import { streamScreenPops } from './stream.ts';
 
 const call = z.object({
   id: z.guid(),
@@ -75,5 +77,9 @@ export function ctiRoutes(options: { pool: Pool; audit: AuditStore }): FastifyPl
         found ?? sendDenied(options.audit, request, reply, { status: 404, action: 'cti.call.view' })
       );
     });
+    app.get('/cti/stream', { config, schema: { tags: ['cti'] } }, async (request, reply) => {
+      await streamScreenPops(options.pool, { request, reply }, request.access as Access);
+    });
+    await app.register(extensionRoutes(options));
   };
 }

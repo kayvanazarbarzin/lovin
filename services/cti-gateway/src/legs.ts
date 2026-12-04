@@ -1,6 +1,6 @@
 // Leg facts (T-214): which extension a leg dialed, how its dial ended, when it started talking.
-// Guarded like the call rows (set-if-null), so replays change nothing. Legs emit no events; the
-// call's own transitions (started/answered/ended) stay the only call events.
+// Guarded like the call rows (set-if-null), so replays change nothing. The only leg event is
+// `call.ringing.v1` (screen pop, T-215); the call's own transitions stay started/answered/ended.
 import type { PoolClient } from 'pg';
 import type { LegDisposition } from './calls.ts';
 
@@ -12,6 +12,13 @@ interface LegKey {
 
 const CALL = 'SELECT id, started_at FROM call.call WHERE connection_id = $1 AND linkedid = $2';
 
+export interface RingingLeg {
+  id: string;
+  call_id: string;
+  extension: string;
+}
+
+/** Records a dialed leg; returns it the first time its extension starts ringing (T-215). */
 export async function dialLeg(tx: PoolClient, key: LegKey, extension: string | null, at: Date) {
   await tx.query(
     `INSERT INTO call.leg (call_id, uniqueid, extension, started_at)
@@ -19,9 +26,18 @@ export async function dialLeg(tx: PoolClient, key: LegKey, extension: string | n
      ON CONFLICT (call_id, uniqueid) DO UPDATE SET extension = COALESCE(leg.extension, excluded.extension)`,
     [key.connectionId, key.linkedid, key.uniqueid, extension, at],
   );
+  if (!extension) return null;
+  // The dial string names the ringing extension, whatever the channel itself reported.
+  const { rows } = await tx.query<RingingLeg>(
+    `UPDATE call.leg SET ringing_at = $4 FROM (${CALL}) c
+      WHERE leg.call_id = c.id AND leg.uniqueid = $3 AND leg.ringing_at IS NULL
+      RETURNING leg.id, leg.call_id, $5::text AS extension`,
+    [key.connectionId, key.linkedid, key.uniqueid, at, extension],
+  );
+  return rows[0] ?? null;
 }
 
-/** Closes a dialed leg; an answered one also makes its extension the call's extension. */
+/** Closes a dialed leg; an answered one makes its extension (and that extension's agent) the call's. */
 export async function endDial(tx: PoolClient, key: LegKey, disposition: LegDisposition, at: Date) {
   const { rows } = await tx.query<{ call_id: string; extension: string | null }>(
     `UPDATE call.leg SET disposition = $4,
@@ -33,10 +49,13 @@ export async function endDial(tx: PoolClient, key: LegKey, disposition: LegDispo
   );
   const leg = rows[0];
   if (leg && disposition === 'answered' && leg.extension) {
-    await tx.query('UPDATE call.call SET extension = $2 WHERE id = $1', [
-      leg.call_id,
-      leg.extension,
-    ]);
+    await tx.query(
+      `UPDATE call.call c SET extension = $2,
+              agent_user_id = (SELECT a.user_id FROM call.agent_extension a
+                                WHERE a.connection_id = c.connection_id AND a.extension = $2)
+        WHERE c.id = $1`,
+      [leg.call_id, leg.extension],
+    );
   }
 }
 

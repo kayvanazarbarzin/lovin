@@ -3,23 +3,13 @@
 // `colleague`), team B one (`outsider`). Board: todo → doing → done (terminal). The clamd
 // stand-in speaks the real INSTREAM protocol and reports any body containing EICAR as infected.
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { createServer, type AddressInfo, type Server } from 'node:net';
-import { resolve } from 'node:path';
-import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
+import { loadAccess } from '@lavin/authz';
 import { objectStore } from '@lavin/files';
-import {
-  activateVersion,
-  CATALOG,
-  insertVersion,
-  settingRef,
-  syncDefinitions,
-} from '@lavin/settings';
+import { activateVersion, CATALOG, insertVersion, settingRef } from '@lavin/settings';
 import {
   createPerson,
   createTestIssuer,
-  MIGRATIONS_DIR,
-  startLavinDatabase,
   startSeaweed,
   withClient,
   type LavinDatabase,
@@ -27,11 +17,11 @@ import {
   type TestPerson,
 } from '@lavin/test-kit';
 import pg from 'pg';
-import { migrate } from '../../../../tools/db-migrate/src/index.ts';
 import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
 import { tasksRoutes, type FileServices } from '../modules/tasks/index.ts';
+import { startMigratedDatabase } from './database.ts';
 
 /** clamd stand-in: answers per INSTREAM; `EICAR` anywhere in the body = infected. */
 async function startClamdStub(): Promise<Server> {
@@ -88,20 +78,6 @@ async function seedBoard(pool: pg.Pool, tenant: string) {
   };
 }
 
-async function startDatabase() {
-  const database = await startLavinDatabase();
-  const matrix = parseMatrix(
-    await readFile(resolve(MIGRATIONS_DIR, '../../docs/security/permission-matrix.csv'), 'utf8'),
-  );
-  await withClient(database.migrator, async (client) => {
-    await migrate(client, MIGRATIONS_DIR);
-    await seedMatrix(client, matrix);
-  });
-  const pool = new pg.Pool({ ...database.app, max: 6 });
-  await syncDefinitions(pool, CATALOG);
-  return { database, pool };
-}
-
 async function seedPeople(pool: pg.Pool, tenant: string, teams: { a: string; b: string }) {
   const issuer = await createTestIssuer();
   const person = (team: string) =>
@@ -140,7 +116,7 @@ async function startApp(pool: pg.Pool, issuer: TestIssuer, files: FileServices) 
 }
 
 export async function startBoardApi() {
-  const { database, pool } = await startDatabase();
+  const { database, pool } = await startMigratedDatabase(6);
   const tenant = randomUUID();
   const teams = await seedOrg(pool, tenant);
   const { issuer, people } = await seedPeople(pool, tenant, teams);

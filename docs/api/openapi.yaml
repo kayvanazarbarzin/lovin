@@ -1309,6 +1309,28 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConnectionTestResult' } } } }
 
+  /cti/connections/{id}/extensions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      tags: [cti]
+      summary: نگاشت extension به کاربر (جایگزینی کامل فهرست) — مبنای screen pop
+      x-permission: cti.connection.configure
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AgentExtensions' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AgentExtensions' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: کاربر ناشناخته یا غیرفعال در این tenant }
+
+  /cti/stream:
+    get:
+      tags: [cti]
+      summary: Screen pop (SSE) — رویداد `screen_pop` فقط برای کاربرِ نگاشت‌شده به extension در حال زنگ؛ فیلدهای مخاطب پس از field policy
+      x-permission: cti.call.view
+      responses:
+        '200': { description: text/event-stream, content: { text/event-stream: { schema: { type: string } } } }
+
   /cti/calls/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -2200,6 +2222,19 @@ components:
         display_name: { type: string }
         mode: { type: string, enum: [webhook, polling] }
         credentials: { type: object, writeOnly: true, description: نبود = اعتبارنامهٔ نسخهٔ قبلی }
+    AgentExtensions:
+      type: object
+      required: [extensions]
+      properties:
+        extensions:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            required: [extension, user_id]
+            properties:
+              extension: { type: string, pattern: '^[0-9A-Za-z*#+_-]{1,32}$' }
+              user_id: { type: string, format: uuid }
     ConnectionTestResult:
       type: object
       properties:
