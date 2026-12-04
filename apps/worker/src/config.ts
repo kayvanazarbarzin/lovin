@@ -42,6 +42,8 @@ const envSchema = z.object({
   BALE_API_URL: z.url().optional(),
   TELEGRAM_API_URL: z.url().optional(),
   RUBIKA_API_URL: z.url().optional(),
+  // IMAP poll interval of active email accounts (T-206).
+  CHANNEL_IMAP_POLL_MS: z.coerce.number().int().min(100).default(60_000),
   WORKER_HEALTH_HOST: z.string().default('127.0.0.1'),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(0).default(3002),
   // Idle poll interval of the engine relay; the outbox relay wakes on NOTIFY.
@@ -97,6 +99,7 @@ function channels(e: z.infer<typeof envSchema>) {
   return {
     kekFile: e.LAVIN_KEK_FILE,
     publicUrl: e.CHANNEL_PUBLIC_URL,
+    imapPollMs: e.CHANNEL_IMAP_POLL_MS,
     baseUrls: {
       ...(e.BALE_API_URL ? { bale: e.BALE_API_URL } : {}),
       ...(e.TELEGRAM_API_URL ? { telegram: e.TELEGRAM_API_URL } : {}),

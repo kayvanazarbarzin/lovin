@@ -59,13 +59,14 @@ function coreApiHandlers(config: WorkerConfig) {
 /** Email and Bot API senders read their account secrets with the KEK (T-122). */
 async function channelSenders(config: WorkerConfig, lavin: pg.Pool) {
   if (!config.channels) return null;
-  const { kekFile, publicUrl, baseUrls } = config.channels;
+  const { kekFile, publicUrl, baseUrls, imapPollMs } = config.channels;
   const kek = await loadKek(kekFile);
   const store = config.files ? objectStore(config.files.store) : null;
   return {
     email: { pool: lavin, kek, publicUrl },
     bot: { pool: lavin, kek, baseUrls, ...(store ? { store } : {}) },
     media: store ? { pool: lavin, kek, baseUrls, store, clamd: config.files?.clamd ?? null } : null,
+    imapPollMs,
   };
 }
 

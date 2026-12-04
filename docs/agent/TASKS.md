@@ -411,11 +411,11 @@ Done when: AT-04 for Rubika: message send stores a real receipt (stand-in; real 
 Evidence: 2026-12-04 stand-in only (no Rubika test bot given; `pnpm rubika:check` ready for `RUBIKA_TEST_BOT_TOKEN`). `pnpm --filter @lavin/channel-gateway test:integration` 5 files / 26 tests (new `rubika.integration.test.ts` 4/4: send → receipts queued→sent with Rubika message_id, same client_msg_id → `duplicate`, 1 API call; channel post → `manual_handoff`, 0 calls; webhook fresh update stored, repeat → duplicate, update older than 300 s → ignored, unknown alias 404, malformed 400, allowlist 10.20.0.0/16 refuses 127.0.0.1 (401) and accepts 10.20.3.4; polling stores the same update with a row equal to the webhook row (all columns), cursor `next_offset_id` saved, re-read after a lost cursor adds nothing); unit 9/9 (Rubika capabilities text/webhook/polling, channel_post + media unsupported); worker test:integration 16/16; api channel-account 3/3; tsc + eslint + prettier clean; `pnpm lint:deps` 0 violations; `pnpm openapi:diff` 0 problems; migration 0023 applied locally.
 
 ### T-206 · Inbound processing pipeline and IMAP runtime
-Status: todo · Size: M · Mode: single · Depends: T-201
+Status: done · Size: M · Mode: single · Depends: T-201
 Read: `docs/poc/bale.md` (Notes for F3); `services/channel-gateway/src/email`; `apps/worker/src/config.ts`
 Do: worker consumer for `message.received.v1` → conversation routing (open/reopen, SLA start) → `inbox.conversation.updated.v1`; worker job runs `pollMailbox` per active email account on a schedule.
 Done when: an inbound Bale, email (IMAP poll in worker) and webchat-shaped message each create/reopen exactly one conversation and one update event, replayed delivery changes nothing (integration on worker runtime).
-Evidence:
+Evidence: 2026-12-04 `pnpm --filter @lavin/worker test:integration` 6 files / 18 tests (new `inbox.integration.test.ts` 2/2 on the worker runtime with NATS + GreenMail: Bale update, an email sent by SMTP and fetched by the worker's IMAP job (`CHANNEL_IMAP_POLL_MS=300`) and a webchat-shaped `storeInbound` each → exactly 1 conversation, 1 `inbox.conversation.updated.v1` (`opened`), `opened_at` set, `sla_due_at` in the future; the same `message.received.v1` republished to JetStream → still 1 event; closed conversation + new Bale message → same conversation, events `opened, reopened`, handled_by `ai`); worker unit 13/13; channel-gateway integration 26/26; settings unit 15/15; api admin-settings/case/csat 11/11; tsc + eslint clean; `pnpm lint:deps` 0 violations; `pnpm openapi:diff` 0 problems; migration 0024 applied locally.
 
 ### T-207 · Identity resolution with confidence
 Status: todo · Size: M · Mode: single · Depends: T-206, T-106

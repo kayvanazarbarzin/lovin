@@ -3,7 +3,7 @@
 // Calendar: the case's SLA policy calendar, else the tenant's first calendar by name, else the
 // default (Saturday–Wednesday 08:00–17:00); time zone from the tenant. The clock starts when the
 // case was opened, so a late or retried job still gives the same due instant.
-import type { Pool } from 'pg';
+import type { ClientBase, Pool } from 'pg';
 import { businessDueAt, DEFAULT_CALENDAR, type WorkCalendar } from './sla.ts';
 
 interface CalendarRow {
@@ -18,7 +18,7 @@ interface CalendarRow {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function calendarOf(db: Pool, tenantId: string, caseId: string | null) {
+async function calendarOf(db: Pool | ClientBase, tenantId: string, caseId: string | null) {
   const { rows } = await db.query<CalendarRow>(
     `SELECT t.timezone, c.work_week, c.day_start::text, c.day_end::text, c.holidays::text[],
             c.official_holidays, k.created_at AS opened_at
@@ -44,6 +44,15 @@ async function calendarOf(db: Pool, tenantId: string, caseId: string | null) {
       }
     : { ...DEFAULT_CALENDAR, timeZone: row.timezone };
   return { calendar, openedAt: row.opened_at };
+}
+
+/** `start` + `duration` in the tenant's working time (first calendar by name, else the default). */
+export async function tenantDueAt(
+  db: Pool | ClientBase,
+  input: { tenantId: string; start: Date; duration: string },
+): Promise<Date> {
+  const { calendar } = await calendarOf(db, input.tenantId, null);
+  return businessDueAt(input.start, input.duration, calendar);
 }
 
 /** Handler of the `sla.due` external-worker topic: `{ slaDuration }` → `{ slaDueAt }` (ISO UTC). */

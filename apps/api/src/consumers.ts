@@ -10,6 +10,7 @@ import {
   type ProcessCloser,
   type ProcessStarter,
 } from './modules/support/index.ts';
+import { inboxRouter } from './modules/inbox/index.ts';
 import { NOTIFICATION_REQUESTED, notificationFanout } from './modules/notify/index.ts';
 import { taskProjector } from './modules/tasks/index.ts';
 
@@ -43,6 +44,7 @@ export function backgroundConsumers(
       handler: notificationFanout(),
     },
     { consumer: 'support-csat', eventTypes: ['case.closed.v1'], handler: requestCsat() },
+    { consumer: 'inbox-router', eventTypes: ['message.received.v1'], handler: inboxRouter() },
     {
       consumer: 'support-csat-reply',
       eventTypes: ['message.received.v1'],

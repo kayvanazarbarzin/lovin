@@ -170,3 +170,23 @@ async function storeUnseen(pool: Pool, account: EmailAccount, client: ImapFlow) 
   }
   return result;
 }
+
+/** One poll of every active email account (worker job, T-206). A failing mailbox does not stop the
+ * others; the failures are thrown together at the end so the job reports them. */
+export async function pollMailboxes(pool: Pool, kek: Kek): Promise<number> {
+  const { rows } = await pool.query<{ id: string }>(
+    `SELECT id FROM chnl.account
+      WHERE provider = 'email' AND mode = 'polling' AND status = 'active' ORDER BY id`,
+  );
+  let stored = 0;
+  const failed: string[] = [];
+  for (const row of rows) {
+    try {
+      stored += (await pollMailbox(pool, kek, row.id)).stored;
+    } catch {
+      failed.push(row.id);
+    }
+  }
+  if (failed.length) throw new Error(`IMAP poll failed for accounts ${failed.join(', ')}`);
+  return stored;
+}

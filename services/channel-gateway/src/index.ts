@@ -58,7 +58,7 @@ export {
   type EmailAccount,
   type EmailSettings,
 } from './email/account.ts';
-export { MAX_MAIL_BYTES, pollMailbox } from './email/receive.ts';
+export { MAX_MAIL_BYTES, pollMailbox, pollMailboxes } from './email/receive.ts';
 export {
   emailSendHandler,
   emailSendSchema,

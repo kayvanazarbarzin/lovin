@@ -9,4 +9,4 @@ export {
 } from './handlers.ts';
 export { parseScore, recordCsatReply, requestCsat } from './csat.ts';
 export { supportRoutes } from './routes.ts';
-export { slaDueHandler } from './sla-due.ts';
+export { slaDueHandler, tenantDueAt } from './sla-due.ts';

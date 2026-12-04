@@ -40,7 +40,7 @@ type Message = NonNullable<Update['message']>;
 export interface ChannelAccount {
   id: string;
   tenantId: string;
-  provider: 'bale' | 'telegram' | 'rubika';
+  provider: 'bale' | 'telegram' | 'rubika' | 'webchat';
 }
 
 /** One inbound message in provider-neutral form: webhook and polling of every Bot API provider

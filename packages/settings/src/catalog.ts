@@ -39,6 +39,8 @@ export interface SettingDefinition {
 /** `chnl.account` ids (uuid) that send user notifications; unset = that channel is skipped. */
 export const NOTIFY_EMAIL_ACCOUNT = 'notify.email_account';
 export const NOTIFY_BALE_ACCOUNT = 'notify.bale_account';
+/** First-response time of an inbound conversation, in the tenant's working time (T-206). */
+export const INBOX_FIRST_RESPONSE = 'inbox.first_response';
 
 export const SETTING_KEY = /^[a-z_]+(\.[a-z0-9_]+)+$/;
 const DURATION = /^P(?=\d|T\d)(\d+D)?(T(?=\d)(\d+H)?(\d+M)?(\d+S)?)?$/;
@@ -152,6 +154,16 @@ export const CATALOG: readonly SettingDefinition[] = [
     requiresRestart: false,
     requiredPermission: 'admin.settings.change',
     labelFa: 'پروکسی خروجی شبکه‌های اجتماعی',
+  },
+  {
+    key: INBOX_FIRST_RESPONSE,
+    valueType: 'duration',
+    scope: 'tenant',
+    sensitivity: 'normal',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: 'PT1H',
+    labelFa: 'مهلت نخستین پاسخ گفتگو (زمان کاری)',
   },
   {
     key: 'ops.log_level',

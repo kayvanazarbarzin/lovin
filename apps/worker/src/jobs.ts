@@ -15,6 +15,7 @@ import {
   emailSendHandler,
   fetchInboundMedia,
   markStuckSends,
+  pollMailboxes,
   pollRubika,
   SEND_REQUESTED_EVENT,
   type BotSendDeps,
@@ -56,7 +57,12 @@ export interface Resources {
   external: ExternalWorker | null;
   /** Email and Bot API (Bale, Telegram) senders; null keeps them off. */
   /** `media`: inbound file download, only with an object store (T-204). */
-  channels: { email: EmailSendDeps; bot: BotSendDeps; media: MediaDeps | null } | null;
+  channels: {
+    email: EmailSendDeps;
+    bot: BotSendDeps;
+    media: MediaDeps | null;
+    imapPollMs: number;
+  } | null;
   /** Deferred antivirus scan of attachments (T-117); null without S3 + clamd. */
   attachmentScan: ScanDeps | null;
   pollMs: number;
@@ -205,8 +211,25 @@ function channelHealth(resources: Resources, health: Health): Running | null {
   });
 }
 
-/** T-204: inbound media downloads and the stuck-send marker (never a second automatic send);
- * T-205: Rubika accounts in polling mode. */
+/** Inbound pollers: Rubika accounts in polling mode (T-205), IMAP of email accounts (T-206). */
+function inboundPollers(channels: NonNullable<Resources['channels']>, health: Health): Running[] {
+  const rubika = startLoop({
+    step: async () => (await pollRubika(channels.bot)) > 0,
+    idleMs: CHANNEL_MEDIA_MS,
+    report: health.reporter('channel-rubika-poll'),
+  });
+  const imap = startLoop({
+    step: async () => {
+      await pollMailboxes(channels.bot.pool, channels.bot.kek);
+      return false;
+    },
+    idleMs: channels.imapPollMs,
+    report: health.reporter('channel-imap'),
+  });
+  return [rubika, imap];
+}
+
+/** T-204: inbound media downloads and the stuck-send marker (never a second automatic send). */
 function channelMaintenance(resources: Resources, health: Health): Running[] {
   const channels = resources.channels;
   if (!channels) return [];
@@ -219,18 +242,14 @@ function channelMaintenance(resources: Resources, health: Health): Running[] {
     idleMs: CHANNEL_HEALTH_MS,
     report: health.reporter('channel-stuck'),
   });
-  const rubika = startLoop({
-    step: async () => (await pollRubika(channels.bot)) > 0,
-    idleMs: CHANNEL_MEDIA_MS,
-    report: health.reporter('channel-rubika-poll'),
-  });
-  if (!media) return [stuck, rubika];
+  const pollers = inboundPollers(channels, health);
+  if (!media) return [stuck, ...pollers];
   const fetcher = startLoop({
     step: async () => (await fetchInboundMedia(media, MEDIA_BATCH)) === MEDIA_BATCH,
     idleMs: CHANNEL_MEDIA_MS,
     report: health.reporter('channel-media'),
   });
-  return [stuck, rubika, fetcher];
+  return [stuck, ...pollers, fetcher];
 }
 
 export async function startJobs(resources: Resources, health: Health): Promise<Running[]> {
