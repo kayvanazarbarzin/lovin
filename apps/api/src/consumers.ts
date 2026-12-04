@@ -10,6 +10,7 @@ import {
   type ProcessCloser,
   type ProcessStarter,
 } from './modules/support/index.ts';
+import { BROADCAST_APPROVED, broadcastFanout } from './modules/broadcasts/index.ts';
 import { callFollowUp } from './modules/cti/index.ts';
 import { identityResolver, inboxRouter } from './modules/inbox/index.ts';
 import { NOTIFICATION_REQUESTED, notificationFanout } from './modules/notify/index.ts';
@@ -28,8 +29,9 @@ export const PROCESS_BOARDS: Record<string, string> = {
   'BPM-CONTENT-01': 'content',
 };
 
-/** Inbound conversations (T-206 routing, T-207 identity resolution). */
+/** Inbound conversations (T-206 routing, T-207 identity resolution) and broadcasts (T-211). */
 const INBOX_CONSUMERS: ConsumerDefinition[] = [
+  { consumer: 'broadcast-fanout', eventTypes: [BROADCAST_APPROVED], handler: broadcastFanout() },
   { consumer: 'inbox-router', eventTypes: ['message.received.v1'], handler: inboxRouter() },
   {
     consumer: 'identity-resolver',

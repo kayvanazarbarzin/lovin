@@ -1,0 +1,176 @@
+// Broadcast drafts and approval (T-211, E10.F9). The creator needs `channels.message.send` and may
+// address only contacts they can see (`crm.contact.view` on the CRM projection). Approval needs
+// `channels.broadcast.approve` in the broadcast's scope (tenant / business unit of its account) and
+// is refused to the creator; it writes `broadcast.approved.v1`, which starts the fan-out.
+import { scopeFilter, type Access } from '@lavin/authz';
+import { createEvent, writeOutbox } from '@lavin/events';
+import type { ClientBase } from 'pg';
+import { writeAudit } from '../audit/index.ts';
+
+export const SEND = 'channels.message.send' as const;
+export const APPROVE = 'channels.broadcast.approve' as const;
+export const BROADCAST_APPROVED = 'broadcast.approved.v1';
+export const BROADCAST_PROVIDERS = ['email', 'bale', 'telegram', 'rubika'] as const;
+
+export interface Actor {
+  access: Access;
+  userId: string;
+  correlationId: string;
+}
+
+export interface BroadcastRow {
+  id: string;
+  tenant_id: string;
+  account_id: string;
+  provider: string;
+  status: 'draft' | 'approved';
+  created_by: string;
+  approved_by: string | null;
+  contact_count: number;
+  version: number;
+}
+
+export interface DraftInput {
+  accountId: string;
+  contactIds: string[];
+  subject?: string | undefined;
+  text: string;
+}
+
+export type CreateRefusal = 'ACCOUNT_NOT_USABLE' | 'SUBJECT_REQUIRED' | 'CONTACT_NOT_FOUND';
+
+async function usableAccount(tx: ClientBase, tenantId: string, accountId: string) {
+  const { rows } = await tx.query<{ provider: string; business_unit_id: string | null }>(
+    `SELECT provider, business_unit_id FROM chnl.account
+      WHERE id = $1 AND tenant_id = $2 AND status = 'active' AND provider = ANY($3)`,
+    [accountId, tenantId, BROADCAST_PROVIDERS],
+  );
+  return rows[0];
+}
+
+/** How many of the ids are live contacts this principal may view. */
+async function visibleContacts(tx: ClientBase, access: Access, ids: string[]) {
+  const filter = scopeFilter(access, 'crm.contact.view', {
+    columns: { tenant: 'tenant_id', team: 'team_id', owner: 'owner_user_id' },
+    firstParameter: 2,
+  });
+  const { rows } = await tx.query<{ count: string }>(
+    `SELECT count(*) FROM sale.crm_record
+      WHERE entity = 'contact' AND NOT deleted AND record_id = ANY($1) AND ${filter.text}`,
+    [ids, ...filter.values],
+  );
+  return Number(rows[0]?.count ?? 0);
+}
+
+async function auditStatus(tx: ClientBase, actor: Actor, input: { id: string; status: string }) {
+  await writeAudit(tx, {
+    tenant_id: actor.access.tenantId,
+    actor_type: 'user',
+    actor_id: actor.userId,
+    action: input.status === 'draft' ? SEND : APPROVE,
+    entity_type: 'channels.broadcast',
+    entity_id: input.id,
+    changes: { after: { status: input.status } },
+    outcome: 'success',
+    correlation_id: actor.correlationId,
+  });
+}
+
+export async function createDraft(
+  tx: ClientBase,
+  actor: Actor,
+  input: DraftInput,
+): Promise<{ id: string } | { refused: CreateRefusal }> {
+  const tenantId = actor.access.tenantId;
+  const account = await usableAccount(tx, tenantId, input.accountId);
+  if (!account) return { refused: 'ACCOUNT_NOT_USABLE' };
+  if (account.provider === 'email' && !input.subject) return { refused: 'SUBJECT_REQUIRED' };
+  const contactIds = [...new Set(input.contactIds)];
+  if ((await visibleContacts(tx, actor.access, contactIds)) !== contactIds.length)
+    return { refused: 'CONTACT_NOT_FOUND' };
+  const { rows } = await tx.query<{ id: string }>(
+    `INSERT INTO chnl.broadcast
+       (tenant_id, account_id, business_unit_id, subject, body, contact_ids, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [
+      tenantId,
+      input.accountId,
+      account.business_unit_id,
+      account.provider === 'email' ? input.subject : null,
+      input.text,
+      contactIds,
+      actor.userId,
+    ],
+  );
+  const id = rows[0]?.id;
+  if (!id) throw new Error('broadcast not created');
+  await auditStatus(tx, actor, { id, status: 'draft' });
+  return { id };
+}
+
+/** The broadcast if this principal created it or may approve it; null otherwise. */
+export async function findBroadcast(
+  tx: ClientBase,
+  input: { access: Access; id: string; lock?: boolean },
+): Promise<BroadcastRow | undefined> {
+  const filter = scopeFilter(input.access, APPROVE, {
+    columns: { tenant: 'b.tenant_id', businessUnit: 'b.business_unit_id' },
+    firstParameter: 4,
+  });
+  const { rows } = await tx.query<BroadcastRow>(
+    `SELECT b.id, b.tenant_id, b.account_id, a.provider, b.status, b.created_by, b.approved_by,
+            cardinality(b.contact_ids) AS contact_count, b.version
+       FROM chnl.broadcast b JOIN chnl.account a ON a.id = b.account_id
+      WHERE b.id = $1 AND b.tenant_id = $2
+        AND (b.created_by = $3 OR ${filter.text}) ${input.lock ? 'FOR UPDATE OF b' : ''}`,
+    [input.id, input.access.tenantId, input.access.userId, ...filter.values],
+  );
+  return rows[0];
+}
+
+/** May this principal approve the broadcast (scope only; the creator check is separate)? */
+export async function inApproveScope(tx: ClientBase, access: Access, id: string) {
+  const filter = scopeFilter(access, APPROVE, {
+    columns: { tenant: 'tenant_id', businessUnit: 'business_unit_id' },
+    firstParameter: 2,
+  });
+  const { rowCount } = await tx.query(
+    `SELECT 1 FROM chnl.broadcast WHERE id = $1 AND ${filter.text}`,
+    [id, ...filter.values],
+  );
+  return rowCount === 1;
+}
+
+export async function approve(tx: ClientBase, actor: Actor, broadcast: BroadcastRow) {
+  await tx.query(
+    `UPDATE chnl.broadcast
+        SET status = 'approved', approved_by = $2, approved_at = now(), version = version + 1
+      WHERE id = $1`,
+    [broadcast.id, actor.userId],
+  );
+  await auditStatus(tx, actor, { id: broadcast.id, status: 'approved' });
+  await writeOutbox(
+    tx,
+    createEvent({
+      tenant_id: broadcast.tenant_id,
+      event_type: BROADCAST_APPROVED,
+      schema_version: 1,
+      aggregate_type: 'broadcast',
+      aggregate_id: broadcast.id,
+      aggregate_version: broadcast.version + 1,
+      correlation_id: actor.correlationId,
+      actor: { type: 'user', id: actor.userId },
+      payload: { broadcast_id: broadcast.id },
+    }),
+  );
+}
+
+/** Recipient outcome counts: `requested` and one entry per suppression reason. */
+export async function recipientCounts(tx: ClientBase, id: string) {
+  const { rows } = await tx.query<{ outcome: string; count: string }>(
+    `SELECT coalesce(reason, status) AS outcome, count(*) FROM chnl.broadcast_recipient
+      WHERE broadcast_id = $1 GROUP BY 1`,
+    [id],
+  );
+  return Object.fromEntries(rows.map((row) => [row.outcome, Number(row.count)]));
+}

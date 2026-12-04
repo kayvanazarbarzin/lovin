@@ -446,11 +446,11 @@ Done when: Playwright e2e: agent sees only scoped conversations, replies, assign
 Evidence: 2026-12-04 owner chose two panels (DECISIONS). `pnpm --filter @lavin/web exec playwright test e2e/inbox.e2e.ts` 1/1 (real `lavin` realm login as support_supervisor of team A: list shows only team A's conversation, team B's is neither listed nor opened via `?c=`; assign to me → owner "مسئول: من"; canned reply fills the composer, send → outbound message in the thread + one `message.send.requested.v1`; a new inbound on the open conversation and a new team-A conversation appear live over SSE; axe 0 serious/critical). AT-06 + AT-11 still green after moving shared helpers to `e2e/support/api-stack.ts` / `web-stack.ts`. Web typecheck/lint/unit 27/27 (new `inbox-model.test`), i18n 13/13 (fa/en key parity), api typecheck, lint:deps clean.
 
 ### T-211 · Broadcast with consent, frequency cap and approval
-Status: todo · Size: M · Mode: single · Depends: T-209
+Status: done · Size: M · Mode: single · Depends: T-209
 Read: E10.F9; `modules/consent`; permission `channels.broadcast.approve`
 Do: broadcast draft (audience from contacts/segment, channel, text) → approval by a second user with `channels.broadcast.approve` → fan-out via outbox; recipients without opt-in consent or over the tenant frequency cap are skipped with a reason.
 Done when: no approval → nothing sent; creator cannot approve own broadcast; opted-out and capped recipients get receipt `suppressed` with reason; worker restart mid fan-out → no double send (integration).
-Evidence:
+Evidence: 2026-12-05 `vitest run broadcast.integration` 2/2 (draft → no outbox row; contact outside creator's `crm.contact.view` → 422; approve: sales_agent 403, other-unit marketing_manager 404, super_admin own broadcast 403 SELF_APPROVAL audited, second approve 409; fan-out: granted ×2 requested, opted-out by contact and by unsubscribe address → `opted_out`, none → `no_consent`, 2 earlier sends → `frequency_cap`; worker killed after first send request → nothing kept, redelivery 1 request per recipient, inbox-bypassing replay adds none). api unit 172 pass, settings 15, worker 13; `pnpm lint`, `pnpm typecheck`, `lint:deps`, `openapi:diff` 112/120 0 problems; local DB migrated 0035.
 
 ### T-212 · Per-account rate limit and channel circuit breaker
 Status: done · Size: S · Mode: single · Depends: T-201

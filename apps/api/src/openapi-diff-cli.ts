@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import pg from 'pg';
 import { cortezaClient, cortezaCrm } from '@lavin/crm-adapter';
 import { createAuditStore } from './modules/audit/index.ts';
+import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
@@ -47,6 +48,7 @@ const app = await buildApp({
     channelRoutes({ pool, audit, kek }),
     identityRoutes({ pool, audit }),
     inboxRoutes({ pool, audit }),
+    broadcastRoutes({ pool, audit }),
     crmRoutes({ pool, audit, crm }),
     salesRoutes({ pool, audit, crm, kek }),
     meetingRoutes({ pool, audit, crm, minter: { mint: async () => null } }),

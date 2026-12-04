@@ -20,6 +20,7 @@ import {
   recordingRetentionSchema,
 } from './call-recording.ts';
 import { CONNECTION_TEST_MODE_KEY, CONNECTION_TEST_MODES } from './call-connection-test.ts';
+import { BROADCAST_CAP_DEFAULT, BROADCAST_CAP_KEY, broadcastCapSchema } from './broadcast-cap.ts';
 import { CANNED_REPLIES_KEY, cannedRepliesSchema } from './canned-replies.ts';
 import { CHANNEL_PROXY_KEY, channelProxySchema } from './channel-proxy.ts';
 import { CHANNEL_RATE_LIMITS_KEY, channelRateLimitsSchema } from './channel-rate-limits.ts';
@@ -178,6 +179,16 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'سقف سرعت ارسال هر حساب کانال',
   },
   {
+    key: BROADCAST_CAP_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'normal',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: BROADCAST_CAP_DEFAULT,
+    labelFa: 'سقف دفعات ارسال انبوه به هر مخاطب',
+  },
+  {
     key: INBOX_FIRST_RESPONSE,
     valueType: 'duration',
     scope: 'tenant',
@@ -259,6 +270,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [TASK_FORMS_KEY]: taskFormsSchema,
   [CHANNEL_PROXY_KEY]: channelProxySchema,
   [CHANNEL_RATE_LIMITS_KEY]: channelRateLimitsSchema,
+  [BROADCAST_CAP_KEY]: broadcastCapSchema,
   [CANNED_REPLIES_KEY]: cannedRepliesSchema,
   [CALL_FOLLOW_UP_KEY]: callFollowUpSchema,
   [RECORDING_RETENTION_KEY]: recordingRetentionSchema,
@@ -284,34 +296,4 @@ export function valueSchema(definition: SettingDefinition): z.ZodType {
       if (!definition.options) throw new Error(`${definition.key}: enum without options`);
       return z.enum(definition.options);
   }
-}
-
-/** Upserts the definitions into conf.definition; required permissions must already be seeded. */
-export async function syncDefinitions(
-  db: { query(text: string, values: unknown[]): Promise<unknown> },
-  definitions: readonly SettingDefinition[],
-): Promise<void> {
-  const rows = definitions.map((definition) => ({
-    key: definition.key,
-    namespace: definition.key.split('.')[0],
-    value_type: definition.valueType,
-    json_schema: definition.options ? { enum: definition.options } : null,
-    scope: definition.scope,
-    sensitivity: definition.sensitivity,
-    requires_restart: definition.requiresRestart,
-    test_action: definition.testAction ?? null,
-    required_perm: definition.requiredPermission,
-    default_value: definition.defaultValue ?? null,
-    label_fa: definition.labelFa,
-  }));
-  await db.query(
-    `INSERT INTO conf.definition
-     SELECT * FROM jsonb_populate_recordset(NULL::conf.definition, $1::jsonb)
-     ON CONFLICT (key) DO UPDATE SET namespace = excluded.namespace,
-       value_type = excluded.value_type, json_schema = excluded.json_schema, scope = excluded.scope,
-       sensitivity = excluded.sensitivity, requires_restart = excluded.requires_restart,
-       test_action = excluded.test_action, required_perm = excluded.required_perm,
-       default_value = excluded.default_value, label_fa = excluded.label_fa`,
-    [JSON.stringify(rows)],
-  );
 }

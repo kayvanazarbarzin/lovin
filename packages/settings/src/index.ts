@@ -4,12 +4,12 @@ export {
   INBOX_FIRST_RESPONSE,
   NOTIFY_EMAIL_ACCOUNT,
   SETTING_KEY,
-  syncDefinitions,
   valueSchema,
   type SettingDefinition,
   type Sensitivity,
   type ValueType,
 } from './catalog.ts';
+export { syncDefinitions } from './sync-definitions.ts';
 export { REDACTED, redactLogObject, redactUrl } from './redact.ts';
 export {
   fingerprintOf,
@@ -113,3 +113,10 @@ export {
   type ConnectionTestMode,
 } from './call-connection-test.ts';
 export { readConnectionTestMode } from './call-connection-test-read.ts';
+export {
+  BROADCAST_CAP_DEFAULT,
+  BROADCAST_CAP_KEY,
+  broadcastCapSchema,
+  type BroadcastCap,
+} from './broadcast-cap.ts';
+export { readBroadcastCap } from './broadcast-cap-read.ts';
