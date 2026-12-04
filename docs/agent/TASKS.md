@@ -488,11 +488,11 @@ Done when: permitted user dials → SIPp leg rings once even when the request is
 Evidence: 2026-12-04 — gateway `dial.integration.test.ts` 3/3 (two runtimes, SIPp on 101 gets exactly 1 INVITE; stale request → `expired`, 0 INVITEs; `lavin-events` Originate → "Permission denied"); API `cti.integration.test.ts` 4/4 (same key → one `call.dial_request`, 202 twice with same body; other number same key → 409; system_admin → 403 + denied audit; no extension → 409 NO_EXTENSION); `cti.integration`+`reference.integration` 8/8; unit api 165 + cti 11 pass; typecheck/eslint/lint:deps clean; `openapi:diff` 0 problems; local DB through 0032.
 
 ### T-217 · Missed call → task, complaint call → case
-Status: todo · Size: S · Mode: single · Depends: T-214, T-120
+Status: done · Size: S · Mode: single · Depends: T-214, T-120
 Read: E11.F5; `modules/support`, `modules/tasks`
 Do: consumer on `call.ended.v1`: missed inbound → callback task on the team board; call flagged complaint (IVR digit/queue setting) → case via the existing case starter; both linked to the call and the contact.
 Done when: missed call → exactly one task (replay-safe); complaint call → one case with SLA started; both visible in Timeline 360 (integration).
-Evidence:
+Evidence: 2026-12-05 `vitest run call-follow-up.integration` 4/4 on real PG + Flowable (missed call → 1 standalone task on the configured board, team = board owner, related contact; direct replay without inbox opens nothing; answered non-complaint call → nothing; complaint-queue call → 1 case source phone/source_ref call, agent team/assignee, BPM instance + 1 SLA timer; supervisor Timeline 360 shows task, case and the call); `case`/`slice`/`timeline.integration` 15/15 after the case-starter refactor; unit: api 165, gateway 12 (QueueCallerJoin), settings 15, i18n 13, worker 13; lint + depcruise clean; typecheck clean; `openapi:diff` 0 problems.
 
 ### T-218 · Recording references, signed URLs and retention
 Status: todo · Size: M · Mode: single · Depends: T-213

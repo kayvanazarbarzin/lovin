@@ -28,6 +28,8 @@ export type CallEvent =
   | { kind: 'dialEnd'; uniqueid: string; linkedid: string; disposition: LegDisposition; at: Date }
   /** The leg joined a bridge: it is talking (covers transfers that do not dial). */
   | { kind: 'bridged'; uniqueid: string; linkedid: string; at: Date }
+  /** The caller entered a queue (`QueueCallerJoin`); the complaint flag of T-217 reads it. */
+  | { kind: 'queued'; linkedid: string; queue: string }
   /** CEL `LINKEDID_END`: the last channel of the call is gone (exact end, also after transfers). */
   | { kind: 'callEnd'; linkedid: string; at: Date };
 
@@ -114,6 +116,8 @@ export function toCallEvent(message: AmiMessage, now = new Date()): CallEvent | 
       return dialEvent(message, linkedid, at);
     case 'BridgeEnter':
       return { kind: 'bridged', uniqueid, linkedid, at };
+    case 'QueueCallerJoin':
+      return message['Queue'] ? { kind: 'queued', linkedid, queue: message['Queue'] } : null;
     default:
       return null;
   }

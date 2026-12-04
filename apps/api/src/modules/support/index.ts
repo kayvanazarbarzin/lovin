@@ -8,5 +8,6 @@ export {
   type ProcessStarter,
 } from './handlers.ts';
 export { parseScore, recordCsatReply, requestCsat } from './csat.ts';
+export { CASE_SOURCES, openCase, type NewCase } from './case-open.ts';
 export { supportRoutes } from './routes.ts';
 export { slaDueHandler, tenantDueAt } from './sla-due.ts';

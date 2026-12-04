@@ -9,6 +9,11 @@ import {
   FILES_MAX_UPLOAD_MB,
   maxUploadSchema,
 } from './files.ts';
+import {
+  CALL_FOLLOW_UP_DEFAULT,
+  CALL_FOLLOW_UP_KEY,
+  callFollowUpSchema,
+} from './call-follow-up.ts';
 import { CANNED_REPLIES_KEY, cannedRepliesSchema } from './canned-replies.ts';
 import { CHANNEL_PROXY_KEY, channelProxySchema } from './channel-proxy.ts';
 import { CHANNEL_RATE_LIMITS_KEY, channelRateLimitsSchema } from './channel-rate-limits.ts';
@@ -187,6 +192,16 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'پاسخ‌های آماده صندوق گفتگو',
   },
   {
+    key: CALL_FOLLOW_UP_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'normal',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: CALL_FOLLOW_UP_DEFAULT,
+    labelFa: 'پیگیری تماس بی‌پاسخ و تماس شکایت',
+  },
+  {
     key: 'ops.log_level',
     valueType: 'enum',
     options: ['error', 'warn', 'info', 'debug'],
@@ -218,6 +233,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [CHANNEL_PROXY_KEY]: channelProxySchema,
   [CHANNEL_RATE_LIMITS_KEY]: channelRateLimitsSchema,
   [CANNED_REPLIES_KEY]: cannedRepliesSchema,
+  [CALL_FOLLOW_UP_KEY]: callFollowUpSchema,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {

@@ -62,6 +62,16 @@ describe('call normalization', () => {
     expect(toCallEvent({ ...base, Event: 'Hangup' })?.kind).toBe('hangup');
     expect(toCallEvent({ Event: 'Hangup' })).toBeNull();
   });
+
+  it('maps the queue a caller joins (complaint flag, T-217)', () => {
+    const base = { Uniqueid: '17.0', Linkedid: '17.0', Event: 'QueueCallerJoin' };
+    expect(toCallEvent({ ...base, Queue: 'complaints' })).toEqual({
+      kind: 'queued',
+      linkedid: '17.0',
+      queue: 'complaints',
+    });
+    expect(toCallEvent(base)).toBeNull();
+  });
 });
 
 describe('transfer and missed-call facts', () => {

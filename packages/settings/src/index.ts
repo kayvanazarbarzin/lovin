@@ -94,3 +94,10 @@ export {
 } from './channel-rate-limits.ts';
 export { readChannelRateLimit } from './channel-rate-limits-read.ts';
 export { CANNED_REPLIES_KEY, cannedRepliesSchema, type CannedReply } from './canned-replies.ts';
+export {
+  CALL_FOLLOW_UP_DEFAULT,
+  CALL_FOLLOW_UP_KEY,
+  callFollowUpSchema,
+  type CallFollowUp,
+} from './call-follow-up.ts';
+export { readCallFollowUp } from './call-follow-up-read.ts';

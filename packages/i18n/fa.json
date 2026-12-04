@@ -286,5 +286,8 @@
   "inbox.refused.channel": "این کانال پاسخ از صندوق را پشتیبانی نمی‌کند.",
   "inbox.refused.denied": "اجازهٔ این کار را ندارید.",
   "inbox.refused.notFound": "این گفتگو دیگر در دسترس شما نیست.",
-  "inbox.refused.other": "انجام نشد؛ کمی بعد دوباره تلاش کنید."
+  "inbox.refused.other": "انجام نشد؛ کمی بعد دوباره تلاش کنید.",
+  "cti.followUp.callbackTitle": "تماس بی‌پاسخ: با {caller} تماس بگیرید",
+  "cti.followUp.complaintTitle": "شکایت تلفنی از {caller}",
+  "cti.followUp.unknownCaller": "شمارهٔ ناشناس"
 }

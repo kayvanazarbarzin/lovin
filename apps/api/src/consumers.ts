@@ -10,6 +10,7 @@ import {
   type ProcessCloser,
   type ProcessStarter,
 } from './modules/support/index.ts';
+import { callFollowUp } from './modules/cti/index.ts';
 import { identityResolver, inboxRouter } from './modules/inbox/index.ts';
 import { NOTIFICATION_REQUESTED, notificationFanout } from './modules/notify/index.ts';
 import { taskProjector } from './modules/tasks/index.ts';
@@ -54,6 +55,7 @@ export function backgroundConsumers(
       handler: notificationFanout(),
     },
     { consumer: 'support-csat', eventTypes: ['case.closed.v1'], handler: requestCsat() },
+    { consumer: 'cti-follow-up', eventTypes: ['call.ended.v1'], handler: callFollowUp() },
     ...INBOX_CONSUMERS,
     {
       consumer: 'support-csat-reply',

@@ -286,5 +286,8 @@
   "inbox.refused.channel": "This channel does not support replies.",
   "inbox.refused.denied": "You are not allowed to do this.",
   "inbox.refused.notFound": "This conversation is no longer available to you.",
-  "inbox.refused.other": "Failed; try again later."
+  "inbox.refused.other": "Failed; try again later.",
+  "cti.followUp.callbackTitle": "Missed call: call {caller} back",
+  "cti.followUp.complaintTitle": "Phone complaint from {caller}",
+  "cti.followUp.unknownCaller": "unknown number"
 }

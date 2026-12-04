@@ -180,6 +180,18 @@ async function hangup(
     await endCalls(tx, connection, event.at, { linkedid: event.linkedid });
 }
 
+/** The first queue the call entered; a fact read when it ends, so no event of its own. */
+async function firstQueue(
+  tx: PoolClient,
+  connection: Connection,
+  event: { linkedid: string; queue: string },
+) {
+  await tx.query(
+    'UPDATE call.call SET queue = $3 WHERE connection_id = $1 AND linkedid = $2 AND queue IS NULL',
+    [connection.id, event.linkedid, event.queue],
+  );
+}
+
 async function apply(tx: PoolClient, connection: Connection, event: CallEvent) {
   const key = (e: { uniqueid: string; linkedid: string }) => ({
     connectionId: connection.id,
@@ -206,6 +218,8 @@ async function apply(tx: PoolClient, connection: Connection, event: CallEvent) {
       return bridgeLeg(tx, key(event), event.at);
     case 'callEnd':
       return endCalls(tx, connection, event.at, { linkedid: event.linkedid });
+    case 'queued':
+      return firstQueue(tx, connection, event);
   }
 }
 
