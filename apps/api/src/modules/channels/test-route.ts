@@ -31,9 +31,10 @@ async function runTest(
     provider: TestableProvider;
     pending: PendingVersion;
     recipient?: string | undefined;
+    channel?: string | undefined;
   },
 ) {
-  const { account, provider, pending, recipient } = input;
+  const { account, provider, pending, recipient, channel } = input;
   const address = { tenantId: account.tenant_id, name: pending.credential_name };
   const credential = await readSecret(options.pool, options.kek, address);
   if (!credential) throw new Error('channel account credential missing');
@@ -45,6 +46,7 @@ async function runTest(
     provider,
     credential,
     ...(recipient ? { recipient } : {}),
+    ...(channel ? { channel } : {}),
     ...(baseUrl ? { baseUrl } : {}),
     ...(dispatcher ? { dispatcher } : {}),
   });
@@ -105,6 +107,7 @@ export function testRoute(options: ChannelOptions): FastifyPluginAsyncZod {
         provider,
         pending,
         recipient: request.body.test_recipient,
+        channel: request.body.test_channel,
       });
       return applyResult(options, { request, reply, actor, version: pending.version, result });
     });

@@ -38,6 +38,11 @@ export const testBody = z
   .strictObject({
     /** Bale chat id or email address that receives one test message (verifies `text`). */
     test_recipient: z.string().trim().min(1).max(320).optional(),
+    /** Bot channel (`@name` or id) the bot must administer; verifies `channel_post` (AT-04). */
+    test_channel: z
+      .string()
+      .regex(/^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$/)
+      .optional(),
   })
   .default({});
 

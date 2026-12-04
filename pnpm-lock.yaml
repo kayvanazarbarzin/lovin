@@ -443,6 +443,9 @@ importers:
       '@lavin/events':
         specifier: workspace:*
         version: link:../../packages/events
+      '@lavin/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@lavin/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

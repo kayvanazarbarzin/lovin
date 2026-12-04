@@ -61,9 +61,11 @@ async function channelSenders(config: WorkerConfig, lavin: pg.Pool) {
   if (!config.channels) return null;
   const { kekFile, publicUrl, baseUrls } = config.channels;
   const kek = await loadKek(kekFile);
+  const store = config.files ? objectStore(config.files.store) : null;
   return {
     email: { pool: lavin, kek, publicUrl },
-    bot: { pool: lavin, kek, baseUrls },
+    bot: { pool: lavin, kek, baseUrls, ...(store ? { store } : {}) },
+    media: store ? { pool: lavin, kek, baseUrls, store, clamd: config.files?.clamd ?? null } : null,
   };
 }
 

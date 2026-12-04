@@ -1104,7 +1104,7 @@ paths:
       tags: [channels]
       summary: تست اتصال نسخه pending تنظیمات؛ در شکست نسخه فعال قبلی دست نمی‌خورد (AT-14)
       x-permission: channels.account.configure
-      requestBody: { content: { application/json: { schema: { type: object, properties: { test_recipient: { type: string, description: شناسهٔ چت یا نشانی ایمیل برای یک پیام آزمون (تأیید text) } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { test_recipient: { type: string, description: شناسهٔ چت یا نشانی ایمیل برای یک پیام و فایل آزمون (تأیید text/media) }, test_channel: { type: string, description: کانالی که بات باید ادمین آن باشد (تأیید channel_post، AT-04) } } } } } }
       responses:
         '200': { description: نتیجه تست + capability matrix به‌روز, content: { application/json: { schema: { $ref: '#/components/schemas/ConnectionTestResult' } } } }
         '404': { $ref: '#/components/responses/NotFound' }

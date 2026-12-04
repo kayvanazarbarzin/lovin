@@ -72,7 +72,7 @@ async function count(sql: string) {
   return (await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${sql}`)).rows[0]?.n;
 }
 
-/** Bot API stand-in: `sendMessage` succeeds, chat `blocked` fails like Bale does; the dead token is
+/** Bot API stand-in: `sendMessage` succeeds, chat `403` fails like Bale does; the dead token is
  * refused like a revoked bot. */
 async function startBale() {
   const port = await freePort();
@@ -84,7 +84,7 @@ async function startBale() {
       const chat = (JSON.parse(body || '{}') as { chat_id?: string }).chat_id;
       const reply = request.url?.includes(deadToken)
         ? { ok: false, error_code: 401, description: 'Unauthorized' }
-        : chat === 'blocked'
+        : chat === '403'
           ? { ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' }
           : { ok: true, result: { message_id: 77 } };
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(reply));
@@ -232,7 +232,7 @@ describe('Bale outbound text through the connector', () => {
 });
 
 function sendBlocked(clientMsgId: string) {
-  return send(account, 'blocked', clientMsgId).then(
+  return send(account, '403', clientMsgId).then(
     () => null,
     (caught: unknown) => caught,
   );

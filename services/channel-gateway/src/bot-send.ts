@@ -6,10 +6,11 @@
 // admin picked this provider (`channels.proxy`).
 import type { EventHandler } from '@lavin/events';
 import { readSecret, type Kek } from '@lavin/settings';
+import type { ObjectStore } from '@lavin/files';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import type { BotProvider } from './bot-api.ts';
-import { botConnector } from './bot-connector.ts';
+import { botConnector, type BotConnectorOptions } from './bot-connector.ts';
 import { claimOutbound, receipt } from './claim.ts';
 import { capabilityRefusal, type CapabilityMatrix, type ChannelConnector } from './connector.ts';
 import { proxyDispatcher } from './proxy.ts';
@@ -17,16 +18,30 @@ import { proxyDispatcher } from './proxy.ts';
 export const botSendSchema = z.object({
   channel: z.enum(['bale', 'telegram']),
   account_id: z.uuid(),
-  chat_id: z.string().regex(/^-?\d{1,20}$/),
+  /** Chat id, or for `target: 'channel'` also a public `@channel` name. */
+  chat_id: z.string().regex(/^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31})$/),
+  /** `channel` = a post in a channel (AT-04): needs the verified `channel_post` capability. */
+  target: z.enum(['chat', 'channel']).default('chat'),
   text: z.string().min(1).max(4096),
+  /** A stored file (packages/files) of the same tenant, sent with `text` as caption. */
+  attachment: z
+    .object({
+      object_key: z.string().min(1).max(500),
+      name: z.string().min(1).max(255),
+      content_type: z.string().min(1).max(100),
+    })
+    .optional(),
   /** Caller-chosen idempotency key. */
   client_msg_id: z.uuid(),
 });
-export type BotSend = z.infer<typeof botSendSchema>;
+export type BotSend = z.input<typeof botSendSchema>;
+export type BotSendResult = 'sent' | 'duplicate' | 'unsupported' | 'manual_handoff';
 
 export interface BotSendDeps {
   pool: Pool;
   kek: Kek;
+  /** File store for outbound attachments; without it media sends are `unsupported`. */
+  store?: ObjectStore;
   /** Bot API base URL per provider; default the public API. */
   baseUrls?: Partial<Record<BotProvider, string>>;
 }
@@ -38,6 +53,8 @@ export interface BotAccount {
   provider: BotProvider;
   capabilities: CapabilityMatrix;
   connector: ChannelConnector;
+  /** For Bot API calls outside the contract (file download, channel check). */
+  options: BotConnectorOptions;
 }
 
 /** The active account of `provider`, with its connector (token + tenant proxy). */
@@ -60,19 +77,48 @@ export async function loadBotAccount(
   const tenantId = row.tenant_id;
   const token = await readSecret(deps.pool, deps.kek, { tenantId, name: row.name });
   if (!token) throw new BotAccountError(`${input.provider} account secret missing`);
-  const connector = botConnector({
+  const options = {
     provider: input.provider,
     token,
     baseUrl: deps.baseUrls?.[input.provider],
     dispatcher: await proxyDispatcher(deps, tenantId, input.provider),
-  });
-  return { tenantId, provider: input.provider, capabilities: row.capabilities, connector };
+  };
+  const connector = botConnector(options);
+  return { tenantId, provider: input.provider, capabilities: row.capabilities, connector, options };
 }
 
-export async function sendBot(
-  deps: BotSendDeps,
-  request: BotSend,
-): Promise<'sent' | 'duplicate' | 'unsupported'> {
+type Refusal = { status: 'unsupported' | 'manual_handoff'; error: string };
+
+/** Why this request may not go out on this account, or null. */
+function refusalOf(deps: BotSendDeps, account: BotAccount, request: BotSend): Refusal | null {
+  const { connector, capabilities } = account;
+  if (request.target === 'channel') {
+    const refused = capabilityRefusal(connector, capabilities, 'channel_post');
+    if (refused) return { status: 'manual_handoff', error: refused };
+  }
+  const refused = capabilityRefusal(connector, capabilities, 'text');
+  if (refused) return { status: 'unsupported', error: refused };
+  if (!request.attachment) return null;
+  const media = capabilityRefusal(connector, capabilities, 'media');
+  if (media) return { status: 'unsupported', error: media };
+  if (!deps.store) return { status: 'unsupported', error: 'UNSUPPORTED_CAPABILITY: media' };
+  // Only the tenant's own files: keys are `<tenant id>/...` (packages/files convention).
+  if (!request.attachment.object_key.startsWith(`${account.tenantId}/`))
+    return { status: 'unsupported', error: 'attachment outside the tenant' };
+  return null;
+}
+
+async function deliver(deps: BotSendDeps, account: BotAccount, request: BotSend) {
+  const { attachment } = request;
+  if (!attachment || !deps.store)
+    return account.connector.sendText({ to: request.chat_id, text: request.text });
+  const content = await deps.store.get(attachment.object_key);
+  const file = { name: attachment.name, contentType: attachment.content_type, content };
+  return account.connector.sendMedia({ to: request.chat_id, caption: request.text, file });
+}
+
+export async function sendBot(deps: BotSendDeps, input: BotSend): Promise<BotSendResult> {
+  const request = botSendSchema.parse(input);
   const account = await loadBotAccount(deps, {
     accountId: request.account_id,
     provider: request.channel,
@@ -86,16 +132,13 @@ export async function sendBot(
     text: request.text,
   });
   if (!send) return 'duplicate';
-  const refused = capabilityRefusal(account.connector, account.capabilities, 'text');
-  if (refused) {
-    await receipt(deps.pool, messageId, { status: 'unsupported', error: refused });
-    return 'unsupported';
+  const refusal = refusalOf(deps, account, request);
+  if (refusal) {
+    await receipt(deps.pool, messageId, refusal);
+    return refusal.status;
   }
   try {
-    const { providerRef } = await account.connector.sendText({
-      to: request.chat_id,
-      text: request.text,
-    });
+    const { providerRef } = await deliver(deps, account, request);
     await receipt(deps.pool, messageId, { status: 'sent', providerRef });
     return 'sent';
   } catch (error) {
@@ -109,6 +152,6 @@ export async function sendBot(
 export function botSendHandler(deps: BotSendDeps, provider: BotProvider): EventHandler {
   return async (event) => {
     if ((event.payload as { channel?: unknown }).channel !== provider) return;
-    await sendBot(deps, botSendSchema.parse(event.payload));
+    await sendBot(deps, event.payload as BotSend);
   };
 }

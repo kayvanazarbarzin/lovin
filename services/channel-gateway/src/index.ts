@@ -15,11 +15,13 @@ export {
   type BotAccount,
   type BotSend,
   type BotSendDeps,
+  type BotSendResult,
 } from './bot-send.ts';
 export { receiveUpdate, updateSchema, type ChannelAccount, type Update } from './inbound.ts';
 export {
   botConnector,
   botInbound,
+  channelPostCheck,
   SECRET_HEADER,
   type BotConnectorOptions,
 } from './bot-connector.ts';
@@ -73,3 +75,5 @@ export {
   type ConnectionTestResult,
   type TestableProvider,
 } from './test-connection.ts';
+export { fetchInboundMedia, type MediaDeps } from './media.ts';
+export { listStuckSends, markStuckSends, STUCK_AFTER_MS, type StuckSend } from './stuck.ts';

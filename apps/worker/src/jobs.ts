@@ -13,9 +13,12 @@ import {
   botSendHandler,
   checkChannelHealth,
   emailSendHandler,
+  fetchInboundMedia,
+  markStuckSends,
   SEND_REQUESTED_EVENT,
   type BotSendDeps,
   type EmailSendDeps,
+  type MediaDeps,
 } from '@lavin/channel-gateway';
 import {
   reconcileEntity,
@@ -51,7 +54,8 @@ export interface Resources {
   /** BPM service tasks (external worker); null keeps them off. */
   external: ExternalWorker | null;
   /** Email and Bot API (Bale, Telegram) senders; null keeps them off. */
-  channels: { email: EmailSendDeps; bot: BotSendDeps } | null;
+  /** `media`: inbound file download, only with an object store (T-204). */
+  channels: { email: EmailSendDeps; bot: BotSendDeps; media: MediaDeps | null } | null;
   /** Deferred antivirus scan of attachments (T-117); null without S3 + clamd. */
   attachmentScan: ScanDeps | null;
   pollMs: number;
@@ -62,6 +66,8 @@ const CRM_POLL_MS = 500;
 const CRM_RECONCILE_MS = 15 * 60_000;
 const SCAN_IDLE_MS = 60_000;
 const CHANNEL_HEALTH_MS = 60_000;
+const CHANNEL_MEDIA_MS = 5_000;
+const MEDIA_BATCH = 20;
 const CRM_ENTITIES: CrmEntity[] = ['lead', 'account', 'contact', 'deal'];
 
 function engineRelay(resources: Resources, health: Health): Running | null {
@@ -198,6 +204,28 @@ function channelHealth(resources: Resources, health: Health): Running | null {
   });
 }
 
+/** T-204: inbound media downloads and the stuck-send marker (never a second automatic send). */
+function channelMaintenance(resources: Resources, health: Health): Running[] {
+  const channels = resources.channels;
+  if (!channels) return [];
+  const { media } = channels;
+  const stuck = startLoop({
+    step: async () => {
+      await markStuckSends(channels.bot.pool);
+      return false;
+    },
+    idleMs: CHANNEL_HEALTH_MS,
+    report: health.reporter('channel-stuck'),
+  });
+  if (!media) return [stuck];
+  const fetcher = startLoop({
+    step: async () => (await fetchInboundMedia(media, MEDIA_BATCH)) === MEDIA_BATCH,
+    idleMs: CHANNEL_MEDIA_MS,
+    report: health.reporter('channel-media'),
+  });
+  return [stuck, fetcher];
+}
+
 export async function startJobs(resources: Resources, health: Health): Promise<Running[]> {
   const jobs = [
     engineRelay(resources, health),
@@ -207,6 +235,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     crmReconciliation(resources, health),
     attachmentScan(resources, health),
     channelHealth(resources, health),
+    ...channelMaintenance(resources, health),
     ...(resources.external ? startExternalJobs(resources.external, health) : []),
   ];
   return jobs.filter((job): job is Running => job !== null);

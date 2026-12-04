@@ -12,14 +12,15 @@ describe('ChannelConnector capabilities', () => {
       UnsupportedCapabilityError,
     );
     expect(() => requireCapability(bale, {}, 'text')).toThrow('UNSUPPORTED_CAPABILITY: text');
-    expect(() => requireCapability(bale, { channel_post: verified }, 'channel_post')).toThrow(
+    expect(() => requireCapability(bale, { media: { supported: true } }, 'media')).toThrow(
       UnsupportedCapabilityError,
     );
   });
 
-  it('methods a driver does not offer answer UNSUPPORTED_CAPABILITY, not a fake success', async () => {
-    const file = { name: 'a.png', contentType: 'image/png', content: Buffer.from('') };
-    await expect(bale.sendMedia({ to: '1', file })).rejects.toThrow(UnsupportedCapabilityError);
-    expect(telegram.listCapabilities()).toContain('media');
+  it('capabilities a driver does not offer answer UNSUPPORTED_CAPABILITY even if marked', () => {
+    expect(() => requireCapability(bale, { keyboard: verified }, 'keyboard')).toThrow(
+      UnsupportedCapabilityError,
+    );
+    expect(telegram.listCapabilities()).toEqual(['text', 'media', 'webhook', 'channel_post']);
   });
 });

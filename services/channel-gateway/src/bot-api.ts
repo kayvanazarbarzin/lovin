@@ -53,9 +53,36 @@ export interface BotFile {
 
 export type BotApi = ReturnType<typeof botApi>;
 
+const baseOf = (options: BotApiOptions) =>
+  (options.baseUrl ?? BOT_API_BASE[options.provider]).replace(/\/$/, '');
+
+/** Downloads a file by its `file_path` (from getFile), refusing bodies above `maxBytes`. */
+async function download(options: BotApiOptions, filePath: string, maxBytes: number) {
+  const label = LABEL[options.provider];
+  const url = `${baseOf(options)}/file/bot${options.token}/${filePath.split('/').map(encodeURIComponent).join('/')}`;
+  let response;
+  try {
+    response = await fetch(url, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(options.timeoutMs ?? 30_000),
+      ...(options.dispatcher ? { dispatcher: options.dispatcher } : {}),
+    });
+  } catch {
+    throw new BotApiError(label, 'download', { description: 'network error' });
+  }
+  if (!response.ok)
+    throw new BotApiError(label, 'download', { description: `HTTP ${response.status}` });
+  const declared = Number(response.headers.get('content-length') ?? 0);
+  if (declared > maxBytes) throw new BotApiError(label, 'download', { description: 'too large' });
+  const body = Buffer.from(await response.arrayBuffer());
+  if (body.length > maxBytes)
+    throw new BotApiError(label, 'download', { description: 'too large' });
+  return body;
+}
+
 function caller(options: BotApiOptions) {
   const label = LABEL[options.provider];
-  const base = (options.baseUrl ?? BOT_API_BASE[options.provider]).replace(/\/$/, '');
+  const base = baseOf(options);
   return async function call<T>(method: string, body: string | FormData): Promise<T> {
     let response;
     try {
@@ -107,6 +134,16 @@ export function botApi(options: BotApiOptions) {
     deleteWebhook: () => json<boolean>('deleteWebhook'),
     sendMessage: (chatId: string, text: string) =>
       json<{ message_id: number }>('sendMessage', { chat_id: chatId, text }),
+    getFile: (fileId: string) =>
+      json<{ file_id: string; file_path?: string; file_size?: number }>('getFile', {
+        file_id: fileId,
+      }),
+    download: (filePath: string, maxBytes: number) => download(options, filePath, maxBytes),
+    getChatMember: (chatId: string, userId: number) =>
+      json<{ status: string; can_post_messages?: boolean }>('getChatMember', {
+        chat_id: chatId,
+        user_id: userId,
+      }),
     sendFile: (chatId: string, file: BotFile, caption?: string) => {
       const { method, form } = fileForm(chatId, file, caption);
       return call<{ message_id: number }>(method, form);
