@@ -211,5 +211,13 @@
   "discount.unsupported": "This version contains custom rules that the simple form cannot edit.",
   "sale.template.quote": "Quotation",
   "sale.template.proposal": "Proposal",
-  "sale.template.contract": "Contract"
+  "sale.template.contract": "Contract",
+  "webchat.title": "Chat with us",
+  "webchat.open": "Chat",
+  "webchat.close": "Close",
+  "webchat.consent": "By sending a message I agree that this conversation is stored to answer me.",
+  "webchat.consent_accept": "I agree",
+  "webchat.placeholder": "Type your message…",
+  "webchat.send": "Send",
+  "webchat.error": "Sending failed; please try again shortly."
 }

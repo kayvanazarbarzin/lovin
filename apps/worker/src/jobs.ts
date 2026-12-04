@@ -17,6 +17,7 @@ import {
   markStuckSends,
   pollMailboxes,
   pollRubika,
+  webchatSendHandler,
   SEND_REQUESTED_EVENT,
   type BotSendDeps,
   type EmailSendDeps,
@@ -120,6 +121,11 @@ function channelConsumers(channels: Resources['channels']): ConsumerDefinition[]
       consumer: 'channel-email',
       eventTypes: [SEND_REQUESTED_EVENT],
       handler: emailSendHandler(channels.email),
+    },
+    {
+      consumer: 'channel-webchat',
+      eventTypes: [SEND_REQUESTED_EVENT],
+      handler: webchatSendHandler(channels.bot),
     },
     ...(['bale', 'telegram', 'rubika'] as const).map((provider) => ({
       consumer: `channel-${provider}`,

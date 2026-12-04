@@ -172,9 +172,15 @@ importers:
       '@lavin/authz':
         specifier: workspace:*
         version: link:../../packages/authz
+      '@lavin/channel-gateway':
+        specifier: workspace:*
+        version: link:../../services/channel-gateway
       '@lavin/events':
         specifier: workspace:*
         version: link:../../packages/events
+      '@lavin/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
       '@lavin/test-kit':
         specifier: workspace:*
         version: link:../../packages/test-kit

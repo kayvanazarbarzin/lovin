@@ -9,6 +9,7 @@ import { registerUnsubscribe } from './email/unsubscribe-routes.ts';
 import { botInbound } from './bot-connector.ts';
 import { receiveUpdate, type ChannelAccount, type Update } from './inbound.ts';
 import { rubikaWebhook } from './rubika/webhook.ts';
+import { registerWebchat } from './webchat/routes.ts';
 
 interface AccountRow {
   id: string;
@@ -61,5 +62,6 @@ export function webhookServer(deps: { pool: Pool; kek: Kek }) {
     },
   );
   registerUnsubscribe(app, deps);
+  registerWebchat(app, deps);
   return app;
 }

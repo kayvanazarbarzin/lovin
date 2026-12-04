@@ -89,3 +89,11 @@ export { rubikaApi, RubikaApiError, RUBIKA_API_BASE, type RubikaUpdate } from '.
 export { rubikaConnector } from './rubika/connector.ts';
 export { REPLAY_WINDOW_S } from './rubika/inbound.ts';
 export { pollRubika } from './rubika/poll.ts';
+export {
+  sendWebchat,
+  visitorMessages,
+  webchatSendHandler,
+  webchatSendSchema,
+  type WebchatSend,
+} from './webchat/messages.ts';
+export { issueVisitorToken, verifyVisitorToken } from './webchat/token.ts';
