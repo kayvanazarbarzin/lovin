@@ -439,11 +439,11 @@ Done when: assign/note/tag/reply/merge each audited and scoped (allow, deny, cro
 Evidence: 2026-12-04 `vitest run inbox.integration inbox-merge.integration` 7/7 (scope list A/B/agent, assign 403/404/412/200 audited+evented, note/tag/takeover 404 other team, reply 202 idempotent → 1 send request, `sendWebchat` sent then duplicate → receipts queued,sent; SLA breach event once, cleared by reply; SSE only to team A; merge 403/404/422/200, source hidden + 409, next inbound routed to target; canned replies). identity/notification/board integration 8/8, worker inbox 10/10, channel-gateway all pass (1 file skipped: live tokens); `pnpm lint`, `pnpm typecheck`, `lint:deps`, `openapi:diff` 0 problems; local DB migrated 0027.
 
 ### T-210 · Inbox UI
-Status: todo · Size: M · Mode: single · Depends: T-209
+Status: done · Size: M · Mode: single · Depends: T-209
 Read: frontend instructions; `apps/web/src/features/tasks` (pattern)
 Do: `/inbox` page in the app shell: conversation list with filters, thread view, composer with canned replies, assign/tag/note, live updates over the SSE relay; Persian/RTL, Jalali times. Screen scope (which panels first) is an owner question.
 Done when: Playwright e2e: agent sees only scoped conversations, replies, assigns, sees a new inbound message live; axe 0 serious.
-Evidence:
+Evidence: 2026-12-04 owner chose two panels (DECISIONS). `pnpm --filter @lavin/web exec playwright test e2e/inbox.e2e.ts` 1/1 (real `lavin` realm login as support_supervisor of team A: list shows only team A's conversation, team B's is neither listed nor opened via `?c=`; assign to me → owner "مسئول: من"; canned reply fills the composer, send → outbound message in the thread + one `message.send.requested.v1`; a new inbound on the open conversation and a new team-A conversation appear live over SSE; axe 0 serious/critical). AT-06 + AT-11 still green after moving shared helpers to `e2e/support/api-stack.ts` / `web-stack.ts`. Web typecheck/lint/unit 27/27 (new `inbox-model.test`), i18n 13/13 (fa/en key parity), api typecheck, lint:deps clean.
 
 ### T-211 · Broadcast with consent, frequency cap and approval
 Status: todo · Size: M · Mode: single · Depends: T-209

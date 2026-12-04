@@ -1,0 +1,100 @@
+// Shared browser-test pieces around the `lavin` realm: a Valkey for BFF sessions, an own
+// `next dev` pointed at a test API, the break-glass user's Keycloak id and the login form.
+import { spawn, type ChildProcess } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, openSync } from 'node:fs';
+import { freePort } from '@lavin/test-kit';
+import { expect, type Page } from '@playwright/test';
+import { GenericContainer, Wait } from 'testcontainers';
+import type { RealmStack } from '../../../../tools/keycloak-realm/src/stack.ts';
+
+const VALKEY =
+  'valkey/valkey:8.1.12-alpine@sha256:9971099af41c36e887aabdfe22b80c0fe45df949163dfc9cb434febc57cfc3fc';
+
+export async function startValkey() {
+  const password = randomBytes(24).toString('hex');
+  const container = await new GenericContainer(VALKEY)
+    .withCommand(['valkey-server', '--requirepass', password])
+    .withExposedPorts({ container: 6379, host: await freePort() })
+    .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
+    .start();
+  return {
+    container,
+    host: container.getHost(),
+    port: container.getMappedPort(6379),
+    password,
+  };
+}
+
+export interface WebInput {
+  port: number;
+  base: string;
+  realm: RealmStack;
+  cache: Awaited<ReturnType<typeof startValkey>>;
+  apiUrl: string;
+  /** Test name: log `test-results/web-<name>.log`, build dir `.next-e2e-<name>`. */
+  name: string;
+}
+
+export async function startWeb(input: WebInput): Promise<ChildProcess> {
+  mkdirSync('test-results', { recursive: true });
+  const log = openSync(`test-results/web-${input.name}.log`, 'w');
+  const web = spawn(`pnpm exec next dev -H 0.0.0.0 -p ${input.port}`, {
+    shell: true,
+    stdio: ['ignore', log, log],
+    env: {
+      ...process.env,
+      NEXT_DIST_DIR: `.next-e2e-${input.name}`,
+      LAVIN_WEB_URL: input.base,
+      OIDC_ISSUER: `${input.realm.keycloakUrl}/realms/lavin`,
+      KEYCLOAK_WEB_CLIENT_SECRET: input.realm.secrets.webClientSecret,
+      VALKEY_HOST: input.cache.host,
+      VALKEY_PORT: String(input.cache.port),
+      VALKEY_PASSWORD: input.cache.password,
+      LAVIN_API_URL: input.apiUrl,
+    },
+  });
+  const ready = () =>
+    fetch(`${input.base}/styleguide`).then(
+      (r) => r.status,
+      () => 0,
+    );
+  await expect.poll(ready, { timeout: 180_000 }).toBe(200);
+  return web;
+}
+
+export function stopWeb(web: ChildProcess | undefined) {
+  if (!web?.pid) return;
+  if (process.platform === 'win32') spawn('taskkill', ['/pid', String(web.pid), '/T', '/F']);
+  else web.kill('SIGTERM');
+}
+
+/** Keycloak id (= token `sub`) of the break-glass user. */
+export async function breakGlassSubject(realm: RealmStack) {
+  const token = await fetch(`${realm.keycloakUrl}/realms/master/protocol/openid-connect/token`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      client_id: 'admin-cli',
+      grant_type: 'password',
+      username: 'admin',
+      password: realm.secrets.adminPassword,
+    }),
+  }).then((r) => r.json() as Promise<{ access_token: string }>);
+  const users = await fetch(
+    `${realm.keycloakUrl}/admin/realms/lavin/users?username=breakglass&exact=true`,
+    { headers: { authorization: 'Bearer ' + token.access_token } },
+  ).then((r) => r.json() as Promise<{ id: string }[]>);
+  return users[0]?.id ?? '';
+}
+
+/** Opens `url`, signs in as break-glass at Keycloak and waits to be back on `url`. */
+export async function signIn(page: Page, url: string, realm: RealmStack) {
+  await page.goto(url);
+  await expect(page).toHaveURL(/\/realms\/lavin\/protocol\/openid-connect\/auth/u, {
+    timeout: 90_000,
+  });
+  await page.locator('#username').fill('breakglass');
+  await page.locator('#password').fill(realm.secrets.breakGlassPassword);
+  await page.locator('#kc-login').click();
+  await expect(page).toHaveURL(url, { timeout: 90_000 });
+}

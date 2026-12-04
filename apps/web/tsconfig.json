@@ -20,6 +20,7 @@
     ]
   },
   "include": [
+    ".next-e2e-board/types/**/*.ts",
     ".next-e2e-session/types/**/*.ts",
     ".next/types/**/*.ts",
     "e2e",
@@ -27,7 +28,7 @@
     "next.config.ts",
     "playwright.config.ts",
     "src",
-    ".next-e2e-board/types/**/*.ts"
+    ".next-e2e-inbox/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"
