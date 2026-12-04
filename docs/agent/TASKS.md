@@ -460,11 +460,11 @@ Done when: KPI-09: Rubika stand-in down → Bale and email sends continue at nor
 Evidence: 2026-12-04 — `pnpm --filter @lavin/channel-gateway --filter @lavin/events test:integration` 7+1 files, 33+3 tests green (incl. `throttle.integration.test.ts`: 16 sends from two child processes on one account (5/s, burst 2) ≤ 7 in any 1 s window and span ≥ 2.5 s; breaker opens after 3 failures, deferred sends make no provider call, one probe out of two concurrent, reopens on probe failure, closes on success, each message sent once). `apps/worker` `vitest run kpi-09 notification` 2 files/3 tests green: Rubika stand-in down → exactly 5 failed sends then breaker open (no further calls in 3 s), 3 Bale + 3 email sends all `sent` < 3 s meanwhile, Rubika back → all 3 sent exactly once, 0 dead letters. lint/typecheck ok, unit tests events/settings/channel-gateway/worker/test-kit green, license gate ok.
 
 ### T-213 · PbxDriver and CTI runtime
-Status: todo · Size: M · Mode: single · Depends: T-101
+Status: done · Size: M · Mode: single · Depends: T-101
 Read: ADR-005 §CTI 1–4; `docs/poc/asterisk.md`; `services/cti-gateway/src`
 Do: `PbxDriver` contract (`subscribeEvents, originate, transfer, hangup, getQueueStatus, getAgentState, health`) with `AsteriskAmiDriver` from the PoC client; gateway runs one connection worker per active `call.pbx_connection`, secrets via `conf.secret_ref`; processing errors logged (PoC finding 3); compose/runtime entry for the gateway.
 Done when: AT-05 still green through the driver (two PBX, same linkedids → separate calls); adding/disabling a connection row starts/stops its worker without restart (integration).
-Evidence:
+Evidence: 2026-12-04 `pnpm --filter @lavin/cti-gateway test:integration` 5/5 in 34.5 s (two Asterisk 20 + SIPp + pg16): rows added → workers start; AT-05 5+5 calls stored separately via `AsteriskAmiDriver`, 0 duplicate events; TCP stall reconnect; `disabled` row → worker stops, status stays disabled, re-enable closes ended calls once → `connected`; driver reads ok, originate without control account → `PbxControlUnavailableError`. Unit 9/9, lint, typecheck, lint:deps, openapi:diff green; migration 0028 applied locally.
 
 ### T-214 · CDR/CEL normalization and transfer correlation
 Status: todo · Size: M · Mode: single · Depends: T-213

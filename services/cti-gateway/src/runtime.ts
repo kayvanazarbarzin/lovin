@@ -1,0 +1,130 @@
+// CTI runtime (ADR-005 §CTI 1): one worker per active `call.pbx_connection` row. The rows are
+// re-read every `pollMs`; a new or re-enabled row starts its worker, `disabled` or a deleted row
+// stops it, and a changed endpoint or rotated credential restarts it — no process restart needed.
+import { setTimeout as sleep } from 'node:timers/promises';
+import { readSecret, type Kek } from '@lavin/settings';
+import type { Pool } from 'pg';
+import type { AmiEndpoint } from './ami-client.ts';
+import { asteriskAmiDriver } from './asterisk-ami-driver.ts';
+import type { PbxDriver } from './driver.ts';
+import { startConnection } from './gateway.ts';
+
+interface ConnectionRow {
+  id: string;
+  tenant_id: string;
+  driver: string;
+  host: string;
+  port: number;
+  tls: boolean;
+  reconnect_policy: { base_ms?: number; max_ms?: number };
+  inbound_contexts: string[];
+  events_secret: string | null;
+  events_rotated: Date | null;
+  control_secret: string | null;
+  control_rotated: Date | null;
+}
+
+export interface CtiRuntimeOptions {
+  pool: Pool;
+  kek: Kek;
+  pollMs?: number;
+  heartbeatMs?: number;
+  /** Connection and event-processing failures, never with credential values (PoC finding 3). */
+  onError: (error: unknown, connectionId: string | null) => void;
+}
+
+const ACTIVE = `
+  SELECT c.id, c.tenant_id, c.driver, c.host, c.port, c.tls, c.reconnect_policy, c.inbound_contexts,
+         e.name AS events_secret, e.rotated_at AS events_rotated,
+         k.name AS control_secret, k.rotated_at AS control_rotated
+    FROM call.pbx_connection c
+    LEFT JOIN conf.secret_ref e ON e.id = c.events_cred_ref AND e.revoked_at IS NULL
+    LEFT JOIN conf.secret_ref k ON k.id = c.control_cred_ref AND k.revoked_at IS NULL
+   WHERE c.status <> 'disabled'`;
+
+/** AMI credentials are stored as JSON `{"username","secret"}` in conf.secret_ref. */
+async function endpoint(options: CtiRuntimeOptions, row: ConnectionRow, name: string | null) {
+  if (!name) return undefined;
+  const value = await readSecret(options.pool, options.kek, { tenantId: row.tenant_id, name });
+  const parsed: unknown = JSON.parse(value ?? 'null');
+  const { username, secret } = (parsed ?? {}) as { username?: unknown; secret?: unknown };
+  if (typeof username !== 'string' || typeof secret !== 'string') {
+    throw new Error(`secret ${name} must be JSON {"username","secret"}`);
+  }
+  return { host: row.host, port: row.port, tls: row.tls, username, secret } satisfies AmiEndpoint;
+}
+
+async function openWorker(options: CtiRuntimeOptions, row: ConnectionRow): Promise<PbxDriver> {
+  if (row.driver !== 'asterisk_ami') throw new Error(`driver ${row.driver} is not available`);
+  const events = await endpoint(options, row, row.events_secret);
+  if (!events) throw new Error('connection has no events credential');
+  const driver = asteriskAmiDriver({
+    events,
+    control: await endpoint(options, row, row.control_secret),
+    heartbeatMs: options.heartbeatMs,
+    backoff: {
+      baseMs: row.reconnect_policy.base_ms ?? 1_000,
+      capMs: row.reconnect_policy.max_ms ?? 60_000,
+    },
+    onError: (error) => options.onError(error, row.id),
+  });
+  const connection = { id: row.id, tenantId: row.tenant_id, inboundContexts: row.inbound_contexts };
+  return startConnection(options.pool, connection, driver);
+}
+
+/** Running workers by connection id; a failed start keeps its fingerprint with no driver, so it
+ * is retried only when the row (endpoint, credential rotation, …) changes. */
+type Workers = Map<string, { fingerprint: string; driver: PbxDriver | null }>;
+
+async function start(options: CtiRuntimeOptions, workers: Workers, row: ConnectionRow) {
+  const fingerprint = JSON.stringify(row);
+  try {
+    workers.set(row.id, { fingerprint, driver: await openWorker(options, row) });
+  } catch (error) {
+    workers.set(row.id, { fingerprint, driver: null });
+    options.onError(error, row.id);
+    await options.pool.query(
+      "UPDATE call.pbx_connection SET status = 'error' WHERE id = $1 AND status <> 'disabled'",
+      [row.id],
+    );
+  }
+}
+
+async function sync(options: CtiRuntimeOptions, workers: Workers) {
+  const { rows } = await options.pool.query<ConnectionRow>(ACTIVE);
+  const active = new Map(rows.map((row) => [row.id, row]));
+  for (const [id, worker] of workers) {
+    const row = active.get(id);
+    if (row && worker.fingerprint === JSON.stringify(row)) continue;
+    workers.delete(id);
+    await worker.driver?.stop();
+  }
+  for (const row of rows) {
+    if (!workers.has(row.id)) await start(options, workers, row);
+  }
+}
+
+export function startCtiRuntime(options: CtiRuntimeOptions) {
+  const workers: Workers = new Map();
+  const stopping = new AbortController();
+  const loop = (async () => {
+    while (!stopping.signal.aborted) {
+      await sync(options, workers).catch((error: unknown) => options.onError(error, null));
+      await sleep(options.pollMs ?? 5_000, undefined, { signal: stopping.signal }).catch(
+        () => undefined,
+      );
+    }
+  })();
+
+  return {
+    /** Connection ids with a running worker. */
+    running: () => [...workers].filter(([, worker]) => worker.driver).map(([id]) => id),
+    driver: (connectionId: string) => workers.get(connectionId)?.driver ?? undefined,
+    async stop() {
+      stopping.abort();
+      await loop;
+      await Promise.all([...workers.values()].map((worker) => worker.driver?.stop()));
+      workers.clear();
+    },
+  };
+}

@@ -520,13 +520,13 @@ importers:
       '@lavin/events':
         specifier: workspace:*
         version: link:../../packages/events
+      '@lavin/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
       pg:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
-      '@lavin/settings':
-        specifier: workspace:*
-        version: link:../../packages/settings
       '@lavin/test-kit':
         specifier: workspace:*
         version: link:../../packages/test-kit

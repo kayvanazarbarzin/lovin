@@ -1,12 +1,13 @@
-// @integration — ADR-005 §CTI 8: two Asterisk 20 PBXs and SIPp in Testcontainers, the AMI
-// gateway writing to a migrated Lavin database. AT-05 (simultaneous calls on two PBXs) and two
-// network drops (TCP stall; calls that end while the gateway is away) must leave no duplicates.
+// @integration — ADR-005 §CTI 8: two Asterisk 20 PBXs and SIPp in Testcontainers, the CTI runtime
+// (PbxDriver per `call.pbx_connection` row) writing to a migrated Lavin database. AT-05
+// (simultaneous calls on two PBXs) and two network drops (TCP stall; calls that end while the
+// connection is disabled) must leave no duplicates; rows start and stop workers without restart.
 import { execFile } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { kekFromBytes, readSecret, storeSecret } from '@lavin/settings';
+import { kekFromBytes, storeSecret } from '@lavin/settings';
 import {
   disableRyukOnWindows,
   freePort,
@@ -25,7 +26,7 @@ import {
 } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
-import { startConnection, type Connection } from './index.ts';
+import { PbxControlUnavailableError, startCtiRuntime } from './index.ts';
 
 disableRyukOnWindows();
 type Name = 'a' | 'b';
@@ -34,8 +35,8 @@ const run = promisify(execFile);
 const tenant = randomUUID();
 const kek = kekFromBytes(randomBytes(32));
 const containers = {} as Record<Name, StartedTestContainer>;
-const connections = {} as Record<Name, Connection>;
-const gateways = {} as Partial<Record<Name, ReturnType<typeof startConnection>>>;
+const connections = {} as Record<Name, { id: string }>;
+let runtime: ReturnType<typeof startCtiRuntime>;
 let database: LavinDatabase;
 let pool: pg.Pool;
 let network: StartedNetwork;
@@ -44,47 +45,51 @@ const errors: string[] = [];
 
 async function startPbx(name: Name) {
   const secret = randomBytes(18).toString('base64url');
-  const container = await new GenericContainer(IMAGE)
+  containers[name] = await new GenericContainer(IMAGE)
     .withNetwork(network)
     .withNetworkAliases(`pbx-${name}`)
     .withEnvironment({ AMI_EVENTS_SECRET: secret })
     .withExposedPorts({ container: 5038, host: await freePort() })
     .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
     .start();
-  const address = { tenantId: tenant, name: `cti.pbx_${name}_ami` };
-  await storeSecret(pool, kek, address, secret);
-  const id = randomUUID();
-  await pool.query(
-    `INSERT INTO call.pbx_connection (id, tenant_id, name, host, port, tls, events_cred_ref)
-     SELECT $1, $2, $3, $4, $5, false, id FROM conf.secret_ref WHERE tenant_id = $2 AND name = $6`,
-    [id, tenant, `PBX ${name}`, container.getHost(), container.getMappedPort(5038), address.name],
-  );
-  containers[name] = container;
-  connections[name] = { id, tenantId: tenant, inboundContexts: ['from-trunk'] };
+  const credential = JSON.stringify({ username: 'lavin-events', secret });
+  await storeSecret(pool, kek, { tenantId: tenant, name: `cti.pbx_${name}_ami` }, credential);
 }
 
-/** Starts the gateway the way production does: AMI secret read back from conf.secret_ref. */
-async function connect(name: Name) {
-  const secret = await readSecret(pool, kek, { tenantId: tenant, name: `cti.pbx_${name}_ami` });
+/** Adds the connection row the way an admin does; the running runtime picks it up. */
+async function addConnection(name: Name) {
   const container = containers[name];
-  const endpoint = {
-    host: container.getHost(),
-    port: container.getMappedPort(5038),
-    username: 'lavin-events',
-    secret: secret ?? '',
-  };
-  const gateway = startConnection(pool, connections[name], endpoint, {
-    heartbeatMs: 1_000,
-    onError: (error) =>
-      errors.push(`${name}: ${error instanceof Error ? error.message : String(error)}`),
-  });
-  gateways[name] = gateway;
-  await vi.waitFor(() => expect(gateway.connects()).toBeGreaterThan(0), {
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO call.pbx_connection
+       (tenant_id, name, host, port, tls, events_cred_ref, inbound_contexts, status)
+     SELECT $1, $2, $3, $4, false, id, '{from-trunk}', 'disconnected'
+       FROM conf.secret_ref WHERE tenant_id = $1 AND name = $5 RETURNING id`,
+    [
+      tenant,
+      `PBX ${name}`,
+      container.getHost(),
+      container.getMappedPort(5038),
+      `cti.pbx_${name}_ami`,
+    ],
+  );
+  connections[name] = { id: rows[0]?.id ?? '' };
+}
+
+const health = (name: Name) => runtime.driver(connections[name].id)?.health();
+
+async function setStatus(name: Name, status: 'disabled' | 'disconnected') {
+  await pool.query('UPDATE call.pbx_connection SET status = $2 WHERE id = $1', [
+    connections[name].id,
+    status,
+  ]);
+}
+
+/** Waits until the runtime has logged in to the connection (and resynced) at least once more. */
+const connected = (name: Name, after = 0) =>
+  vi.waitFor(() => expect(health(name)?.connects ?? 0).toBeGreaterThan(after), {
     timeout: 30_000,
     interval: 200,
   });
-  return gateway;
-}
 
 /** `count` simultaneous inbound calls that hang up after `holdMs`. */
 function dial(name: Name, count: number, holdMs: number) {
@@ -141,11 +146,17 @@ beforeAll(async () => {
   await Promise.all([startPbx('a'), startPbx('b')]);
   sipp = await new GenericContainer(IMAGE).withNetwork(network).withCommand(['sipp']).start();
   await sleep(3_000); // PJSIP finishes loading just after "Asterisk Ready".
-  await Promise.all([connect('a'), connect('b')]);
+  runtime = startCtiRuntime({
+    pool,
+    kek,
+    pollMs: 300,
+    heartbeatMs: 1_000,
+    onError: (error) => errors.push(error instanceof Error ? error.message : String(error)),
+  });
 }, 900_000);
 
 afterAll(async () => {
-  await Promise.all([gateways.a?.stop(), gateways.b?.stop()]);
+  await runtime?.stop();
   await pool?.end();
   await Promise.all([containers.a?.stop(), containers.b?.stop(), sipp?.stop()]);
   await database?.container.stop();
@@ -153,6 +164,13 @@ afterAll(async () => {
 }, 120_000);
 
 describe('CTI gateway on two Asterisk PBXs', () => {
+  it('adding connection rows starts their workers without a restart', async () => {
+    expect(runtime.running()).toEqual([]);
+    await Promise.all([addConnection('a'), addConnection('b')]);
+    await Promise.all([connected('a'), connected('b')]);
+    expect(runtime.running().sort()).toEqual([connections.a.id, connections.b.id].sort());
+  });
+
   it('AT-05: simultaneous calls on two PBXs stay separate; one event per transition', async () => {
     const results = await Promise.all([dial('a', 5, 1_500), dial('b', 5, 1_500)]);
     expect(results.map((result) => result.exitCode)).toEqual([0, 0]);
@@ -178,7 +196,7 @@ describe('CTI gateway on two Asterisk PBXs', () => {
   });
 
   it('TCP stall (PBX paused past the heartbeat): reconnect, resync, no duplicates', async () => {
-    const before = gateways.a?.connects() ?? 0;
+    const before = health('a')?.connects ?? 0;
     const placing = dial('a', 3, 12_000);
     await vi.waitFor(async () => expect(await calls('a', true)).toHaveLength(3), {
       timeout: 20_000,
@@ -189,26 +207,48 @@ describe('CTI gateway on two Asterisk PBXs', () => {
     await run('docker', ['unpause', containers.a.getId()]);
     expect((await placing).exitCode).toBe(0);
     await settled('a', 8);
-    expect(gateways.a?.connects()).toBeGreaterThan(before);
+    expect(health('a')?.connects).toBeGreaterThan(before);
     expect(await duplicates()).toBe(0);
   });
 
-  it('calls that end while the gateway is away are closed once by the resync', async () => {
+  it('disabling a row stops its worker; calls that ended meanwhile are closed once on re-enable', async () => {
     const placing = dial('a', 2, 3_000);
     await vi.waitFor(async () => expect(await calls('a', true)).toHaveLength(2), {
       timeout: 20_000,
       interval: 200,
     });
-    await gateways.a?.stop();
+    await setStatus('a', 'disabled');
+    await vi.waitFor(() => expect(runtime.running()).toEqual([connections.b.id]), {
+      timeout: 10_000,
+      interval: 100,
+    });
     expect((await placing).exitCode).toBe(0);
     expect(await calls('a', true)).toHaveLength(2);
-    await connect('a');
-    await settled('a', 10);
-    expect(await duplicates()).toBe(0);
-    const { rows } = await pool.query<{ status: string }>(
+    const status = await pool.query<{ status: string }>(
       'SELECT status FROM call.pbx_connection WHERE id = $1',
       [connections.a.id],
     );
-    expect(rows[0]?.status).toBe('connected');
+    expect(status.rows[0]?.status).toBe('disabled');
+    await setStatus('a', 'disconnected');
+    await connected('a');
+    await settled('a', 10);
+    expect(await duplicates()).toBe(0);
+    await vi.waitFor(async () => {
+      const { rows } = await pool.query<{ status: string }>(
+        'SELECT status FROM call.pbx_connection WHERE id = $1',
+        [connections.a.id],
+      );
+      expect(rows[0]?.status).toBe('connected');
+    });
+  });
+
+  it('driver: status reads on the events account; no call control without a control account', async () => {
+    const driver = runtime.driver(connections.b.id);
+    expect(await driver?.getAgentState({ extension: '101', context: 'from-trunk' })).toMatchObject({
+      extension: '101',
+    });
+    await expect(
+      driver?.originate({ extension: '101', number: '09121234567', context: 'from-trunk' }),
+    ).rejects.toBeInstanceOf(PbxControlUnavailableError);
   });
 });

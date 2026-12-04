@@ -13,10 +13,10 @@
   },
   "dependencies": {
     "@lavin/events": "workspace:*",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "@lavin/settings": "workspace:*"
   },
   "devDependencies": {
-    "@lavin/settings": "workspace:*",
     "@lavin/test-kit": "workspace:*",
     "@types/pg": "^8.23.1",
     "testcontainers": "^12.2.2"

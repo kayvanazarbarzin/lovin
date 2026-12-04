@@ -1,5 +1,20 @@
 export { formatAction, parseMessages, type AmiMessage } from './ami-protocol.ts';
-export { startAmi, type AmiOptions, type AmiSession } from './ami-client.ts';
+export {
+  amiOnce,
+  startAmi,
+  type AmiEndpoint,
+  type AmiOptions,
+  type AmiSession,
+} from './ami-client.ts';
+export { asteriskAmiDriver, type AsteriskAmiConfig } from './asterisk-ami-driver.ts';
 export { channelOf, e164, toCallEvent, type CallEvent, type ChannelSnapshot } from './calls.ts';
-export { startConnection, type PbxEndpoint } from './gateway.ts';
+export {
+  PbxControlUnavailableError,
+  type AgentState,
+  type PbxDriver,
+  type PbxEventHandlers,
+  type QueueStatus,
+} from './driver.ts';
+export { startConnection } from './gateway.ts';
+export { startCtiRuntime, type CtiRuntimeOptions } from './runtime.ts';
 export { applyCallEvent, reconcile, type Connection } from './store.ts';

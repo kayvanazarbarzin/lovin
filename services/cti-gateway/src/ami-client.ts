@@ -3,15 +3,20 @@
 // `onConnect` runs first so the caller can resynchronize state the PBX did not replay.
 import { randomUUID } from 'node:crypto';
 import { connect, type Socket } from 'node:net';
+import { connect as connectTls } from 'node:tls';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { backoffDelay, type BackoffOptions } from '@lavin/events';
 import { formatAction, parseMessages, type AmiMessage } from './ami-protocol.ts';
 
-export interface AmiOptions {
+export interface AmiEndpoint {
   host: string;
   port: number;
+  tls?: boolean;
   username: string;
   secret: string;
+}
+
+export interface AmiOptions extends AmiEndpoint {
   heartbeatMs?: number;
   backoff?: BackoffOptions;
   onEvent: (event: AmiMessage) => Promise<void>;
@@ -87,12 +92,15 @@ function session(socket: Socket, onEvent: (event: AmiMessage) => void) {
   return { request };
 }
 
-function open(options: AmiOptions): Promise<Socket> {
+function open(endpoint: AmiEndpoint): Promise<Socket> {
   return new Promise((resolve, reject) => {
-    const socket = connect({ host: options.host, port: options.port });
+    const target = { host: endpoint.host, port: endpoint.port };
+    const socket = endpoint.tls
+      ? connectTls({ ...target, servername: endpoint.host })
+      : connect(target);
     socket.setNoDelay(true);
     socket.setTimeout(10_000, () => socket.destroy(new Error('AMI connect timed out')));
-    socket.once('connect', () => {
+    socket.once(endpoint.tls ? 'secureConnect' : 'connect', () => {
       socket.setTimeout(0);
       resolve(socket);
     });
@@ -104,7 +112,7 @@ function open(options: AmiOptions): Promise<Socket> {
 async function runOnce(
   options: AmiOptions,
   stopped: () => boolean,
-  keep: (socket: Socket) => void,
+  keep: (socket: Socket, client?: AmiSession) => void,
 ) {
   const socket = await open(options);
   keep(socket);
@@ -121,6 +129,7 @@ async function runOnce(
       });
   });
   await client.request({ Action: 'Login', Username: options.username, Secret: options.secret });
+  keep(socket, client);
   // Resync runs in the event queue: events that arrive meanwhile are applied after it.
   queue = queue.then(() => options.onConnect(client));
   await queue;
@@ -134,42 +143,73 @@ async function runOnce(
   if (!stopped()) options.onState?.('disconnected');
 }
 
-/** Keeps the connection up until `stop()`; `connects()` counts successful logins + resyncs. */
-export function startAmi(options: AmiOptions) {
-  let stopped = false;
-  let current: Socket | undefined;
-  let connects = 0;
+interface Link {
+  stopped: boolean;
+  connects: number;
+  current?: Socket | undefined;
+  session?: AmiSession | undefined;
+}
+
+/** Reconnects with backoff until stopped; a clean session end resets the attempt counter. */
+async function reconnectLoop(options: AmiOptions, link: Link) {
   const counted: AmiOptions = {
     ...options,
     onState: (state) => {
-      if (state === 'connected') connects++;
+      if (state === 'connected') link.connects++;
       options.onState?.(state);
     },
   };
-  const loop = (async () => {
-    for (let attempt = 0; !stopped; attempt++) {
-      try {
-        await runOnce(
-          counted,
-          () => stopped,
-          (socket) => (current = socket),
-        );
-        attempt = -1;
-      } catch (error) {
-        options.onError?.(error);
-        current?.destroy();
-      }
-      if (!stopped) await sleep(backoffDelay(Math.max(0, attempt), options.backoff));
+  const keep = (socket: Socket, client?: AmiSession) => {
+    link.current = socket;
+    link.session = client;
+  };
+  for (let attempt = 0; !link.stopped; attempt++) {
+    try {
+      await runOnce(counted, () => link.stopped, keep);
+      attempt = -1;
+    } catch (error) {
+      options.onError?.(error);
+      link.current?.destroy();
     }
-  })();
+    link.session = undefined;
+    if (!link.stopped) await sleep(backoffDelay(Math.max(0, attempt), options.backoff));
+  }
+}
+
+/** Keeps the connection up until `stop()`; `connects()` counts successful logins + resyncs. */
+export function startAmi(options: AmiOptions) {
+  const link: Link = { stopped: false, connects: 0 };
+  const loop = reconnectLoop(options, link);
+  const live = () => (link.current?.destroyed ? undefined : link.session);
   return {
-    connects: () => connects,
-    /** Test hook: drops the TCP connection as a network failure would. */
-    drop: () => current?.destroy(),
+    connects: () => link.connects,
+    connected: () => live() !== undefined,
+    /** An action on the live session (read-only account: status queries only). */
+    request(fields: AmiMessage, timeoutMs?: number) {
+      const session = live();
+      return session
+        ? session.request(fields, timeoutMs)
+        : Promise.reject(new Error('AMI not connected'));
+    },
     async stop() {
-      stopped = true;
-      current?.destroy();
+      link.stopped = true;
+      link.current?.destroy();
       await loop;
     },
   };
+}
+
+/** One action on a short-lived session (login, action, logoff): for the control account. */
+export async function amiOnce(endpoint: AmiEndpoint, fields: AmiMessage, timeoutMs = 10_000) {
+  const socket = await open(endpoint);
+  socket.on('error', () => undefined);
+  try {
+    const client = session(socket, () => undefined);
+    await client.request({ Action: 'Login', Username: endpoint.username, Secret: endpoint.secret });
+    const reply = await client.request(fields, timeoutMs);
+    await client.request({ Action: 'Logoff' }).catch(() => undefined);
+    return reply;
+  } finally {
+    socket.destroy();
+  }
 }
