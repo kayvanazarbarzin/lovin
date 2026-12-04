@@ -101,3 +101,9 @@ export {
   type CallFollowUp,
 } from './call-follow-up.ts';
 export { readCallFollowUp } from './call-follow-up-read.ts';
+export {
+  RECORDING_RETENTION_DEFAULT,
+  RECORDING_RETENTION_KEY,
+  recordingRetentionSchema,
+} from './call-recording.ts';
+export { readRecordingRetention } from './call-recording-read.ts';

@@ -523,6 +523,9 @@ importers:
       '@lavin/events':
         specifier: workspace:*
         version: link:../../packages/events
+      '@lavin/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@lavin/settings':
         specifier: workspace:*
         version: link:../../packages/settings

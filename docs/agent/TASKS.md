@@ -495,11 +495,11 @@ Done when: missed call → exactly one task (replay-safe); complaint call → on
 Evidence: 2026-12-05 `vitest run call-follow-up.integration` 4/4 on real PG + Flowable (missed call → 1 standalone task on the configured board, team = board owner, related contact; direct replay without inbox opens nothing; answered non-complaint call → nothing; complaint-queue call → 1 case source phone/source_ref call, agent team/assignee, BPM instance + 1 SLA timer; supervisor Timeline 360 shows task, case and the call); `case`/`slice`/`timeline.integration` 15/15 after the case-starter refactor; unit: api 165, gateway 12 (QueueCallerJoin), settings 15, i18n 13, worker 13; lint + depcruise clean; typecheck clean; `openapi:diff` 0 problems.
 
 ### T-218 · Recording references, signed URLs and retention
-Status: todo · Size: M · Mode: single · Depends: T-213
+Status: done · Size: M · Mode: single · Depends: T-213
 Read: ADR-005 §CTI 6; PRD AT-18; `packages/files`
 Do: `call.recording` refs (PBX path or encrypted copy in SeaweedFS); `GET /cti/recordings/{id}/url` after `cti.recording.view/download` + explicit deny → presigned URL ≤ 5 min, audited; retention job deletes per tenant policy (defaults: owner decision).
 Done when: AT-18: arbitrary id from another scope or explicit deny → no URL, 404 + audit; permitted → URL works once within expiry; retention job removes expired copies and keeps the audit (integration).
-Evidence:
+Evidence: 2026-12-05 — api `recording.integration` 6/6 (AT-18: one-time link ≤5 min serves decrypted audio once; other tenant / other agent (own scope) / no permission / explicit deny → 404 + denied audit, no grant row; attachment needs download; pbx ref → 409; retention removes copy, keeps audit, kills unused link); cti-gateway `recording.integration` 3/3 (ref + sealed SeaweedFS copy, 180-day default, path-traversal linkedid ignored, vanished PBX file → deleted); api cti/call-follow-up integration 8/8; db-migrate integration 10/10; unit files/settings/api/worker/cti-gateway green; lint + typecheck 23/23; openapi:diff 0 problems; local DB migrated through 0033.
 
 ### T-219 · PBX admin panel
 Status: todo · Size: M · Mode: single · Depends: T-213

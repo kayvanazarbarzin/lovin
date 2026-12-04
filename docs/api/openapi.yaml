@@ -1369,15 +1369,37 @@ paths:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
       tags: [cti]
-      summary: صدور URL امضاشده کوتاه‌عمر فقط پس از authz (AT-18)
-      x-permission: cti.recording.view
+      summary: صدور پیوند یک‌بارمصرف ≤ ۵ دقیقه فقط پس از authz (AT-18، T-218)
+      description: >-
+        cti.recording.view (و برای attachment همچنین cti.recording.download) روی scope کارشناس تماس، در
+        handler بررسی می‌شود؛ بدون مجوز، deny صریح، خارج از scope یا شناسهٔ ناموجود همگی 404 + audit.
+      x-permission: authenticated
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { type: object, properties: { disposition: { type: string, enum: [inline, attachment], default: inline } } }
       responses:
         '200':
-          description: OK
+          description: OK — مسیر نسبی پیوند عمومی؛ فقط یک بار و تا expires_at کار می‌کند
           content:
             application/json:
-              schema: { type: object, properties: { url: { type: string, format: uri }, expires_at: { type: string, format: date-time } } }
+              schema: { type: object, required: [url, expires_at], properties: { url: { type: string, format: uri-reference }, expires_at: { type: string, format: date-time } } }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: RECORDING_NOT_READY (هنوز از PBX کپی نشده), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '503': { description: STORAGE_NOT_CONFIGURED }
+
+  /public/cti/recordings/{token}:
+    parameters: [ { name: token, in: path, required: true, schema: { type: string, maxLength: 128 } } ]
+    get:
+      tags: [cti]
+      summary: پخش/دریافت یک‌بارمصرف ضبط تماس (رمزگشایی سمت سرور)
+      x-permission: public
+      security: []
+      responses:
+        '200': { description: Audio, content: { audio/wav: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { description: Rate limited }
 
   /content/{id}/submit-for-review:
     parameters: [ { $ref: '#/components/parameters/Id' } ]

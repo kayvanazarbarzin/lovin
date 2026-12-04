@@ -14,6 +14,11 @@ import {
   CALL_FOLLOW_UP_KEY,
   callFollowUpSchema,
 } from './call-follow-up.ts';
+import {
+  RECORDING_RETENTION_DEFAULT,
+  RECORDING_RETENTION_KEY,
+  recordingRetentionSchema,
+} from './call-recording.ts';
 import { CANNED_REPLIES_KEY, cannedRepliesSchema } from './canned-replies.ts';
 import { CHANNEL_PROXY_KEY, channelProxySchema } from './channel-proxy.ts';
 import { CHANNEL_RATE_LIMITS_KEY, channelRateLimitsSchema } from './channel-rate-limits.ts';
@@ -202,6 +207,16 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'پیگیری تماس بی‌پاسخ و تماس شکایت',
   },
   {
+    key: RECORDING_RETENTION_KEY,
+    valueType: 'int',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: RECORDING_RETENTION_DEFAULT,
+    labelFa: 'مدت نگهداری ضبط تماس (روز)',
+  },
+  {
     key: 'ops.log_level',
     valueType: 'enum',
     options: ['error', 'warn', 'info', 'debug'],
@@ -234,6 +249,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [CHANNEL_RATE_LIMITS_KEY]: channelRateLimitsSchema,
   [CANNED_REPLIES_KEY]: cannedRepliesSchema,
   [CALL_FOLLOW_UP_KEY]: callFollowUpSchema,
+  [RECORDING_RETENTION_KEY]: recordingRetentionSchema,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {

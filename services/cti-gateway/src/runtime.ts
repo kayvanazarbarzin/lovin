@@ -7,6 +7,7 @@ import type { Pool } from 'pg';
 import type { AmiEndpoint } from './ami-client.ts';
 import { asteriskAmiDriver } from './asterisk-ami-driver.ts';
 import { dialPending } from './dialer.ts';
+import { collectRecordings, type RecordingCopier } from './recordings.ts';
 import type { PbxDriver } from './driver.ts';
 import { startConnection } from './gateway.ts';
 
@@ -32,6 +33,8 @@ export interface CtiRuntimeOptions {
   /** How often click-to-call requests are picked up (T-216); default 500 ms. */
   dialPollMs?: number;
   heartbeatMs?: number;
+  /** Recording copies (T-218); off without a mounted recording folder and an object store. */
+  recordings?: (Omit<RecordingCopier, 'pool' | 'kek'> & { pollMs?: number }) | undefined;
   /** Connection and event-processing failures, never with credential values (PoC finding 3). */
   onError: (error: unknown, connectionId: string | null) => void;
 }
@@ -121,6 +124,15 @@ function runningDrivers(workers: Workers) {
   return drivers;
 }
 
+function recordingLoop(options: CtiRuntimeOptions, signal: AbortSignal) {
+  const recordings = options.recordings;
+  if (!recordings) return Promise.resolve();
+  const copier = { ...recordings, pool: options.pool, kek: options.kek };
+  return repeat(signal, recordings.pollMs ?? 10_000, () =>
+    collectRecordings(copier).catch((error: unknown) => options.onError(error, null)),
+  );
+}
+
 export function startCtiRuntime(options: CtiRuntimeOptions) {
   const workers: Workers = new Map();
   const stopping = new AbortController();
@@ -130,6 +142,7 @@ export function startCtiRuntime(options: CtiRuntimeOptions) {
     repeat(stopping.signal, options.dialPollMs ?? 500, () =>
       dialPending(options.pool, runningDrivers(workers)).catch(failed),
     ),
+    recordingLoop(options, stopping.signal),
   ]);
 
   return {

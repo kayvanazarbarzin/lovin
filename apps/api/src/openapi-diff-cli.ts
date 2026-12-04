@@ -42,7 +42,7 @@ const app = await buildApp({
     tasksRoutes({ pool, audit, engine: { complete: async () => undefined } }),
     workflowRoutes({ pool, audit, engine: null }),
     supportRoutes({ pool, audit }),
-    ctiRoutes({ pool, audit }),
+    ctiRoutes({ pool, audit, recordings: { kek, store: null } }),
     notifyRoutes({ pool, audit }),
     channelRoutes({ pool, audit, kek }),
     identityRoutes({ pool, audit }),

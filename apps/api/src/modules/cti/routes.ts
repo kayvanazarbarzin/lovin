@@ -8,6 +8,7 @@ import { sendDenied } from '../../deny.ts';
 import type { AuditStore } from '../audit/index.ts';
 import { dialRoutes } from './dial.ts';
 import { extensionRoutes } from './extensions.ts';
+import { recordingRoutes, type RecordingDeps } from './recordings.ts';
 import { streamScreenPops } from './stream.ts';
 
 const call = z.object({
@@ -63,7 +64,14 @@ async function findCall(pool: Pool, access: Access, id: string) {
   };
 }
 
-export function ctiRoutes(options: { pool: Pool; audit: AuditStore }): FastifyPluginAsyncZod {
+export interface CtiOptions {
+  pool: Pool;
+  audit: AuditStore;
+  /** Recording links (T-218): need the KEK; without an object store they answer 503. */
+  recordings?: Pick<RecordingDeps, 'kek' | 'store'>;
+}
+
+export function ctiRoutes(options: CtiOptions): FastifyPluginAsyncZod {
   return async (app) => {
     const routeSchema = {
       tags: ['cti'],
@@ -83,5 +91,7 @@ export function ctiRoutes(options: { pool: Pool; audit: AuditStore }): FastifyPl
     });
     await app.register(extensionRoutes(options));
     await app.register(dialRoutes(options));
+    if (options.recordings)
+      await app.register(recordingRoutes({ ...options, ...options.recordings }));
   };
 }

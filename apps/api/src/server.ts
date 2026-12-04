@@ -73,7 +73,7 @@ const app = await buildApp({
     tasksRoutes({ pool, audit, engine, files }),
     workflowRoutes({ pool, audit, engine: flowable }),
     supportRoutes({ pool, audit }),
-    ctiRoutes({ pool, audit }),
+    ctiRoutes({ pool, audit, recordings: { kek, store: files?.store ?? null } }),
     notifyRoutes({ pool, audit }),
     channelRoutes({ pool, audit, kek, ...config.channels }),
     identityRoutes({ pool, audit }),

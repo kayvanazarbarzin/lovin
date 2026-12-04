@@ -6,8 +6,10 @@ import {
   documentConsumer,
   leadScoringConsumer,
   markSlaBreaches,
+  purgeExpiredRecordings,
   scanPendingAttachments,
   type ConsumerDefinition,
+  type RetentionDeps,
   type ScanDeps,
 } from '@lavin/api';
 import {
@@ -67,6 +69,8 @@ export interface Resources {
   } | null;
   /** Deferred antivirus scan of attachments (T-117); null without S3 + clamd. */
   attachmentScan: ScanDeps | null;
+  /** Call recording retention (T-218); null without an object store. */
+  recordingRetention: RetentionDeps | null;
   pollMs: number;
 }
 
@@ -74,6 +78,7 @@ const ENGINE_BATCH = 100;
 const CRM_POLL_MS = 500;
 const CRM_RECONCILE_MS = 15 * 60_000;
 const SCAN_IDLE_MS = 60_000;
+const RETENTION_IDLE_MS = 60 * 60_000;
 const CHANNEL_HEALTH_MS = 60_000;
 const CHANNEL_MEDIA_MS = 5_000;
 const MEDIA_BATCH = 20;
@@ -206,6 +211,16 @@ function attachmentScan(resources: Resources, health: Health): Running | null {
   });
 }
 
+function recordingRetention(resources: Resources, health: Health): Running | null {
+  const deps = resources.recordingRetention;
+  if (!deps) return null;
+  return startLoop({
+    step: () => purgeExpiredRecordings(deps),
+    idleMs: RETENTION_IDLE_MS,
+    report: health.reporter('recording-retention'),
+  });
+}
+
 /** PRD §8.1 `health()`: every active channel account, once a minute (T-201). */
 function channelHealth(resources: Resources, health: Health): Running | null {
   const channels = resources.channels;
@@ -278,6 +293,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     crmProjector(resources, health),
     crmReconciliation(resources, health),
     attachmentScan(resources, health),
+    recordingRetention(resources, health),
     channelHealth(resources, health),
     inboxSla(resources, health),
     ...channelMaintenance(resources, health),

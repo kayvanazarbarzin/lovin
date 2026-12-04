@@ -18,3 +18,9 @@ export {
 export { startConnection } from './gateway.ts';
 export { startCtiRuntime, type CtiRuntimeOptions } from './runtime.ts';
 export { applyCallEvent, reconcile, type Connection } from './store.ts';
+export {
+  collectRecordings,
+  copyNextRecording,
+  referenceRecordings,
+  type RecordingCopier,
+} from './recordings.ts';

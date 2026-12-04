@@ -1,6 +1,7 @@
 // Entry point. From repo root: `pnpm cti:dev` (reads .env). The gateway is the only process on the
 // phone network (ADR-005 §CTI 7); it reads PBX connections from the DB and needs no restart when
 // an admin adds, edits or disables one. Errors go to stderr as JSON lines without credentials.
+import { loadFileConfig, objectStore } from '@lavin/files';
 import { loadKek } from '@lavin/settings';
 import pg from 'pg';
 import { startCtiRuntime } from './runtime.ts';
@@ -19,8 +20,19 @@ const pool = new pg.Pool({
   database: 'lavin',
   max: 5,
 });
+/** T-218: copies recordings only with the PBX recording folder mounted and an object store. */
+async function recordings() {
+  const directory = process.env['CTI_RECORDINGS_DIR'];
+  const files = loadFileConfig(process.env);
+  if (!directory || !files) return undefined;
+  const store = objectStore(files.store);
+  await store.ensureBucket();
+  return { directory, store };
+}
+
 const runtime = startCtiRuntime({
   pool,
+  recordings: await recordings(),
   kek: await loadKek(required('LAVIN_KEK_FILE')),
   pollMs: Number(process.env['CTI_POLL_MS'] ?? 5_000),
   onError: (error, connectionId) =>

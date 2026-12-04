@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@lavin/events": "workspace:*",
+    "@lavin/files": "workspace:*",
     "pg": "^8.23.1",
     "@lavin/settings": "workspace:*"
   },
