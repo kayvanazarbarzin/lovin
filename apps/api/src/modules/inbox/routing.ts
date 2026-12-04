@@ -12,7 +12,7 @@ import { tenantDueAt } from '../support/index.ts';
 export const CONVERSATION_UPDATED = 'inbox.conversation.updated.v1';
 const DEFAULT_FIRST_RESPONSE = 'PT1H';
 
-interface ConversationRow {
+export interface ConversationRow {
   id: string;
   account_id: string;
   handled_by: 'ai' | 'human' | 'closed';
@@ -23,7 +23,10 @@ interface ConversationRow {
   version: number;
 }
 
-type Change = 'opened' | 'reopened' | 'message';
+export type Change = 'opened' | 'reopened' | 'message' | 'identity_linked' | 'identity_unlinked';
+
+export const CONVERSATION_COLUMNS =
+  'id, account_id, handled_by, assignee_id, team_id, sla_due_at, opened_at, version';
 
 async function lockConversation(tx: ClientBase, tenantId: string, id: string) {
   const { rows } = await tx.query<ConversationRow>(
@@ -48,22 +51,27 @@ function nextState(row: ConversationRow) {
   return { change, handledBy };
 }
 
-function updated(event: EventEnvelope, row: ConversationRow, change: Change) {
+/** `inbox.conversation.updated.v1` for `row` (after the change), caused by `cause`. */
+export function conversationUpdated(
+  cause: Pick<EventEnvelope, 'tenant_id' | 'correlation_id'> & { event_id?: string },
+  row: ConversationRow,
+  detail: { change: Change; messageId?: string; actor?: EventEnvelope['actor'] },
+) {
   return createEvent({
-    tenant_id: event.tenant_id,
+    tenant_id: cause.tenant_id,
     event_type: CONVERSATION_UPDATED,
     schema_version: 1,
     aggregate_type: 'conversation',
     aggregate_id: row.id,
     aggregate_version: row.version,
-    correlation_id: event.correlation_id,
-    causation_id: event.event_id,
-    actor: { type: 'service', id: 'inbox-router' },
+    correlation_id: cause.correlation_id,
+    ...(cause.event_id ? { causation_id: cause.event_id } : {}),
+    actor: detail.actor ?? { type: 'service', id: 'inbox-router' },
     payload: {
       conversation_id: row.id,
       account_id: row.account_id,
-      message_id: event.aggregate_id,
-      change,
+      message_id: detail.messageId ?? null,
+      change: detail.change,
       handled_by: row.handled_by,
       assignee_id: row.assignee_id,
       team_id: row.team_id,
@@ -88,10 +96,14 @@ export function inboxRouter(): EventHandler {
           SET handled_by = $2, sla_due_at = $3, version = version + 1,
               opened_at = CASE WHEN $4 THEN $5 ELSE opened_at END
         WHERE id = $1
-        RETURNING id, account_id, handled_by, assignee_id, team_id, sla_due_at, opened_at, version`,
+        RETURNING ${CONVERSATION_COLUMNS}`,
       [row.id, handledBy, slaDueAt, change !== 'message', now],
     );
     const saved = rows[0];
-    if (saved) await writeOutbox(tx, updated(event, saved, change));
+    if (saved)
+      await writeOutbox(
+        tx,
+        conversationUpdated(event, saved, { change, messageId: event.aggregate_id }),
+      );
   };
 }

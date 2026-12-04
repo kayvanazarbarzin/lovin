@@ -238,6 +238,7 @@ describe('worker crash and restart (T-101)', () => {
       [
         'engine-relay',
         'external:sla.due',
+        'identity-resolver',
         'inbox-router',
         'notify-fanout',
         'outbox-relay',

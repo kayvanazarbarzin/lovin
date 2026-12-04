@@ -31,6 +31,13 @@ export const updateSchema = z.object({
       caption: z.string().max(1024).optional(),
       photo: z.array(photoSize).max(10).optional(),
       document: document.optional(),
+      /** A shared phone number ("share contact"); identity resolution reads it (T-207). */
+      contact: z
+        .object({
+          phone_number: z.string().max(32),
+          user_id: z.number().int().optional(),
+        })
+        .optional(),
     })
     .optional(),
 });
@@ -56,8 +63,17 @@ export interface InboundMessage {
   date: number;
 }
 
-/** The largest photo size (last in the array) or the document, as an attachment reference. */
+/** The largest photo size (last in the array), the document, or a shared contact's phone. */
 function attachmentsOf(message: Message) {
+  if (message.contact)
+    return [
+      {
+        kind: 'contact',
+        phone: message.contact.phone_number,
+        // Only the sender's own number counts as theirs; a forwarded card is someone else.
+        own: message.contact.user_id === undefined || message.contact.user_id === message.from?.id,
+      },
+    ];
   const photo = message.photo?.at(-1);
   if (photo)
     return [{ kind: 'photo', provider_file_id: photo.file_id, size: photo.file_size ?? null }];

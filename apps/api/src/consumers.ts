@@ -10,7 +10,7 @@ import {
   type ProcessCloser,
   type ProcessStarter,
 } from './modules/support/index.ts';
-import { inboxRouter } from './modules/inbox/index.ts';
+import { identityResolver, inboxRouter } from './modules/inbox/index.ts';
 import { NOTIFICATION_REQUESTED, notificationFanout } from './modules/notify/index.ts';
 import { taskProjector } from './modules/tasks/index.ts';
 
@@ -26,6 +26,16 @@ export const PROCESS_BOARDS: Record<string, string> = {
   'BPM-COMPLAINT-01': 'support',
   'BPM-CONTENT-01': 'content',
 };
+
+/** Inbound conversations (T-206 routing, T-207 identity resolution). */
+const INBOX_CONSUMERS: ConsumerDefinition[] = [
+  { consumer: 'inbox-router', eventTypes: ['message.received.v1'], handler: inboxRouter() },
+  {
+    consumer: 'identity-resolver',
+    eventTypes: ['message.received.v1'],
+    handler: identityResolver(),
+  },
+];
 
 /** Without a BPM engine the starter is left out; the projector and SLA consumers still run. */
 export function backgroundConsumers(
@@ -44,7 +54,7 @@ export function backgroundConsumers(
       handler: notificationFanout(),
     },
     { consumer: 'support-csat', eventTypes: ['case.closed.v1'], handler: requestCsat() },
-    { consumer: 'inbox-router', eventTypes: ['message.received.v1'], handler: inboxRouter() },
+    ...INBOX_CONSUMERS,
     {
       consumer: 'support-csat-reply',
       eventTypes: ['message.received.v1'],

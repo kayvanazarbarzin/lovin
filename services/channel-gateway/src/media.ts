@@ -38,7 +38,10 @@ interface Pending {
   attachments: Attachment[];
 }
 
-const open = (attachment: Attachment) => !attachment.object_key && !attachment.rejected;
+const open = (attachment: Attachment) =>
+  (attachment.kind === 'photo' || attachment.kind === 'document') &&
+  !attachment.object_key &&
+  !attachment.rejected;
 
 type Outcome = Partial<Attachment>;
 
@@ -125,7 +128,8 @@ export async function fetchInboundMedia(deps: MediaDeps, limit = 20): Promise<nu
        FROM chnl.message m JOIN chnl.account a ON a.id = m.account_id
       WHERE m.direction = 'in' AND a.provider IN ('bale', 'telegram')
         AND EXISTS (SELECT 1 FROM jsonb_array_elements(m.attachments) f
-                     WHERE NOT f ? 'object_key' AND NOT f ? 'rejected')
+                     WHERE f->>'kind' IN ('photo', 'document')
+                       AND NOT f ? 'object_key' AND NOT f ? 'rejected')
       ORDER BY m.created_at, m.id LIMIT $1`,
     [limit],
   );

@@ -28,6 +28,7 @@ tags:
   - { name: iam }
   - { name: notifications }
   - { name: meetings }
+  - { name: inbox }
 
 paths:
   /sales/documents:
@@ -1140,6 +1141,37 @@ paths:
         '413': { description: Payload too large }
         '429': { description: Rate limited }
 
+  /inbox/conversations/{id}/identity:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [inbox]
+      summary: اتصال هویت کانال به مخاطب و پیشنهادهای در انتظار (T-207)؛ فقط در محدودهٔ گفتگو
+      x-permission: channels.inbox.assign
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationIdentity' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /inbox/conversations/{id}/identity/confirm:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [inbox]
+      summary: تأیید یک پیشنهاد توسط عامل → اتصال agent_confirmed؛ ادغام مخاطب انجام نمی‌شود (audit)
+      x-permission: channels.inbox.assign
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [suggestion_id], properties: { suggestion_id: { type: string, format: uuid } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationIdentity' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: IDENTITY_LINKED | SUGGESTION_NOT_PENDING }
+  /inbox/conversations/{id}/identity/unlink:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [inbox]
+      summary: قطع اتصال هویت از مخاطب، برای گفتگوهای بعدی هم (audit)
+      x-permission: channels.inbox.assign
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ConversationIdentity' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: IDENTITY_NOT_LINKED }
+
   /conversations/{id}/messages:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -1983,6 +2015,29 @@ components:
           additionalProperties:
             type: object
             properties: { supported: { type: boolean }, verified_at: { type: [string, 'null'], format: date-time } }
+    ConversationIdentity:
+      type: object
+      required: [linked, suggestions]
+      properties:
+        linked:
+          type: object
+          nullable: true
+          required: [identity_id, contact_id, confidence, verification]
+          properties:
+            identity_id: { type: string, format: uuid }
+            contact_id: { type: string, format: uuid }
+            confidence: { type: number }
+            verification: { type: string, enum: [unverified, user_confirmed, agent_confirmed, otp_verified] }
+        suggestions:
+          type: array
+          items:
+            type: object
+            required: [id, contact_id, confidence, reason]
+            properties:
+              id: { type: string, format: uuid }
+              contact_id: { type: string, format: uuid }
+              confidence: { type: number }
+              reason: { type: string }
     ChannelAccountCreate:
       type: object
       required: [provider, display_name, credentials]

@@ -19,6 +19,7 @@ import { databaseCheck, natsCheck } from './health.ts';
 import { createAuditStore, startAuditVerification } from './modules/audit/index.ts';
 import { loginAuthorizer } from './modules/orgs/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
+import { identityRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
 import { salesRoutes } from './modules/sales/index.ts';
@@ -75,6 +76,7 @@ const app = await buildApp({
     ctiRoutes({ pool, audit }),
     notifyRoutes({ pool, audit }),
     channelRoutes({ pool, audit, kek, ...config.channels }),
+    identityRoutes({ pool, audit }),
     ...(crm ? [crmRoutes({ pool, audit, crm }), salesRoutes({ pool, audit, crm, kek })] : []),
     ...(crm && config.jitsi
       ? [
