@@ -6,7 +6,6 @@
 import type { EventHandler } from '@lavin/events';
 import { t } from '@lavin/i18n';
 import type { Kek } from '@lavin/settings';
-import nodemailer from 'nodemailer';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import {
@@ -16,6 +15,8 @@ import {
   type EmailAccount,
 } from './account.ts';
 import { claimOutbound, receipt } from '../claim.ts';
+import { capabilityRefusal, type OutboundText } from '../connector.ts';
+import { emailConnector, type MailSender } from './connector.ts';
 import { marketingAllowed, unsubscribeUrl } from './unsubscribe.ts';
 
 export const SEND_REQUESTED_EVENT = 'message.send.requested.v1';
@@ -32,33 +33,6 @@ export const emailSendSchema = z.object({
 });
 export type EmailSend = z.infer<typeof emailSendSchema>;
 
-export interface EmailMail {
-  from: string;
-  to: string;
-  subject: string;
-  text: string;
-  headers: Record<string, string>;
-  /** Only the URL: a comment in List-Unsubscribe trips up some parsers. */
-  list?: { unsubscribe: string };
-}
-/** Sends one mail; returns the provider message id. Replaceable so tests can count SMTP calls. */
-export type MailSender = (account: EmailAccount, mail: EmailMail) => Promise<string>;
-
-export const smtpSender: MailSender = async (account, mail) => {
-  const { smtp } = account.settings;
-  const transport = nodemailer.createTransport({
-    host: smtp.host,
-    port: smtp.port,
-    secure: smtp.secure,
-    auth: { user: smtp.user, pass: smtp.password },
-  });
-  try {
-    return (await transport.sendMail(mail)).messageId;
-  } finally {
-    transport.close();
-  }
-};
-
 export interface EmailSendDeps {
   pool: Pool;
   kek: Kek;
@@ -67,25 +41,22 @@ export interface EmailSendDeps {
   sender?: MailSender;
 }
 
-function compose(account: EmailAccount, request: EmailSend, publicUrl: string): EmailMail {
-  const mail = {
-    from: account.settings.from,
-    to: request.to,
-    subject: request.subject,
-    text: request.text,
-    headers: {},
-  };
+function compose(account: EmailAccount, request: EmailSend, publicUrl: string): OutboundText {
+  const mail = { to: request.to, subject: request.subject, text: request.text };
   if (request.purpose !== 'marketing') return mail;
   const url = unsubscribeUrl(publicUrl, account, request.to);
   return {
     ...mail,
-    text: `${request.text}\n\n--\n${t('email.unsubscribe.footer', { url })}`,
+    text: `${request.text}
+
+--
+${t('email.unsubscribe.footer', { url })}`,
     headers: { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
-    list: { unsubscribe: url },
+    unsubscribeUrl: url,
   };
 }
 
-export type EmailSendResult = 'sent' | 'duplicate' | 'suppressed';
+export type EmailSendResult = 'sent' | 'duplicate' | 'suppressed' | 'unsupported';
 
 export async function sendEmail(deps: EmailSendDeps, request: EmailSend): Promise<EmailSendResult> {
   const account = await loadEmailAccount(deps.pool, deps.kek, { id: request.account_id });
@@ -99,6 +70,12 @@ export async function sendEmail(deps: EmailSendDeps, request: EmailSend): Promis
     text: request.text,
   });
   if (!send) return 'duplicate';
+  const connector = emailConnector(account, deps.sender);
+  const refused = capabilityRefusal(connector, account.capabilities, 'text');
+  if (refused) {
+    await receipt(deps.pool, messageId, { status: 'unsupported', error: refused });
+    return 'unsupported';
+  }
   if (
     request.purpose === 'marketing' &&
     !(await marketingAllowed(deps.pool, account.tenantId, request.to))
@@ -107,10 +84,7 @@ export async function sendEmail(deps: EmailSendDeps, request: EmailSend): Promis
     return 'suppressed';
   }
   try {
-    const providerRef = await (deps.sender ?? smtpSender)(
-      account,
-      compose(account, request, deps.publicUrl),
-    );
+    const { providerRef } = await connector.sendText(compose(account, request, deps.publicUrl));
     await receipt(deps.pool, messageId, { status: 'sent', providerRef });
     return 'sent';
   } catch (error) {

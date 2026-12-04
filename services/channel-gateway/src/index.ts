@@ -8,8 +8,23 @@ export {
   type BaleSendDeps,
 } from './bale-send.ts';
 export { receiveUpdate, updateSchema, type ChannelAccount, type Update } from './inbound.ts';
-export { sendText, type SendText } from './outbound.ts';
-export { SECRET_HEADER, webhookServer } from './webhook.ts';
+export { baleConnector, baleInbound, SECRET_HEADER } from './bale-connector.ts';
+export {
+  CAPABILITIES,
+  capabilityRefusal,
+  requireCapability,
+  UnsupportedCapabilityError,
+  type Capability,
+  type CapabilityMatrix,
+  type ChannelConnector,
+  type Health,
+  type OutboundMedia,
+  type OutboundText,
+  type Sent,
+} from './connector.ts';
+export { emailConnector, smtpSender, type EmailMail, type MailSender } from './email/connector.ts';
+export { checkChannelHealth, HEALTH_CHANGED_EVENT, type HealthDeps } from './health.ts';
+export { webhookServer } from './webhook.ts';
 export {
   EmailAccountError,
   emailSettingsSchema,
@@ -24,11 +39,8 @@ export {
   emailSendSchema,
   SEND_REQUESTED_EVENT,
   sendEmail,
-  smtpSender,
-  type EmailMail,
   type EmailSend,
   type EmailSendDeps,
-  type MailSender,
 } from './email/send.ts';
 export {
   marketingAllowed,

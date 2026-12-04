@@ -14,6 +14,9 @@ export interface TestEmailAccount {
   from: string;
 }
 
+/** Capability matrix of an account whose text sending was verified (ADR-005 §Channel 6). */
+export const VERIFIED_TEXT = { text: { supported: true, verified_at: '2026-12-01T00:00:00Z' } };
+
 const server = (mail: StartedGreenMail, user: string, port: number) => ({
   host: mail.host,
   port,
@@ -39,11 +42,18 @@ export async function createEmailAccount(
   await storeSecret(pool, kek, unsubscribe, randomBytes(32).toString('base64url'));
   await pool.query(
     `INSERT INTO chnl.account (id, tenant_id, provider, alias, display_name, credential_ref,
-       webhook_secret_ref, mode, status)
-     SELECT $1, $2, 'email', $3, 'فروش', c.id, w.id, 'polling', 'active'
+       webhook_secret_ref, mode, capabilities, status)
+     SELECT $1, $2, 'email', $3, 'فروش', c.id, w.id, 'polling', $6, 'active'
        FROM conf.secret_ref c, conf.secret_ref w
       WHERE c.tenant_id = $2 AND c.name = $4 AND w.tenant_id = $2 AND w.name = $5`,
-    [account.accountId, account.tenantId, account.alias, credential.name, unsubscribe.name],
+    [
+      account.accountId,
+      account.tenantId,
+      account.alias,
+      credential.name,
+      unsubscribe.name,
+      JSON.stringify(VERIFIED_TEXT),
+    ],
   );
 }
 

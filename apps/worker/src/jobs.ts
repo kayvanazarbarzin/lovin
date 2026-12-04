@@ -11,6 +11,7 @@ import {
 } from '@lavin/api';
 import {
   baleSendHandler,
+  checkChannelHealth,
   emailSendHandler,
   SEND_REQUESTED_EVENT,
   type BaleSendDeps,
@@ -60,6 +61,7 @@ const ENGINE_BATCH = 100;
 const CRM_POLL_MS = 500;
 const CRM_RECONCILE_MS = 15 * 60_000;
 const SCAN_IDLE_MS = 60_000;
+const CHANNEL_HEALTH_MS = 60_000;
 const CRM_ENTITIES: CrmEntity[] = ['lead', 'account', 'contact', 'deal'];
 
 function engineRelay(resources: Resources, health: Health): Running | null {
@@ -182,6 +184,21 @@ function attachmentScan(resources: Resources, health: Health): Running | null {
   });
 }
 
+/** PRD §8.1 `health()`: every active channel account, once a minute (T-201). */
+function channelHealth(resources: Resources, health: Health): Running | null {
+  const channels = resources.channels;
+  if (!channels) return null;
+  const { pool, kek, baseUrl } = channels.bale;
+  return startLoop({
+    step: async () => {
+      await checkChannelHealth({ pool, kek, ...(baseUrl ? { baleBaseUrl: baseUrl } : {}) });
+      return false;
+    },
+    idleMs: CHANNEL_HEALTH_MS,
+    report: health.reporter('channel-health'),
+  });
+}
+
 export async function startJobs(resources: Resources, health: Health): Promise<Running[]> {
   const jobs = [
     engineRelay(resources, health),
@@ -190,6 +207,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     crmProjector(resources, health),
     crmReconciliation(resources, health),
     attachmentScan(resources, health),
+    channelHealth(resources, health),
     ...(resources.external ? startExternalJobs(resources.external, health) : []),
   ];
   return jobs.filter((job): job is Running => job !== null);

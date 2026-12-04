@@ -6,8 +6,10 @@ import type { EventHandler } from '@lavin/events';
 import { readSecret, type Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { baleApi, BaleError } from './bale.ts';
+import { BaleError } from './bale.ts';
+import { baleConnector } from './bale-connector.ts';
 import { claimOutbound, receipt } from './claim.ts';
+import { capabilityRefusal, type CapabilityMatrix } from './connector.ts';
 
 export const baleSendSchema = z.object({
   channel: z.literal('bale'),
@@ -29,8 +31,12 @@ export interface BaleSendDeps {
 export class BaleAccountError extends Error {}
 
 async function botToken(deps: BaleSendDeps, accountId: string) {
-  const { rows } = await deps.pool.query<{ tenant_id: string; name: string }>(
-    `SELECT a.tenant_id, c.name FROM chnl.account a
+  const { rows } = await deps.pool.query<{
+    tenant_id: string;
+    name: string;
+    capabilities: CapabilityMatrix;
+  }>(
+    `SELECT a.tenant_id, c.name, a.capabilities FROM chnl.account a
        JOIN conf.secret_ref c ON c.id = a.credential_ref AND c.revoked_at IS NULL
       WHERE a.id = $1 AND a.provider = 'bale' AND a.status = 'active'`,
     [accountId],
@@ -39,13 +45,13 @@ async function botToken(deps: BaleSendDeps, accountId: string) {
   if (!row) throw new BaleAccountError('bale account not found or not active');
   const token = await readSecret(deps.pool, deps.kek, { tenantId: row.tenant_id, name: row.name });
   if (!token) throw new BaleAccountError('bale account secret missing');
-  return { tenantId: row.tenant_id, token };
+  return { tenantId: row.tenant_id, token, capabilities: row.capabilities };
 }
 
 export async function sendBale(
   deps: BaleSendDeps,
   request: BaleSend,
-): Promise<'sent' | 'duplicate'> {
+): Promise<'sent' | 'duplicate' | 'unsupported'> {
   const account = await botToken(deps, request.account_id);
   const { messageId, send } = await claimOutbound(deps.pool, {
     tenantId: account.tenantId,
@@ -56,14 +62,22 @@ export async function sendBale(
     text: request.text,
   });
   if (!send) return 'duplicate';
-  const api = baleApi({ token: account.token, ...(deps.baseUrl ? { baseUrl: deps.baseUrl } : {}) });
+  const connector = baleConnector({
+    token: account.token,
+    ...(deps.baseUrl ? { baseUrl: deps.baseUrl } : {}),
+  });
+  const refused = capabilityRefusal(connector, account.capabilities, 'text');
+  if (refused) {
+    await receipt(deps.pool, messageId, { status: 'unsupported', error: refused });
+    return 'unsupported';
+  }
   try {
-    const sent = await api.sendMessage(request.chat_id, request.text);
-    await receipt(deps.pool, messageId, { status: 'sent', providerRef: String(sent.message_id) });
+    const { providerRef } = await connector.sendText({ to: request.chat_id, text: request.text });
+    await receipt(deps.pool, messageId, { status: 'sent', providerRef });
     return 'sent';
   } catch (error) {
-    // BaleError carries only the method and Bale's description, never the token-bearing URL.
-    const reason = error instanceof BaleError ? error.message : 'Bale send failed';
+    // The connector's errors carry only the method and Bale's description, never the token.
+    const reason = error instanceof Error ? error.message : 'Bale send failed';
     await receipt(deps.pool, messageId, { status: 'failed', error: reason });
     throw error instanceof BaleError ? error : new Error(reason);
   }

@@ -2,6 +2,7 @@
 // by `chnl.account`: `credential_ref` holds the JSON below (SMTP + IMAP servers and logins) and
 // `webhook_secret_ref` holds the key that signs unsubscribe links. Nothing is read from env or code.
 import { readSecret, type Kek } from '@lavin/settings';
+import type { CapabilityMatrix } from '../connector.ts';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 
@@ -28,6 +29,7 @@ export interface EmailAccount {
   alias: string;
   settings: EmailSettings;
   unsubscribeKey: string;
+  capabilities: CapabilityMatrix;
 }
 
 interface AccountRow {
@@ -36,6 +38,7 @@ interface AccountRow {
   alias: string;
   credential_name: string;
   unsubscribe_name: string;
+  capabilities: CapabilityMatrix;
 }
 
 export class EmailAccountError extends Error {}
@@ -47,7 +50,8 @@ export async function loadEmailAccount(
   key: { id: string } | { alias: string },
 ): Promise<EmailAccount | null> {
   const { rows } = await pool.query<AccountRow>(
-    `SELECT a.id, a.tenant_id, a.alias, c.name AS credential_name, w.name AS unsubscribe_name
+    `SELECT a.id, a.tenant_id, a.alias, c.name AS credential_name, w.name AS unsubscribe_name,
+            a.capabilities
        FROM chnl.account a
        JOIN conf.secret_ref c ON c.id = a.credential_ref AND c.revoked_at IS NULL
        JOIN conf.secret_ref w ON w.id = a.webhook_secret_ref AND w.revoked_at IS NULL
@@ -70,6 +74,7 @@ export async function loadEmailAccount(
     alias: row.alias,
     settings: settings.data,
     unsubscribeKey,
+    capabilities: row.capabilities,
   };
 }
 

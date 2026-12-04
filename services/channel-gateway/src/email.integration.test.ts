@@ -20,6 +20,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
 import {
+  checkChannelHealth,
   emailSendHandler,
   pollMailbox,
   SEND_REQUESTED_EVENT,
@@ -179,6 +180,17 @@ describe('email channel (T-112)', () => {
     expect(events.rows).toEqual([
       { payload: expect.objectContaining({ account_id: account, provider: 'email' }) },
     ]);
+  });
+});
+
+describe('email health through the connector (T-201)', () => {
+  it('a reachable SMTP login is up', async () => {
+    expect(await checkChannelHealth({ pool, kek })).toBe(1);
+    const { rows } = await pool.query<{ health: string }>(
+      'SELECT health FROM chnl.account WHERE id = $1',
+      [account],
+    );
+    expect(rows[0]?.health).toBe('up');
   });
 });
 

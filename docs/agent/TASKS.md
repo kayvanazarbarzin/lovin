@@ -376,11 +376,11 @@ Done when: every feature F of those epics maps to ≥ 1 task with a runnable `Do
 Evidence: 2026-12-03 — F2 end-of-epic suite: lint/typecheck ok, unit 23/23 packages, integration all packages green (api 97, worker 16 after updating the stale job list for csat/sales consumers, authz 14, channel 9, crm 10, cti 3, migrate 10, events 3, files 1, web 5, workflow 6, realm 8), license gate ok. T-201…T-219 below. Map: E10 F1→T-201,T-202 · F2→T-203 · F3→T-022 (blocked: real check) + T-204 · F4→T-205 · F5→T-112 (done) + T-206 · F6→T-208 · F7→T-209,T-210 · F8→T-207 · F9→T-211 · KPI-09→T-212; E11 F1→T-213 · F2→T-214 · F3→T-215 · F4→T-216 · F5→T-217 · F6→T-218 · F7→T-219. AC: AT-03→T-022/T-204 · AT-04→T-204,T-205 · AT-13→T-204 · AT-14→T-202 · AT-05→T-023/T-213 · AT-18→T-218 · §9.3→T-214. Owner decisions flagged in T-203 (Telegram reachability), T-205 (Rubika test bot), T-208 (widget delivery), T-210 (inbox UI scope), T-216 (originate AMI account), T-218 (retention defaults).
 
 ### T-201 · Channel connector framework, capability matrix and health
-Status: todo · Size: M · Mode: single · Depends: T-112, T-122
+Status: done · Size: M · Mode: single · Depends: T-112, T-122
 Read: ADR-005 §Channel 1, 2, 6; PRD §8.1 (search); `services/channel-gateway/src`
 Do: one `ChannelConnector` contract (§8.1 methods; missing capability → `UNSUPPORTED_CAPABILITY`); move the Bale and email drivers behind it; `chnl.account.capabilities` with `verified_at` per capability (unverified = off); `health` per account into `chnl.account` status; worker job runs health checks.
 Done when: Bale and email integration suites still pass through the contract; an unverified capability is refused with `UNSUPPORTED_CAPABILITY` and nothing is sent (test); health job marks a dead stand-in account `down` and a live one `up` (integration).
-Evidence:
+Evidence: 2026-12-04 channel-gateway typecheck/lint ok, unit 3 files 8/8 (connector.test: unverified/unsupported → UNSUPPORTED_CAPABILITY), test:integration 2 files 12/12 (Bale AT-03 + outbound via connector, unverified `text` → receipt `unsupported` with 0 sendMessage calls, health: dead token → `down`, live → `up`, one `channel.health.changed.v1` per change; email suite + SMTP health `up`); worker typecheck, unit 13/13, test:integration 5 files 16/16; lint:deps clean; local DB migrated 0020.
 
 ### T-202 · Channel account admin API with versioned test-and-activate
 Status: todo · Size: M · Mode: single · Depends: T-201

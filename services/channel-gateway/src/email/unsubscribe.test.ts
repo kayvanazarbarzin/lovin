@@ -14,6 +14,7 @@ const account: EmailAccount = {
   alias: 'alias-a',
   settings,
   unsubscribeKey: 'key-a',
+  capabilities: {},
 };
 
 describe('unsubscribe token', () => {

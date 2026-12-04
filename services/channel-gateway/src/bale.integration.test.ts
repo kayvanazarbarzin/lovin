@@ -1,6 +1,6 @@
 // @integration — AT-03 on a migrated database: identical Bale webhooks processed in parallel store
-// one message and one downstream event. Outbound uses a local Bot API stand-in (the real-service
-// capability check is `pnpm bale:check`, which needs a bot token).
+// one message and one downstream event. Outbound and health go through the ChannelConnector contract
+// against a local Bot API stand-in (the real-service check is `pnpm bale:check`, with a bot token).
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { kekFromBytes, storeSecret } from '@lavin/settings';
@@ -16,14 +16,25 @@ import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
-import { baleApi, SECRET_HEADER, sendText, webhookServer } from './index.ts';
+import {
+  checkChannelHealth,
+  HEALTH_CHANGED_EVENT,
+  SECRET_HEADER,
+  sendBale,
+  webhookServer,
+} from './index.ts';
 
 disableRyukOnWindows();
 const tenant = randomUUID();
 const account = randomUUID();
 const alias = randomBytes(32).toString('base64url');
 const secret = randomBytes(32).toString('base64url');
-const token = `${randomBytes(4).readUInt32BE()}:${randomBytes(20).toString('hex')}`;
+const botToken = () => `${randomBytes(4).readUInt32BE()}:${randomBytes(20).toString('hex')}`;
+const token = botToken();
+const deadToken = botToken();
+const unverified = randomUUID();
+const dead = randomUUID();
+const VERIFIED = { text: { supported: true, verified_at: '2026-12-01T00:00:00Z' } };
 const kek = kekFromBytes(randomBytes(32));
 const sent: string[] = [];
 let database: LavinDatabase;
@@ -61,7 +72,8 @@ async function count(sql: string) {
   return (await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${sql}`)).rows[0]?.n;
 }
 
-/** Bot API stand-in: `sendMessage` succeeds, chat `blocked` fails like Bale does. */
+/** Bot API stand-in: `sendMessage` succeeds, chat `blocked` fails like Bale does; the dead token is
+ * refused like a revoked bot. */
 async function startBale() {
   const port = await freePort();
   bale = createServer((request, response) => {
@@ -70,8 +82,9 @@ async function startBale() {
     request.on('end', () => {
       sent.push(request.url ?? '');
       const chat = (JSON.parse(body || '{}') as { chat_id?: string }).chat_id;
-      const reply =
-        chat === 'blocked'
+      const reply = request.url?.includes(deadToken)
+        ? { ok: false, error_code: 401, description: 'Unauthorized' }
+        : chat === 'blocked'
           ? { ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' }
           : { ok: true, result: { message_id: 77 } };
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(reply));
@@ -79,6 +92,25 @@ async function startBale() {
   });
   await new Promise<void>((resolve) => bale.listen(port, '127.0.0.1', resolve));
   baleUrl = `http://127.0.0.1:${port}`;
+}
+
+/** Active Bale account: bot token in `credential_ref`, the shared webhook secret. */
+async function createAccount(input: {
+  id: string;
+  alias: string;
+  token: string;
+  capabilities: object;
+}) {
+  const name = `chnl.bale_${input.id}`;
+  await storeSecret(pool, kek, { tenantId: tenant, name }, input.token);
+  await pool.query(
+    `INSERT INTO chnl.account (id, tenant_id, provider, alias, display_name, credential_ref,
+       webhook_secret_ref, capabilities, status)
+     SELECT $1, $2, 'bale', $3, 'Bale test bot', c.id, w.id, $5, 'active'
+       FROM conf.secret_ref c, conf.secret_ref w
+      WHERE c.tenant_id = $2 AND c.name = $4 AND w.tenant_id = $2 AND w.name = 'chnl.bale_webhook'`,
+    [input.id, tenant, input.alias, name, JSON.stringify(input.capabilities)],
+  );
 }
 
 beforeAll(async () => {
@@ -89,12 +121,9 @@ beforeAll(async () => {
     tenant,
   ]);
   await storeSecret(pool, kek, { tenantId: tenant, name: 'chnl.bale_webhook' }, secret);
-  await pool.query(
-    `INSERT INTO chnl.account (id, tenant_id, provider, alias, display_name, webhook_secret_ref, status)
-     SELECT $1, $2, 'bale', $3, 'Bale test bot', id, 'active' FROM conf.secret_ref
-      WHERE tenant_id = $2 AND name = 'chnl.bale_webhook'`,
-    [account, tenant, alias],
-  );
+  await createAccount({ id: account, alias, token, capabilities: VERIFIED });
+  await createAccount({ id: unverified, alias: randomUUID(), token, capabilities: {} });
+  await createAccount({ id: dead, alias: randomUUID(), token: deadToken, capabilities: VERIFIED });
   app = webhookServer({ pool, kek });
   await startBale();
 });
@@ -143,37 +172,98 @@ describe('Bale webhook (AT-03)', () => {
   });
 });
 
-describe('Bale outbound text', () => {
-  it('one API call per client_msg_id; real receipts; errors never carry the token', async () => {
-    const { rows } = await pool.query<{ id: string }>('SELECT id FROM chnl.conversation LIMIT 1');
-    const api = baleApi({ token, baseUrl: baleUrl });
-    const base = {
-      account: { id: account, tenantId: tenant },
-      conversationId: rows[0]?.id ?? '',
+const send = (accountId: string, chatId: string, clientMsgId: string = randomUUID()) =>
+  sendBale(
+    { pool, kek, baseUrl: baleUrl },
+    {
+      channel: 'bale',
+      account_id: accountId,
+      chat_id: chatId,
       text: 'پاسخ ما',
-    };
+      client_msg_id: clientMsgId,
+    },
+  );
+
+async function receiptsOf(clientMsgId: string) {
+  const { rows } = await pool.query<{
+    status: string;
+    provider_ref: string | null;
+    error: string | null;
+  }>(
+    `SELECT r.status, r.provider_ref, r.error FROM chnl.delivery_receipt r
+       JOIN chnl.message m ON m.id = r.message_id WHERE m.client_msg_id = $1 ORDER BY r.id`,
+    [clientMsgId],
+  );
+  return rows;
+}
+
+const sendCalls = () => sent.filter((url) => url.endsWith('/sendMessage')).length;
+
+describe('Bale outbound text through the connector', () => {
+  it('one API call per client_msg_id; real receipts; errors never carry the token', async () => {
+    const before = sendCalls();
     const key = randomUUID();
-    expect((await sendText(pool, api, { ...base, chatId: '4242', clientMsgId: key })).status).toBe(
-      'sent',
+    expect(await send(account, '4242', key)).toBe('sent');
+    expect(await send(account, '4242', key)).toBe('duplicate');
+    expect(sendCalls() - before).toBe(1);
+    const sentReceipts = await receiptsOf(key);
+    expect(sentReceipts.map((row) => row.status)).toEqual(['queued', 'sent']);
+    expect(sentReceipts[1]?.provider_ref).toBe('77');
+
+    const failedKey = randomUUID();
+    const error = await sendBlocked(failedKey);
+    expect(String(error)).toContain('bot was blocked');
+    const failed = await receiptsOf(failedKey);
+    expect(failed.map((row) => row.status)).toEqual(['queued', 'failed']);
+    expect(failed[1]?.error).toContain('bot was blocked');
+    expect(JSON.stringify([sentReceipts, failed, String(error)])).not.toContain(token);
+  });
+
+  it('an unverified capability is refused with UNSUPPORTED_CAPABILITY and nothing is sent', async () => {
+    const before = sendCalls();
+    const key = randomUUID();
+    expect(await send(unverified, '4242', key)).toBe('unsupported');
+    expect(await send(unverified, '4242', key)).toBe('duplicate');
+    expect(sendCalls()).toBe(before);
+    const receipts = await receiptsOf(key);
+    expect(receipts.map((row) => row.status)).toEqual(['queued', 'unsupported']);
+    expect(receipts[1]?.error).toBe('UNSUPPORTED_CAPABILITY: text');
+  });
+});
+
+function sendBlocked(clientMsgId: string) {
+  return send(account, 'blocked', clientMsgId).then(
+    () => null,
+    (caught: unknown) => caught,
+  );
+}
+
+describe('channel health (PRD §8.1)', () => {
+  const healthOf = async (id: string) =>
+    (
+      await pool.query<{ health: string; health_detail: string | null; checked: boolean }>(
+        `SELECT health, health_detail, health_checked_at IS NOT NULL AS checked
+           FROM chnl.account WHERE id = $1`,
+        [id],
+      )
+    ).rows[0];
+  const changes = () => count(`evnt.outbox WHERE event_type = '${HEALTH_CHANGED_EVENT}'`);
+
+  it('marks a dead account down and a live one up; only a change writes an event', async () => {
+    expect(await checkChannelHealth({ pool, kek, baleBaseUrl: baleUrl })).toBe(3);
+    expect(await healthOf(account)).toEqual({ health: 'up', health_detail: null, checked: true });
+    const down = await healthOf(dead);
+    expect(down?.health).toBe('down');
+    expect(down?.health_detail).toBe('Bale getMe failed: Unauthorized');
+    expect(down?.health_detail).not.toContain(deadToken);
+    expect(await changes()).toBe(3);
+
+    await checkChannelHealth({ pool, kek, baleBaseUrl: baleUrl });
+    expect(await changes()).toBe(3);
+    const { rows } = await pool.query<{ payload: { previous: string; health: string } }>(
+      `SELECT payload FROM evnt.outbox WHERE event_type = $1 AND aggregate_id = $2`,
+      [HEALTH_CHANGED_EVENT, dead],
     );
-    expect((await sendText(pool, api, { ...base, chatId: '4242', clientMsgId: key })).status).toBe(
-      'duplicate',
-    );
-    expect(sent.filter((url) => url.endsWith('/sendMessage'))).toHaveLength(1);
-    const failed = await sendText(pool, api, {
-      ...base,
-      chatId: 'blocked',
-      clientMsgId: randomUUID(),
-    });
-    expect(failed.status).toBe('failed');
-    const receipts = await pool.query<{
-      status: string;
-      provider_ref: string | null;
-      error: string | null;
-    }>('SELECT status, provider_ref, error FROM chnl.delivery_receipt ORDER BY id');
-    expect(receipts.rows.map((row) => row.status)).toEqual(['queued', 'sent', 'queued', 'failed']);
-    expect(receipts.rows[1]?.provider_ref).toBe('77');
-    expect(receipts.rows[3]?.error).toContain('bot was blocked');
-    expect(JSON.stringify(receipts.rows)).not.toContain(token);
+    expect(rows.map((row) => row.payload)).toMatchObject([{ previous: 'unknown', health: 'down' }]);
   });
 });

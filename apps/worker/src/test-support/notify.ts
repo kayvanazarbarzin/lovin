@@ -23,6 +23,9 @@ import {
 import type pg from 'pg';
 import { migrate } from '../../../../tools/db-migrate/src/index.ts';
 
+/** Sending accounts need a verified `text` capability (ADR-005 §Channel 6). */
+const VERIFIED_TEXT = { text: { supported: true, verified_at: '2026-12-01T00:00:00Z' } };
+
 export const SUPERVISORS = 'lavin-support-supervisors';
 export const BALE_TOKEN = 'test-bot-token';
 
@@ -33,7 +36,8 @@ export interface FakeBale {
   close(): Promise<void>;
 }
 
-/** Bot API `sendMessage` that answers 429 while `down` is true. */
+/** Bot API `sendMessage` that answers 429 while `down` is true; `getMe` (health job) always works
+ * and is not counted. */
 export async function startFakeBale(): Promise<FakeBale> {
   const fake = { down: true, calls: [] as FakeBale['calls'] };
   let nextId = 1;
@@ -41,11 +45,15 @@ export async function startFakeBale(): Promise<FakeBale> {
     let body = '';
     request.on('data', (chunk: Buffer) => (body += chunk.toString()));
     request.on('end', () => {
+      response.setHeader('content-type', 'application/json');
+      if (request.url === `/bot${BALE_TOKEN}/getMe`) {
+        response.end(JSON.stringify({ ok: true, result: { id: 1 } }));
+        return;
+      }
       const params = JSON.parse(body || '{}') as { chat_id?: string; text?: string };
       const known = request.url === `/bot${BALE_TOKEN}/sendMessage`;
       const ok = known && !fake.down;
       fake.calls.push({ chatId: String(params.chat_id), text: String(params.text), ok });
-      response.setHeader('content-type', 'application/json');
       response.end(
         JSON.stringify(
           ok
@@ -129,12 +137,12 @@ async function createGreenMailAccount(
   );
   await pool.query(
     `INSERT INTO chnl.account (id, tenant_id, provider, alias, display_name, credential_ref,
-       webhook_secret_ref, mode, status)
-     SELECT $1, $2, 'email', $3, 'اعلان', c.id, w.id, 'polling', 'active'
+       webhook_secret_ref, mode, capabilities, status)
+     SELECT $1, $2, 'email', $3, 'اعلان', c.id, w.id, 'polling', $4, 'active'
        FROM conf.secret_ref c, conf.secret_ref w
       WHERE c.tenant_id = $2 AND c.name = 'chnl.email_notify'
         AND w.tenant_id = $2 AND w.name = 'chnl.email_notify_unsub'`,
-    [input.id, input.tenant, `email-${randomUUID()}`],
+    [input.id, input.tenant, `email-${randomUUID()}`, VERIFIED_TEXT],
   );
 }
 
@@ -150,10 +158,11 @@ async function sendingAccounts(
   const baleAccount = randomUUID();
   await storeSecret(pool, kek, { tenantId: tenant, name: 'chnl.bale_notify' }, BALE_TOKEN);
   await pool.query(
-    `INSERT INTO chnl.account (id, tenant_id, provider, alias, display_name, credential_ref, status)
-     SELECT $1, $2, 'bale', $3, 'اعلان', id, 'active' FROM conf.secret_ref
+    `INSERT INTO chnl.account (id, tenant_id, provider, alias, display_name, credential_ref,
+       capabilities, status)
+     SELECT $1, $2, 'bale', $3, 'اعلان', id, $4, 'active' FROM conf.secret_ref
       WHERE tenant_id = $2 AND name = 'chnl.bale_notify'`,
-    [baleAccount, tenant, `bale-${randomUUID()}`],
+    [baleAccount, tenant, `bale-${randomUUID()}`, VERIFIED_TEXT],
   );
   await activate(pool, tenant, NOTIFY_EMAIL_ACCOUNT, emailAccount);
   await activate(pool, tenant, NOTIFY_BALE_ACCOUNT, baleAccount);
