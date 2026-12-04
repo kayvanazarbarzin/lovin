@@ -42,6 +42,11 @@ const envSchema = z.object({
   BALE_API_URL: z.url().optional(),
   TELEGRAM_API_URL: z.url().optional(),
   RUBIKA_API_URL: z.url().optional(),
+  // Valkey for the per-account send rate limit and per-channel circuit breaker (T-212), shared by
+  // every worker process; without a password channel sends run unthrottled.
+  VALKEY_HOST: z.string().default('127.0.0.1'),
+  VALKEY_PORT: port.default(6379),
+  VALKEY_PASSWORD: z.string().min(1).optional(),
   // IMAP poll interval of active email accounts (T-206).
   CHANNEL_IMAP_POLL_MS: z.coerce.number().int().min(100).default(60_000),
   WORKER_HEALTH_HOST: z.string().default('127.0.0.1'),
@@ -100,6 +105,9 @@ function channels(e: z.infer<typeof envSchema>) {
     kekFile: e.LAVIN_KEK_FILE,
     publicUrl: e.CHANNEL_PUBLIC_URL,
     imapPollMs: e.CHANNEL_IMAP_POLL_MS,
+    valkey: e.VALKEY_PASSWORD
+      ? { host: e.VALKEY_HOST, port: e.VALKEY_PORT, password: e.VALKEY_PASSWORD }
+      : null,
     baseUrls: {
       ...(e.BALE_API_URL ? { bale: e.BALE_API_URL } : {}),
       ...(e.TELEGRAM_API_URL ? { telegram: e.TELEGRAM_API_URL } : {}),

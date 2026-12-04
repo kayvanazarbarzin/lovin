@@ -18,6 +18,7 @@ import { claimOutbound, receipt } from '../claim.ts';
 import { capabilityRefusal, type OutboundText } from '../connector.ts';
 import { emailConnector, type MailSender } from './connector.ts';
 import { marketingAllowed, unsubscribeUrl } from './unsubscribe.ts';
+import { admitSend, type ChannelThrottle, type Permit } from '../throttle.ts';
 
 export const SEND_REQUESTED_EVENT = 'message.send.requested.v1';
 
@@ -39,6 +40,8 @@ export interface EmailSendDeps {
   /** Public base URL of the channel ingress, used in unsubscribe links. */
   publicUrl: string;
   sender?: MailSender;
+  /** Valkey rate limit + circuit breaker (T-212); without it sends are not throttled. */
+  throttle?: ChannelThrottle;
 }
 
 function compose(account: EmailAccount, request: EmailSend, publicUrl: string): OutboundText {
@@ -58,18 +61,11 @@ ${t('email.unsubscribe.footer', { url })}`,
 
 export type EmailSendResult = 'sent' | 'duplicate' | 'suppressed' | 'unsupported';
 
-export async function sendEmail(deps: EmailSendDeps, request: EmailSend): Promise<EmailSendResult> {
-  const account = await loadEmailAccount(deps.pool, deps.kek, { id: request.account_id });
-  if (!account) throw new EmailAccountError('email account not found or not active');
-  const { messageId, send } = await claimOutbound(deps.pool, {
-    tenantId: account.tenantId,
-    accountId: account.id,
-    externalChatId: normalizeAddress(request.to),
-    clientMsgId: request.client_msg_id,
-    subject: request.subject,
-    text: request.text,
-  });
-  if (!send) return 'duplicate';
+async function sendClaimed(
+  deps: EmailSendDeps,
+  claimed: { account: EmailAccount; request: EmailSend; messageId: string; permit: Permit },
+): Promise<EmailSendResult> {
+  const { account, request, messageId, permit } = claimed;
   const connector = emailConnector(account, deps.sender);
   const refused = capabilityRefusal(connector, account.capabilities, 'text');
   if (refused) {
@@ -86,11 +82,37 @@ export async function sendEmail(deps: EmailSendDeps, request: EmailSend): Promis
   try {
     const { providerRef } = await connector.sendText(compose(account, request, deps.publicUrl));
     await receipt(deps.pool, messageId, { status: 'sent', providerRef });
+    await permit.succeeded();
     return 'sent';
   } catch (error) {
     // SMTP errors carry the server reply, never our credentials.
     await receipt(deps.pool, messageId, { status: 'failed', error: (error as Error).message });
-    throw error;
+    throw await permit.failed(error);
+  }
+}
+
+export async function sendEmail(deps: EmailSendDeps, request: EmailSend): Promise<EmailSendResult> {
+  const account = await loadEmailAccount(deps.pool, deps.kek, { id: request.account_id });
+  if (!account) throw new EmailAccountError('email account not found or not active');
+  // Before the claim: a deferred request must still find no `queued` receipt when it comes back.
+  const permit = await admitSend(deps.throttle, deps.pool, {
+    tenantId: account.tenantId,
+    provider: 'email',
+    accountId: account.id,
+  });
+  try {
+    const { messageId, send } = await claimOutbound(deps.pool, {
+      tenantId: account.tenantId,
+      accountId: account.id,
+      externalChatId: normalizeAddress(request.to),
+      clientMsgId: request.client_msg_id,
+      subject: request.subject,
+      text: request.text,
+    });
+    if (!send) return 'duplicate';
+    return await sendClaimed(deps, { account, request, messageId, permit });
+  } finally {
+    await permit.release();
   }
 }
 

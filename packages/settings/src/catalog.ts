@@ -11,6 +11,7 @@ import {
 } from './files.ts';
 import { CANNED_REPLIES_KEY, cannedRepliesSchema } from './canned-replies.ts';
 import { CHANNEL_PROXY_KEY, channelProxySchema } from './channel-proxy.ts';
+import { CHANNEL_RATE_LIMITS_KEY, channelRateLimitsSchema } from './channel-rate-limits.ts';
 import { LEAD_SCORING_KEY, LEAD_SCORING_TEST, leadScoringSchema } from './lead-scoring.ts';
 import { PIPELINES_KEY, pipelinesSchema } from './pipelines.ts';
 import { TASK_FORMS_KEY, taskFormsSchema } from './task-forms.ts';
@@ -157,6 +158,15 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'پروکسی خروجی شبکه‌های اجتماعی',
   },
   {
+    key: CHANNEL_RATE_LIMITS_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'normal',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    labelFa: 'سقف سرعت ارسال هر حساب کانال',
+  },
+  {
     key: INBOX_FIRST_RESPONSE,
     valueType: 'duration',
     scope: 'tenant',
@@ -206,6 +216,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [PIPELINES_KEY]: pipelinesSchema,
   [TASK_FORMS_KEY]: taskFormsSchema,
   [CHANNEL_PROXY_KEY]: channelProxySchema,
+  [CHANNEL_RATE_LIMITS_KEY]: channelRateLimitsSchema,
   [CANNED_REPLIES_KEY]: cannedRepliesSchema,
 };
 

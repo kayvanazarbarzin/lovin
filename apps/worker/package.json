@@ -20,6 +20,7 @@
     "@lavin/observability": "workspace:*",
     "@lavin/settings": "workspace:*",
     "@lavin/workflow-facade": "workspace:*",
+    "ioredis": "^6.0.0",
     "pg": "^8.23.1",
     "playwright-core": "1.65.1",
     "zod": "^4.6.7"

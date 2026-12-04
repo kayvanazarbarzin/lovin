@@ -22,3 +22,4 @@ export {
   type StartedGreenMail,
 } from './greenmail.ts';
 export { SEAWEED_COMMAND, SEAWEED_IMAGE, startSeaweed, type StartedSeaweed } from './seaweed.ts';
+export { startValkey, VALKEY_IMAGE, type StartedValkey } from './valkey.ts';

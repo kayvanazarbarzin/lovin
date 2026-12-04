@@ -3,7 +3,8 @@
 // (claim.ts): a duplicate request never reaches the provider twice; a failed attempt is recorded
 // and thrown, so the consumer retries it with backoff without holding up other channels. The bot
 // token is the account's `credential_ref` secret; calls go through the tenant's proxy when the
-// admin picked this provider (`channels.proxy`).
+// admin picked this provider (`channels.proxy`). With a throttle, each send takes a token of the
+// account's bucket and passes the channel's circuit breaker first (T-212).
 import type { EventHandler } from '@lavin/events';
 import { readSecret, type Kek } from '@lavin/settings';
 import type { ObjectStore } from '@lavin/files';
@@ -15,6 +16,7 @@ import { claimOutbound, receipt } from './claim.ts';
 import { capabilityRefusal, type CapabilityMatrix, type ChannelConnector } from './connector.ts';
 import { proxyDispatcher } from './proxy.ts';
 import { rubikaConnector } from './rubika/connector.ts';
+import { admitSend, type ChannelThrottle, type Permit } from './throttle.ts';
 
 /** Bot providers that send through this module (Rubika has its own API, same contract). */
 export type SendProvider = BotProvider | 'rubika';
@@ -49,6 +51,8 @@ export interface BotSendDeps {
   store?: ObjectStore;
   /** Bot API base URL per provider; default the public API. */
   baseUrls?: Partial<Record<SendProvider, string>>;
+  /** Valkey rate limit + circuit breaker (T-212); without it sends are not throttled. */
+  throttle?: ChannelThrottle;
 }
 
 export class BotAccountError extends Error {}
@@ -124,21 +128,13 @@ async function deliver(deps: BotSendDeps, account: BotAccount, request: BotSend)
   return account.connector.sendMedia({ to: request.chat_id, caption: request.text, file });
 }
 
-export async function sendBot(deps: BotSendDeps, input: BotSend): Promise<BotSendResult> {
-  const request = botSendSchema.parse(input);
-  const account = await loadBotAccount(deps, {
-    accountId: request.account_id,
-    provider: request.channel,
-  });
-  const { messageId, send } = await claimOutbound(deps.pool, {
-    tenantId: account.tenantId,
-    accountId: request.account_id,
-    externalChatId: request.chat_id,
-    clientMsgId: request.client_msg_id,
-    subject: null,
-    text: request.text,
-  });
-  if (!send) return 'duplicate';
+/** Sends one claimed message, recording the real receipt. A failure is thrown so the consumer
+ * retries it, deferred instead when the channel's breaker is open (T-212). */
+async function sendClaimed(
+  deps: BotSendDeps,
+  claimed: { account: BotAccount; request: BotSend; messageId: string; permit: Permit },
+): Promise<BotSendResult> {
+  const { account, request, messageId, permit } = claimed;
   const refusal = refusalOf(deps, account, request);
   if (refusal) {
     await receipt(deps.pool, messageId, refusal);
@@ -147,11 +143,40 @@ export async function sendBot(deps: BotSendDeps, input: BotSend): Promise<BotSen
   try {
     const { providerRef } = await deliver(deps, account, request);
     await receipt(deps.pool, messageId, { status: 'sent', providerRef });
+    await permit.succeeded();
     return 'sent';
   } catch (error) {
     // Connector errors carry only provider, method and the API's description, never the token.
     await receipt(deps.pool, messageId, { status: 'failed', error: (error as Error).message });
-    throw error;
+    throw await permit.failed(error);
+  }
+}
+
+export async function sendBot(deps: BotSendDeps, input: BotSend): Promise<BotSendResult> {
+  const request = botSendSchema.parse(input);
+  const account = await loadBotAccount(deps, {
+    accountId: request.account_id,
+    provider: request.channel,
+  });
+  // Before the claim: a deferred request must still find no `queued` receipt when it comes back.
+  const permit = await admitSend(deps.throttle, deps.pool, {
+    tenantId: account.tenantId,
+    provider: request.channel,
+    accountId: request.account_id,
+  });
+  try {
+    const { messageId, send } = await claimOutbound(deps.pool, {
+      tenantId: account.tenantId,
+      accountId: request.account_id,
+      externalChatId: request.chat_id,
+      clientMsgId: request.client_msg_id,
+      subject: null,
+      text: request.text,
+    });
+    if (!send) return 'duplicate';
+    return await sendClaimed(deps, { account, request, messageId, permit });
+  } finally {
+    await permit.release();
   }
 }
 

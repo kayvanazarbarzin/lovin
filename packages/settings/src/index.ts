@@ -84,4 +84,13 @@ export {
   type ProxyProvider,
 } from './channel-proxy.ts';
 export { readChannelProxy, type ChannelProxy } from './channel-proxy-read.ts';
+export {
+  CHANNEL_RATE_LIMITS_KEY,
+  channelRateLimitsSchema,
+  DEFAULT_RATE_LIMITS,
+  RATE_LIMITED_PROVIDERS,
+  type RateLimit,
+  type RateLimitedProvider,
+} from './channel-rate-limits.ts';
+export { readChannelRateLimit } from './channel-rate-limits-read.ts';
 export { CANNED_REPLIES_KEY, cannedRepliesSchema, type CannedReply } from './canned-replies.ts';

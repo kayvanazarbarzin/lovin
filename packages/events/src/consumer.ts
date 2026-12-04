@@ -21,6 +21,17 @@ export interface ConsumeOptions {
   backoff?: BackoffOptions;
 }
 
+/** Thrown by a handler that cannot run yet (e.g. an open channel circuit breaker, T-212): the event
+ * is redelivered after `delayMs` and never dead-lettered, however often it was deferred. */
+export class DeferredError extends Error {
+  readonly delayMs: number;
+  constructor(message: string, delayMs: number) {
+    super(message);
+    this.name = 'DeferredError';
+    this.delayMs = Math.max(0, Math.ceil(delayMs));
+  }
+}
+
 const NANOS_PER_MS = 1_000_000;
 const UNKNOWN_EVENT_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -58,6 +69,10 @@ async function handleMessage(message: JsMsg, options: ConsumeOptions): Promise<v
     await processOnce(options, parsed.data);
     message.ack();
   } catch (error) {
+    if (error instanceof DeferredError) {
+      message.nak(error.delayMs);
+      return;
+    }
     const maxAttempts = options.maxAttempts ?? 5;
     if (message.info.deliveryCount >= maxAttempts) {
       await deadLetter(options, parsed.data.event_id, parsed.data, String(error));

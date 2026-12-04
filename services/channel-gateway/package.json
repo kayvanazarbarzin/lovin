@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "@lavin/test-kit": "workspace:*",
-    "@types/pg": "^8.23.1"
+    "@types/pg": "^8.23.1",
+    "ioredis": "^6.0.0"
   }
 }

@@ -97,3 +97,12 @@ export {
   type WebchatSend,
 } from './webchat/messages.ts';
 export { issueVisitorToken, verifyVisitorToken } from './webchat/token.ts';
+export {
+  admitSend,
+  channelThrottle,
+  type ChannelThrottle,
+  type Permit,
+  type SendTarget,
+  type ThrottleOptions,
+  type ValkeyScripts,
+} from './throttle.ts';

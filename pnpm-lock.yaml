@@ -241,6 +241,9 @@ importers:
       '@lavin/workflow-facade':
         specifier: workspace:*
         version: link:../../services/workflow-facade
+      ioredis:
+        specifier: ^6.0.0
+        version: 6.0.0
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -486,6 +489,9 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
+      ioredis:
+        specifier: ^6.0.0
+        version: 6.0.0
 
   services/crm-adapter:
     dependencies:

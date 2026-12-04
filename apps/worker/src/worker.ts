@@ -8,10 +8,12 @@ import {
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
 import { slaDueHandler } from '@lavin/api';
+import { channelThrottle } from '@lavin/channel-gateway';
 import { connectEventBus } from '@lavin/events';
 import { objectStore } from '@lavin/files';
 import { loadKek, readSecret } from '@lavin/settings';
 import { externalWorkerClient, flowableClient } from '@lavin/workflow-facade';
+import { Redis } from 'ioredis';
 import { hostname } from 'node:os';
 import pg from 'pg';
 import type { WorkerConfig } from './config.ts';
@@ -56,15 +58,25 @@ function coreApiHandlers(config: WorkerConfig) {
   return leadHandlers(coreApi({ baseUrl: tasks.coreApiUrl, token }));
 }
 
+/** Valkey connection of the send throttle (T-212); fails fast so a Valkey outage retries sends. */
+function valkeyClient(config: WorkerConfig, log: Log) {
+  const settings = config.channels?.valkey;
+  if (!settings) return null;
+  const client = new Redis({ ...settings, enableOfflineQueue: false, maxRetriesPerRequest: 1 });
+  client.on('error', (error) => log('valkey', error)); // ioredis reconnects by itself
+  return client;
+}
+
 /** Email and Bot API senders read their account secrets with the KEK (T-122). */
-async function channelSenders(config: WorkerConfig, lavin: pg.Pool) {
+async function channelSenders(config: WorkerConfig, lavin: pg.Pool, valkey: Redis | null) {
   if (!config.channels) return null;
   const { kekFile, publicUrl, baseUrls, imapPollMs } = config.channels;
   const kek = await loadKek(kekFile);
   const store = config.files ? objectStore(config.files.store) : null;
+  const throttle = valkey ? { throttle: channelThrottle({ valkey }) } : {};
   return {
-    email: { pool: lavin, kek, publicUrl },
-    bot: { pool: lavin, kek, baseUrls, ...(store ? { store } : {}) },
+    email: { pool: lavin, kek, publicUrl, ...throttle },
+    bot: { pool: lavin, kek, baseUrls, ...throttle, ...(store ? { store } : {}) },
     media: store ? { pool: lavin, kek, baseUrls, store, clamd: config.files?.clamd ?? null } : null,
     imapPollMs,
   };
@@ -99,6 +111,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     maxReconnectAttempts: -1,
   });
   const health = createHealth(log);
+  const valkey = valkeyClient(config, log);
   const resources = {
     tenantId: config.tenantId,
     lavin,
@@ -107,7 +120,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     flowable: config.flowable ? flowableClient(config.flowable) : null,
     crm: await crmConnector(config, lavin),
     external: externalWorker(config, lavin),
-    channels: await channelSenders(config, lavin),
+    channels: await channelSenders(config, lavin, valkey),
     attachmentScan: attachmentScanner(config, lavin),
     pollMs: config.pollMs,
   };
@@ -122,6 +135,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
       served.server.close();
       await Promise.all(jobs.map((job) => job.stop()));
       await bus.connection.drain();
+      valkey?.disconnect();
       await Promise.all([lavin.end(), engine?.end()]);
     },
   };
