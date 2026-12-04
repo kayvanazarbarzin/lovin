@@ -51,7 +51,7 @@
 ## Open questions for the owner
 - Production role for service account `lavin-worker` (BPM service tasks call `/leads` with view/edit/assign tenant-wide). Proposed: a `workflow_worker` row in the permission matrix with only `crm.lead.view/edit/assign`; tests bind `super_admin` in the test DB only.
 - T-022 live Bale check deferred by the owner (needs `BALE_TEST_BOT_TOKEN` + `BALE_TEST_CHAT_ID` in `.env`).
-- `pnpm audit:security` now reports 1 critical `eslint>cross-spawn` (<7.1.0, Windows command injection, dev-only): approve a pnpm override `cross-spawn>=7.1.0`?
+- Owner approved (2026-12-04) a pnpm override `cross-spawn>=7.1.0` (critical advisory via eslint, dev-only). Blocked by our 7-day `minimumReleaseAge`: 7.1.0 published 2026-11-28 18:48 UTC → apply on/after 2026-12-05 19:00 UTC (add `'cross-spawn': ^7.1.0` under `overrides` in pnpm-workspace.yaml, `CI=true pnpm install`, lint/test, `pnpm audit:security`).
 ## Known risks / follow-ups
 - Repo is public: gitleaks in CI. `/health/*` public, not rate-limited (probes only). `pnpm audit:security` passes with 2 moderate after the Next.js PostCSS override. Commits not pushed since T-012: CI evidence pending. AT-07 now has its own 200 s test timeout (was the E2E-02 timeout under `--testTimeout=60000`).
 - Break-glass login alerting not built (Keycloak keeps LOGIN events 90 days). AD scope changes reach the API only after `pnpm org:sync` (or the user's next token); no scheduled sync yet. Admin roles granted in the app still don't grant the Keycloak role (OTP switch).
