@@ -2,7 +2,8 @@
 // maps extensions to users (allow, 403 without permission, 404 for another tenant's connection, 422
 // for an unknown user); a call ringing on 101 pops only on the 101 agent's stream, once even when
 // the dial event is replayed, with the policy-restricted contact phone hidden for that role; the
-// answering extension's agent becomes the call's agent.
+// answering extension's agent becomes the call's agent. T-216 click-to-call: one dial request per
+// Idempotency-Key, 403 without cti.call.dial, 409 without an extension.
 import { randomUUID } from 'node:crypto';
 import { loadAccess } from '@lavin/authz';
 import { applyCallEvent, type CallEvent, type Connection } from '@lavin/cti-gateway';
@@ -119,6 +120,14 @@ const putExtensions = (who: TestPerson, id: string, extensions: object[]) =>
     payload: { extensions },
   });
 
+const dial = (who: TestPerson, key: string, to: string) =>
+  app.inject({
+    method: 'POST',
+    url: '/api/v1/cti/calls/dial',
+    headers: { ...who.headers, 'idempotency-key': key },
+    payload: { to, related_type: 'crm.contact', related_id: '9001' },
+  });
+
 const stream = (who: TestPerson) => openStream(`${address}/api/v1/cti/stream`, who);
 
 /** Gateway input for one inbound call: the caller's channel, then dials to extensions. */
@@ -229,5 +238,45 @@ describe('CTI screen pop (T-215)', () => {
       [connection.id, call.linkedid],
     );
     expect(rows).toEqual([{ extension: '102', agent_user_id: people.supervisor102.id }]);
+  });
+});
+
+describe('click-to-call (T-216)', () => {
+  it('a retried request with the same key makes one dial request; others are refused', async () => {
+    await pool.query("UPDATE call.pbx_connection SET status = 'connected' WHERE id = $1", [
+      connection.id,
+    ]);
+    const key = randomUUID();
+    const first = await dial(people.operator101, key, '۰۹۱۲ ۱۲۳ ۴۵۶۷');
+    const retried = await dial(people.operator101, key, '09121234567');
+    expect(first.statusCode).toBe(202);
+    expect(retried.statusCode).toBe(202);
+    expect(retried.json()).toEqual(first.json());
+    const { rows } = await pool.query(
+      'SELECT extension, number, requested_by FROM call.dial_request WHERE tenant_id = $1',
+      [connection.tenantId],
+    );
+    expect(rows).toEqual([
+      { extension: '101', number: '09121234567', requested_by: people.operator101.id },
+    ]);
+    const reused = await dial(people.operator101, key, '09129999999');
+    expect(reused.statusCode).toBe(409);
+    expect(reused.json()).toMatchObject({ code: 'IDEMPOTENCY_KEY_REUSED' });
+
+    expect((await dial(people.admin, randomUUID(), '09121234567')).statusCode).toBe(403);
+    await pool.query('DELETE FROM call.agent_extension WHERE user_id = $1', [
+      people.operator103.id,
+    ]);
+    const noExtension = await dial(people.operator103, randomUUID(), '09121234567');
+    expect(noExtension.statusCode).toBe(409);
+    expect(noExtension.json()).toMatchObject({ code: 'NO_EXTENSION' });
+    const audit = await pool.query(
+      `SELECT outcome, count(*)::int AS n FROM logs.audit_event
+        WHERE action = 'cti.call.dial' GROUP BY outcome ORDER BY outcome`,
+    );
+    expect(audit.rows).toEqual([
+      { outcome: 'denied', n: 1 },
+      { outcome: 'success', n: 1 },
+    ]);
   });
 });

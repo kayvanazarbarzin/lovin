@@ -481,11 +481,11 @@ Done when: call on extension 101 → only the 101 agent's stream gets the pop; r
 Evidence: 2026-12-04 `vitest run cti.integration` 3/3 (13 s): PUT extensions 403 (cti_operator) / 404 (other tenant's connection) / 422 UNKNOWN_USER / 200 + audit; call ringing on 101 (dial event applied twice) → exactly one `screen_pop` on the 101 cti_operator's stream with contact name/email and `phone` hidden by policy (`crm.contact.edit`), 102/103 streams got nothing; 102 supervisor sees the phone; answered 102 → `call.agent_user_id` = its agent. Regression: inbox/inbox-merge/board/board-extras integration 17/17, api unit 165, cti-gateway unit 11 + integration 8/8 (real Asterisk), `pnpm lint` + `lint:deps` clean, `openapi:diff` 0 problems.
 
 ### T-216 · Click-to-call
-Status: todo · Size: S · Mode: single · Depends: T-213
+Status: done · Size: S · Mode: single · Depends: T-213
 Read: ADR-005 §CTI 3; openapi `/cti/calls/dial`
 Do: `POST /cti/calls/dial` (`cti.call.dial`) → `originate` through a separate AMI account with `write=originate`; idempotency key; audit. Adding that account to the test PBX image is an owner question (privileged credential).
 Done when: permitted user dials → SIPp leg rings once even when the request is retried with the same key; without permission → 403; the read-only account cannot originate (integration).
-Evidence:
+Evidence: 2026-12-04 — gateway `dial.integration.test.ts` 3/3 (two runtimes, SIPp on 101 gets exactly 1 INVITE; stale request → `expired`, 0 INVITEs; `lavin-events` Originate → "Permission denied"); API `cti.integration.test.ts` 4/4 (same key → one `call.dial_request`, 202 twice with same body; other number same key → 409; system_admin → 403 + denied audit; no extension → 409 NO_EXTENSION); `cti.integration`+`reference.integration` 8/8; unit api 165 + cti 11 pass; typecheck/eslint/lint:deps clean; `openapi:diff` 0 problems; local DB through 0032.
 
 ### T-217 · Missed call → task, complaint call → case
 Status: todo · Size: S · Mode: single · Depends: T-214, T-120

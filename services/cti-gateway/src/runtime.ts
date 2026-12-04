@@ -6,6 +6,7 @@ import { readSecret, type Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
 import type { AmiEndpoint } from './ami-client.ts';
 import { asteriskAmiDriver } from './asterisk-ami-driver.ts';
+import { dialPending } from './dialer.ts';
 import type { PbxDriver } from './driver.ts';
 import { startConnection } from './gateway.ts';
 
@@ -28,6 +29,8 @@ export interface CtiRuntimeOptions {
   pool: Pool;
   kek: Kek;
   pollMs?: number;
+  /** How often click-to-call requests are picked up (T-216); default 500 ms. */
+  dialPollMs?: number;
   heartbeatMs?: number;
   /** Connection and event-processing failures, never with credential values (PoC finding 3). */
   onError: (error: unknown, connectionId: string | null) => void;
@@ -104,17 +107,30 @@ async function sync(options: CtiRuntimeOptions, workers: Workers) {
   }
 }
 
+/** Runs `work` every `ms` until `signal` aborts (`work` handles its own failures). */
+async function repeat(signal: AbortSignal, ms: number, work: () => Promise<void>) {
+  while (!signal.aborted) {
+    await work();
+    await sleep(ms, undefined, { signal }).catch(() => undefined);
+  }
+}
+
+function runningDrivers(workers: Workers) {
+  const drivers = new Map<string, PbxDriver>();
+  for (const [id, worker] of workers) if (worker.driver) drivers.set(id, worker.driver);
+  return drivers;
+}
+
 export function startCtiRuntime(options: CtiRuntimeOptions) {
   const workers: Workers = new Map();
   const stopping = new AbortController();
-  const loop = (async () => {
-    while (!stopping.signal.aborted) {
-      await sync(options, workers).catch((error: unknown) => options.onError(error, null));
-      await sleep(options.pollMs ?? 5_000, undefined, { signal: stopping.signal }).catch(
-        () => undefined,
-      );
-    }
-  })();
+  const failed = (error: unknown) => options.onError(error, null);
+  const loops = Promise.all([
+    repeat(stopping.signal, options.pollMs ?? 5_000, () => sync(options, workers).catch(failed)),
+    repeat(stopping.signal, options.dialPollMs ?? 500, () =>
+      dialPending(options.pool, runningDrivers(workers)).catch(failed),
+    ),
+  ]);
 
   return {
     /** Connection ids with a running worker. */
@@ -122,7 +138,7 @@ export function startCtiRuntime(options: CtiRuntimeOptions) {
     driver: (connectionId: string) => workers.get(connectionId)?.driver ?? undefined,
     async stop() {
       stopping.abort();
-      await loop;
+      await loops;
       await Promise.all([...workers.values()].map((worker) => worker.driver?.stop()));
       workers.clear();
     },

@@ -1358,7 +1358,12 @@ paths:
                 related_type: { type: string }
                 related_id: { type: string }
       responses:
-        '202': { description: Originate requested }
+        '202':
+          description: درخواست تماس ثبت شد؛ cti-gateway آن را originate می‌کند (تکرار با همان Idempotency-Key → همان درخواست)
+          content:
+            application/json:
+              schema: { type: object, required: [id, status], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [requested, dialing, sent, failed, expired] } } }
+        '409': { description: 'NO_EXTENSION (کاربر extension ندارد) یا IDEMPOTENCY_KEY_REUSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /cti/recordings/{id}/url:
     parameters: [ { $ref: '#/components/parameters/Id' } ]

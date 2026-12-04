@@ -20,4 +20,17 @@ permit = ${AMI_PERMIT:-0.0.0.0/0.0.0.0}
 read = call,agent,cdr,reporting
 write = reporting
 CONF
+# Click-to-call account (ADR-005 §CTI 3, T-216): only when a secret is given. `write = originate`
+# allows Originate and nothing else; it reads no events.
+if [ -n "${AMI_CONTROL_SECRET:-}" ]; then
+  cat >> /etc/asterisk/manager.conf <<CONF
+
+[lavin-control]
+secret = ${AMI_CONTROL_SECRET}
+deny = 0.0.0.0/0.0.0.0
+permit = ${AMI_PERMIT:-0.0.0.0/0.0.0.0}
+read =
+write = originate
+CONF
+fi
 exec asterisk -f -q

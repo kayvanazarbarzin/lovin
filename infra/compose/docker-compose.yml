@@ -215,6 +215,7 @@ services:
     ports: ['127.0.0.1:${CTI_PBX_A_AMI_PORT:-15038}:5038']
     environment:
       AMI_EVENTS_SECRET: ${CTI_TEST_AMI_SECRET:-}
+      AMI_CONTROL_SECRET: ${CTI_TEST_AMI_CONTROL_SECRET:-}
 
   asterisk-b:
     profiles: [cti]
@@ -223,6 +224,7 @@ services:
     ports: ['127.0.0.1:${CTI_PBX_B_AMI_PORT:-25038}:5038']
     environment:
       AMI_EVENTS_SECRET: ${CTI_TEST_AMI_SECRET:-}
+      AMI_CONTROL_SECRET: ${CTI_TEST_AMI_CONTROL_SECRET:-}
     depends_on: [asterisk-a]
 
   # `docker compose exec sipp sipp asterisk-a:5060 -sf /sipp/inbound.xml -s 1000 -m 5 -d 2000 -nostdin`

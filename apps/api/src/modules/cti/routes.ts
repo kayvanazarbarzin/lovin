@@ -6,6 +6,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import type { AuditStore } from '../audit/index.ts';
+import { dialRoutes } from './dial.ts';
 import { extensionRoutes } from './extensions.ts';
 import { streamScreenPops } from './stream.ts';
 
@@ -81,5 +82,6 @@ export function ctiRoutes(options: { pool: Pool; audit: AuditStore }): FastifyPl
       await streamScreenPops(options.pool, { request, reply }, request.access as Access);
     });
     await app.register(extensionRoutes(options));
+    await app.register(dialRoutes(options));
   };
 }
