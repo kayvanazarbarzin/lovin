@@ -81,14 +81,19 @@ export interface TraceEntry {
   usage: Usage;
   durationMs: number;
   promptVersionId?: string;
+  rag?: {
+    retrieval_ids: string[];
+    citations: { chunk_id: string; document_id: string; doc_version: number }[];
+    safety_flags: string[];
+  };
 }
 
 export async function writeTrace(pool: pg.Pool, entry: TraceEntry): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO aiml.response_trace
        (tenant_id, correlation_id, model_version, input_tokens, output_tokens, duration_ms,
-        prompt_version_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        prompt_version_id, retrieval_ids, citations, safety_flags)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
     [
       entry.tenantId,
       entry.correlationId,
@@ -97,6 +102,9 @@ export async function writeTrace(pool: pg.Pool, entry: TraceEntry): Promise<stri
       entry.usage.outputTokens,
       Math.round(entry.durationMs),
       entry.promptVersionId ?? null,
+      entry.rag?.retrieval_ids ?? [],
+      JSON.stringify(entry.rag?.citations ?? []),
+      entry.rag?.safety_flags ?? [],
     ],
   );
   const id = rows[0]?.id;

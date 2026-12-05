@@ -1525,24 +1525,57 @@ paths:
       responses:
         '201': { description: Created }
 
-  /ai/chat:
+  /ai/reply:
     post:
       tags: [ai]
-      summary: پاسخ RAG برای کاربر داخلی (stream با SSE) — retrieval محدود به ACL کاربر (AT-09)
+      summary: پاسخ RAG با دسترسی خود کاربر (AT-09)؛ citation = سند + نسخه + chunk؛ بدون منبع مرتبط → متن ثابت «در منابع نیست» بدون citation
       x-permission: ai.chat.use
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [message]
-              properties:
-                conversation_id: { type: string, format: uuid }
-                message: { type: string, maxLength: 8000 }
-                stream: { type: boolean, default: true }
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiReplyRequest' } } } }
       responses:
-        '200': { description: پاسخ با citations و trace_id }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AiReply' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { description: AI_GATEWAY_FAILED }
+        '503': { description: AI_NOT_CONFIGURED یا AI_PROMPT_NOT_ACTIVE (prompt فعال ai.reply) }
+
+  /ai/reply/stream:
+    post:
+      tags: [ai]
+      summary: همان پاسخ به‌صورت SSE — رویدادهای delta {text}، سپس done {grounded, citations, trace_id, model_version} یا error {code}
+      x-permission: ai.chat.use
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiReplyRequest' } } } }
+      responses:
+        '200': { description: text/event-stream }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '502': { description: AI_GATEWAY_FAILED }
+        '503': { description: AI_NOT_CONFIGURED یا AI_PROMPT_NOT_ACTIVE }
+
+  /ai/summarize:
+    post:
+      tags: [ai]
+      summary: خلاصهٔ گفتگو، پرونده یا تایم‌لاین مخاطب (prompt ai.summarize)؛ رکورد باید با مجوز مشاهدهٔ ماژول خودش در دامنهٔ کاربر باشد، وگرنه 404
+      x-permission: ai.chat.use
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiSubjectRequest' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordAnswer' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: AI_NOT_CONFIGURED یا AI_PROMPT_NOT_ACTIVE }
+
+  /ai/next-action:
+    post:
+      tags: [ai]
+      summary: پیشنهاد اقدام بعدی برای گفتگو، پرونده یا تایم‌لاین (prompt ai.next_action)؛ دامنه مانند summarize
+      x-permission: ai.chat.use
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiSubjectRequest' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AiRecordAnswer' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: AI_NOT_CONFIGURED یا AI_PROMPT_NOT_ACTIVE }
 
   /ai/prompts:
     get:
@@ -2439,6 +2472,56 @@ components:
         chunk_count: { type: integer, minimum: 0 }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    AiReplyRequest:
+      type: object
+      required: [question]
+      additionalProperties: false
+      properties:
+        question: { type: string, minLength: 1, maxLength: 4000 }
+        history:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [role, content]
+            properties:
+              role: { type: string, enum: [user, assistant] }
+              content: { type: string, minLength: 1, maxLength: 8000 }
+    AiCitation:
+      type: object
+      required: [chunk_id, document_id, doc_version, title]
+      properties:
+        chunk_id: { type: string, format: uuid }
+        document_id: { type: string, format: uuid }
+        doc_version: { type: integer, minimum: 1 }
+        title: { type: string }
+    AiReply:
+      type: object
+      required: [answer, grounded, citations, trace_id]
+      properties:
+        answer: { type: string }
+        grounded: { type: boolean, description: false = هیچ منبع قابل‌دسترسی پاسخ نمی‌دهد و answer متن ثابت امتناع است }
+        citations: { type: array, items: { $ref: '#/components/schemas/AiCitation' } }
+        trace_id: { type: string, format: uuid }
+        model_version: { type: string }
+    AiSubjectRequest:
+      type: object
+      required: [subject]
+      additionalProperties: false
+      properties:
+        subject:
+          type: object
+          required: [type, id]
+          properties:
+            type: { type: string, enum: [conversation, case, timeline], description: timeline = شناسهٔ مخاطب CRM }
+            id: { type: string, format: uuid }
+    AiRecordAnswer:
+      type: object
+      required: [text, trace_id, model_version]
+      properties:
+        text: { type: string }
+        trace_id: { type: string, format: uuid }
+        model_version: { type: string }
     KnowledgeSearchHit:
       type: object
       required: [chunk_id, document_id, doc_version, title, chunk_index, content, score]

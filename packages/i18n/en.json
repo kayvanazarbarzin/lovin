@@ -345,5 +345,6 @@
   "cti.problem.VALIDATION_FAILED": "The form values are not valid.",
   "cti.extensions.title": "Extension to user mapping",
   "cti.extensions.hint": "One per line: extension, space, user id",
-  "cti.extensions.save": "Save mapping"
+  "cti.extensions.save": "Save mapping",
+  "ai.notInSources": "The answer to this question is not in the knowledge sources you can access. Please rephrase the question or ask a support colleague."
 }

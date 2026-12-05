@@ -23,7 +23,8 @@ import { channelRoutes } from './modules/channels/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { aiRoutes } from './modules/ai/index.ts';
-import { knowledgeRoutes } from './modules/knowledge/index.ts';
+import { gatewayEmbedder, knowledgeRoutes } from './modules/knowledge/index.ts';
+import { serviceToken } from './service-token.ts';
 import { crmRoutes } from './modules/crm/index.ts';
 import { salesRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
@@ -63,6 +64,10 @@ const engine = flowable ?? {
 // Engine-event relays and the slice consumers run in apps/worker (backgroundConsumers).
 const crm = config.corteza ? crmRepository(config.corteza) : null;
 const audit = createAuditStore(pool);
+// AI gateway as client lavin-api-service (T-306); null → /ai/* and /knowledge/search answer 503.
+const aiGateway = config.aiGateway
+  ? { url: config.aiGateway.url, token: serviceToken(config.aiGateway) }
+  : null;
 const files = await fileServices();
 const app = await buildApp({
   verifyToken: createTokenVerifier(config.oidc),
@@ -87,8 +92,13 @@ const app = await buildApp({
     identityRoutes({ pool, audit }),
     inboxRoutes({ pool, audit }),
     broadcastRoutes({ pool, audit }),
-    aiRoutes({ pool, audit }),
-    knowledgeRoutes({ pool, audit, files }),
+    aiRoutes({ pool, audit, gateway: aiGateway, crm }),
+    knowledgeRoutes({
+      pool,
+      audit,
+      files,
+      ...(aiGateway ? { embed: gatewayEmbedder(aiGateway) } : {}),
+    }),
     ...(crm ? [crmRoutes({ pool, audit, crm }), salesRoutes({ pool, audit, crm, kek })] : []),
     ...(crm && config.jitsi
       ? [

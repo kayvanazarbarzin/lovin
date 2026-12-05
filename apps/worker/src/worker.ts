@@ -7,7 +7,7 @@ import {
   cortezaCrm,
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
-import { gatewayEmbedder, slaDueHandler } from '@lavin/api';
+import { gatewayEmbedder, serviceToken, slaDueHandler } from '@lavin/api';
 import { channelThrottle } from '@lavin/channel-gateway';
 import { connectEventBus } from '@lavin/events';
 import { objectStore } from '@lavin/files';
@@ -22,7 +22,6 @@ import { coreApi } from './core-api.ts';
 import type { ExternalWorker } from './external-jobs.ts';
 import { leadHandlers } from './handlers.ts';
 import { startJobs } from './jobs.ts';
-import { serviceToken } from './service-token.ts';
 
 export type Log = (job: string, error: unknown) => void;
 

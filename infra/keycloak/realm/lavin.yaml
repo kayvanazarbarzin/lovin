@@ -354,6 +354,20 @@ clients:
     serviceAccountsEnabled: true
     defaultClientScopes: [basic, lavin-service]
     optionalClientScopes: []
+  # The API calls the AI gateway on behalf of signed-in users (T-306); the gateway takes service
+  # tokens only, the user's own access is checked in the API before any call.
+  - clientId: lavin-api-service
+    name: Lavin API (AI gateway caller)
+    enabled: true
+    protocol: openid-connect
+    publicClient: false
+    secret: $(env:KEYCLOAK_API_SERVICE_CLIENT_SECRET)
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    defaultClientScopes: [basic, lavin-service]
+    optionalClientScopes: []
   - clientId: lavin-eval-service
     name: Lavin evaluation service
     enabled: true

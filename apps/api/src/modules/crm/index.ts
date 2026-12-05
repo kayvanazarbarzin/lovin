@@ -2,3 +2,4 @@ export type { CrmOptions } from './options.ts';
 export { crmRoutes } from './routes.ts';
 export { leadScoringConsumer } from './scoring.ts';
 export { findContactCard, type ContactCard } from './contact-card.ts';
+export { timelineDigest } from './timeline-digest.ts';

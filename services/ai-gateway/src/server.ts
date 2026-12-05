@@ -6,7 +6,13 @@ import type { ServerResponse } from 'node:http';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { VerifyServiceToken } from './auth.ts';
-import { activePrompt, resolveModel, writeTrace, type GatewayDeps } from './gateway.ts';
+import {
+  activePrompt,
+  resolveModel,
+  writeTrace,
+  type GatewayDeps,
+  type TraceEntry,
+} from './gateway.ts';
 import { UpstreamError, type ChatEvent, type Usage } from './provider.ts';
 
 export interface ServerOptions extends GatewayDeps {
@@ -20,6 +26,11 @@ const message = z.strictObject({
   role: z.enum(['system', 'user', 'assistant']),
   content: z.string().max(100_000),
 });
+const citation = z.strictObject({
+  chunk_id: z.uuid(),
+  document_id: z.uuid(),
+  doc_version: z.int().min(1),
+});
 const chatBody = z.strictObject({
   purpose: z.enum(['chat', 'fast']).default('chat'),
   /** A registered prompt: its active version leads the messages and picks the purpose. */
@@ -30,6 +41,17 @@ const chatBody = z.strictObject({
   messages: z.array(message).min(1).max(100),
   temperature: z.number().min(0).max(2).optional(),
   max_tokens: z.int().min(1).max(8192).optional(),
+  /** What the caller fed the model (RAG), stored on the trace row as given (AI-010). */
+  trace: z
+    .strictObject({
+      retrieval_ids: z.array(z.uuid()).max(50).default([]),
+      citations: z.array(citation).max(50).default([]),
+      safety_flags: z
+        .array(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/))
+        .max(20)
+        .default([]),
+    })
+    .optional(),
 });
 type ChatBody = z.infer<typeof chatBody>;
 const embedBody = z.strictObject({ texts: z.array(z.string().max(20_000)).min(1).max(64) });
@@ -142,6 +164,7 @@ async function chat(options: ServerOptions, request: FastifyRequest, reply: Fast
     correlationId: request.id,
     started,
     ...(input.promptVersionId ? { promptVersionId: input.promptVersionId } : {}),
+    ...(input.trace ? { rag: input.trace } : {}),
   };
   await pipeEvents(options, reply.raw, context, { first, events });
 }
@@ -150,7 +173,7 @@ async function chat(options: ServerOptions, request: FastifyRequest, reply: Fast
 async function pipeEvents(
   options: ServerOptions,
   raw: ServerResponse,
-  context: { tenantId: string; correlationId: string; started: number; promptVersionId?: string },
+  context: Omit<TraceEntry, 'usage' | 'durationMs'> & { started: number },
   stream: { first: IteratorResult<ChatEvent>; events: AsyncIterator<ChatEvent> },
 ) {
   const send = (event: string, data: object) =>

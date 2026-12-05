@@ -1,0 +1,95 @@
+// Client of the AI gateway's `POST /v1/chat` (T-302) for the chat core (T-306). The gateway
+// streams SSE (`delta`*, then `done` or `error`) and writes the trace row itself; this client sends
+// the API's correlation id and what was fed to the model (retrieval ids, citations, safety flags).
+export interface AiGateway {
+  url: string;
+  token: () => Promise<string>;
+}
+
+export interface Citation {
+  chunk_id: string;
+  document_id: string;
+  doc_version: number;
+}
+
+export interface ChatRequest {
+  promptKey: string;
+  messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
+  correlationId: string;
+  trace: { retrieval_ids: string[]; citations: Citation[]; safety_flags: string[] };
+  signal?: AbortSignal;
+}
+
+export type ChatEvent =
+  { type: 'delta'; text: string } | { type: 'done'; traceId: string; modelVersion: string };
+
+/** A refusal or failure of the gateway; `status`/`code` are what the API answers. */
+export class GatewayError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string) {
+    super(`AI gateway: ${code}`);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function refusal(response: Response) {
+  const body = (await response.json().catch(() => ({}))) as { code?: string };
+  if (body.code === 'PROMPT_NOT_ACTIVE') return new GatewayError(503, 'AI_PROMPT_NOT_ACTIVE');
+  if (response.status === 403) return new GatewayError(403, body.code ?? 'AI_REFUSED');
+  return new GatewayError(502, 'AI_GATEWAY_FAILED');
+}
+
+function parseEvent(block: string): ChatEvent | undefined {
+  const event = /^event: (.+)$/m.exec(block)?.[1];
+  const data = JSON.parse(/^data: (.+)$/m.exec(block)?.[1] ?? '{}') as Record<string, string>;
+  if (event === 'delta') return { type: 'delta', text: data['text'] ?? '' };
+  if (event === 'done')
+    return {
+      type: 'done',
+      traceId: data['trace_id'] ?? '',
+      modelVersion: data['model_version'] ?? '',
+    };
+  if (event === 'error') throw new GatewayError(502, 'AI_GATEWAY_FAILED');
+  return undefined;
+}
+
+/** The model's answer as it is generated; ends with one `done` event. */
+export async function* chatStream(gateway: AiGateway, request: ChatRequest) {
+  const response = await fetch(new URL('/v1/chat', gateway.url), {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${await gateway.token()}`,
+      'content-type': 'application/json',
+      'x-correlation-id': request.correlationId,
+    },
+    body: JSON.stringify({
+      prompt_key: request.promptKey,
+      messages: request.messages,
+      trace: request.trace,
+    }),
+    signal: request.signal ?? AbortSignal.timeout(600_000),
+  });
+  if (!response.ok || !response.body) throw await refusal(response);
+  let buffer = '';
+  for await (const chunk of response.body.pipeThrough(new TextDecoderStream())) {
+    buffer += chunk;
+    let end: number;
+    while ((end = buffer.indexOf('\n\n')) >= 0) {
+      const event = parseEvent(buffer.slice(0, end));
+      buffer = buffer.slice(end + 2);
+      if (event) yield event;
+    }
+  }
+}
+
+/** The whole answer at once. */
+export async function chatOnce(gateway: AiGateway, request: ChatRequest) {
+  let text = '';
+  for await (const event of chatStream(gateway, request)) {
+    if (event.type === 'delta') text += event.text;
+    else return { text, traceId: event.traceId, modelVersion: event.modelVersion };
+  }
+  throw new GatewayError(502, 'AI_GATEWAY_FAILED');
+}

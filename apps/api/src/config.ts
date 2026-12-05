@@ -39,6 +39,10 @@ const envSchema = z.object({
   CHANNEL_PUBLIC_URL: z.url().optional(),
   BALE_API_URL: z.url().optional(),
   TELEGRAM_API_URL: z.url().optional(),
+  // AI gateway (T-306): /ai/* and /knowledge/search call it as client lavin-api-service.
+  AI_GATEWAY_URL: z.url().optional(),
+  API_SERVICE_CLIENT_ID: z.string().min(1).default('lavin-api-service'),
+  KEYCLOAK_API_SERVICE_CLIENT_SECRET: z.string().min(1).optional(),
 });
 
 function corteza(e: z.infer<typeof envSchema>) {
@@ -61,6 +65,25 @@ function channels(e: z.infer<typeof envSchema>) {
         ...(e.TELEGRAM_API_URL ? { telegram: e.TELEGRAM_API_URL } : {}),
       },
     },
+  };
+}
+
+function flowable(e: z.infer<typeof envSchema>) {
+  if (!e.FLOWABLE_REST_URL || !e.FLOWABLE_REST_PASSWORD) return null;
+  return {
+    baseUrl: e.FLOWABLE_REST_URL,
+    username: e.FLOWABLE_REST_USER,
+    password: e.FLOWABLE_REST_PASSWORD,
+  };
+}
+
+function aiGateway(e: z.infer<typeof envSchema>, issuer: string) {
+  if (!e.AI_GATEWAY_URL || !e.KEYCLOAK_API_SERVICE_CLIENT_SECRET) return null;
+  return {
+    url: e.AI_GATEWAY_URL,
+    tokenUrl: `${issuer}/protocol/openid-connect/token`,
+    clientId: e.API_SERVICE_CLIENT_ID,
+    secret: e.KEYCLOAK_API_SERVICE_CLIENT_SECRET,
   };
 }
 
@@ -89,16 +112,10 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     nats: { servers: `${e.NATS_HOST}:${e.NATS_PORT}`, user: 'lavin', pass: e.NATS_PASSWORD },
     valkey: { host: e.VALKEY_HOST, port: e.VALKEY_PORT, password: e.VALKEY_PASSWORD },
     kekFile: e.LAVIN_KEK_FILE,
-    flowable:
-      e.FLOWABLE_REST_URL && e.FLOWABLE_REST_PASSWORD
-        ? {
-            baseUrl: e.FLOWABLE_REST_URL,
-            username: e.FLOWABLE_REST_USER,
-            password: e.FLOWABLE_REST_PASSWORD,
-          }
-        : null,
+    flowable: flowable(e),
     corteza: corteza(e),
     channels: channels(e),
+    aiGateway: aiGateway(e, issuer),
     jitsi: e.JITSI_PUBLIC_URL
       ? { publicUrl: e.JITSI_PUBLIC_URL, appId: e.JITSI_APP_ID, domain: e.JITSI_DOMAIN }
       : null,

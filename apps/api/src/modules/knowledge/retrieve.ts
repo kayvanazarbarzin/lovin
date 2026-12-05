@@ -28,6 +28,8 @@ export interface RetrievedChunk {
   chunk_index: number;
   content: string;
   score: number;
+  /** Cosine similarity of the chunk to the query; null in `text` mode (no query vector). */
+  similarity: number | null;
 }
 
 export const MAX_K = 20;
@@ -77,7 +79,8 @@ function hybridSql(acl: string, mode: NonNullable<RetrieveOptions['mode']>) {
   return `WITH ${vector},
     ${text},
     fused AS (SELECT id, sum(1.0 / (${RRF_K} + rank))::float8 AS score FROM (${ranked}) h GROUP BY id)
-    SELECT c.id AS chunk_id, c.document_id, c.doc_version, d.title, c.chunk_index, c.content, f.score
+    SELECT c.id AS chunk_id, c.document_id, c.doc_version, d.title, c.chunk_index, c.content, f.score,
+           (1 - (c.embedding <=> $1::vector))::float8 AS similarity
       FROM fused f JOIN know.chunk c ON c.id = f.id JOIN know.document d ON d.id = c.document_id
      ORDER BY f.score DESC, c.id LIMIT $4`;
 }

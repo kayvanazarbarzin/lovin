@@ -158,6 +158,7 @@ function realmEnvironment(secrets: StackSecrets): Record<string, string> {
     KEYCLOAK_CHANNEL_GATEWAY_CLIENT_SECRET: secret(),
     KEYCLOAK_CTI_GATEWAY_CLIENT_SECRET: secret(),
     KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET: secret(),
+    KEYCLOAK_API_SERVICE_CLIENT_SECRET: secret(),
     KEYCLOAK_BREAKGLASS_PASSWORD: secrets.breakGlassPassword,
     KEYCLOAK_ADMIN_OTP_REQUIREMENT: 'DISABLED',
     KEYCLOAK_LDAP_ENABLED: 'true',
