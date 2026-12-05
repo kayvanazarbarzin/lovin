@@ -1544,6 +1544,105 @@ paths:
       responses:
         '200': { description: پاسخ با citations و trace_id }
 
+  /ai/prompts:
+    get:
+      tags: [ai]
+      summary: فهرست نسخه‌های prompt (اختیاری با key)
+      x-permission: ai.prompt.view
+      parameters: [ { name: key, in: query, schema: { type: string } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/PromptVersion' } } } } }
+    post:
+      tags: [ai]
+      summary: ساخت پیش‌نویس نسخهٔ جدید یک prompt (شمارهٔ نسخه خودکار)
+      x-permission: ai.prompt.edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, body, model_ref]
+              properties:
+                key: { type: string, pattern: '^[a-z][a-z0-9_.-]{1,79}$' }
+                body: { type: string, maxLength: 50000 }
+                model_ref: { type: string, enum: [chat, fast] }
+                params: { $ref: '#/components/schemas/PromptParams' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/PromptVersion' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /ai/prompts/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [ai]
+      x-permission: ai.prompt.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PromptVersion' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [ai]
+      summary: ویرایش پیش‌نویس؛ ویرایشگر نویسندهٔ نسخه می‌شود
+      x-permission: ai.prompt.edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                body: { type: string, maxLength: 50000 }
+                model_ref: { type: string, enum: [chat, fast] }
+                params: { $ref: '#/components/schemas/PromptParams' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PromptVersion' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [ai]
+      summary: حذف پیش‌نویس (فقط وضعیت draft)
+      x-permission: ai.prompt.edit
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /ai/prompts/{id}/submit:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [ai]
+      summary: ارسال پیش‌نویس برای تأیید (draft → candidate)
+      x-permission: ai.prompt.edit
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PromptVersion' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /ai/prompts/{id}/activate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [ai]
+      summary: فعال‌سازی candidate توسط کاربر دوم؛ نسخهٔ فعال قبلی retired می‌شود (گیت EVAL بعداً)
+      x-permission: ai.prompt.publish
+      x-events: [ai.prompt.changed.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PromptVersion' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: SECOND_APPROVER_REQUIRED یا وضعیت نامعتبر, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /ai/prompts/{id}/rollback:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [ai]
+      summary: بازگشت به نسخه‌ای که قبلاً فعال بوده؛ نسخهٔ فعال فعلی rolled_back می‌شود
+      x-permission: ai.prompt.publish
+      x-events: [ai.prompt.changed.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PromptVersion' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /eval/runs:
     post:
       tags: [eval]
@@ -2237,6 +2336,27 @@ components:
       type: object
       required: [url, expires_at]
       properties: { url: { type: string }, expires_at: { type: string, format: date-time } }
+    PromptParams:
+      type: object
+      additionalProperties: false
+      properties:
+        temperature: { type: number, minimum: 0, maximum: 2 }
+        max_tokens: { type: integer, minimum: 1, maximum: 8192 }
+    PromptVersion:
+      type: object
+      required: [id, key, version, status, model_ref, params, created_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        version: { type: integer, minimum: 1 }
+        status: { type: string, enum: [draft, candidate, active, retired, rolled_back] }
+        model_ref: { type: string, enum: [chat, fast] }
+        params: { $ref: '#/components/schemas/PromptParams' }
+        body: { type: string, description: فقط در پاسخ تک‌نسخه }
+        eval_run_id: { type: string, format: uuid, nullable: true }
+        created_by: { type: string, format: uuid }
+        approved_by: { type: string, format: uuid, nullable: true }
+        created_at: { type: string, format: date-time }
     WorkflowDefinition:
       type: object
       required: [id, key, kind, version, status]

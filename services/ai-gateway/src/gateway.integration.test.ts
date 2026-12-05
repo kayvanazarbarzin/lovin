@@ -150,6 +150,35 @@ describe('AI gateway (real Ollama)', () => {
     expect(trace.rows[0].duration_ms).toBeGreaterThan(0);
   });
 
+  it('leads with the active prompt version of a key and records it in the trace', async () => {
+    const author = randomUUID();
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO aiml.prompt_version
+         (tenant_id, prompt_key, version, body, model_ref, params, status, created_by, approved_by)
+       VALUES ($1, 'test.echo', 1, 'فقط کلمهٔ «سیب» را بنویس.', 'fast', '{"max_tokens":16}',
+               'active', $2, $3) RETURNING id`,
+      [tenant, author, randomUUID()],
+    );
+    const { events } = await streamChat({
+      prompt_key: 'test.echo',
+      messages: [{ role: 'user', content: 'شروع' }],
+    });
+    const done = events.at(-1);
+    expect(done?.event).toBe('done');
+    expect(done?.data['output_tokens']).toBeLessThanOrEqual(16);
+    const trace = await pool.query(
+      'SELECT prompt_version_id FROM aiml.response_trace WHERE id = $1',
+      [done?.data['trace_id']],
+    );
+    expect(trace.rows[0].prompt_version_id).toBe(rows[0]?.id);
+    const missing = await fetch(base + '/v1/chat', {
+      method: 'POST',
+      headers: service,
+      body: JSON.stringify({ prompt_key: 'test.none', messages: persian }),
+    });
+    expect(missing.status).toBe(404);
+  });
+
   it('embeds with bge-m3 in 1024 dimensions and keeps the caller correlation id', async () => {
     const correlation = randomUUID();
     const response = await fetch(base + '/v1/embed', {

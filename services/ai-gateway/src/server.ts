@@ -6,7 +6,7 @@ import type { ServerResponse } from 'node:http';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { VerifyServiceToken } from './auth.ts';
-import { resolveModel, writeTrace, type GatewayDeps } from './gateway.ts';
+import { activePrompt, resolveModel, writeTrace, type GatewayDeps } from './gateway.ts';
 import { UpstreamError, type ChatEvent, type Usage } from './provider.ts';
 
 export interface ServerOptions extends GatewayDeps {
@@ -22,10 +22,16 @@ const message = z.strictObject({
 });
 const chatBody = z.strictObject({
   purpose: z.enum(['chat', 'fast']).default('chat'),
+  /** A registered prompt: its active version leads the messages and picks the purpose. */
+  prompt_key: z
+    .string()
+    .regex(/^[a-z][a-z0-9_.-]{1,79}$/)
+    .optional(),
   messages: z.array(message).min(1).max(100),
   temperature: z.number().min(0).max(2).optional(),
   max_tokens: z.int().min(1).max(8192).optional(),
 });
+type ChatBody = z.infer<typeof chatBody>;
 const embedBody = z.strictObject({ texts: z.array(z.string().max(20_000)).min(1).max(64) });
 const rerankBody = z.strictObject({
   query: z.string().min(1).max(20_000),
@@ -88,10 +94,27 @@ function problem(reply: FastifyReply, status: number, code: string, extra?: obje
 
 const signal = (options: ServerOptions) => AbortSignal.timeout(options.timeoutMs ?? 600_000);
 
+/** Applies the active prompt version, if one is named: system message, purpose, default params. */
+async function withPrompt(options: ServerOptions, tenantId: string, data: ChatBody) {
+  if (!data.prompt_key) return { ...data, promptVersionId: undefined };
+  const prompt = await activePrompt(options.pool, tenantId, data.prompt_key);
+  if (!prompt) return undefined;
+  return {
+    ...data,
+    purpose: prompt.purpose,
+    messages: [{ role: 'system' as const, content: prompt.body }, ...data.messages],
+    temperature: data.temperature ?? prompt.params.temperature,
+    max_tokens: data.max_tokens ?? prompt.params.max_tokens,
+    promptVersionId: prompt.id,
+  };
+}
+
 async function chat(options: ServerOptions, request: FastifyRequest, reply: FastifyReply) {
   const body = chatBody.safeParse(request.body);
   if (!body.success) return problem(reply, 400, 'INVALID_REQUEST');
-  const resolved = await resolveModel(options, request.tenantId, body.data.purpose);
+  const input = await withPrompt(options, request.tenantId, body.data);
+  if (!input) return problem(reply, 404, 'PROMPT_NOT_ACTIVE');
+  const resolved = await resolveModel(options, request.tenantId, input.purpose);
   if (!resolved.ok)
     return problem(reply, resolved.status, resolved.code, { reason: resolved.reason });
   const started = performance.now();
@@ -99,9 +122,9 @@ async function chat(options: ServerOptions, request: FastifyRequest, reply: Fast
   const events = resolved.provider
     .chat({
       model: resolved.model,
-      messages: body.data.messages,
-      ...(body.data.temperature !== undefined ? { temperature: body.data.temperature } : {}),
-      ...(body.data.max_tokens !== undefined ? { maxTokens: body.data.max_tokens } : {}),
+      messages: input.messages,
+      ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
+      ...(input.max_tokens !== undefined ? { maxTokens: input.max_tokens } : {}),
       signal: AbortSignal.any([signal(options), disconnected.signal]),
     })
     [Symbol.asyncIterator]();
@@ -114,7 +137,12 @@ async function chat(options: ServerOptions, request: FastifyRequest, reply: Fast
     'cache-control': 'no-store',
     'x-correlation-id': request.id,
   });
-  const context = { tenantId: request.tenantId, correlationId: request.id, started };
+  const context = {
+    tenantId: request.tenantId,
+    correlationId: request.id,
+    started,
+    ...(input.promptVersionId ? { promptVersionId: input.promptVersionId } : {}),
+  };
   await pipeEvents(options, reply.raw, context, { first, events });
 }
 
@@ -122,7 +150,7 @@ async function chat(options: ServerOptions, request: FastifyRequest, reply: Fast
 async function pipeEvents(
   options: ServerOptions,
   raw: ServerResponse,
-  context: { tenantId: string; correlationId: string; started: number },
+  context: { tenantId: string; correlationId: string; started: number; promptVersionId?: string },
   stream: { first: IteratorResult<ChatEvent>; events: AsyncIterator<ChatEvent> },
 ) {
   const send = (event: string, data: object) =>

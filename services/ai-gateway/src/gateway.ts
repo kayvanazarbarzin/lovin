@@ -54,18 +54,41 @@ export async function resolveModel(
   return { ok: true, provider, model: choice.model };
 }
 
+export interface ActivePrompt {
+  id: string;
+  body: string;
+  purpose: 'chat' | 'fast';
+  params: { temperature?: number; max_tokens?: number };
+}
+
+/** The tenant's active version of a registered prompt (T-303; one active per key). */
+export async function activePrompt(
+  pool: pg.Pool,
+  tenantId: string,
+  key: string,
+): Promise<ActivePrompt | undefined> {
+  const { rows } = await pool.query<ActivePrompt>(
+    `SELECT id, body, model_ref AS purpose, params FROM aiml.prompt_version
+      WHERE tenant_id = $1 AND prompt_key = $2 AND status = 'active'`,
+    [tenantId, key],
+  );
+  return rows[0];
+}
+
 export interface TraceEntry {
   tenantId: string;
   correlationId: string;
   usage: Usage;
   durationMs: number;
+  promptVersionId?: string;
 }
 
 export async function writeTrace(pool: pg.Pool, entry: TraceEntry): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO aiml.response_trace
-       (tenant_id, correlation_id, model_version, input_tokens, output_tokens, duration_ms)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+       (tenant_id, correlation_id, model_version, input_tokens, output_tokens, duration_ms,
+        prompt_version_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
     [
       entry.tenantId,
       entry.correlationId,
@@ -73,6 +96,7 @@ export async function writeTrace(pool: pg.Pool, entry: TraceEntry): Promise<stri
       entry.usage.inputTokens,
       entry.usage.outputTokens,
       Math.round(entry.durationMs),
+      entry.promptVersionId ?? null,
     ],
   );
   const id = rows[0]?.id;
