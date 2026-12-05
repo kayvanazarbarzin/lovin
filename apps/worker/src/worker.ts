@@ -7,7 +7,7 @@ import {
   cortezaCrm,
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
-import { slaDueHandler } from '@lavin/api';
+import { gatewayEmbedder, slaDueHandler } from '@lavin/api';
 import { channelThrottle } from '@lavin/channel-gateway';
 import { connectEventBus } from '@lavin/events';
 import { objectStore } from '@lavin/files';
@@ -123,6 +123,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     channels: await channelSenders(config, lavin, valkey),
     attachmentScan: attachmentScanner(config, lavin),
     recordingRetention: recordingRetention(config, lavin),
+    knowledgeIngestion: knowledgeIngestion(config, lavin),
     pollMs: config.pollMs,
   };
   const jobs = await startJobs(resources, health);
@@ -151,4 +152,17 @@ function recordingRetention(config: WorkerConfig, lavin: pg.Pool) {
 function attachmentScanner(config: WorkerConfig, lavin: pg.Pool) {
   if (!config.files?.clamd) return null;
   return { pool: lavin, store: objectStore(config.files.store), clamd: config.files.clamd };
+}
+
+/** Knowledge ingestion (T-304): needs object storage and the AI gateway. */
+function knowledgeIngestion(config: WorkerConfig, lavin: pg.Pool) {
+  const knowledge = config.knowledge;
+  if (!knowledge || !config.files) return null;
+  const token = serviceToken(knowledge);
+  return {
+    pool: lavin,
+    tenantId: config.tenantId,
+    store: objectStore(config.files.store),
+    embed: gatewayEmbedder({ url: knowledge.gatewayUrl, token }),
+  };
 }

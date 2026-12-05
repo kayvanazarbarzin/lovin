@@ -13,7 +13,16 @@
     "BlueOak-1.0.0",
     "CC0-1.0",
     "Unlicense",
-    "CC-BY-4.0"
+    "CC-BY-4.0",
+    "Zlib"
   ],
-  "devExceptions": []
+  "devExceptions": [],
+  "licenseCorrections": [
+    {
+      "package": "duck",
+      "license": "BSD",
+      "actual": "BSD-2-Clause",
+      "reason": "mammoth dependency (T-304); LICENSE file is the BSD-2-Clause text (reviewed 2026-12-05, owner approved)"
+    }
+  ]
 }

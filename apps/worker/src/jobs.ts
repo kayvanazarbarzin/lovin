@@ -4,11 +4,13 @@
 import {
   backgroundConsumers,
   documentConsumer,
+  ingestPendingDocuments,
   leadScoringConsumer,
   markSlaBreaches,
   purgeExpiredRecordings,
   scanPendingAttachments,
   type ConsumerDefinition,
+  type IngestDeps,
   type RetentionDeps,
   type ScanDeps,
 } from '@lavin/api';
@@ -71,6 +73,8 @@ export interface Resources {
   attachmentScan: ScanDeps | null;
   /** Call recording retention (T-218); null without an object store. */
   recordingRetention: RetentionDeps | null;
+  /** Knowledge ingestion (T-304); null without object storage and the AI gateway. */
+  knowledgeIngestion: IngestDeps | null;
   pollMs: number;
 }
 
@@ -79,6 +83,7 @@ const CRM_POLL_MS = 500;
 const CRM_RECONCILE_MS = 15 * 60_000;
 const SCAN_IDLE_MS = 60_000;
 const RETENTION_IDLE_MS = 60 * 60_000;
+const KNOWLEDGE_IDLE_MS = 5_000;
 const CHANNEL_HEALTH_MS = 60_000;
 const CHANNEL_MEDIA_MS = 5_000;
 const MEDIA_BATCH = 20;
@@ -221,6 +226,16 @@ function recordingRetention(resources: Resources, health: Health): Running | nul
   });
 }
 
+function knowledgeIngestion(resources: Resources, health: Health): Running | null {
+  const deps = resources.knowledgeIngestion;
+  if (!deps) return null;
+  return startLoop({
+    step: () => ingestPendingDocuments(deps),
+    idleMs: KNOWLEDGE_IDLE_MS,
+    report: health.reporter('knowledge-ingest'),
+  });
+}
+
 /** PRD §8.1 `health()`: every active channel account, once a minute (T-201). */
 function channelHealth(resources: Resources, health: Health): Running | null {
   const channels = resources.channels;
@@ -294,6 +309,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     crmReconciliation(resources, health),
     attachmentScan(resources, health),
     recordingRetention(resources, health),
+    knowledgeIngestion(resources, health),
     channelHealth(resources, health),
     inboxSla(resources, health),
     ...channelMaintenance(resources, health),

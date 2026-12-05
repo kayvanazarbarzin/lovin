@@ -25,6 +25,23 @@ describe('findViolations', () => {
     devExceptions: [{ package: '@img/sharp-*', license: 'LGPL-3.0-or-later', reason: 'test' }],
   };
 
+  it('checks the reviewed license of a corrected label, and only for that package and label', () => {
+    const corrected: LicensePolicy = {
+      ...policy,
+      allow: ['MIT', 'BSD-2-Clause'],
+      licenseCorrections: [
+        { package: 'duck', license: 'BSD', actual: 'BSD-2-Clause', reason: 'LICENSE text' },
+      ],
+    };
+    const packages = [
+      { name: 'duck', license: 'BSD', scope: 'prod' as const },
+      { name: 'other', license: 'BSD', scope: 'prod' as const },
+    ];
+    expect(findViolations(packages, corrected)).toEqual([
+      { name: 'other', license: 'BSD', scope: 'prod', rule: 'not-allowed' },
+    ]);
+  });
+
   it('AT-20 a GPL-3 package fails the gate', () => {
     const violations = findViolations(
       [{ name: 'gpl-lib', license: 'GPL-3.0-only', scope: 'dev' }],

@@ -36,6 +36,9 @@ const envSchema = z.object({
   KEYCLOAK_PORT: port.default(8080),
   WORKER_CLIENT_ID: z.string().min(1).default('lavin-worker'),
   KEYCLOAK_WORKER_CLIENT_SECRET: z.string().min(1).optional(),
+  // Knowledge ingestion (T-304): embeds through the AI gateway as WORKER_CLIENT_ID; on only with
+  // AI_GATEWAY_URL, KEYCLOAK_WORKER_CLIENT_SECRET and object storage (S3_*).
+  AI_GATEWAY_URL: z.url().optional(),
   // Channel senders (T-122): email and Bale consumers of message.send.requested.v1; on only when
   // LAVIN_KEK_FILE (account secrets) and CHANNEL_PUBLIC_URL (unsubscribe links) are both set.
   CHANNEL_PUBLIC_URL: z.url().optional(),
@@ -99,6 +102,19 @@ function serviceTasks(e: z.infer<typeof envSchema>) {
   };
 }
 
+function knowledge(e: z.infer<typeof envSchema>) {
+  if (!e.AI_GATEWAY_URL) return null;
+  if (!e.KEYCLOAK_WORKER_CLIENT_SECRET)
+    throw new Error('invalid worker environment: KEYCLOAK_WORKER_CLIENT_SECRET');
+  const issuer = e.OIDC_ISSUER ?? `http://localhost:${e.KEYCLOAK_PORT}/realms/lavin`;
+  return {
+    gatewayUrl: e.AI_GATEWAY_URL,
+    tokenUrl: `${issuer}/protocol/openid-connect/token`,
+    clientId: e.WORKER_CLIENT_ID,
+    secret: e.KEYCLOAK_WORKER_CLIENT_SECRET,
+  };
+}
+
 function channels(e: z.infer<typeof envSchema>) {
   if (!e.LAVIN_KEK_FILE || !e.CHANNEL_PUBLIC_URL) return null;
   return {
@@ -145,6 +161,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     corteza: corteza(e),
     serviceTasks: serviceTasks(e),
     channels: channels(e),
+    knowledge: knowledge(e),
     // Antivirus re-scan of attachments (T-117): on with S3_* and CLAMAV_HOST.
     files: loadFileConfig(env),
     health: { host: e.WORKER_HEALTH_HOST, port: e.WORKER_HEALTH_PORT },

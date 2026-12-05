@@ -1,6 +1,16 @@
 export interface LicensePolicy {
   allow: string[];
   devExceptions: DevException[];
+  /** Reviewed packages whose package.json label is vague; the gate checks `actual` instead. */
+  licenseCorrections?: LicenseCorrection[];
+}
+
+/** `license` is the label as reported; `actual` the SPDX id read from the package's LICENSE file. */
+export interface LicenseCorrection {
+  package: string;
+  license: string;
+  actual: string;
+  reason: string;
 }
 
 /** A reviewed dev-only package whose license is outside the allowlist. `package` may end with `*`. */
@@ -40,7 +50,10 @@ export function findViolations(packages: InstalledPackage[], policy: LicensePoli
   const allow = new Set(policy.allow);
   const violations: Violation[] = [];
   for (const pkg of packages) {
-    if (isLicenseAllowed(pkg.license, allow)) continue;
+    const correction = policy.licenseCorrections?.find(
+      (entry) => entry.package === pkg.name && entry.license === pkg.license,
+    );
+    if (isLicenseAllowed(correction?.actual ?? pkg.license, allow)) continue;
     const excepted = policy.devExceptions.some((exception) => matchesException(pkg, exception));
     if (pkg.scope === 'dev' && excepted) continue;
     violations.push({ ...pkg, rule: excepted ? 'not-allowed-in-prod' : 'not-allowed' });

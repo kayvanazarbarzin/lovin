@@ -23,6 +23,7 @@ import { channelRoutes } from './modules/channels/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { aiRoutes } from './modules/ai/index.ts';
+import { knowledgeRoutes } from './modules/knowledge/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
 import { salesRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
@@ -87,6 +88,7 @@ const app = await buildApp({
     inboxRoutes({ pool, audit }),
     broadcastRoutes({ pool, audit }),
     aiRoutes({ pool, audit }),
+    knowledgeRoutes({ pool, audit, files }),
     ...(crm ? [crmRoutes({ pool, audit, crm }), salesRoutes({ pool, audit, crm, kek })] : []),
     ...(crm && config.jitsi
       ? [

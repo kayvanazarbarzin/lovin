@@ -9,6 +9,7 @@ import pg from 'pg';
 import { cortezaClient, cortezaCrm } from '@lavin/crm-adapter';
 import { createAuditStore } from './modules/audit/index.ts';
 import { aiRoutes } from './modules/ai/index.ts';
+import { knowledgeRoutes } from './modules/knowledge/index.ts';
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
@@ -51,6 +52,7 @@ const app = await buildApp({
     inboxRoutes({ pool, audit }),
     broadcastRoutes({ pool, audit }),
     aiRoutes({ pool, audit }),
+    knowledgeRoutes({ pool, audit, files: null }),
     crmRoutes({ pool, audit, crm }),
     salesRoutes({ pool, audit, crm, kek }),
     meetingRoutes({ pool, audit, crm, minter: { mint: async () => null } }),

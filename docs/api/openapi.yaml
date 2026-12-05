@@ -1643,6 +1643,80 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /knowledge/documents:
+    get:
+      tags: [knowledge]
+      summary: فهرست اسناد دانش در scope کاربر
+      x-permission: ai.knowledge.view
+      parameters: [ { name: status, in: query, schema: { type: string, enum: [pending, indexed, failed, archived] } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/KnowledgeDocument' } } } } }
+    post:
+      tags: [knowledge]
+      summary: بارگذاری سند (بدنهٔ خام فایل؛ pdf/docx/md/html/csv)؛ نمایه‌سازی در worker
+      x-permission: ai.knowledge.ingest
+      parameters:
+        - { name: title, in: query, required: true, schema: { type: string, maxLength: 300 } }
+        - { name: classification, in: query, schema: { type: string, enum: [public, internal, confidential, restricted], default: internal } }
+        - { name: acl_type, in: query, schema: { type: string, enum: [tenant, business_unit, team], default: tenant } }
+        - { name: acl_ids, in: query, description: شناسه‌های واحد/تیم با کاما, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/pdf: { schema: { type: string, format: binary } }
+          application/vnd.openxmlformats-officedocument.wordprocessingml.document: { schema: { type: string, format: binary } }
+          text/markdown: { schema: { type: string } }
+          text/html: { schema: { type: string } }
+          text/csv: { schema: { type: string } }
+      responses:
+        '201': { description: Created (status pending), content: { application/json: { schema: { $ref: '#/components/schemas/KnowledgeDocument' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { description: FILE_TOO_LARGE }
+        '415': { description: FILE_TYPE_NOT_ALLOWED }
+        '422': { description: FILE_EMPTY / FILE_INFECTED / INVALID_ACL }
+        '503': { description: STORAGE_NOT_CONFIGURED / SCANNER_UNAVAILABLE }
+
+  /knowledge/documents/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [knowledge]
+      x-permission: ai.knowledge.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/KnowledgeDocument' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [knowledge]
+      summary: حذف سند، chunkها و فایل آن (ممیزی‌شده)
+      x-permission: ai.knowledge.delete
+      responses:
+        '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /knowledge/documents/{id}/versions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [knowledge]
+      summary: فایل جدید برای سند؛ نسخه یک واحد بالا می‌رود و chunkهای قبلی پس از نمایه‌سازی حذف می‌شوند
+      x-permission: ai.knowledge.ingest
+      parameters: [ { name: title, in: query, schema: { type: string, maxLength: 300 } } ]
+      requestBody:
+        required: true
+        content:
+          application/pdf: { schema: { type: string, format: binary } }
+          application/vnd.openxmlformats-officedocument.wordprocessingml.document: { schema: { type: string, format: binary } }
+          text/markdown: { schema: { type: string } }
+          text/html: { schema: { type: string } }
+          text/csv: { schema: { type: string } }
+      responses:
+        '200': { description: OK (status pending), content: { application/json: { schema: { $ref: '#/components/schemas/KnowledgeDocument' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { description: FILE_TOO_LARGE }
+        '415': { description: FILE_TYPE_NOT_ALLOWED }
+        '422': { description: FILE_EMPTY / FILE_INFECTED }
+        '503': { description: STORAGE_NOT_CONFIGURED / SCANNER_UNAVAILABLE }
+
   /eval/runs:
     post:
       tags: [eval]
@@ -2336,6 +2410,22 @@ components:
       type: object
       required: [url, expires_at]
       properties: { url: { type: string }, expires_at: { type: string, format: date-time } }
+    KnowledgeDocument:
+      type: object
+      required: [id, title, version, status, classification, acl_scope_type, acl_scope_ids, chunk_count]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        version: { type: integer, minimum: 1 }
+        status: { type: string, enum: [pending, indexed, failed, archived] }
+        classification: { type: string, enum: [public, internal, confidential, restricted] }
+        acl_scope_type: { type: string }
+        acl_scope_ids: { type: array, items: { type: string, format: uuid } }
+        file_type: { type: string, enum: [pdf, docx, md, html, csv], nullable: true }
+        failure_reason: { type: string, nullable: true, description: 'unreadable_pdf, unreadable_docx, no_text, no_file' }
+        chunk_count: { type: integer, minimum: 0 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     PromptParams:
       type: object
       additionalProperties: false
