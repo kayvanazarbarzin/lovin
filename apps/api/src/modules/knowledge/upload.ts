@@ -15,6 +15,7 @@ import { sendProblem } from '../../problem.ts';
 import { writeAudit, type AuditStore } from '../audit/index.ts';
 import { mayAssign } from './access.ts';
 import { knowledgeType, MEDIA_TYPES } from './formats.ts';
+import type { Embed } from './ingest.ts';
 import * as repo from './repo.ts';
 import type { KnowledgeDocument, KnowledgeType, UploadQuery } from './schema.ts';
 
@@ -27,6 +28,8 @@ export interface KnowledgeOptions {
   pool: Pool;
   audit: AuditStore;
   files: KnowledgeFiles | null;
+  /** Query embedder (AI gateway) for `/knowledge/search`; null → 503 SEARCH_NOT_CONFIGURED. */
+  embed?: Embed | null;
 }
 type Exchange = { request: FastifyRequest; reply: FastifyReply };
 interface Received {

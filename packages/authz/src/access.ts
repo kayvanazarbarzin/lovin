@@ -27,6 +27,8 @@ export interface Access {
   tenantId: string;
   /** `orgs.user_profile.id`; null for service accounts and users without a profile. */
   userId: string | null;
+  /** The user's own business unit (membership, not a grant); absent for service accounts. */
+  businessUnitId?: string | null;
   teamIds: string[];
   profile?: { displayName: string; locale: string | null };
   /** Allowed permissions only: denied and ungranted keys are absent (default deny). */
@@ -105,6 +107,7 @@ export function buildAccess(input: AccessInput): Access {
   return {
     tenantId: input.tenantId,
     userId: input.org?.userId ?? null,
+    businessUnitId: input.org?.businessUnitId ?? null,
     teamIds: input.org?.teamIds ?? [],
     ...(input.org?.profile ? { profile: input.org.profile } : {}),
     grants,

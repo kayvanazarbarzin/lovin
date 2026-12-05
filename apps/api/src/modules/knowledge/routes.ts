@@ -1,9 +1,19 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
+import { sendProblem } from '../../problem.ts';
 import { MEDIA_TYPES } from './formats.ts';
 import { findDocument, listDocuments } from './repo.ts';
-import { idParams, knowledgeDocument, listQuery, uploadQuery, versionQuery } from './schema.ts';
+import { retrieve } from './retrieve.ts';
+import {
+  idParams,
+  knowledgeDocument,
+  listQuery,
+  searchHit,
+  searchQuery,
+  uploadQuery,
+  versionQuery,
+} from './schema.ts';
 import { removeDocument, uploadDocument, uploadVersion, type KnowledgeOptions } from './upload.ts';
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
@@ -46,6 +56,25 @@ function reads(app: App, options: KnowledgeOptions) {
       schema: { tags, params: idParams, response: { 204: z.null() } },
     },
     (request, reply) => removeDocument(options, { request, reply }, request.params.id),
+  );
+}
+
+/** Hybrid search over the knowledge the caller may retrieve (same ACL as RAG answers). */
+function search(app: App, options: KnowledgeOptions) {
+  app.get(
+    '/knowledge/search',
+    {
+      config: { permission: VIEW },
+      schema: { tags, querystring: searchQuery, response: { 200: searchHit.array() } },
+    },
+    async (request, reply) => {
+      if (!request.access) throw new Error('permission guard did not run');
+      const embed = options.embed;
+      if (!embed)
+        return sendProblem(request, reply, { status: 503, code: 'SEARCH_NOT_CONFIGURED' });
+      const { q, k } = request.query;
+      return retrieve({ pool: options.pool, embed }, request.access, q, { k });
+    },
   );
 }
 
@@ -92,6 +121,7 @@ function uploads(app: App, options: KnowledgeOptions) {
 export function knowledgeRoutes(options: KnowledgeOptions): FastifyPluginAsyncZod {
   return async (app) => {
     reads(app, options);
+    search(app, options);
     await uploads(app, options);
   };
 }

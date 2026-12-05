@@ -35,6 +35,20 @@ export const knowledgeDocument = z.object({
   updated_at: z.date(),
 });
 
+export const searchQuery = z.strictObject({
+  q: z.string().trim().min(1).max(1_000),
+  k: z.coerce.number().int().min(1).max(20).default(5),
+});
+export const searchHit = z.object({
+  chunk_id: z.uuid(),
+  document_id: z.uuid(),
+  doc_version: z.int().positive(),
+  title: z.string(),
+  chunk_index: z.int().nonnegative(),
+  content: z.string(),
+  score: z.number(),
+});
+
 export type UploadQuery = z.infer<typeof uploadQuery>;
 export type KnowledgeDocument = z.infer<typeof knowledgeDocument>;
 export type AclType = z.infer<typeof aclType>;
