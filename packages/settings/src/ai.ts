@@ -6,6 +6,10 @@ import type { SettingDefinition } from './definition.ts';
 
 export const AI_MODELS_KEY = 'ai.models';
 export const AI_REMOTE_PROVIDER_KEY = 'ai.remote_provider';
+/** Policy refusal list (T-307): a question containing one of these phrases is refused, and an
+ * answer sentence containing one is dropped. Matched after Persian normalization, case-insensitive. */
+export const AI_REFUSAL_TOPICS_KEY = 'ai.refusal_topics';
+export const aiRefusalTopicsSchema = z.array(z.string().trim().min(2).max(200)).max(200);
 
 export const AI_PROVIDERS = ['ollama', 'vllm', 'openai_compatible_remote'] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
@@ -50,7 +54,7 @@ export const aiRemoteProviderSchema = z
   });
 export type AiRemoteProvider = z.infer<typeof aiRemoteProviderSchema>;
 
-/** Catalog entries; both need `ai.model.configure` on top of the settings permissions. */
+/** Catalog entries; all need `ai.model.configure` on top of the settings permissions. */
 export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   {
     key: AI_MODELS_KEY,
@@ -70,5 +74,15 @@ export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     requiresRestart: false,
     requiredPermission: 'ai.model.configure',
     labelFa: 'ارائه‌دهندهٔ بیرونی مدل زبانی',
+  },
+  {
+    key: AI_REFUSAL_TOPICS_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'ai.model.configure',
+    defaultValue: [],
+    labelFa: 'موضوع‌هایی که هوش مصنوعی به آن‌ها پاسخ نمی‌دهد',
   },
 ];

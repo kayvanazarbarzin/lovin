@@ -1,6 +1,9 @@
 // Log redactor. `redactLogObject` is pino's `formatters.log`: it rewrites values under
 // secret-like keys in plain log objects; class instances (requests, errors) keep their serializers,
-// so request URLs go through `redactUrl` in the request serializer.
+// so request URLs go through `redactUrl` in the request serializer. Every string value also has its
+// PII (phone, national id, card, email) masked (T-307).
+import { maskPii } from './pii.ts';
+
 export const REDACTED = '[REDACTED]';
 const SENSITIVE =
   /pass(word|phrase)?|secret|token|authorization|cookie|api[-_]?key|private[-_]?key|credential|^value$/i;
@@ -27,6 +30,7 @@ function redact(value: unknown, depth: number): unknown {
   if (Array.isArray(value)) {
     return depth >= MAX_DEPTH ? REDACTED : value.map((item) => redact(item, depth + 1));
   }
+  if (typeof value === 'string') return maskPii(value).text;
   if (!isPlainObject(value)) return value;
   if (depth >= MAX_DEPTH) return REDACTED;
   return Object.fromEntries(

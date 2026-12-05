@@ -4,9 +4,11 @@ import { z } from 'zod';
 import type { SettingDefinition } from './definition.ts';
 import {
   AI_MODELS_KEY,
+  AI_REFUSAL_TOPICS_KEY,
   AI_REMOTE_PROVIDER_KEY,
   AI_SETTING_DEFINITIONS,
   aiModelsSchema,
+  aiRefusalTopicsSchema,
   aiRemoteProviderSchema,
 } from './ai.ts';
 import {
@@ -265,6 +267,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [RECORDING_RETENTION_KEY]: recordingRetentionSchema,
   [AI_MODELS_KEY]: aiModelsSchema,
   [AI_REMOTE_PROVIDER_KEY]: aiRemoteProviderSchema,
+  [AI_REFUSAL_TOPICS_KEY]: aiRefusalTopicsSchema,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {

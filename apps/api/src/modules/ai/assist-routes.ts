@@ -14,16 +14,7 @@ import { timelineDigest } from '../crm/index.ts';
 import { conversationDigest } from '../inbox/index.ts';
 import { gatewayEmbedder } from '../knowledge/index.ts';
 import { caseDigest } from '../support/index.ts';
-import {
-  citationsOf,
-  ground,
-  notInSources,
-  PROMPTS,
-  recordRequest,
-  replyRequest,
-  traceRefusal,
-  type AssistDeps,
-} from './assist.ts';
+import { addTraceFlags, notInSources, PROMPTS, type AssistDeps } from './assist.ts';
 import {
   recordResult,
   replyBody,
@@ -34,6 +25,7 @@ import {
 } from './assist-schema.ts';
 import { gatewayProblem, streamReply } from './assist-stream.ts';
 import { chatOnce, type AiGateway } from './gateway-chat.ts';
+import { prepareRecord, prepareReply, type OutputFilter } from './prepare.ts';
 
 type AssistOptions = AssistDeps & { audit: AuditStore; crm?: CrmRepository | null };
 export interface AssistConfig {
@@ -66,26 +58,35 @@ function digestOf(options: AssistOptions, access: Access, subject: Subject) {
   return timelineDigest({ pool: options.pool, crm: options.crm }, access, subject.id);
 }
 
+/** The model's whole answer through the output check; its flags go onto the trace row. */
+async function checkedText(
+  options: AssistOptions,
+  tenantId: string,
+  input: { text: string; traceId: string; filter: OutputFilter },
+) {
+  const text = (input.filter.push(input.text) + input.filter.end()).trim();
+  await addTraceFlags(options.pool, {
+    tenantId,
+    traceId: input.traceId,
+    flags: input.filter.flags,
+  });
+  return text;
+}
+
 async function answer(options: AssistOptions, exchange: Exchange, body: ReplyBody) {
   const access = accessOf(exchange.request);
+  const context = { deps: options, access, correlationId: exchange.request.id };
   const question = normalizePersian(body.question);
-  const grounding = await ground(options, access, question);
-  const correlationId = exchange.request.id;
-  if (grounding.sources.length === 0) {
-    const input = { tenantId: access.tenantId, correlationId, ...grounding };
-    const traceId = await traceRefusal(options.pool, input);
-    return { answer: notInSources(), grounded: false, citations: [], trace_id: traceId };
-  }
-  const request = replyRequest(grounding, { question, history: body.history, correlationId });
+  const prepared = await prepareReply(context, { question, history: body.history });
+  if (prepared.kind === 'answered')
+    return { answer: prepared.answer, grounded: false, citations: [], trace_id: prepared.traceId };
   try {
-    const result = await chatOnce(options.gateway, request);
-    return {
-      answer: result.text,
-      grounded: true,
-      citations: citationsOf(grounding.sources),
-      trace_id: result.traceId,
-      model_version: result.modelVersion,
-    };
+    const result = await chatOnce(options.gateway, prepared.request);
+    const { filter } = prepared;
+    const text = await checkedText(options, access.tenantId, { ...result, filter });
+    const base = { trace_id: result.traceId, model_version: result.modelVersion };
+    if (!text) return { ...base, answer: notInSources(), grounded: false, citations: [] };
+    return { ...base, answer: text, grounded: true, citations: prepared.citations };
   } catch (error) {
     return gatewayProblem(exchange, error);
   }
@@ -97,18 +98,19 @@ async function aboutRecord(
   input: { promptKey: string; subject: Subject },
 ) {
   const { request, reply } = exchange;
-  const digest = await digestOf(options, accessOf(request), input.subject);
+  const access = accessOf(request);
+  const digest = await digestOf(options, access, input.subject);
   const action = VIEW_OF[input.subject.type];
   if (digest === undefined)
     return sendDenied(options.audit, request, reply, { status: 404, action });
-  const chat = recordRequest(input.promptKey, {
-    subjectType: input.subject.type,
-    digest: digest || '(empty)',
-    correlationId: request.id,
-  });
+  const { request: chat, filter } = await prepareRecord(
+    { deps: options, access, correlationId: request.id },
+    { promptKey: input.promptKey, subjectType: input.subject.type, digest: digest || '(empty)' },
+  );
   try {
     const result = await chatOnce(options.gateway, chat);
-    return { text: result.text, trace_id: result.traceId, model_version: result.modelVersion };
+    const text = await checkedText(options, access.tenantId, { ...result, filter });
+    return { text, trace_id: result.traceId, model_version: result.modelVersion };
   } catch (error) {
     return gatewayProblem(exchange, error);
   }

@@ -3,8 +3,10 @@
 import {
   AI_MODELS_DEFAULT,
   AI_MODELS_KEY,
+  AI_REFUSAL_TOPICS_KEY,
   AI_REMOTE_PROVIDER_KEY,
   aiModelsSchema,
+  aiRefusalTopicsSchema,
   aiRemoteProviderSchema,
   type AiModels,
   type AiRemoteProvider,
@@ -47,4 +49,11 @@ export async function readAiRemoteProvider(
     return { usable: false, reason: 'not_approved' };
   }
   return { usable: true, config: parsed.data };
+}
+
+/** The tenant's policy refusal phrases (`ai.refusal_topics`), else none. */
+export async function readAiRefusalTopics(db: Database, tenantId: string): Promise<string[]> {
+  const values = await activeValues(db, tenantId, 'prod', [AI_REFUSAL_TOPICS_KEY]);
+  const parsed = aiRefusalTopicsSchema.safeParse(values.get(AI_REFUSAL_TOPICS_KEY)?.value);
+  return parsed.success ? parsed.data : [];
 }

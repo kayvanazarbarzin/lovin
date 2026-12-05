@@ -346,5 +346,6 @@
   "cti.extensions.title": "Extension to user mapping",
   "cti.extensions.hint": "One per line: extension, space, user id",
   "cti.extensions.save": "Save mapping",
-  "ai.notInSources": "The answer to this question is not in the knowledge sources you can access. Please rephrase the question or ask a support colleague."
+  "ai.notInSources": "The answer to this question is not in the knowledge sources you can access. Please rephrase the question or ask a support colleague.",
+  "ai.refused": "This request goes against the AI usage policy and will not be answered."
 }

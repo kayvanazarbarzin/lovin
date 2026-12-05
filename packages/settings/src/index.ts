@@ -125,8 +125,10 @@ export {
   AI_MODELS_KEY,
   AI_PROVIDERS,
   AI_PURPOSES,
+  AI_REFUSAL_TOPICS_KEY,
   AI_REMOTE_PROVIDER_KEY,
   aiModelsSchema,
+  aiRefusalTopicsSchema,
   aiRemoteProviderSchema,
   type AiModelChoice,
   type AiModels,
@@ -134,4 +136,10 @@ export {
   type AiPurpose,
   type AiRemoteProvider,
 } from './ai.ts';
-export { readAiModels, readAiRemoteProvider, type RemoteProviderState } from './ai-read.ts';
+export {
+  readAiModels,
+  readAiRefusalTopics,
+  readAiRemoteProvider,
+  type RemoteProviderState,
+} from './ai-read.ts';
+export { maskPii, PII_KINDS, type PiiKind } from './pii.ts';

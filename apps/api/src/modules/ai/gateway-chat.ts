@@ -13,7 +13,11 @@ export interface Citation {
 }
 
 export interface ChatRequest {
-  promptKey: string;
+  /** A registered prompt; without one the gateway answers with `purpose`'s model. */
+  promptKey?: string;
+  purpose?: 'chat' | 'fast';
+  maxTokens?: number;
+  temperature?: number;
   messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
   correlationId: string;
   trace: { retrieval_ids: string[]; citations: Citation[]; safety_flags: string[] };
@@ -66,6 +70,9 @@ export async function* chatStream(gateway: AiGateway, request: ChatRequest) {
     },
     body: JSON.stringify({
       prompt_key: request.promptKey,
+      purpose: request.purpose,
+      max_tokens: request.maxTokens,
+      temperature: request.temperature,
       messages: request.messages,
       trace: request.trace,
     }),
