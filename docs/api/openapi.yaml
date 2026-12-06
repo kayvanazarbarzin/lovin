@@ -2670,7 +2670,7 @@ components:
             properties: { supported: { type: boolean }, verified_at: { type: [string, 'null'], format: date-time } }
     InboxConversation:
       type: object
-      required: [id, account_id, provider, contact_id, assignee_id, team_id, handled_by, tags, sla_due_at, sla_breached_at, last_message_at, opened_at, merged_into_id, version]
+      required: [id, account_id, provider, contact_id, assignee_id, team_id, handled_by, tags, sla_due_at, sla_breached_at, last_message_at, opened_at, ai_stopped_at, merged_into_id, version]
       properties:
         id: { type: string, format: uuid }
         account_id: { type: string, format: uuid }
@@ -2684,6 +2684,11 @@ components:
         sla_breached_at: { type: string, format: date-time, nullable: true }
         last_message_at: { type: string, format: date-time, nullable: true }
         opened_at: { type: string, format: date-time, nullable: true }
+        ai_stopped_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the AI first responder handed the conversation to a human (T-309); the AI no longer answers in it until a person gives it back to AI.
         merged_into_id: { type: string, format: uuid, nullable: true }
         version: { type: integer }
     ConversationChange:

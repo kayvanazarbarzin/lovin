@@ -198,6 +198,15 @@ it('"اپراتور" → handoff with summary the agent sees; later messages get
   expect(state).toMatchObject({ handled_by: 'human', team_id: stack.teams.a });
   expect(state?.ai_stopped_at).not.toBeNull();
   expect(state?.sla_due_at).not.toBeNull();
+  const view = await stack.app.inject({
+    method: 'GET',
+    url: `/api/v1/inbox/conversations/${conversationId}`,
+    headers: supervisor.headers,
+  });
+  expect(view.statusCode).toBe(200);
+  expect(view.json<{ ai_stopped_at: string | null }>().ai_stopped_at).toBe(
+    state?.ai_stopped_at?.toISOString(),
+  );
   const thread = await stack.app.inject({
     method: 'GET',
     url: `/api/v1/inbox/conversations/${conversationId}/messages`,

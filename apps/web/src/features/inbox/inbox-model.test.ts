@@ -23,6 +23,7 @@ function conversation(id: string, patch: Partial<Conversation> = {}): Conversati
     sla_breached_at: null,
     last_message_at: '2026-12-04T10:00:00.000Z',
     opened_at: null,
+    ai_stopped_at: null,
     merged_into_id: null,
     version: 1,
     ...patch,

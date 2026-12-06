@@ -59,6 +59,8 @@ export const conversationSchema = z.object({
   sla_breached_at: z.string().nullable(),
   last_message_at: z.string().nullable(),
   opened_at: z.string().nullable(),
+  /** When the AI handed the conversation to a human (T-309); the AI no longer answers in it. */
+  ai_stopped_at: z.string().nullable(),
   merged_into_id: z.guid().nullable(),
   version: z.number().int(),
 });

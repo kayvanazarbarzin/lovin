@@ -164,6 +164,7 @@ export function toConversation(row: InboxConversation) {
     sla_breached_at: row.sla_breached_at?.toISOString() ?? null,
     last_message_at: row.last_message_at?.toISOString() ?? null,
     opened_at: row.opened_at?.toISOString() ?? null,
+    ai_stopped_at: row.ai_stopped_at?.toISOString() ?? null,
     merged_into_id: row.merged_into_id,
     version: row.version,
   };

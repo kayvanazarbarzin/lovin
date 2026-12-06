@@ -17,6 +17,8 @@ export interface Conversation {
   sla_breached_at: string | null;
   last_message_at: string | null;
   opened_at: string | null;
+  /** Set when the AI handed the conversation to a human (T-309). */
+  ai_stopped_at: string | null;
   merged_into_id: string | null;
   version: number;
 }
