@@ -20,6 +20,10 @@
 | channelAccount | حساب کانال | A bot/mailbox on Bale, Rubika, Telegram, email, webchat. |
 | conversation / message | گفتگو / پیام | Unified inbox. |
 | pbxConnection / call / leg | اتصال مرکز تلفن / تماس / بخش تماس | CTI. |
-| brandCore | هسته برند | Versioned brand profile (Payload). |
+| brandCore | هسته برند | Versioned brand profile of one brand (= business unit): 13 sections (audience, value proposition, tone, red lines…); one approved version is current. Owner per ADR-008. |
+| creativeBrief | بریف خلاق | Request for content: goal, audience, channel, format, time budget, constraints, sources; linked to a brand. |
+| touchpoint | نقطه تماس | One planned contact of a campaign: channel + content + segment + schedule; running it creates a publication or a broadcast. |
+| segment | بخش مخاطبان | Saved audience rules (CRM fields, activity, consent, dates, channel); immutable versions; preview counts only allowed contacts. |
+| manualHandoff | تحویل دستی | A publish/send step on a channel without an official API: Lavin exports the bundle and opens a task; done only with uploaded evidence, never a fake success. |
 | outbox / inbox | صف خروجی/ورودی رویداد | Reliable events (`evnt` schema). |
 | correlationId | شناسه پیگیری | Request trace id across services. |
