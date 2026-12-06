@@ -347,5 +347,14 @@
   "cti.extensions.hint": "One per line: extension, space, user id",
   "cti.extensions.save": "Save mapping",
   "ai.notInSources": "The answer to this question is not in the knowledge sources you can access. Please rephrase the question or ask a support colleague.",
-  "ai.refused": "This request goes against the AI usage policy and will not be answered."
+  "ai.refused": "This request goes against the AI usage policy and will not be answered.",
+  "inbox.handoff.customer": "Your request has been passed to one of our agents, who will reply soon.",
+  "inbox.handoff.note": "Handed over from AI to an agent — reason: {reason}\nSummary: {summary}",
+  "inbox.handoff.noSummary": "No summary could be made; see the conversation.",
+  "inbox.handoff.reason.customer_request": "The customer asked for an agent",
+  "inbox.handoff.reason.opt_out": "The customer does not want AI answers",
+  "inbox.handoff.reason.model": "The AI decided an agent should answer",
+  "inbox.handoff.reason.not_answered": "The answer was not in the knowledge sources",
+  "inbox.handoff.reason.ai_unavailable": "The AI was not available",
+  "ai.sources": "Sources:"
 }

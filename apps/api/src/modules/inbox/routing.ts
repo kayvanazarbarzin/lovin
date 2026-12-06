@@ -1,7 +1,7 @@
 // Inbound conversation routing (T-206): consumer of `message.received.v1`, run by apps/worker. In the
 // consumer's transaction (evnt.inbox dedupe, so a replayed delivery changes nothing) it locks the
 // conversation and decides: first message → `opened`; message on a closed conversation → `reopened`
-// (back to the assignee if any, else to AI); otherwise `message`. The first-response SLA starts
+// (back to the assignee if any or after an AI handoff, else to AI); otherwise `message`. The first-response SLA starts
 // whenever no response is pending (`sla_due_at` empty), in the tenant's working time
 // (`inbox.first_response`, default PT1H). Each routed message writes one `inbox.conversation.updated.v1`.
 // A message on a conversation merged into another (T-209) routes that target instead.
@@ -21,6 +21,8 @@ export interface ConversationRow {
   team_id: string | null;
   sla_due_at: Date | null;
   opened_at: Date | null;
+  /** Set by an AI handoff (T-309): the AI never answers this conversation again. */
+  ai_stopped_at: Date | null;
   version: number;
 }
 
@@ -39,9 +41,9 @@ export type Change =
   | 'merged';
 
 export const CONVERSATION_COLUMNS =
-  'id, account_id, handled_by, assignee_id, team_id, sla_due_at, opened_at, version';
+  'id, account_id, handled_by, assignee_id, team_id, sla_due_at, opened_at, ai_stopped_at, version';
 
-async function lockConversation(
+export async function lockConversation(
   tx: ClientBase,
   tenantId: string,
   id: string,
@@ -56,7 +58,7 @@ async function lockConversation(
   return row?.merged_into_id ? lockConversation(tx, tenantId, row.merged_into_id) : row;
 }
 
-async function firstResponseDue(tx: ClientBase, tenantId: string, start: Date) {
+export async function firstResponseDue(tx: ClientBase, tenantId: string, start: Date) {
   const values = await activeValues(tx, tenantId, 'prod', [INBOX_FIRST_RESPONSE]);
   const value = values.get(INBOX_FIRST_RESPONSE)?.value;
   const duration = typeof value === 'string' ? value : DEFAULT_FIRST_RESPONSE;
@@ -66,7 +68,8 @@ async function firstResponseDue(tx: ClientBase, tenantId: string, start: Date) {
 function nextState(row: ConversationRow) {
   const change: Change =
     row.opened_at === null ? 'opened' : row.handled_by === 'closed' ? 'reopened' : 'message';
-  const handledBy = change === 'reopened' ? (row.assignee_id ? 'human' : 'ai') : row.handled_by;
+  const toHuman = row.assignee_id !== null || row.ai_stopped_at !== null;
+  const handledBy = change === 'reopened' ? (toHuman ? 'human' : 'ai') : row.handled_by;
   return { change, handledBy };
 }
 

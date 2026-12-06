@@ -121,6 +121,10 @@ export {
 } from './broadcast-cap.ts';
 export { readBroadcastCap } from './broadcast-cap-read.ts';
 export {
+  AI_FIRST_RESPONDER_DEFAULT,
+  AI_FIRST_RESPONDER_KEY,
+  aiFirstResponderSchema,
+  type AiFirstResponder,
   AI_MODELS_DEFAULT,
   AI_MODELS_KEY,
   AI_PROVIDERS,
@@ -137,6 +141,7 @@ export {
   type AiRemoteProvider,
 } from './ai.ts';
 export {
+  readAiFirstResponder,
   readAiModels,
   readAiRefusalTopics,
   readAiRemoteProvider,

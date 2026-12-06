@@ -110,7 +110,9 @@ export function takeover(body: z.infer<typeof takeoverBody>) {
         ? (conversation.assignee_id ?? access.userId)
         : conversation.assignee_id;
     await tx.query(
-      `UPDATE chnl.conversation SET handled_by = $2, assignee_id = $3, version = version + 1
+      // Giving the conversation back to AI is a person's decision that lifts an AI handoff stop.
+      `UPDATE chnl.conversation SET handled_by = $2, assignee_id = $3, version = version + 1,
+              ai_stopped_at = CASE WHEN $2 = 'ai' THEN NULL ELSE ai_stopped_at END
         WHERE id = $1`,
       [conversation.id, body.handled_by, assigneeId],
     );

@@ -3,6 +3,8 @@
 import { z } from 'zod';
 import type { SettingDefinition } from './definition.ts';
 import {
+  AI_FIRST_RESPONDER_KEY,
+  aiFirstResponderSchema,
   AI_MODELS_KEY,
   AI_REFUSAL_TOPICS_KEY,
   AI_REMOTE_PROVIDER_KEY,
@@ -268,6 +270,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [AI_MODELS_KEY]: aiModelsSchema,
   [AI_REMOTE_PROVIDER_KEY]: aiRemoteProviderSchema,
   [AI_REFUSAL_TOPICS_KEY]: aiRefusalTopicsSchema,
+  [AI_FIRST_RESPONDER_KEY]: aiFirstResponderSchema,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {

@@ -32,3 +32,19 @@ export async function recordConsent(db: Queryable, entry: ConsentEntry): Promise
   if (!id) throw new Error('consent not recorded');
   return id;
 }
+
+/** True when the latest `ai_processing` record of the contact (CRM contact, or the channel address
+ * when the sender is not linked yet) withdraws consent: the AI must not answer them (T-309). */
+export async function aiOptedOut(
+  db: Queryable,
+  input: { tenantId: string; crmContactId: string | null; channel: string; address: string },
+) {
+  const { rows } = await db.query<{ granted: boolean }>(
+    `SELECT granted FROM cust.consent
+      WHERE tenant_id = $1 AND purpose = 'ai_processing'
+        AND (crm_contact_id = $2 OR (channel = $3 AND address = $4))
+      ORDER BY recorded_at DESC, id DESC LIMIT 1`,
+    [input.tenantId, input.crmContactId, input.channel, input.address],
+  );
+  return rows[0]?.granted === false;
+}

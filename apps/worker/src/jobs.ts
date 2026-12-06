@@ -9,6 +9,7 @@ import {
   markSlaBreaches,
   purgeExpiredRecordings,
   scanPendingAttachments,
+  type AssistDeps,
   type ConsumerDefinition,
   type IngestDeps,
   type RetentionDeps,
@@ -75,6 +76,8 @@ export interface Resources {
   recordingRetention: RetentionDeps | null;
   /** Knowledge ingestion (T-304); null without object storage and the AI gateway. */
   knowledgeIngestion: IngestDeps | null;
+  /** AI first responder in channel conversations (T-309); null without the AI gateway. */
+  aiResponder: AssistDeps | null;
   pollMs: number;
 }
 
@@ -150,7 +153,7 @@ function channelConsumers(channels: Resources['channels']): ConsumerDefinition[]
 
 function consumers(resources: Resources, health: Health): Promise<Running[]> {
   const definitions = [
-    ...backgroundConsumers(resources.flowable),
+    ...backgroundConsumers(resources.flowable, resources.aiResponder),
     ...(resources.flowable
       ? [documentConsumer(resources.tenantId, resources.flowable, salesDocumentPdf)]
       : []),

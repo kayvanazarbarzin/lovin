@@ -10,9 +10,10 @@ import {
   type ProcessCloser,
   type ProcessStarter,
 } from './modules/support/index.ts';
+import { firstResponder, type AssistDeps } from './modules/ai/index.ts';
 import { BROADCAST_APPROVED, broadcastFanout } from './modules/broadcasts/index.ts';
 import { callFollowUp } from './modules/cti/index.ts';
-import { identityResolver, inboxRouter } from './modules/inbox/index.ts';
+import { CONVERSATION_UPDATED, identityResolver, inboxRouter } from './modules/inbox/index.ts';
 import { NOTIFICATION_REQUESTED, notificationFanout } from './modules/notify/index.ts';
 import { taskProjector } from './modules/tasks/index.ts';
 
@@ -40,9 +41,17 @@ const INBOX_CONSUMERS: ConsumerDefinition[] = [
   },
 ];
 
-/** Without a BPM engine the starter is left out; the projector and SLA consumers still run. */
+const aiResponder = (ai: AssistDeps): ConsumerDefinition => ({
+  consumer: 'ai-responder',
+  eventTypes: [CONVERSATION_UPDATED],
+  handler: firstResponder(ai),
+});
+
+/** Without a BPM engine the starter is left out; the projector and SLA consumers still run. Without
+ * the AI gateway (`ai` null) the AI first responder (T-309) is off. */
 export function backgroundConsumers(
   engine: (ProcessStarter & ProcessCloser) | null,
+  ai: AssistDeps | null = null,
 ): ConsumerDefinition[] {
   const definitions: ConsumerDefinition[] = [
     {
@@ -65,6 +74,7 @@ export function backgroundConsumers(
       handler: recordCsatReply(),
     },
   ];
+  if (ai) definitions.push(aiResponder(ai));
   if (engine) {
     definitions.push({
       consumer: 'support-starter',

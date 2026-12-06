@@ -1,7 +1,8 @@
 // Plain-text transcript of a conversation for AI summaries and suggestions (T-306). Scoped with the
-// same rule as GET /inbox/conversations/{id}: undefined when the caller may not view it.
+// same rule as GET /inbox/conversations/{id}: undefined when the caller may not view it. The AI
+// first responder (T-309) reads the transcript of the conversation it serves without a user.
 import type { Access } from '@lavin/authz';
-import type { Pool } from 'pg';
+import type { ClientBase, Pool } from 'pg';
 import { findConversation, VIEW } from './conversations.ts';
 import { threadMessages } from './thread.ts';
 
@@ -11,7 +12,12 @@ const MAX_BODY = 2_000;
 export async function conversationDigest(pool: Pool, access: Access, id: string) {
   const conversation = await findConversation(pool, { access, permission: VIEW, id });
   if (!conversation) return undefined;
-  const { items } = await threadMessages(pool, { conversationId: id });
+  return transcript(pool, id);
+}
+
+/** The thread as `[time] speaker: text` lines, oldest first; no scope check. */
+export async function transcript(db: ClientBase | Pool, id: string) {
+  const { items } = await threadMessages(db, { conversationId: id });
   return items
     .filter((message) => message.body || message.subject)
     .map((message) => {

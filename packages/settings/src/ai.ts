@@ -54,6 +54,25 @@ export const aiRemoteProviderSchema = z
   });
 export type AiRemoteProvider = z.infer<typeof aiRemoteProviderSchema>;
 
+/** AI first responder in channel conversations (T-309, AI-008). Off for every channel account until
+ * the account is listed; a listed account's conversations are handed to `handoff_team_id` (or left
+ * unassigned in the queue). Keywords are matched after Persian normalization, case-insensitive. */
+export const AI_FIRST_RESPONDER_KEY = 'ai.first_responder';
+const phrases = z.array(z.string().trim().min(2).max(100)).max(50);
+export const aiFirstResponderSchema = z.strictObject({
+  accounts: z.record(z.guid(), z.strictObject({ handoff_team_id: z.guid().nullable() })),
+  /** The customer asks for a person: hand off. */
+  handoff_keywords: phrases,
+  /** The customer refuses the AI: stored per contact, then hand off (now and next time). */
+  opt_out_keywords: phrases,
+});
+export type AiFirstResponder = z.infer<typeof aiFirstResponderSchema>;
+export const AI_FIRST_RESPONDER_DEFAULT: AiFirstResponder = {
+  accounts: {},
+  handoff_keywords: ['اپراتور', 'کارشناس', 'operator'],
+  opt_out_keywords: ['بدون هوش مصنوعی', 'ربات نمی‌خواهم'],
+};
+
 /** Catalog entries; all need `ai.model.configure` on top of the settings permissions. */
 export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   {
@@ -84,5 +103,15 @@ export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     requiredPermission: 'ai.model.configure',
     defaultValue: [],
     labelFa: 'موضوع‌هایی که هوش مصنوعی به آن‌ها پاسخ نمی‌دهد',
+  },
+  {
+    key: AI_FIRST_RESPONDER_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'ai.model.configure',
+    defaultValue: AI_FIRST_RESPONDER_DEFAULT,
+    labelFa: 'پاسخ‌گوی نخست هوش مصنوعی در کانال‌ها',
   },
 ];

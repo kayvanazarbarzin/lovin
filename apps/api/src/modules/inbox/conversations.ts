@@ -26,12 +26,14 @@ export interface InboxConversation {
   last_message_at: Date | null;
   opened_at: Date | null;
   merged_into_id: string | null;
+  ai_stopped_at: Date | null;
   version: number;
 }
 
 const SELECT = `SELECT c.id, c.tenant_id, c.account_id, a.provider, c.external_chat_id, c.identity_id,
          i.crm_contact_id, c.assignee_id, c.team_id, c.handled_by, c.tags, c.sla_due_at,
-         c.sla_breached_at, c.last_message_at, c.opened_at, c.merged_into_id, c.version
+         c.sla_breached_at, c.last_message_at, c.opened_at, c.merged_into_id, c.ai_stopped_at,
+         c.version
     FROM chnl.conversation c
     JOIN chnl.account a ON a.id = c.account_id
     LEFT JOIN orgs.team t ON t.id = c.team_id

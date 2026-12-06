@@ -28,6 +28,22 @@ export type Log = (job: string, error: unknown) => void;
 const defaultLog: Log = (job, error) =>
   console.error(`[worker] ${job} failed:`, error instanceof Error ? error.message : String(error));
 
+/** Jobs that use the AI gateway: knowledge ingestion (T-304) and the first responder (T-309). */
+function aiJobs(config: WorkerConfig, lavin: pg.Pool) {
+  return {
+    knowledgeIngestion: knowledgeIngestion(config, lavin),
+    aiResponder: aiResponder(config, lavin),
+  };
+}
+
+/** AI first responder (T-309): needs the AI gateway only. */
+function aiResponder(config: WorkerConfig, lavin: pg.Pool) {
+  const knowledge = config.knowledge;
+  if (!knowledge) return null;
+  const gateway = { url: knowledge.gatewayUrl, token: serviceToken(knowledge) };
+  return { pool: lavin, gateway, embed: gatewayEmbedder(gateway) };
+}
+
 async function crmConnector(config: WorkerConfig, lavin: pg.Pool) {
   if (!config.corteza) return null;
   const { baseUrl, clientId, kekFile, namespace } = config.corteza;
@@ -122,7 +138,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     channels: await channelSenders(config, lavin, valkey),
     attachmentScan: attachmentScanner(config, lavin),
     recordingRetention: recordingRetention(config, lavin),
-    knowledgeIngestion: knowledgeIngestion(config, lavin),
+    ...aiJobs(config, lavin),
     pollMs: config.pollMs,
   };
   const jobs = await startJobs(resources, health);

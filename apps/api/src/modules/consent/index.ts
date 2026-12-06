@@ -1,1 +1,1 @@
-export { recordConsent, type ConsentEntry } from './record.ts';
+export { aiOptedOut, recordConsent, type ConsentEntry } from './record.ts';

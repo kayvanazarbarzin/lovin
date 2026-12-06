@@ -1,6 +1,9 @@
 // Reads the AI gateway settings (kept apart from the schema: values.ts imports the catalog, which
 // imports the schema).
 import {
+  AI_FIRST_RESPONDER_DEFAULT,
+  AI_FIRST_RESPONDER_KEY,
+  aiFirstResponderSchema,
   AI_MODELS_DEFAULT,
   AI_MODELS_KEY,
   AI_REFUSAL_TOPICS_KEY,
@@ -8,6 +11,7 @@ import {
   aiModelsSchema,
   aiRefusalTopicsSchema,
   aiRemoteProviderSchema,
+  type AiFirstResponder,
   type AiModels,
   type AiRemoteProvider,
 } from './ai.ts';
@@ -56,4 +60,14 @@ export async function readAiRefusalTopics(db: Database, tenantId: string): Promi
   const values = await activeValues(db, tenantId, 'prod', [AI_REFUSAL_TOPICS_KEY]);
   const parsed = aiRefusalTopicsSchema.safeParse(values.get(AI_REFUSAL_TOPICS_KEY)?.value);
   return parsed.success ? parsed.data : [];
+}
+
+/** The AI first responder setting (`ai.first_responder`), else the default (off everywhere). */
+export async function readAiFirstResponder(
+  db: Database,
+  tenantId: string,
+): Promise<AiFirstResponder> {
+  const values = await activeValues(db, tenantId, 'prod', [AI_FIRST_RESPONDER_KEY]);
+  const parsed = aiFirstResponderSchema.safeParse(values.get(AI_FIRST_RESPONDER_KEY)?.value);
+  return parsed.success ? parsed.data : AI_FIRST_RESPONDER_DEFAULT;
 }

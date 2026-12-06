@@ -63,3 +63,21 @@ export async function lastSubject(db: ClientBase, conversationId: string) {
   );
   return rows[0]?.subject ?? null;
 }
+
+/** The last chat turns before message `beforeId` (customer = user, agent/AI = assistant), oldest
+ * first: context for the AI first responder (T-309). Notes and empty messages are left out. */
+export async function recentTurns(
+  db: ClientBase,
+  input: { conversationId: string; beforeId: string; limit: number },
+) {
+  const { rows } = await db.query<{ role: 'user' | 'assistant'; content: string }>(
+    `SELECT CASE WHEN m.direction = 'in' THEN 'user' ELSE 'assistant' END AS role, m.body AS content
+       FROM chnl.message m JOIN chnl.conversation c ON c.id = m.conversation_id
+      WHERE (c.id = $1 OR c.merged_into_id = $1) AND m.direction IN ('in', 'out')
+        AND m.body IS NOT NULL AND m.body <> '' AND m.id <> $2
+        AND m.created_at <= (SELECT created_at FROM chnl.message WHERE id = $2)
+      ORDER BY m.created_at DESC, m.id DESC LIMIT $3`,
+    [input.conversationId, input.beforeId, input.limit],
+  );
+  return rows.reverse();
+}
