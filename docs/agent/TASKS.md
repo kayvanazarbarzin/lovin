@@ -586,11 +586,11 @@ Done when: Playwright: upload → indexed → ask → cited answer; confirm a pe
 Evidence: 2026-12-06 — `pnpm --filter @lavin/web exec playwright test ai.e2e.ts` 5 passed (2.5m) on real Keycloak + Postgres/pgvector + SeaweedFS + Ollama (qwen2.5:7b, bge-m3): prompt draft → submit → author activation refused (SECOND_APPROVER_REQUIRED) → second user activates; upload → status indexed → /ai/chat streamed answer with a clickable citation → /knowledge/{id}; inbox assist summary + agent proposes `create_task` → pending → confirm → exactly 1 task on the board; axe 0 violations on /knowledge, /ai/chat, /admin/ai/prompts (+ detail), /admin/ai/models, /inbox?c=; viewer → forbidden page on /knowledge and /admin/ai/prompts + recorded API 403 on `/api/v1/knowledge/documents` and `/api/v1/ai/prompts`. `pnpm lint` (eslint + depcruise 0 violations), `pnpm --filter @lavin/web typecheck`, web unit 43 passed, prettier clean.
 
 ### T-311 · Content module and `cntn` schema with brands
-Status: todo · Size: M · Mode: single · Depends: T-301
+Status: done · Size: M · Mode: single · Depends: T-301
 Read: ADR-008 §1; database instructions; `apps/api/src/modules/meetings` (small module pattern); permission matrix `content.*`
 Do: migration: schema `cntn` (+ `CREATE EXTENSION pg_trgm`), `cntn.brand` (one per business unit, name, `version`); `apps/api/src/modules/content` exposing `GET/POST /brands`, `GET/PATCH /brands/{id}` (`content.brand.view|manage`, business-unit scope, audit + `content.brand.changed.v1` in the same tx, ETag/If-Match); remove the unused `payload` database from `infra/compose/postgres/init/01-databases.sh` and `PAYLOAD_DB_PASSWORD` from `env.example`.
 Done when: migration passes on a fresh DB; integration: brand manager of BU-A creates and reads a brand; BU-A user cannot read the BU-B brand (404 + audit); analyst without `content.brand.view` → 403; second brand for one BU → 409; stale If-Match → 412.
-Evidence:
+Evidence: 2026-12-06 — migration 0039 (pg_trgm, `cntn.brand`) applied on a fresh Testcontainers DB and the local DB; `vitest run content.integration` 6/6 green (BU-A manager creates+reads, BU-A user → 404 + denied audit on BU-B brand, analyst 403, second brand 409 BRAND_EXISTS, stale If-Match 412, out-of-scope unit on create 403, outbox `content.brand.changed.v1` v1/v2); `pnpm lint` ok, `pnpm --filter @lavin/api typecheck` ok, api unit 250 passed, `pnpm lint:deps` ok, `pnpm openapi:diff` 0 problems (139/145); compose `config -q` ok.
 
 ### T-312 · Brand Core with versions (13 sections)
 Status: todo · Size: M · Mode: single · Depends: T-311
@@ -649,7 +649,7 @@ Done when: integration: draft with forbidden word → fail with reason, approval
 Evidence:
 
 ### T-320 · `mktg` schema: workspace, campaign, touchpoint API
-Status: todo · Size: M · Mode: single · Depends: T-301
+Status: doing · Size: M · Mode: single · Depends: T-301
 Read: ADR-008; database instructions; PRD MKT-001, MKT-002 (search); permissions `marketing.campaign.*`
 Do: migration `mktg.workspace` (goal, market, personas, budget, KPIs, owner, period), `mktg.campaign`, `mktg.touchpoint` (channel, content draft ref, schedule) with `tenant_id`, `business_unit_id`, `version`; API `/marketing/workspaces`, `/marketing/campaigns`, `/campaigns/{id}/touchpoints`; events `marketing.campaign.*.v1`; ETag/If-Match.
 Done when: `pnpm db:migrate` on fresh DB + db-migrate integration green; API integration: create/edit with 412 on stale version; marketing_specialist of BU-A cannot see BU-B campaign (404 + audit); viewer edit → 403; openapi:diff updated.

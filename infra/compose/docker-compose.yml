@@ -36,7 +36,6 @@ services:
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set in .env}
       FLOWABLE_DB_PASSWORD: ${FLOWABLE_DB_PASSWORD:?set in .env}
       CORTEZA_DB_PASSWORD: ${CORTEZA_DB_PASSWORD:?set in .env}
-      PAYLOAD_DB_PASSWORD: ${PAYLOAD_DB_PASSWORD:?set in .env}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro

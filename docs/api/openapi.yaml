@@ -1503,6 +1503,59 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { description: Rate limited }
 
+  /brands:
+    get:
+      tags: [content]
+      summary: برندهای در scope (هر واحد کسب‌وکار یک برند) — T-311، ADR-008 §1
+      x-permission: content.brand.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Brand' } } } } } } }
+    post:
+      tags: [content]
+      summary: ساخت برند برای یک واحد کسب‌وکار (واحد باید در scope مدیریت برند باشد)؛ ETag = version
+      x-permission: content.brand.manage
+      x-events: [content.brand.changed.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [business_unit_id, name]
+              properties:
+                business_unit_id: { type: string, format: uuid }
+                name: { type: string, maxLength: 200 }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Brand' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: 'BRAND_EXISTS — این واحد کسب‌وکار برند دارد' }
+        '422': { description: 'UNKNOWN_BUSINESS_UNIT' }
+
+  /brands/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: یک برند؛ ETag = version
+      x-permission: content.brand.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Brand' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [content]
+      summary: تغییر نام برند با optimistic lock
+      x-permission: content.brand.manage
+      x-events: [content.brand.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 200 } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Brand' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
   /content/{id}/submit-for-review:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -2202,6 +2255,16 @@ components:
               kind: { type: string, enum: [user, customer] }
               user_id: { type: [string, 'null'], format: uuid }
               display_name: { type: string }
+    Brand:
+      type: object
+      required: [id, business_unit_id, name, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        name: { type: string }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     RoomToken:
       type: object
       required: [url, token, expires_at]

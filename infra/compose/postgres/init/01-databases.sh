@@ -18,7 +18,6 @@ psql -v ON_ERROR_STOP=1 -U postgres -d postgres -c 'ALTER DATABASE lavin_migrato
 create_database keycloak "$KEYCLOAK_DB_PASSWORD"
 create_database flowable "$FLOWABLE_DB_PASSWORD"
 create_database corteza "$CORTEZA_DB_PASSWORD"
-create_database payload "$PAYLOAD_DB_PASSWORD"
 
 # Extensions that need superuser; migrations use CREATE EXTENSION IF NOT EXISTS.
 # lavin_app: runtime role; table grants come from migration 0002 (DML only, audit INSERT-only).
