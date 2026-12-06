@@ -1556,6 +1556,48 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
 
+  /brands/{id}/core/versions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: نسخه‌های Brand Core (جدیدترین اول؛ approved = جاری) — T-312
+      x-permission: content.brand.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/BrandCoreVersion' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [content]
+      summary: ذخیرهٔ ۱۳ بخش Brand Core به‌صورت نسخهٔ پیش‌نویس تازه
+      x-permission: content.brand.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BrandCoreSections' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/BrandCoreVersion' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /brands/{id}/core/versions/{versionId}/approve:
+    parameters: [ { $ref: '#/components/parameters/Id' }, { name: versionId, in: path, required: true, schema: { type: string, format: uuid } } ]
+    post:
+      tags: [content]
+      summary: تأیید پیش‌نویس به دست کاربری جز نویسنده؛ نسخهٔ جاری قبلی retired می‌شود
+      x-permission: content.brand.manage
+      x-events: [content.brand.changed.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/BrandCoreVersion' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'SECOND_APPROVER_REQUIRED یا CORE_VERSION_STATE (فقط پیش‌نویس)' }
+
+  /brands/{id}/core/versions/{versionId}/rollback:
+    parameters: [ { $ref: '#/components/parameters/Id' }, { name: versionId, in: path, required: true, schema: { type: string, format: uuid } } ]
+    post:
+      tags: [content]
+      summary: بازگرداندن یک نسخهٔ تأییدشدهٔ قبلی (retired) به‌صورت نسخهٔ جاری تازه (restored_from)
+      x-permission: content.brand.manage
+      x-events: [content.brand.changed.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/BrandCoreVersion' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'CORE_VERSION_STATE (فقط نسخهٔ retired)' }
+
   /content/{id}/submit-for-review:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -2265,6 +2307,45 @@ components:
         version: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    BrandCoreSections:
+      type: object
+      additionalProperties: false
+      required: [audience, value_proposition, personality, tone, key_messages, pillars, colours, logo_asset_id, words, ctas, legal_requirements, red_lines, sources]
+      properties:
+        audience: { type: string, maxLength: 5000 }
+        value_proposition: { type: string, maxLength: 5000 }
+        personality: { type: string, maxLength: 5000 }
+        tone: { type: string, maxLength: 5000 }
+        key_messages: { $ref: '#/components/schemas/BrandPhrases' }
+        pillars: { $ref: '#/components/schemas/BrandPhrases' }
+        colours:
+          type: array
+          maxItems: 20
+          items: { type: object, required: [hex, name], properties: { hex: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }, name: { type: string, maxLength: 100 } } }
+        logo_asset_id: { type: string, format: uuid, nullable: true }
+        words: { type: object, required: [allowed, forbidden], properties: { allowed: { $ref: '#/components/schemas/BrandPhrases' }, forbidden: { $ref: '#/components/schemas/BrandPhrases' } } }
+        ctas: { $ref: '#/components/schemas/BrandPhrases' }
+        legal_requirements: { $ref: '#/components/schemas/BrandPhrases' }
+        red_lines: { $ref: '#/components/schemas/BrandPhrases' }
+        sources: { $ref: '#/components/schemas/BrandPhrases' }
+    BrandPhrases:
+      type: array
+      maxItems: 50
+      items: { type: string, minLength: 1, maxLength: 500 }
+    BrandCoreVersion:
+      type: object
+      required: [id, brand_id, number, status, sections, restored_from, created_by, created_at, approved_by, approved_at]
+      properties:
+        id: { type: string, format: uuid }
+        brand_id: { type: string, format: uuid }
+        number: { type: integer }
+        status: { type: string, enum: [draft, approved, retired] }
+        sections: { $ref: '#/components/schemas/BrandCoreSections' }
+        restored_from: { type: string, format: uuid, nullable: true }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        approved_by: { type: string, format: uuid, nullable: true }
+        approved_at: { type: string, format: date-time, nullable: true }
     RoomToken:
       type: object
       required: [url, token, expires_at]

@@ -593,11 +593,11 @@ Done when: migration passes on a fresh DB; integration: brand manager of BU-A cr
 Evidence: 2026-12-06 — migration 0039 (pg_trgm, `cntn.brand`) applied on a fresh Testcontainers DB and the local DB; `vitest run content.integration` 6/6 green (BU-A manager creates+reads, BU-A user → 404 + denied audit on BU-B brand, analyst 403, second brand 409 BRAND_EXISTS, stale If-Match 412, out-of-scope unit on create 403, outbox `content.brand.changed.v1` v1/v2); `pnpm lint` ok, `pnpm --filter @lavin/api typecheck` ok, api unit 250 passed, `pnpm lint:deps` ok, `pnpm openapi:diff` 0 problems (139/145); compose `config -q` ok.
 
 ### T-312 · Brand Core with versions (13 sections)
-Status: todo · Size: M · Mode: single · Depends: T-311
+Status: done · Size: M · Mode: single · Depends: T-311
 Read: PRD CNT-001, §7.2 (search); ADR-008; permissions `content.brand.view|manage`
 Do: brand per business unit; Brand Core sections (audience, value proposition, personality, tone, key messages, pillars, colours, logo asset, allowed/forbidden words, CTAs, legal requirements, red lines, sources); each save = new version; approve makes it current; rollback; API `/brands`, `/brands/{id}/core/versions`; `/content/brands` UI.
 Done when: integration: two versions, approve v2, rollback to v1 (audit + `content.brand.changed.v1`); brand_manager of BU-A cannot edit BU-B; Playwright edit + diff of two versions; axe 0.
-Evidence:
+Evidence: 2026-12-06 — migration 0040 (`cntn.brand_core_version`) applied on fresh Testcontainers DBs and the local DB; `vitest run content` 10/10 green (content-core 4/4: v1+v2 saved as drafts, author approve → 409 SECOND_APPROVER_REQUIRED, second manager approves v1 then v2 (v1 retired), rollback to v1 → v3 approved with v1's sections + `restored_from`; `content.brand.changed.v1` at brand versions 2,3,4 and audit save,save,approve,approve,rollback; wrong-state steps 409 CORE_VERSION_STATE; unit-B manager → 404 + denied audit on save/rollback/list; content_creator reads, save 403; bad colour/unknown key 400). `pnpm --filter @lavin/web exec playwright test brand.e2e.ts` 1 passed (real Keycloak + Postgres): edit → save v1, edit → save v2, diff shows tone before/after + pillars added/removed, author approve refused, second user approves v2, axe 0 violations (empty page, with diff, after approval). `pnpm lint` (eslint + depcruise 0 violations), api + web typecheck, api unit 254 passed, web unit 47 passed, i18n 13 passed, `pnpm openapi:diff` 0 problems (143/149).
 
 ### T-313 · Creative brief and idea inbox with duplicate detection
 Status: todo · Size: M · Mode: single · Depends: T-312, T-304

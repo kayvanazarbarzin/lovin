@@ -71,28 +71,12 @@ export async function unitAccess(db: Queryable, access: Access, businessUnitId: 
   return row.allowed ? ('allowed' as const) : ('denied' as const);
 }
 
-async function recordChange(
-  tx: ClientBase,
-  actor: Actor,
-  input: { brand: BrandRow; change: Record<string, unknown> },
-) {
-  const { tenantId } = actor.access;
-  const { brand, change } = input;
-  await writeAudit(tx, {
-    tenant_id: tenantId,
-    actor_type: 'user',
-    actor_id: actor.actorId,
-    action: MANAGE,
-    entity_type: 'content.brand',
-    entity_id: brand.id,
-    changes: change,
-    outcome: 'success',
-    correlation_id: actor.correlationId,
-  });
+/** `content.brand.changed.v1` at the brand's current version (same transaction as the change). */
+export async function writeBrandChanged(tx: ClientBase, actor: Actor, brand: BrandRow) {
   await writeOutbox(
     tx,
     createEvent({
-      tenant_id: tenantId,
+      tenant_id: actor.access.tenantId,
       event_type: 'content.brand.changed.v1',
       schema_version: 1,
       aggregate_type: 'brand',
@@ -103,6 +87,38 @@ async function recordChange(
       payload: { brand_id: brand.id, business_unit_id: brand.business_unit_id, name: brand.name },
     }),
   );
+}
+
+/** A brand-level change (its current core included) raises the brand's version. */
+export async function bumpBrand(tx: ClientBase, id: string) {
+  const { rows } = await tx.query<BrandRow>(
+    `UPDATE cntn.brand AS b SET version = b.version + 1, updated_at = now()
+      WHERE b.id = $1 RETURNING ${COLUMNS}`,
+    [id],
+  );
+  const brand = rows[0];
+  if (!brand) throw new Error('brand not updated');
+  return brand;
+}
+
+async function recordChange(
+  tx: ClientBase,
+  actor: Actor,
+  input: { brand: BrandRow; change: Record<string, unknown> },
+) {
+  const { brand, change } = input;
+  await writeAudit(tx, {
+    tenant_id: actor.access.tenantId,
+    actor_type: 'user',
+    actor_id: actor.actorId,
+    action: MANAGE,
+    entity_type: 'content.brand',
+    entity_id: brand.id,
+    changes: change,
+    outcome: 'success',
+    correlation_id: actor.correlationId,
+  });
+  await writeBrandChanged(tx, actor, brand);
 }
 
 /** The new brand, or null when the business unit already has one. */

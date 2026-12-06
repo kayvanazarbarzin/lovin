@@ -1,6 +1,7 @@
 // Content API (ADR-008 §1, T-311): brands, one per business unit. Out of scope = 404 + audit
 // (sendDenied); creating for a unit outside the manage scope = 403 + audit; a second brand for a
 // unit = 409; PATCH needs `If-Match: "<version>"` and a stale one is 412. ETag = version.
+// Brand Core versions (T-312) live in core-routes.ts.
 import type { Access } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
 import type { FastifyReply } from 'fastify';
@@ -21,6 +22,7 @@ import {
   VIEW,
   type BrandRow,
 } from './brands.ts';
+import { coreRoutes } from './core-routes.ts';
 
 export interface ContentOptions {
   pool: Pool;
@@ -131,5 +133,6 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(readRoutes(options));
     await app.register(createRoute(options));
     await app.register(patchRoute(options));
+    await app.register(coreRoutes(options));
   };
 }
