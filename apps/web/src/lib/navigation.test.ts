@@ -23,6 +23,23 @@ describe('permission-aware navigation', () => {
     ]);
   });
 
+  it('an AI admin sees the AI pages; a sales agent only the chat', () => {
+    const aiAdmin = {
+      'ai.chat.use': 'tenant',
+      'ai.knowledge.view': 'tenant',
+      'ai.prompt.view': 'tenant',
+      'ai.model.configure': 'tenant',
+    };
+    expect(hrefs(aiAdmin)).toEqual([
+      '/',
+      '/ai/chat',
+      '/knowledge',
+      '/admin/ai/prompts',
+      '/admin/ai/models',
+    ]);
+    expect(hrefs({ 'ai.chat.use': 'own' })).toEqual(['/', '/ai/chat']);
+  });
+
   it('marks the deepest matching link as active', () => {
     const items = visibleNavigation({ 'admin.settings.view': 'tenant' });
     expect(activeHref(items, '/admin/settings/org.locale')).toBe('/admin/settings');

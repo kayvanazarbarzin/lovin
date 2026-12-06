@@ -32,7 +32,7 @@ async function receivedEvent(pool: pg.Pool, messageId: string) {
 }
 
 /** Stores the message, puts its conversation in `team`, then routes it (→ live update). */
-async function receive(pool: pg.Pool, input: Inbound) {
+export async function receive(pool: pg.Pool, input: Inbound) {
   const externalId = `webchat:${randomUUID()}`;
   const chatId = input.chatId ?? randomUUID();
   const account = { id: input.account, tenantId: input.tenant, provider: 'webchat' as const };

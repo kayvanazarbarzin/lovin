@@ -29,11 +29,13 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
+    "@lavin/ai-gateway": "workspace:*",
     "@lavin/api": "workspace:*",
     "@lavin/authz": "workspace:*",
     "@lavin/channel-gateway": "workspace:*",
     "@lavin/cti-gateway": "workspace:*",
     "@lavin/events": "workspace:*",
+    "@lavin/files": "workspace:*",
     "@lavin/settings": "workspace:*",
     "@lavin/test-kit": "workspace:*",
     "@lavin/workflow-facade": "workspace:*",

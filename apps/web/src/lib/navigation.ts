@@ -16,6 +16,8 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { href: '/', label: 'nav.home' },
   { href: '/tasks/boards', label: 'nav.boards', permission: 'tasks.board.view' },
   { href: '/inbox', label: 'nav.inbox', permission: 'channels.message.view' },
+  { href: '/ai/chat', label: 'nav.aiChat', permission: 'ai.chat.use' },
+  { href: '/knowledge', label: 'nav.knowledge', permission: 'ai.knowledge.view' },
   {
     href: '/admin/settings',
     label: 'nav.settings',
@@ -26,6 +28,13 @@ export const NAVIGATION: readonly NavigationItem[] = [
     href: '/admin/cti',
     label: 'nav.pbx',
     permission: 'cti.connection.configure',
+    scope: 'tenant',
+  },
+  { href: '/admin/ai/prompts', label: 'nav.aiPrompts', permission: 'ai.prompt.view' },
+  {
+    href: '/admin/ai/models',
+    label: 'nav.aiModels',
+    permission: 'ai.model.configure',
     scope: 'tenant',
   },
   { href: '/admin/bpm/designer', label: 'nav.bpmDesigner', permission: 'bpm.definition.design' },

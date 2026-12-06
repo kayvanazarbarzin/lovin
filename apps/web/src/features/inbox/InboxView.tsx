@@ -1,19 +1,12 @@
 'use client';
 // The two-panel inbox (owner decision 2026-12-04): the conversation list and the selected
-// conversation's thread with its composer. Live updates arrive over SSE; every action goes
-// through a BFF server action and the API's answer replaces the local copy.
+// conversation's thread with its composer, plus the AI assist panel (T-310) when allowed. Live
+// updates arrive over SSE; every action goes through a BFF server action and the API's answer
+// replaces the local copy.
 import { t } from '@lavin/i18n';
 import { useCallback, useState } from 'react';
-import {
-  addNote,
-  assignConversation,
-  loadThread,
-  sendReply,
-  tagConversation,
-  type ActionOutcome,
-} from '../../app/(app)/inbox/actions.ts';
-import { Composer } from './Composer.tsx';
-import { ConversationHeader } from './ConversationHeader.tsx';
+import { loadThread, type ActionOutcome } from '../../app/(app)/inbox/actions.ts';
+import { AssistPanel, type AssistAccess } from '../ai/AssistPanel.tsx';
 import { ConversationList } from './ConversationList.tsx';
 import {
   matchesFilters,
@@ -25,7 +18,7 @@ import {
   type ThreadMessage,
 } from './inbox-model.ts';
 import { refusalText } from './outcome.ts';
-import { ThreadView } from './ThreadView.tsx';
+import { SelectedConversation } from './SelectedConversation.tsx';
 import { useInboxStream } from './useInboxStream.ts';
 
 export interface InboxViewProps {
@@ -38,6 +31,8 @@ export interface InboxViewProps {
   meId: string | undefined;
   canAssign: boolean;
   canSend: boolean;
+  /** Null: the user may use neither AI insights nor agent tools. */
+  assist: AssistAccess | null;
 }
 
 function useInboxState(props: InboxViewProps) {
@@ -86,82 +81,74 @@ function useActions(state: ReturnType<typeof useInboxState>) {
   return { busy, notice, run };
 }
 
-export function InboxView(props: InboxViewProps) {
-  const state = useInboxState(props);
-  const { busy, notice, run } = useActions(state);
-  const selectedId = state.selected?.id;
+/** The AI assist panel of the open conversation, when the user may use it. */
+function AssistColumn(props: {
+  assist: AssistAccess | null;
+  conversationId: string | undefined;
+  messages: ThreadMessage[];
+  onUseReply: (text: string) => void;
+}) {
+  const { assist, conversationId } = props;
+  if (!assist || !conversationId) return null;
+  return (
+    <div className="lg:col-span-2 2xl:col-span-1">
+      <AssistPanel
+        key={conversationId}
+        {...assist}
+        conversationId={conversationId}
+        messages={props.messages}
+        onUseReply={props.onUseReply}
+      />
+    </div>
+  );
+}
 
+/** Live updates: the API's copy replaces ours; a new message in the open thread reloads it. */
+function useLiveInbox(state: ReturnType<typeof useInboxState>) {
+  const selectedId = state.selected?.id;
   useInboxStream((event: InboxEvent) => {
     state.apply(event.conversation);
     if (event.conversation.id === selectedId && event.message_id)
       void state.reloadThread(event.conversation.id);
   });
+}
+
+export function InboxView(props: InboxViewProps) {
+  const state = useInboxState(props);
+  const { busy, notice, run } = useActions(state);
+  const [draft, setDraft] = useState({ text: '', revision: 0 });
+  const selected = state.selected;
+  useLiveInbox(state);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[22rem_1fr]">
+    <div className="grid gap-4 lg:grid-cols-[20rem_1fr] 2xl:grid-cols-[20rem_1fr_22rem]">
       <div className="flex flex-col gap-2">
         <ConversationList
+          {...{ query: props.query, meId: props.meId }}
           conversations={state.conversations}
-          selectedId={selectedId}
-          query={props.query}
-          meId={props.meId}
+          selectedId={selected?.id}
         />
       </div>
       <section className="flex min-h-96 flex-col gap-3 rounded-control border border-line bg-surface p-4">
         <p role="status" data-testid="inbox-message" className="text-sm text-muted">
           {notice}
         </p>
-        {state.selected ? (
+        {selected ? (
           <SelectedConversation
-            {...props}
-            conversation={state.selected}
+            {...{ ...props, busy, run, draft }}
+            conversation={selected}
             messages={state.messages}
-            busy={busy}
-            run={run}
           />
         ) : (
           <p className="text-sm text-muted">{t('inbox.choose')}</p>
         )}
       </section>
-    </div>
-  );
-}
-
-function SelectedConversation(
-  props: InboxViewProps & {
-    conversation: Conversation;
-    busy: boolean;
-    run: (action: () => Promise<ActionOutcome>, done: string, thread?: boolean) => Promise<boolean>;
-  },
-) {
-  const { conversation, run } = props;
-  const { id, version } = conversation;
-  return (
-    <>
-      <ConversationHeader
-        conversation={conversation}
-        meId={props.meId}
-        canAssign={props.canAssign}
-        canSend={props.canSend}
-        busy={props.busy}
-        onAssign={(assigneeId) =>
-          void run(() => assignConversation(id, { assigneeId, version }), t('inbox.assigned'))
-        }
-        onTags={(tags) =>
-          void run(() => tagConversation(id, { tags, version }), t('inbox.tags.saved'))
-        }
+      <AssistColumn
+        assist={props.assist}
+        conversationId={selected?.id}
+        messages={state.messages}
+        onUseReply={(text) => setDraft((current) => ({ text, revision: current.revision + 1 }))}
       />
-      <div className="flex-1 overflow-y-auto">
-        <ThreadView messages={props.messages} />
-      </div>
-      {props.canSend ? (
-        <Composer
-          canned={props.canned}
-          busy={props.busy}
-          onReply={(text) => run(() => sendReply(id, text), t('inbox.reply.sent'), true)}
-          onNote={(text) => run(() => addNote(id, text), t('inbox.note.saved'), true)}
-        />
-      ) : null}
-    </>
+    </div>
   );
 }

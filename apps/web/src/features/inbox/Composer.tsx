@@ -11,6 +11,8 @@ const FIELD = 'rounded-control border border-line bg-surface px-3 text-sm text-i
 export interface ComposerProps {
   canned: CannedReply[];
   busy: boolean;
+  /** Text to start with (e.g. an AI-suggested reply the agent chose to use). */
+  initialText?: string;
   /** Resolves true when the API accepted the text (the field is then cleared). */
   onReply: (text: string) => Promise<boolean>;
   onNote: (text: string) => Promise<boolean>;
@@ -41,7 +43,7 @@ function CannedPicker(props: { canned: CannedReply[]; onPick: (text: string) => 
 }
 
 export function Composer(props: ComposerProps) {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(props.initialText ?? '');
   const fieldId = useId();
   const submit = async (send: (value: string) => Promise<boolean>) => {
     if (text.trim() && (await send(text))) setText('');

@@ -179,6 +179,9 @@ importers:
       '@axe-core/playwright':
         specifier: ^4.14.0
         version: 4.14.0(playwright-core@1.65.1)
+      '@lavin/ai-gateway':
+        specifier: workspace:*
+        version: link:../../services/ai-gateway
       '@lavin/api':
         specifier: workspace:*
         version: link:../api
@@ -194,6 +197,9 @@ importers:
       '@lavin/events':
         specifier: workspace:*
         version: link:../../packages/events
+      '@lavin/files':
+        specifier: workspace:*
+        version: link:../../packages/files
       '@lavin/settings':
         specifier: workspace:*
         version: link:../../packages/settings

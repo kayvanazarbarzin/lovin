@@ -5,6 +5,7 @@ import { apiFetch, currentSession } from './session.ts';
 export interface Me {
   id?: string;
   display_name?: string;
+  teams?: string[];
   permissions: Record<string, string>;
 }
 

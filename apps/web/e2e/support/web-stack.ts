@@ -69,8 +69,7 @@ export function stopWeb(web: ChildProcess | undefined) {
   else web.kill('SIGTERM');
 }
 
-/** Keycloak id (= token `sub`) of the break-glass user. */
-export async function breakGlassSubject(realm: RealmStack) {
+async function adminHeaders(realm: RealmStack) {
   const token = await fetch(`${realm.keycloakUrl}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
     body: new URLSearchParams({
@@ -80,21 +79,56 @@ export async function breakGlassSubject(realm: RealmStack) {
       password: realm.secrets.adminPassword,
     }),
   }).then((r) => r.json() as Promise<{ access_token: string }>);
+  return { authorization: 'Bearer ' + token.access_token };
+}
+
+async function userId(realm: RealmStack, username: string) {
   const users = await fetch(
-    `${realm.keycloakUrl}/admin/realms/lavin/users?username=breakglass&exact=true`,
-    { headers: { authorization: 'Bearer ' + token.access_token } },
+    `${realm.keycloakUrl}/admin/realms/lavin/users?username=${username}&exact=true`,
+    { headers: await adminHeaders(realm) },
   ).then((r) => r.json() as Promise<{ id: string }[]>);
   return users[0]?.id ?? '';
 }
 
-/** Opens `url`, signs in as break-glass at Keycloak and waits to be back on `url`. */
-export async function signIn(page: Page, url: string, realm: RealmStack) {
+/** Keycloak id (= token `sub`) of the break-glass user. */
+export function breakGlassSubject(realm: RealmStack) {
+  return userId(realm, 'breakglass');
+}
+
+export interface RealmUser {
+  username: string;
+  password: string;
+}
+
+/** A realm user of the tenant with a password and a complete profile; returns its Keycloak id. */
+export async function createRealmUser(realm: RealmStack, user: RealmUser) {
+  const response = await fetch(`${realm.keycloakUrl}/admin/realms/lavin/users`, {
+    method: 'POST',
+    headers: { ...(await adminHeaders(realm)), 'content-type': 'application/json' },
+    body: JSON.stringify({
+      username: user.username,
+      email: `${user.username}@e2e.test`,
+      emailVerified: true,
+      firstName: 'کاربر',
+      lastName: 'دوم',
+      enabled: true,
+      // The token's tenant_id claim comes from this attribute (required for admins to set).
+      attributes: { tenant_id: [realm.secrets.tenantId] },
+      credentials: [{ type: 'password', value: user.password, temporary: false }],
+    }),
+  });
+  expect(response.status).toBe(201);
+  return userId(realm, user.username);
+}
+
+/** Opens `url`, signs in at Keycloak (break-glass unless `user`) and waits to be back on `url`. */
+export async function signIn(page: Page, url: string, realm: RealmStack, user?: RealmUser) {
   await page.goto(url);
   await expect(page).toHaveURL(/\/realms\/lavin\/protocol\/openid-connect\/auth/u, {
     timeout: 90_000,
   });
-  await page.locator('#username').fill('breakglass');
-  await page.locator('#password').fill(realm.secrets.breakGlassPassword);
+  await page.locator('#username').fill(user?.username ?? 'breakglass');
+  await page.locator('#password').fill(user?.password ?? realm.secrets.breakGlassPassword);
   await page.locator('#kc-login').click();
   await expect(page).toHaveURL(url, { timeout: 90_000 });
 }
