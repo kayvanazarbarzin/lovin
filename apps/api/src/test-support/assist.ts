@@ -101,7 +101,17 @@ async function startGateway(pool: pg.Pool, issuer: TestIssuer, tenant: string) {
   return { gateway, client: { url, token } };
 }
 
-export async function startAssistStack(issuer: TestIssuer): Promise<AssistStack> {
+type Modules = NonNullable<Parameters<typeof buildApp>[0]['modules']>;
+/** Other API modules the test needs (e.g. targets of agent tools), built on the stack's pool. */
+type ExtraModules = (deps: {
+  pool: pg.Pool;
+  audit: ReturnType<typeof createAuditStore>;
+}) => Modules;
+
+export async function startAssistStack(
+  issuer: TestIssuer,
+  extra: ExtraModules = () => [],
+): Promise<AssistStack> {
   const db = await startLavinDatabase();
   const org = await prepareOrg(db, issuer);
   const { gateway, client } = await startGateway(org.pool, issuer, org.tenant);
@@ -123,7 +133,10 @@ export async function startAssistStack(issuer: TestIssuer): Promise<AssistStack>
     readiness: {},
     issuer: issuer.issuer,
     logger: { level: 'info', stream },
-    modules: [aiRoutes({ pool: org.pool, audit, gateway: client })],
+    modules: [
+      aiRoutes({ pool: org.pool, audit, gateway: client }),
+      ...extra({ pool: org.pool, audit }),
+    ],
   });
   const stop = async () => {
     await Promise.all([app.close(), gateway.close()]);

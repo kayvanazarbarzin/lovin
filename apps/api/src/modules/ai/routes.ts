@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import type { AuditStore } from '../audit/index.ts';
+import { agentRoutes } from './agent-routes.ts';
 import { assistRoutes, type AssistConfig } from './assist-routes.ts';
 import * as registry from './registry.ts';
 import { findPrompt, listPrompts } from './repo.ts';
@@ -155,5 +156,6 @@ export function aiRoutes(options: AiOptions): FastifyPluginAsyncZod {
     step(app, options, { name: 'activate', permission: PUBLISH, run: registry.activate });
     step(app, options, { name: 'rollback', permission: PUBLISH, run: registry.rollback });
     assistRoutes(app, options);
+    agentRoutes(app, options);
   };
 }

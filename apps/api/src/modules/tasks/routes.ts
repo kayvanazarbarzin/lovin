@@ -15,6 +15,7 @@ import { dependencyRoutes } from './dependencies.ts';
 import { detailRoute } from './detail.ts';
 import { flowReportRoute } from './flow-report.ts';
 import { boardWithTasks, listBoards } from './repo.ts';
+import { createTaskRoute } from './create.ts';
 import { subtaskRoutes } from './subtasks.ts';
 import * as schema from './schema.ts';
 import { streamBoard } from './stream.ts';
@@ -144,6 +145,7 @@ export function tasksRoutes(options: TasksOptions): FastifyPluginAsyncZod {
     bulkRoute(app, options);
     detailRoute(app, options);
     checklistRoutes(app, options);
+    createTaskRoute(app, options);
     subtaskRoutes(app, options);
     dependencyRoutes(app, options);
     commentRoutes(app, options);

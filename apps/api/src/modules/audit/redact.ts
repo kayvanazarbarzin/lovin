@@ -28,6 +28,9 @@ const STATUSES = new Set([
   'responded',
   'closed',
   'reopened',
+  // agent tool actions (aiml.tool_action)
+  'executing',
+  'done',
 ]);
 const IDENTIFIER_FIELDS = new Set([
   'role_id',
@@ -44,8 +47,9 @@ const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 // Admin-defined codes such as pipeline keys and stage ids (lowercase ASCII, cannot hold a name,
 // phone or email).
 const CODE = /^[a-z][a-z0-9_-]{0,39}$/;
-const CODE_FIELDS = new Set(['from_stage', 'to_stage', 'pipeline_key']);
-const INTEGER_FIELDS = new Set(['version', 'pipeline_version']);
+// `tool`/`tool_refusal`: agent tool names and refusal codes (T-308).
+const CODE_FIELDS = new Set(['from_stage', 'to_stage', 'pipeline_key', 'tool', 'tool_refusal']);
+const INTEGER_FIELDS = new Set(['version', 'pipeline_version', 'result_status']);
 
 export function redactChanges(changes: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(

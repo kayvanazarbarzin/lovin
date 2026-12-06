@@ -45,6 +45,15 @@ function screen(texts: string[], refused: string[]) {
   return null;
 }
 
+/** Policy refusal list and injection rules over client text; the flag of the first hit, or null. */
+export async function screenTurns(
+  deps: Pick<AssistDeps, 'pool'>,
+  tenantId: string,
+  texts: string[],
+) {
+  return screen(texts, await readAiRefusalTopics(deps.pool, tenantId));
+}
+
 type Context = { deps: AssistDeps; access: Access; correlationId: string };
 
 async function refuse(context: Context, input: { flags: string[]; retrievalIds?: string[] }) {

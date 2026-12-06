@@ -22,6 +22,23 @@ module.exports = {
       },
     },
     {
+      name: 'ai-gateway-no-business-or-pbx-code',
+      comment:
+        'ADR-004 §4 / AI-007: the AI gateway never reaches business data or the PBX. Its own ' +
+        'pg use is limited to aiml/conf (settings, prompts, traces); tools go through the Core API.',
+      severity: 'error',
+      from: { path: '^services/ai-gateway/', pathNot: '\\.test\\.ts$' },
+      to: {
+        path: [
+          '^apps/',
+          '^services/(?!ai-gateway/)',
+          '^packages/(authz|bpmn|contracts|events|files|http)/',
+          '^tools/',
+          '^database/',
+        ],
+      },
+    },
+    {
       name: 'no-circular',
       severity: 'error',
       from: {},

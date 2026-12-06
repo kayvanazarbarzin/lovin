@@ -579,12 +579,15 @@ paths:
   /tasks:
     post:
       tags: [tasks]
+      summary: کارت مستقل در ستون اول برد، تیم مالک برد (وگرنه تیم اول فراخوان)، مسئول و مالک = فراخوان؛ کارت باید در scope ساخت فراخوان باشد (ابزار create_task از همین مسیر)
       x-permission: tasks.task.create
       x-events: [task.created.v1]
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/CorrelationId' } ]
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TaskCreate' } } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: UNKNOWN_BOARD (برد این tenant نیست یا ستون ندارد) }
 
   /tasks/{id}/transition:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -1577,6 +1580,50 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { description: AI_NOT_CONFIGURED یا AI_PROMPT_NOT_ACTIVE }
 
+  /ai/agent:
+    post:
+      tags: [ai]
+      summary: یک نوبت عامل (prompt ai.agent) — پاسخ متنی، رد با دلیل، یا اقدام ابزار. ابزارهای پرریسک (create_lead، create_case، create_task، book_meeting) در وضعیت pending می‌مانند تا همان کاربر تأیید کند؛ handoff فوراً با توکن principal اجرا می‌شود. دسترسی ابزار با مجوز خود principal سنجیده می‌شود (AI_TOOL_FORBIDDEN، AI_TOOL_NEEDS_USER، AI_TOOL_NEEDS_CONTEXT، AI_TOOL_CALL_INVALID)
+      x-permission: ai.tool.execute
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AiAgentRequest' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AiAgentAnswer' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: AI_NOT_CONFIGURED یا AI_PROMPT_NOT_ACTIVE }
+
+  /ai/actions/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [ai]
+      summary: اقدام ابزار؛ فقط برای کاربری که درخواست داده (وگرنه 404 + audit)
+      x-permission: ai.tool.execute
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AiToolAction' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /ai/actions/{id}/confirm:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [ai]
+      summary: تأیید انسانی — درخواست Core API یک بار با توکن تأییدکننده اجرا می‌شود؛ تأیید دوباره همان نتیجهٔ ذخیره‌شده را برمی‌گرداند
+      x-permission: ai.tool.execute
+      responses:
+        '200': { description: OK (done، failed یا executing), content: { application/json: { schema: { $ref: '#/components/schemas/AiToolAction' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: AI_ACTION_REJECTED, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /ai/actions/{id}/reject:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [ai]
+      summary: رد اقدام در انتظار؛ هیچ درخواستی اجرا نمی‌شود (رد دوباره idempotent)
+      x-permission: ai.tool.execute
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AiToolAction' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: AI_ACTION_DECIDED, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
   /ai/prompts:
     get:
       tags: [ai]
@@ -2401,17 +2448,15 @@ components:
     TaskCreate:
       type: object
       required: [board_id, title]
+      additionalProperties: false
       properties:
         board_id: { type: string, format: uuid }
-        column_id: { type: string, format: uuid }
         title: { type: string, maxLength: 300 }
-        description: { type: string }
-        priority: { type: integer }
+        description: { type: string, maxLength: 5000 }
+        priority: { type: integer, minimum: 1, maximum: 5 }
         due_at: { type: string, format: date-time }
-        assignee_id: { type: string, format: uuid }
-        related_type: { type: string }
-        related_id: { type: string }
-        parent_id: { type: string, format: uuid }
+        related_type: { type: string, enum: [lead, deal, case, conversation] }
+        related_id: { type: string, maxLength: 100 }
     SalesDocumentContent:
       type: object
       required: [paragraphs, discount_percent]
@@ -2515,6 +2560,41 @@ components:
           properties:
             type: { type: string, enum: [conversation, case, timeline], description: timeline = شناسهٔ مخاطب CRM }
             id: { type: string, format: uuid }
+    AiAgentRequest:
+      type: object
+      required: [message]
+      additionalProperties: false
+      properties:
+        message: { type: string, minLength: 1, maxLength: 4000 }
+        history: { type: array, maxItems: 20, items: { type: object, required: [role, content], properties: { role: { type: string, enum: [user, assistant] }, content: { type: string, maxLength: 8000 } } } }
+        context:
+          description: شناسه‌های صفحهٔ کاربر؛ ابزارها شناسه‌ها را فقط از اینجا می‌گیرند، نه از مدل
+          type: object
+          additionalProperties: false
+          properties:
+            conversation_id: { type: string, format: uuid }
+            crm_contact_id: { type: string, maxLength: 100 }
+            lead_id: { type: string, format: uuid }
+            deal_id: { type: string, format: uuid }
+            board_id: { type: string, format: uuid }
+    AiAgentAnswer:
+      oneOf:
+        - { type: object, required: [kind, text, trace_id], properties: { kind: { const: reply }, text: { type: string }, trace_id: { type: string, format: uuid } } }
+        - { type: object, required: [kind, reason, tool, trace_id], properties: { kind: { const: refused }, reason: { type: string }, tool: { type: [string, 'null'] }, trace_id: { type: string, format: uuid } } }
+        - { type: object, required: [kind, action, trace_id], properties: { kind: { const: action }, action: { $ref: '#/components/schemas/AiToolAction' }, trace_id: { type: string, format: uuid } } }
+    AiToolAction:
+      type: object
+      required: [id, tool, status, request, trace_id, result_status, result, created_at, decided_at]
+      properties:
+        id: { type: string, format: uuid }
+        tool: { type: string, enum: [create_lead, create_case, create_task, book_meeting, handoff] }
+        status: { type: string, enum: [pending, executing, done, failed, rejected] }
+        request: { type: object, description: درخواست Core API (method، path، body) }
+        trace_id: { type: [string, 'null'], format: uuid }
+        result_status: { type: [integer, 'null'] }
+        result: { description: بدنهٔ پاسخ Core API }
+        created_at: { type: string, format: date-time }
+        decided_at: { type: [string, 'null'], format: date-time }
     AiRecordAnswer:
       type: object
       required: [text, trace_id, model_version]

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const turn = z.strictObject({
+export const turn = z.strictObject({
   role: z.enum(['user', 'assistant']),
   content: z.string().min(1).max(8_000),
 });
