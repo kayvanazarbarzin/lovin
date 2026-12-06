@@ -16,7 +16,7 @@ Read only the row for the area you are working in. PRD: open the cited section b
 | Support cases / SLA | migration `care` section | §10.3 BPM-COMPLAINT-01, §17 E2E-02 |
 | Channels (Bale/Rubika/Telegram) | ADR-005 §Channel, migration `chnl` + `cust` | §8 |
 | CTI (Asterisk/Issabel) | ADR-005 §CTI, migration `call` | §9 |
-| Content / Brand (Payload) | `docs/backlog/epics.md` E12 | §7 |
+| Content / Brand (`cntn`, ADR-008) | `docs/backlog/epics.md` E12 | §7 |
 | Marketing | epics E13 | §6 |
 | AI / RAG | ADR-004, migration `know` + `aiml` | §11 |
 | EVAL | ADR-004 §7, epics E15 | §12 |

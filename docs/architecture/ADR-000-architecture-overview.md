@@ -3,6 +3,7 @@
 - وضعیت: پیشنهادی (Proposed) — منتظر بازبینی مالک
 - تاریخ: 2026-11-26
 - مرجع: PRD §3، §16
+- اصلاحیه ADR-008 (تأیید مالک 2026-12-06): Payload در F4 حذف شد؛ داده استودیوی محتوا در schema `cntn` (ماژول `content`) و بازاریابی در `mktg`؛ database `payload` ساخته نمی‌شود. اشاره‌های زیر به Payload فقط سابقه‌اند.
 
 ## زمینه
 PRD یک **Modular Monolith** در TypeScript برای هسته دامنه، همراه با موتورهای تخصصی (Corteza، Flowable، Payload، Keycloak، Jitsi) و gatewayهای جدا برای کانال و تلفن می‌خواهد. همه چیز self-hosted و بدون وابستگی ابری.

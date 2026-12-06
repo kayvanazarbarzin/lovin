@@ -1,6 +1,7 @@
 # ADR-008 — Content, marketing and analytics data boundary
 
-- Status: **Proposed** — waiting for the owner's decision (T-301). Nothing below is built before it.
+- Status: **Accepted** — owner approval 2026-12-06 (T-301): option C, schemas `mktg` and `cntn`,
+  analytics as views in owning schemas, no new container or dependency.
 - Date: 2026-12-06
 - Refs: ADR-000 §1, §3.6 (one Postgres, several databases), ADR-001 (adapter boundary), ADR-006
   (projection), PRD §3.2, §3.3, §6 (MKT), §7 (CNT), epics E12, E13, E16; tasks T-311…T-333
@@ -46,7 +47,7 @@ change, and works offline with nothing new. If a public website CMS is needed la
 many web pages), Payload can come back as option B, a publish target, by amending this ADR — the
 content model does not change.
 
-## Decision (as proposed; final after the owner picks an option)
+## Decision (option C)
 
 ### 1. Content studio — schema `cntn` (new; needs approval), module `modules/content`
 Owned and written only by `modules/content`. All tables: `tenant_id`, `business_unit_id`
@@ -101,7 +102,7 @@ no second media store.
 `content.*.v1` and `marketing.*.v1` written to `evnt.outbox` in the same transaction as the change;
 schemas added to `packages/events` when each task builds them.
 
-## If the owner picks A or B instead
+## Rejected options, kept for a later amendment
 - A: T-311 builds `services/content-cms` + `services/content-adapter`; studio tables in §1 become
   Payload collections; add an outbox collection in DB `payload` with a worker relay, and a read
   projection in Lavin for calendar/search/analytics (an ADR-006-style section). `cntn` is not
@@ -115,13 +116,10 @@ schemas added to `packages/events` when each task builds them.
 - + Calendar, duplicate detection and analytics are plain SQL joins, offline.
 - − Versioning, comments and the editor are ours to build (the editor was needed in every option
   because the Payload admin is hidden). The editor library is chosen in T-315 with the owner.
-- − Diverges from PRD §3.3 / E12 F1 (Payload). Follow-ups: rewrite T-311 ("content schema and
-  module") and E12 F1, amend ADR-000 (§1 diagram, §3.6 database list, §4 stack) and the glossary
-  (`brandCore` is no longer "Payload").
+- − Diverges from PRD §3.3 / E12 F1 (Payload). Done with this approval: T-311 and E12 F1 rewritten,
+  ADR-000 amended, glossary and schema lists updated. The empty `payload` database that the compose
+  init script creates is removed in T-311.
 
-## Owner decisions needed
-1. Content owner: **C** (recommended), A or B.
-2. Approve schema `mktg` as sketched in §2.
-3. Approve new schema `cntn` (only if C or B).
-4. Analytics as views/materialized views inside owning schemas, no new schema (§3).
-5. Containers/deps: none for C. For A/B: the Payload container and the npm packages listed above.
+## Owner approval
+Given 2026-12-06: content owner = C; schema `mktg` as in §2; new schema `cntn`; analytics as
+views/materialized views inside owning schemas (§3); no containers or dependencies.

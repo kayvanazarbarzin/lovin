@@ -194,7 +194,7 @@
 - **AC:** AT-05 (دو PBX هم‌زمان بدون collision)، AT-18، تست مرجع §9.3 (قطع شبکه بدون duplicate).
 
 ## E12 — Content Studio و Brand
-- **F1** Payload CMS جدا + fa + SSO از Keycloak + RBAC از authz محصول
+- **F1** ماژول `content` با schema `cntn` و RBAC/scope واحد کسب‌وکار از authz محصول (ADR-008: بدون Payload در F4)
 - **F2** Brand Core نسخه‌دار (۱۳ بخش — مدل مستقل الهام‌گرفته از اسکیمای مرجع) (CNT-001)
 - **F3** Creative Brief، Idea Inbox با تشخیص تکراری (CNT-002/003)
 - **F4** AI ideation و تولید نسخه‌ها با Brand Core retrieval (CNT-004/005)

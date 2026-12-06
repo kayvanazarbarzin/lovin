@@ -516,11 +516,11 @@ Done when: every feature F of those epics maps to ≥ 1 task with a runnable `Do
 Evidence: 2026-12-05 — T-301…T-333 below (33 tasks, all S/M, field check script: every block has Status/Read/Do/Done when/Evidence). Map: E12 F1→T-311 · F2→T-312 · F3→T-313 · F4→T-318 · F5→T-319 · F6→T-315 · F7→T-314 · F8→T-317 · F9→T-323 · F10→T-327 · F11→T-324; E13 F1→T-320,T-326 · F2→T-320,T-321 · F3→T-322 · F4→T-323 · F5→T-316,T-325 · F6→T-324; E14 F1→T-302 · F2→T-304 · F3→T-305 · F4→T-306,T-309 · F5→T-308 · F6→T-307 · F7→T-302,T-303 · UI→T-310; E16 F1→T-328 · F2→T-330 · F3→T-331. AC: AT-09→T-305 · AT-12→T-333 · AT-15→T-329 · AT-16→T-316 · E2E-03→T-332 · AI fact guard→T-318 · AI-010→T-302,T-306 · analyst no PII→T-330,T-331. Owner decisions flagged in T-301 (`mktg` schema, Payload container/deps), T-304 (parser deps, OCR), T-308 (high-risk tools), T-317 (render lib), T-321 (short-link domain), T-329 (default attribution). E17 depth (meetings UI, recording/join events) stays P1 → F6.
 
 ### T-301 · ADR-008: content, marketing and analytics data boundary
-Status: blocked · Size: S · Mode: single · Depends: T-300
+Status: done · Size: S · Mode: single · Depends: T-300
 Read: ADR-000 §6 (databases), ADR-001 (boundary pattern), ADR-006; PRD §3.2, §7.2 (search); epics E12, E13, E16
 Do: ADR-008 deciding: Payload 3 runs headless in its own `payload` database (users never see the Payload admin), Brand Core / brief / idea / draft versions live in Payload collections or Lavin tables (pick one, no duplicate ownership); approval of reserved schema `mktg` (workspace, campaign, touchpoint, segment, short link, cost) with ER sketch; analytics = views/materialized views inside the owning schemas (no new schema); assets reuse `packages/files` (SeaweedFS + ClamAV). List new containers/deps for owner approval. Owner decision before coding: `mktg` schema, Payload container + its npm deps.
 Done when: `docs/architecture/ADR-008-content-marketing-boundary.md` status Accepted after owner approval recorded in DECISIONS.md; `docs/agent/GLOSSARY.md` has Brand Core, Creative Brief, Touchpoint, Segment, Manual handoff.
-Evidence:
+Evidence: 2026-12-06 — ADR-008 Accepted (owner approved option C: content in new schema `cntn`, no Payload in F4; `mktg` ER; analytics as views in owning schemas; no new container/deps), recorded in DECISIONS.md; GLOSSARY has brandCore, creativeBrief, touchpoint, segment, manualHandoff; follow-ups applied: ADR-000 amendment, AGENTS.md/database instructions schema lists, CONTEXT-MAP, epics E12 F1, T-311 rewritten.
 
 ### T-302 · AI gateway providers, model config and response trace
 Status: done · Size: M · Mode: single · Depends: T-300
@@ -585,11 +585,11 @@ Do: `/knowledge` (upload, classification/ACL, status, delete), `/ai/chat` (strea
 Done when: Playwright: upload → indexed → ask → cited answer; confirm a pending `create_task`; prompt draft → activate by second user; axe 0 violations; user without permission sees forbidden page and API 403.
 Evidence: 2026-12-06 — `pnpm --filter @lavin/web exec playwright test ai.e2e.ts` 5 passed (2.5m) on real Keycloak + Postgres/pgvector + SeaweedFS + Ollama (qwen2.5:7b, bge-m3): prompt draft → submit → author activation refused (SECOND_APPROVER_REQUIRED) → second user activates; upload → status indexed → /ai/chat streamed answer with a clickable citation → /knowledge/{id}; inbox assist summary + agent proposes `create_task` → pending → confirm → exactly 1 task on the board; axe 0 violations on /knowledge, /ai/chat, /admin/ai/prompts (+ detail), /admin/ai/models, /inbox?c=; viewer → forbidden page on /knowledge and /admin/ai/prompts + recorded API 403 on `/api/v1/knowledge/documents` and `/api/v1/ai/prompts`. `pnpm lint` (eslint + depcruise 0 violations), `pnpm --filter @lavin/web typecheck`, web unit 43 passed, prettier clean.
 
-### T-311 · Payload CMS headless service with SSO and Lavin authz
+### T-311 · Content module and `cntn` schema with brands
 Status: todo · Size: M · Mode: single · Depends: T-301
-Read: ADR-008; ADR-000 §6; ADR-003; `infra/compose/docker-compose.yml`; `services/crm-adapter` (adapter pattern)
-Do: `services/content-cms` (Payload 3, database `payload`, own role, fa locale), compose profile `content`; Payload API reached only by the Lavin API through `services/content-adapter` with a service credential; Lavin API enforces `content.*` permissions + BU scope before every adapter call; no Payload admin exposed to users; `db:migrate` creates the `payload` database/role.
-Done when: `pnpm stack:up --profile content` healthy; adapter integration: create/read a collection item; content_writer of BU-A cannot read BU-B item (404 + audit); analyst without `content.brand.view` → 403; Payload port not published outside the compose network.
+Read: ADR-008 §1; database instructions; `apps/api/src/modules/meetings` (small module pattern); permission matrix `content.*`
+Do: migration: schema `cntn` (+ `CREATE EXTENSION pg_trgm`), `cntn.brand` (one per business unit, name, `version`); `apps/api/src/modules/content` exposing `GET/POST /brands`, `GET/PATCH /brands/{id}` (`content.brand.view|manage`, business-unit scope, audit + `content.brand.changed.v1` in the same tx, ETag/If-Match); remove the unused `payload` database from `infra/compose/postgres/init/01-databases.sh` and `PAYLOAD_DB_PASSWORD` from `env.example`.
+Done when: migration passes on a fresh DB; integration: brand manager of BU-A creates and reads a brand; BU-A user cannot read the BU-B brand (404 + audit); analyst without `content.brand.view` → 403; second brand for one BU → 409; stale If-Match → 412.
 Evidence:
 
 ### T-312 · Brand Core with versions (13 sections)
