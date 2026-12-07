@@ -540,5 +540,16 @@
   "brand.diff.reordered": "فقط ترتیب موارد تغییر کرده است.",
   "brand.problem.secondApprover": "تأیید باید به دست کاربری جز نویسندهٔ نسخه انجام شود.",
   "brand.problem.state": "این اقدام در وضعیت فعلی نسخه ممکن نیست.",
-  "brand.problem.validation": "داده‌های فرم معتبر نیست."
+  "brand.problem.validation": "داده‌های فرم معتبر نیست.",
+  "brand.name": "نام برند",
+  "brand.create.title": "برند تازه",
+  "brand.create.unit": "واحد کسب‌وکار",
+  "brand.create.submit": "ساخت برند",
+  "brand.create.done": "برند ساخته شد.",
+  "brand.rename.title": "تغییر نام برند",
+  "brand.rename.submit": "تغییر نام",
+  "brand.rename.done": "نام برند تغییر کرد.",
+  "brand.problem.exists": "این واحد کسب‌وکار از قبل برند دارد.",
+  "brand.problem.versionConflict": "برند در این فاصله تغییر کرده است؛ صفحه را تازه کنید و دوباره تلاش کنید.",
+  "brand.problem.unknownUnit": "این واحد کسب‌وکار پیدا نشد."
 }

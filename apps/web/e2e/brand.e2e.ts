@@ -1,6 +1,7 @@
 // T-312 in a real browser against real Keycloak and the content API: the Brand Core editor saves
 // two versions, the diff shows the changed fields, the author cannot approve their own version
-// and a second user can; axe finds nothing on /content/brands.
+// and a second user can; a manager creates a brand for a unit without one and renames it (T-312b);
+// axe finds nothing on /content/brands.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -28,6 +29,7 @@ let valkey: Awaited<ReturnType<typeof startValkey>>;
 let web: ChildProcess;
 let base: string;
 const unit = randomUUID();
+const newUnit = randomUUID();
 const brand = randomUUID();
 const lead = { username: 'brandlead', password: `${randomBytes(12).toString('hex')}Aa1!` };
 
@@ -55,6 +57,10 @@ async function seed(tenant: string) {
     tenant,
     unit,
   ]);
+  await pool.query(
+    "INSERT INTO orgs.business_unit (tenant_id, id, name) VALUES ($1, $2, 'واحد تازه')",
+    [tenant, newUnit],
+  );
   await pool.query(
     "INSERT INTO cntn.brand (tenant_id, id, business_unit_id, name) VALUES ($1, $2, $3, 'برند لاوین')",
     [tenant, brand, unit],
@@ -168,4 +174,38 @@ test('brand core: two saved versions, their diff, approval by a second user; axe
     { number: 1, status: 'draft' },
     { number: 2, status: 'approved' },
   ]);
+});
+
+test('brand: a manager creates a brand for a unit without one and renames it', async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/content/brands`, realm);
+  await hydrated(page);
+  const create = page.getByRole('form', { name: 'برند تازه' });
+  const submit = create.getByRole('button', { name: 'ساخت برند' });
+  await expect(create.getByLabel('واحد کسب‌وکار')).toHaveValue(newUnit);
+  await expect(async () => {
+    await enter(create.getByLabel('نام برند'), 'برند تازه‌کار');
+    await expect(submit).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ timeout: 120_000 });
+  await submit.click();
+  await expect(page).toHaveURL(/\/content\/brands\?brand=/u);
+  await expect(page.getByRole('heading', { name: 'برند تازه‌کار' })).toBeVisible();
+  await expect(create).toHaveCount(0);
+  await hydrated(page);
+
+  const rename = page.getByRole('form', { name: 'تغییر نام برند' });
+  const confirm = rename.getByRole('button', { name: 'تغییر نام' });
+  await expect(async () => {
+    await enter(rename.getByLabel('نام برند'), 'برند نوآور');
+    await expect(confirm).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ timeout: 120_000 });
+  await confirm.click();
+  await expect(page.getByRole('status')).toHaveText('نام برند تغییر کرد.');
+  await expect(page.getByRole('heading', { name: 'برند نوآور' })).toBeVisible();
+  await expectNoAxeViolations(page);
+  const { rows: stored } = await pool.query(
+    'SELECT name, version FROM cntn.brand WHERE business_unit_id = $1',
+    [newUnit],
+  );
+  expect(stored).toEqual([{ name: 'برند نوآور', version: '2' }]);
 });

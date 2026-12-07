@@ -540,5 +540,16 @@
   "brand.diff.reordered": "Only the order of the items changed.",
   "brand.problem.secondApprover": "Approval must be done by someone other than the version's author.",
   "brand.problem.state": "This step is not possible in the version's current state.",
-  "brand.problem.validation": "The form data is not valid."
+  "brand.problem.validation": "The form data is not valid.",
+  "brand.name": "Brand name",
+  "brand.create.title": "New brand",
+  "brand.create.unit": "Business unit",
+  "brand.create.submit": "Create brand",
+  "brand.create.done": "The brand was created.",
+  "brand.rename.title": "Rename brand",
+  "brand.rename.submit": "Rename",
+  "brand.rename.done": "The brand was renamed.",
+  "brand.problem.exists": "This business unit already has a brand.",
+  "brand.problem.versionConflict": "The brand changed meanwhile; refresh the page and try again.",
+  "brand.problem.unknownUnit": "This business unit was not found."
 }

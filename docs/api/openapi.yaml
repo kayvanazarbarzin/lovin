@@ -1531,6 +1531,15 @@ paths:
         '409': { description: 'BRAND_EXISTS — این واحد کسب‌وکار برند دارد' }
         '422': { description: 'UNKNOWN_BUSINESS_UNIT' }
 
+  /brands/units:
+    get:
+      tags: [content]
+      summary: واحدهای کسب‌وکار در scope مدیریت برند که هنوز برند ندارند (برای فرم ساخت برند) — T-312b
+      x-permission: content.brand.manage
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /brands/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:

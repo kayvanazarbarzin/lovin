@@ -71,6 +71,21 @@ export async function unitAccess(db: Queryable, access: Access, businessUnitId: 
   return row.allowed ? ('allowed' as const) : ('denied' as const);
 }
 
+/** Business units in the caller's manage scope that have no brand yet (where one can be made). */
+export async function listOpenUnits(db: Queryable, access: Access) {
+  const scope = brandScope(access, MANAGE, 2);
+  const { rows } = await db.query<{ id: string; name: string }>(
+    `SELECT u.id, u.name
+       FROM orgs.business_unit u,
+            LATERAL (SELECT u.tenant_id, u.id AS business_unit_id) b
+      WHERE u.tenant_id = $1 AND ${scope.text}
+        AND NOT EXISTS (SELECT 1 FROM cntn.brand x WHERE x.business_unit_id = u.id)
+      ORDER BY u.name, u.id LIMIT 500`,
+    [access.tenantId, ...scope.values],
+  );
+  return rows;
+}
+
 /** `content.brand.changed.v1` at the brand's current version (same transaction as the change). */
 export async function writeBrandChanged(tx: ClientBase, actor: Actor, brand: BrandRow) {
   await writeOutbox(

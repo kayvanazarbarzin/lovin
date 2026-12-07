@@ -37,7 +37,16 @@ export interface Brand {
   id: string;
   business_unit_id: string;
   name: string;
+  version: number;
 }
+
+/** A business unit that can still get a brand (GET /brands/units). */
+export interface BrandUnit {
+  id: string;
+  name: string;
+}
+
+export const BRAND_NAME_MAX = 200;
 
 export const TEXT_FIELDS = ['audience', 'value_proposition', 'personality', 'tone'] as const;
 export const LIST_FIELDS = [

@@ -1,16 +1,24 @@
 'use client';
 // Brand Core page (T-312): brands in scope, the selected brand's versions with their steps, a diff
-// of two versions and the editor. After a step the page is re-read from the API (server wins).
+// of two versions and the editor; managers also create and rename brands (T-312b). After a step
+// the page is re-read from the API (server wins).
 import { t, type MessageKey } from '@lavin/i18n';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { coreStep, saveCore } from '../../app/(app)/content/brands/actions.ts';
+import {
+  coreStep,
+  createBrand,
+  renameBrand,
+  saveCore,
+} from '../../app/(app)/content/brands/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
+import { CreateBrandForm, RenameBrandForm } from './BrandForms.tsx';
 import { problemText } from './problems.ts';
 import {
   EMPTY_SECTIONS,
   toForm,
   type Brand,
+  type BrandUnit,
   type CoreForm,
   type CoreStep,
   type CoreVersion,
@@ -23,6 +31,8 @@ export interface BrandsViewProps {
   brands: Brand[];
   brand: Brand | null;
   versions: CoreVersion[];
+  /** Units that can still get a brand (managers only). */
+  units: BrandUnit[];
   canManage: boolean;
 }
 
@@ -46,8 +56,10 @@ function useSteps() {
     if (outcome.ok) router.refresh();
     return outcome;
   };
-  return { busy, notice, run };
+  return { busy, notice, run, router };
 }
+
+type Steps = ReturnType<typeof useSteps>;
 
 function BrandList(props: { brands: Brand[]; selectedId: string | undefined }) {
   if (props.brands.length === 0) return <p className="text-sm text-muted">{t('brand.empty')}</p>;
@@ -84,8 +96,28 @@ function Notice(props: { text: string; failed: boolean }) {
   );
 }
 
-function BrandPanel(props: BrandsViewProps & { brand: Brand }) {
-  const { busy, notice, run } = useSteps();
+function BrandHeader(props: { brand: Brand; canManage: boolean; steps: Steps }) {
+  const { brand } = props;
+  const { busy, run } = props.steps;
+  return (
+    <>
+      <h2 className="text-lg font-semibold">{brand.name}</h2>
+      {props.canManage ? (
+        <RenameBrandForm
+          key={brand.version}
+          brand={brand}
+          busy={busy}
+          onRename={(name) =>
+            void run(() => renameBrand(brand.id, brand.version, name), 'brand.rename.done')
+          }
+        />
+      ) : null}
+    </>
+  );
+}
+
+function BrandPanel(props: BrandsViewProps & { brand: Brand; steps: Steps }) {
+  const { busy, run } = props.steps;
   const [source, setSource] = useState(() => ({ ...startingPoint(props.versions), revision: 0 }));
   const { brand } = props;
   const load = (version: CoreVersion) =>
@@ -101,8 +133,7 @@ function BrandPanel(props: BrandsViewProps & { brand: Brand }) {
   };
   return (
     <div className="flex flex-col gap-6">
-      <h2 className="text-lg font-semibold">{brand.name}</h2>
-      <Notice {...notice} />
+      <BrandHeader brand={brand} canManage={props.canManage} steps={props.steps} />
       <VersionList
         versions={props.versions}
         canManage={props.canManage}
@@ -126,10 +157,27 @@ function BrandPanel(props: BrandsViewProps & { brand: Brand }) {
 }
 
 export function BrandsView(props: BrandsViewProps) {
+  const steps = useSteps();
+  const create = async (unitId: string, name: string) => {
+    const outcome = await steps.run(() => createBrand(unitId, name), 'brand.create.done');
+    if (outcome.ok) steps.router.push(`/content/brands?brand=${outcome.value.id}`);
+  };
   return (
     <div className="grid gap-6 lg:grid-cols-[14rem_1fr]">
-      <BrandList brands={props.brands} selectedId={props.brand?.id} />
-      {props.brand ? <BrandPanel {...props} brand={props.brand} /> : null}
+      <div className="flex flex-col gap-6">
+        <BrandList brands={props.brands} selectedId={props.brand?.id} />
+        {props.canManage && props.units.length > 0 ? (
+          <CreateBrandForm
+            units={props.units}
+            busy={steps.busy}
+            onCreate={(unitId, name) => void create(unitId, name)}
+          />
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-6">
+        <Notice {...steps.notice} />
+        {props.brand ? <BrandPanel {...props} brand={props.brand} steps={steps} /> : null}
+      </div>
     </div>
   );
 }

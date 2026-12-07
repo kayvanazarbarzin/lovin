@@ -1,7 +1,8 @@
 // @integration — T-311 brands on a migrated DB with the real permission matrix: a brand manager of
 // unit A creates and reads unit A's brand; a unit-A user cannot read unit B's brand (404 + audit);
 // an analyst (no `content.brand.view`) gets 403; a second brand for a unit is 409; a stale If-Match
-// is 412. Each change writes `content.brand.changed.v1` with the brand's version.
+// is 412. Each change writes `content.brand.changed.v1` with the brand's version. GET /brands/units
+// offers only units in the manage scope without a brand (T-312b).
 import { randomUUID } from 'node:crypto';
 import { loadAccess } from '@lavin/authz';
 import {
@@ -105,6 +106,18 @@ describe('brands', () => {
   let brandA = '';
   let brandB = '';
 
+  const openUnits = async (who: TestPerson) => {
+    const response = await call(who, { method: 'GET', path: '/units' });
+    expect(response.statusCode).toBe(200);
+    return response.json<{ items: { id: string; name: string }[] }>().items;
+  };
+
+  it('lists the units in the manage scope that have no brand yet (T-312b)', async () => {
+    expect(await openUnits(people.managerA)).toEqual([{ id: units.a, name: 'واحد الف' }]);
+    expect(await openUnits(people.managerB)).toEqual([{ id: units.b, name: 'واحد ب' }]);
+    expect((await call(people.creatorA, { method: 'GET', path: '/units' })).statusCode).toBe(403);
+  });
+
   it('lets the unit A brand manager create and read the unit A brand', async () => {
     const created = await create(people.managerA, units.a, 'برند الف');
     expect(created.statusCode).toBe(201);
@@ -147,6 +160,10 @@ describe('brands', () => {
     expect((await call(people.analyst, { method: 'GET', path: `/${brandA}` })).statusCode).toBe(
       403,
     );
+  });
+
+  it('no longer offers a unit once it has a brand', async () => {
+    expect(await openUnits(people.managerA)).toEqual([]);
   });
 
   it('refuses a second brand for one business unit with 409', async () => {

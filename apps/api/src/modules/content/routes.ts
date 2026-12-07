@@ -1,7 +1,8 @@
 // Content API (ADR-008 §1, T-311): brands, one per business unit. Out of scope = 404 + audit
 // (sendDenied); creating for a unit outside the manage scope = 403 + audit; a second brand for a
 // unit = 409; PATCH needs `If-Match: "<version>"` and a stale one is 412. ETag = version.
-// Brand Core versions (T-312) live in core-routes.ts.
+// GET /brands/units = units in the manage scope still without a brand (T-312b). Brand Core
+// versions (T-312) live in core-routes.ts.
 import type { Access } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
 import type { FastifyReply } from 'fastify';
@@ -16,6 +17,7 @@ import {
   createBrand,
   findBrand,
   listBrands,
+  listOpenUnits,
   MANAGE,
   renameBrand,
   unitAccess,
@@ -79,6 +81,15 @@ function readRoutes(options: ContentOptions): FastifyPluginAsyncZod {
 
 function createRoute(options: ContentOptions): FastifyPluginAsyncZod {
   return async (app) => {
+    const unitList = z.object({ items: z.array(z.object({ id: z.guid(), name: z.string() })) });
+    const units = { tags, response: { 200: unitList } };
+    app.get(
+      '/brands/units',
+      { config: { permission: MANAGE }, schema: units },
+      async (request) => ({
+        items: await listOpenUnits(options.pool, request.access as Access),
+      }),
+    );
     const schema = { tags, body: createBody, response: { 201: brandView } };
     app.post('/brands', { config: { permission: MANAGE }, schema }, async (request, reply) => {
       const access = request.access as Access;

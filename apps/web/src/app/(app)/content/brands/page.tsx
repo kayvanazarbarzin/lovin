@@ -2,7 +2,7 @@
 // core versions. Steps follow the caller's grants (hints); the API decides scope, state and the
 // second-approver rule.
 import { t } from '@lavin/i18n';
-import type { Brand, CoreVersion } from '../../../../features/content/brand-model.ts';
+import type { Brand, BrandUnit, CoreVersion } from '../../../../features/content/brand-model.ts';
 import { BrandsView } from '../../../../features/content/BrandsView.tsx';
 import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
 import type { Session } from '../../../../lib/auth/store.ts';
@@ -20,6 +20,13 @@ async function loadVersions(session: Session, brand: Brand | undefined) {
   return ((await response.json()) as { items: CoreVersion[] }).items;
 }
 
+/** Units still without a brand; only asked for managers (others would get 403). */
+async function loadUnits(session: Session, canManage: boolean): Promise<BrandUnit[]> {
+  if (!canManage) return [];
+  const response = await apiFetch(session, '/brands/units');
+  return response.ok ? ((await response.json()) as { items: BrandUnit[] }).items : [];
+}
+
 export default async function BrandsPage({
   searchParams,
 }: {
@@ -33,7 +40,11 @@ export default async function BrandsPage({
   if (!list.ok) throw new Error(`brands: ${list.status}`);
   const brands = ((await list.json()) as { items: Brand[] }).items;
   const brand = brands.find((item) => item.id === wanted) ?? brands[0];
-  const versions = await loadVersions(session, brand);
+  const canManage = Boolean(me?.permissions['content.brand.manage']);
+  const [versions, units] = await Promise.all([
+    loadVersions(session, brand),
+    loadUnits(session, canManage),
+  ]);
   return (
     <main className="flex flex-col gap-4 p-6">
       <h1 className="text-xl font-semibold">{t('brand.title')}</h1>
@@ -42,7 +53,8 @@ export default async function BrandsPage({
         brands={brands}
         brand={brand ?? null}
         versions={versions}
-        canManage={Boolean(me?.permissions['content.brand.manage'])}
+        units={units}
+        canManage={canManage}
       />
     </main>
   );
