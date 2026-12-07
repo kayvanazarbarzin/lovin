@@ -1,0 +1,7 @@
+# gitleaks false positives: BPMN process key `BPM-COMPLAINT-01` matched generic-api-key (reviewed 2026-12-07).
+498969dfd318d254439d1af250a304eafd9b8dd2:apps/worker/src/p0-processes.integration.test.ts:generic-api-key:115
+498969dfd318d254439d1af250a304eafd9b8dd2:apps/worker/src/p0-processes.integration.test.ts:generic-api-key:122
+498969dfd318d254439d1af250a304eafd9b8dd2:packages/bpmn/src/samples.ts:generic-api-key:136
+de1c1238cfb6d38f482de13077eb71eda887af70:apps/api/src/modules/workflows/workflow-definitions.integration.test.ts:generic-api-key:256
+de1c1238cfb6d38f482de13077eb71eda887af70:packages/bpmn/src/workflow.test.ts:generic-api-key:44
+de1c1238cfb6d38f482de13077eb71eda887af70:packages/bpmn/src/workflow.test.ts:generic-api-key:61
