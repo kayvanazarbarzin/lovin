@@ -1607,6 +1607,112 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 'CORE_VERSION_STATE (فقط نسخهٔ retired)' }
 
+  /assets:
+    get:
+      tags: [content]
+      summary: کتابخانه‌ی asset در scope واحد کسب‌وکار؛ فیلتر tag، kind، q (عنوان) — T-314، CNT-008
+      x-permission: content.asset.view
+      parameters:
+        - { name: tag, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { type: string, enum: [image, video, audio, font, file] } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Asset' } } } } } } }
+    post:
+      tags: [content]
+      summary: >-
+        آپلود asset تازه: بدنه = بایت‌های فایل خام با Content-Type آن؛ سیاست فایل tenant (حجم 413، نوع 415،
+        آنتی‌ویروس: آلوده 422 FILE_INFECTED، اسکنر در دسترس نیست 503)؛ ابعاد تصویر/ویدئو از هدر فایل
+      x-permission: content.asset.upload
+      x-events: [content.asset.changed.v1]
+      parameters:
+        - { name: business_unit_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: title, in: query, required: true, schema: { type: string, maxLength: 200 } }
+        - { name: file_name, in: query, required: true, schema: { type: string, maxLength: 255 } }
+        - { name: usage_rights, in: query, schema: { type: string, maxLength: 2000 } }
+        - { name: licence_expires_at, in: query, schema: { type: string, format: date-time } }
+        - { name: tags, in: query, description: جداشده با ویرگول, schema: { type: string } }
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Asset' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { description: FILE_TOO_LARGE }
+        '415': { description: FILE_TYPE_NOT_ALLOWED }
+        '422': { description: 'FILE_INFECTED | FILE_EMPTY | UNKNOWN_BUSINESS_UNIT' }
+        '503': { description: 'SCANNER_UNAVAILABLE | STORAGE_NOT_CONFIGURED' }
+
+  /assets/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: یک asset با همه‌ی نسخه‌های فایل (جدیدترین اول)؛ ETag = version
+      x-permission: content.asset.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Asset' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [content]
+      summary: ویرایش metadata (عنوان، usage rights، انقضای مجوز، tag) با optimistic lock
+      x-permission: content.asset.upload
+      x-events: [content.asset.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                title: { type: string, maxLength: 200 }
+                usage_rights: { type: string, maxLength: 2000 }
+                licence_expires_at: { type: [string, 'null'], format: date-time }
+                tags: { type: array, maxItems: 30, items: { type: string, maxLength: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Asset' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+    delete:
+      tags: [content]
+      summary: حذف نرم asset (از فهرست و استفاده‌ی تازه خارج می‌شود؛ فایل‌ها برای ممیزی می‌مانند)
+      x-permission: content.asset.delete
+      x-events: [content.asset.changed.v1]
+      responses:
+        '204': { description: Deleted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /assets/{id}/versions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: فایل تازه برای همان asset (هم‌نوع؛ وگرنه 422 ASSET_KIND_MISMATCH)؛ همان بررسی‌های آپلود
+      x-permission: content.asset.upload
+      x-events: [content.asset.changed.v1]
+      parameters:
+        - { name: file_name, in: query, required: true, schema: { type: string, maxLength: 255 } }
+      requestBody: { required: true, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Asset' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { description: FILE_TOO_LARGE }
+        '415': { description: FILE_TYPE_NOT_ALLOWED }
+        '422': { description: 'FILE_INFECTED | FILE_EMPTY | ASSET_KIND_MISMATCH' }
+        '503': { description: 'SCANNER_UNAVAILABLE | STORAGE_NOT_CONFIGURED' }
+
+  /assets/{id}/url:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: لینک دانلود امضاشده‌ی حداکثر ۵ دقیقه‌ای برای نسخه‌ی جاری یا ?version= (ممیزی می‌شود)
+      x-permission: content.asset.view
+      parameters:
+        - { name: version, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [url, expires_at], properties: { url: { type: string, format: uri }, expires_at: { type: string, format: date-time } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: STORAGE_NOT_CONFIGURED }
+
   /content/{id}/submit-for-review:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -3127,6 +3233,37 @@ components:
       type: object
       required: [key, target]
       properties: { key: { type: string, maxLength: 100 }, target: { type: number } }
+    AssetFile:
+      type: object
+      properties:
+        number: { type: integer }
+        file_name: { type: string }
+        file_type: { type: string }
+        media_type: { type: string }
+        size_bytes: { type: integer }
+        width: { type: [integer, 'null'] }
+        height: { type: [integer, 'null'] }
+        aspect_ratio: { type: [number, 'null'], description: width / height }
+        scan_status: { type: string, enum: [not_scanned, clean] }
+        created_at: { type: string, format: date-time }
+    Asset:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        kind: { type: string, enum: [image, video, audio, font, file] }
+        title: { type: string }
+        owner_id: { type: string, format: uuid }
+        usage_rights: { type: string }
+        licence_expires_at: { type: [string, 'null'], format: date-time }
+        licence_expired: { type: boolean }
+        tags: { type: array, items: { type: string } }
+        current_version: { type: integer }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        file: { $ref: '#/components/schemas/AssetFile' }
+        files: { type: array, items: { $ref: '#/components/schemas/AssetFile' } }
     MarketingWorkspaceCreate:
       type: object
       required: [business_unit_id, name, starts_at, ends_at]

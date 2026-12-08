@@ -1,0 +1,175 @@
+'use client';
+// Asset library (T-314): filter by tag/kind/title (a plain GET form, so the URL is shareable), upload
+// for holders of `content.asset.upload`, and the asset list with download and delete.
+import { formatDate, t } from '@lavin/i18n';
+import { Button, Input } from '@lavin/ui';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { assetLink, removeAsset } from '../../app/(app)/content/assets/actions.ts';
+import { SelectField } from '../shell/SelectField.tsx';
+import { assetProblemText } from './asset-problems.ts';
+import { ASSET_KINDS, ratioLabel, sizeLabel, type Asset, type AssetFilter } from './asset-model.ts';
+import { AssetUploadForm } from './AssetUploadForm.tsx';
+import type { Brand } from './brand-model.ts';
+
+export interface AssetsViewProps {
+  assets: Asset[];
+  filter: AssetFilter;
+  brands: Brand[];
+  csrf: string;
+  canUpload: boolean;
+  canDelete: boolean;
+}
+
+function FilterForm({ filter }: { filter: AssetFilter }) {
+  const [kind, setKind] = useState(filter.kind);
+  return (
+    <form
+      method="get"
+      aria-label={t('asset.filter.title')}
+      className="flex flex-wrap items-end gap-3 rounded-control border border-line bg-surface p-4"
+    >
+      <Input label={t('asset.tag')} name="tag" defaultValue={filter.tag} maxLength={50} />
+      <Input label={t('asset.filter.search')} name="q" defaultValue={filter.q} maxLength={100} />
+      <SelectField
+        label={t('asset.kind')}
+        value={kind}
+        options={[
+          { value: '', label: t('asset.kind.all') },
+          ...ASSET_KINDS.map((value) => ({ value, label: t(`asset.kind.${value}`) })),
+        ]}
+        onChange={setKind}
+      />
+      <input type="hidden" name="kind" value={kind} />
+      <Button type="submit">{t('asset.filter.submit')}</Button>
+    </form>
+  );
+}
+
+function Licence({ asset }: { asset: Asset }) {
+  if (!asset.licence_expires_at) return <span>{t('asset.licence.open')}</span>;
+  const date = formatDate(new Date(asset.licence_expires_at));
+  if (asset.licence_expired)
+    return (
+      <span className="font-medium text-danger-600">{t('asset.licence.expired', { date })}</span>
+    );
+  return <span>{t('asset.licence.until', { date })}</span>;
+}
+
+interface RowProps {
+  asset: Asset;
+  canDelete: boolean;
+  busy: boolean;
+  onDownload: (asset: Asset) => void;
+  onDelete: (asset: Asset) => void;
+}
+
+function AssetRow({ asset, canDelete, busy, onDownload, onDelete }: RowProps) {
+  return (
+    <tr data-testid="asset-row" className="border-t border-line align-top">
+      <td className="p-2 font-medium">{asset.title}</td>
+      <td className="p-2">{t(`asset.kind.${asset.kind}`)}</td>
+      <td className="p-2" data-testid="asset-tags">
+        {asset.tags.join('، ')}
+      </td>
+      <td className="p-2" dir="ltr">
+        {ratioLabel(asset.file)}
+      </td>
+      <td className="p-2" dir="ltr">
+        {sizeLabel(asset.file?.size_bytes)}
+      </td>
+      <td className="p-2">
+        <Licence asset={asset} />
+      </td>
+      <td className="flex gap-2 p-2">
+        <Button variant="secondary" disabled={busy} onClick={() => onDownload(asset)}>
+          {t('asset.download')}
+        </Button>
+        {canDelete ? (
+          <Button variant="danger" disabled={busy} onClick={() => onDelete(asset)}>
+            {t('asset.delete')}
+          </Button>
+        ) : null}
+      </td>
+    </tr>
+  );
+}
+
+function AssetTable(props: Omit<RowProps, 'asset'> & { assets: Asset[] }) {
+  if (props.assets.length === 0) return <p>{t('asset.empty')}</p>;
+  const headings = [
+    'asset.name',
+    'asset.kind',
+    'asset.tags',
+    'asset.ratio',
+    'asset.size',
+    'asset.licence',
+    'asset.actions',
+  ] as const;
+  return (
+    <table className="w-full text-start text-sm">
+      <caption className="sr-only">{t('asset.title')}</caption>
+      <thead>
+        <tr>
+          {headings.map((key) => (
+            <th key={key} scope="col" className="p-2 text-start font-semibold">
+              {t(key)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {props.assets.map((asset) => (
+          <AssetRow key={asset.id} {...props} asset={asset} />
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function useAssetActions() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const download = async (asset: Asset) => {
+    setBusy(true);
+    const outcome = await assetLink(asset.id);
+    setBusy(false);
+    if (outcome.ok) window.location.assign(outcome.value.url);
+    else setNotice(assetProblemText(outcome));
+  };
+  const remove = async (asset: Asset) => {
+    setBusy(true);
+    const outcome = await removeAsset(asset.id);
+    setBusy(false);
+    setNotice(outcome.ok ? t('asset.deleted') : assetProblemText(outcome));
+    router.refresh();
+  };
+  return { router, busy, notice, download, remove };
+}
+
+export function AssetsView(props: AssetsViewProps) {
+  const { router, busy, notice, download, remove } = useAssetActions();
+  return (
+    <div className="flex flex-col gap-4">
+      {props.canUpload && props.brands.length > 0 ? (
+        <AssetUploadForm
+          brands={props.brands}
+          csrf={props.csrf}
+          onUploaded={() => router.refresh()}
+        />
+      ) : null}
+      <FilterForm filter={props.filter} />
+      <p role="status" aria-live="polite">
+        {notice}
+      </p>
+      <AssetTable
+        assets={props.assets}
+        canDelete={props.canDelete}
+        busy={busy}
+        onDownload={(asset) => void download(asset)}
+        onDelete={(asset) => void remove(asset)}
+      />
+    </div>
+  );
+}

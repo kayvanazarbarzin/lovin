@@ -12,6 +12,7 @@ import type { Pool, PoolClient } from 'pg';
 import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
+import { readLimited } from '../../upload.ts';
 import { writeAudit, type AuditStore } from '../audit/index.ts';
 import { mayAssign } from './access.ts';
 import { knowledgeType, MEDIA_TYPES } from './formats.ts';
@@ -35,18 +36,6 @@ type Exchange = { request: FastifyRequest; reply: FastifyReply };
 interface Received {
   body: Buffer;
   fileType: KnowledgeType;
-}
-
-/** Reads at most `max` bytes; null when the body is larger (the rest is not read). */
-async function readLimited(stream: Readable, max: number): Promise<Buffer | null> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of stream.iterator({ destroyOnReturn: false })) {
-    size += (chunk as Buffer).length;
-    if (size > max) return null;
-    chunks.push(chunk as Buffer);
-  }
-  return Buffer.concat(chunks);
 }
 
 async function scanned(files: KnowledgeFiles, policy: FilePolicy, body: Buffer) {

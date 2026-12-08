@@ -3,7 +3,7 @@
 // `colleague`), team B one (`outsider`). Board: todo → doing → done (terminal). The clamd
 // stand-in speaks the real INSTREAM protocol and reports any body containing EICAR as infected.
 import { randomUUID } from 'node:crypto';
-import { createServer, type AddressInfo, type Server } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { loadAccess } from '@lavin/authz';
 import { objectStore } from '@lavin/files';
 import { activateVersion, CATALOG, insertVersion, settingRef } from '@lavin/settings';
@@ -21,22 +21,8 @@ import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
 import { tasksRoutes, type FileServices } from '../modules/tasks/index.ts';
+import { startClamdStub } from './clamd.ts';
 import { startMigratedDatabase } from './database.ts';
-
-/** clamd stand-in: answers per INSTREAM; `EICAR` anywhere in the body = infected. */
-async function startClamdStub(): Promise<Server> {
-  const server = createServer((socket) => {
-    let received = Buffer.alloc(0);
-    socket.on('data', (chunk) => {
-      received = Buffer.concat([received, chunk]);
-      if (!received.subarray(-4).equals(Buffer.alloc(4))) return;
-      const infected = received.includes(Buffer.from('EICAR'));
-      socket.end(infected ? 'stream: Eicar-Test-Signature FOUND\0' : 'stream: OK\0');
-    });
-  });
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  return server;
-}
 
 async function seedOrg(pool: pg.Pool, tenant: string) {
   const unit = randomUUID();

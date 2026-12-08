@@ -56,9 +56,15 @@ export async function findBrand(
   return rows[0];
 }
 
-/** 'unknown' = no such business unit in the tenant; 'denied' = not in the caller's manage scope. */
-export async function unitAccess(db: Queryable, access: Access, businessUnitId: string) {
-  const scope = brandScope(access, MANAGE, 3);
+/** 'unknown' = no such business unit in the tenant; 'denied' = not in the caller's scope for
+ * `permission` (default: brand manage). */
+export async function unitAccess(
+  db: Queryable,
+  access: Access,
+  businessUnitId: string,
+  permission = MANAGE,
+) {
+  const scope = brandScope(access, permission, 3);
   const { rows } = await db.query<{ allowed: boolean }>(
     `SELECT ${scope.text} AS allowed
        FROM orgs.business_unit u,

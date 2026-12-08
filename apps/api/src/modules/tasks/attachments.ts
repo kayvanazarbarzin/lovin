@@ -14,6 +14,7 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { transaction } from '../../db.ts';
 import { sendProblem } from '../../problem.ts';
+import { cleanName, readLimited } from '../../upload.ts';
 import { writeAudit } from '../audit/index.ts';
 import { cardOrDeny, type Card, type CardDeps } from './guard.ts';
 import { taskParams } from './schema.ts';
@@ -30,24 +31,6 @@ export interface AttachmentDeps extends CardDeps {
 }
 type Exchange = { request: FastifyRequest; reply: FastifyReply };
 type ScanStatus = 'not_scanned' | 'pending' | 'clean' | 'infected';
-
-/** Reads at most `max` bytes; null when the body is larger (the rest is not read). */
-async function readLimited(stream: Readable, max: number): Promise<Buffer | null> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of stream.iterator({ destroyOnReturn: false })) {
-    size += (chunk as Buffer).length;
-    if (size > max) return null;
-    chunks.push(chunk as Buffer);
-  }
-  return Buffer.concat(chunks);
-}
-
-/** Display name only: no path parts or control characters. */
-function cleanName(name: string) {
-  const base = name.split(/[\\/]/).pop() ?? '';
-  return base.replace(/\p{Cc}/gu, '').trim() || 'file';
-}
 
 async function scanStatus(files: FileServices, policy: FilePolicy, body: Buffer) {
   if (policy.antivirus === 'off') return { status: 'not_scanned' as const };

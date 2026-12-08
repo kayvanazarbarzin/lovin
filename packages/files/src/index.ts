@@ -7,5 +7,6 @@ export {
   FILE_TYPES,
   type FileType,
 } from './types.ts';
+export { pixelSize, type PixelSize } from './media.ts';
 export { loadFileConfig, type FileConfig } from './config.ts';
 export { openFile, sealFile, type SealedFile, type WrappingKey } from './sealed.ts';

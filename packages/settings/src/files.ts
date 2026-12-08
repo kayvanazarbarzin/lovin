@@ -18,6 +18,16 @@ export const FILE_TYPE_OPTIONS = [
   'csv',
   'docx',
   'xlsx',
+  'gif',
+  'mp4',
+  'webm',
+  'm4a',
+  'weba',
+  'ogg',
+  'mp3',
+  'woff2',
+  'ttf',
+  'otf',
 ] as const;
 export type FileTypeOption = (typeof FILE_TYPE_OPTIONS)[number];
 
@@ -36,6 +46,7 @@ export interface FilePolicy {
 
 export const FILE_POLICY_DEFAULTS = {
   maxUploadMb: 20,
-  allowedTypes: [...FILE_TYPE_OPTIONS],
+  // Media and font types (T-314) stay off until an admin allows them.
+  allowedTypes: ['pdf', 'png', 'jpeg', 'webp', 'txt', 'csv', 'docx', 'xlsx'],
   antivirus: 'off',
 } as const;

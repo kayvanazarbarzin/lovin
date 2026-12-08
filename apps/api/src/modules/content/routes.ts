@@ -2,7 +2,7 @@
 // (sendDenied); creating for a unit outside the manage scope = 403 + audit; a second brand for a
 // unit = 409; PATCH needs `If-Match: "<version>"` and a stale one is 412. ETag = version.
 // GET /brands/units = units in the manage scope still without a brand (T-312b). Brand Core
-// versions (T-312) live in core-routes.ts.
+// versions (T-312) live in core-routes.ts, the asset library (T-314) in asset-routes.ts.
 import type { Access } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
 import type { FastifyReply } from 'fastify';
@@ -24,11 +24,15 @@ import {
   VIEW,
   type BrandRow,
 } from './brands.ts';
+import { assetRoutes } from './asset-routes.ts';
+import type { ContentFiles } from './asset-upload.ts';
 import { coreRoutes } from './core-routes.ts';
 
 export interface ContentOptions {
   pool: Pool;
   audit: AuditStore;
+  /** Object storage + scanner for assets; without it uploads and downloads answer 503. */
+  files?: ContentFiles | null | undefined;
 }
 
 const name = z.string().trim().min(1).max(200).transform(normalizePersian);
@@ -145,5 +149,6 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(createRoute(options));
     await app.register(patchRoute(options));
     await app.register(coreRoutes(options));
+    await app.register(assetRoutes(options));
   };
 }

@@ -614,11 +614,11 @@ Done when: integration: near-duplicate Persian idea (ی/ک, ZWNJ variants) flagg
 Evidence:
 
 ### T-314 · Asset library with usage rights
-Status: todo · Size: M · Mode: single · Depends: T-311
+Status: done · Size: M · Mode: single · Depends: T-311
 Read: PRD CNT-008 (search); `packages/files` (store, scan); permissions `content.asset.view|upload|delete`
 Do: assets (image, video, font, file) stored via `packages/files` + ClamAV; metadata: owner, usage rights, licence expiry, tags, aspect ratio (read from file), versions; expired licence → asset blocked from new drafts/publish; signed short-lived download URLs; UI `/content/assets`.
 Done when: integration: infected test file (EICAR) rejected; expired-licence asset refused when attached to a draft (409 `ASSET_LICENCE_EXPIRED`); download URL expires; delete without permission 403; Playwright upload + filter by tag.
-Evidence:
+Evidence: 2026-12-08 — migration 0042 (`cntn.asset`, `cntn.asset_version`) applied on fresh Testcontainers DBs and the local DB; `vitest run asset.integration` 6/6 on real SeaweedFS + clamd stand-in (EICAR upload → 422 FILE_INFECTED, no row; PNG 1080×1920 stored with width/height/aspect 0.5625 and normalized tags, `?tag=` filter returns only it, other unit upload 403; same-kind version 2 ok, woff2 onto an image → 422 ASSET_KIND_MISMATCH; signed URL `X-Amz-Expires=300` downloads the bytes, a 1-second URL is refused by SeaweedFS (403) after expiry; PATCH licence_expires_at in the past → `licence_expired: true` and `assetUse()` → `licence_expired` (the 409 ASSET_LICENCE_EXPIRED on draft attach is wired in T-315, which owns the draft API); unit-B 404 + denied audit, content_creator DELETE 403, manager DELETE 204 then 404 / `missing`). `playwright test asset.e2e.ts` 1 passed (real Keycloak + SeaweedFS: two uploads with tags via the BFF relay, tag filter keeps the 9:16 one, axe 0 twice). packages/files unit (pixel size PNG/JPEG/WebP/GIF/MP4, media/font signatures) green; attachment + knowledge + content + marketing integration 33/33 after the shared `upload.ts`; `pnpm lint` ok (depcruise 0), api/web/files/settings typecheck, api unit 272, web unit 51, i18n 13, settings 29, `pnpm openapi:diff` 0 problems (162/167).
 
 ### T-315 · Content drafts: versions, diff, comments, RTL/LTR editor, channel preview
 Status: todo · Size: M · Mode: single · Depends: T-312, T-314
