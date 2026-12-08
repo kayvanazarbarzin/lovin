@@ -24,6 +24,12 @@ import { contentRoutes } from './modules/content/index.ts';
 import { marketingRoutes } from './modules/marketing/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
+import {
+  createTranslationCache,
+  onTranslationsChanged,
+  TRANSLATIONS_CHANGED_EVENT,
+  translationRoutes,
+} from './modules/translations/index.ts';
 import { aiRoutes } from './modules/ai/index.ts';
 import { gatewayEmbedder, knowledgeRoutes } from './modules/knowledge/index.ts';
 import { serviceToken } from './service-token.ts';
@@ -58,6 +64,16 @@ const authzEvents = await consume({
   eventTypes: [AUTHZ_CHANGED_EVENT],
   handler: onAuthzChanged(authorizer),
 });
+// UI text overrides (T-344): this process clears its cache on its own changes; the event covers
+// changes made by another API process.
+const translations = createTranslationCache(pool);
+const translationEvents = await consume({
+  bus,
+  pool,
+  consumer: 'api-translations-cache',
+  eventTypes: [TRANSLATIONS_CHANGED_EVENT],
+  handler: onTranslationsChanged(translations),
+});
 await syncDefinitions(pool, CATALOG);
 const flowable = config.flowable ? flowableClient(config.flowable) : null;
 const engine = flowable ?? {
@@ -82,6 +98,7 @@ const app = await buildApp({
   modules: [
     localeRoutes({ pool, audit }),
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
+    translationRoutes({ pool, audit, cache: translations }),
     tasksRoutes({ pool, audit, engine, files }),
     workflowRoutes({ pool, audit, engine: flowable }),
     supportRoutes({ pool, audit }),
@@ -127,6 +144,7 @@ const stopVerification = startAuditVerification(pool, app.log);
 app.addHook('onClose', async () => {
   await stopVerification();
   await authzEvents.stop();
+  await translationEvents.stop();
   await bus.connection.drain();
   valkey.disconnect();
   await pool.end();

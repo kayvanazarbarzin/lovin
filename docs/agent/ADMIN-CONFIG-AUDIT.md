@@ -34,9 +34,9 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 | Organization | Business units, teams, members | SQL; no API | ❌ | T-348 |
 | Organization | Work calendar (week, hours, holidays) | SQL (`work_calendar`) | ❌ | T-348 |
 | Organization | `org.week_start` | settings form | 💤 | T-348 |
-| Language | `org.locale` | settings form | 💤 | T-342 |
-| Language | User language choice | web fixed to `fa` (`<html lang="fa">`, `t()` default); `en.json` has all keys | ❌ | T-342, T-343 |
-| Language | Edit a translation (e.g. fa "خانه" → "صفحه اصلی") | — | ❌ | T-344 |
+| Language | `org.locale` | settings form, read by `/me` (T-342) | ✅ | — |
+| Language | User language choice | header switcher, `PUT /me/locale`; every web text through `getT`/`useT` (T-342, T-343) | ✅ | — |
+| Language | Edit a translation (e.g. fa "خانه" → "صفحه اصلی") | `/admin/translations` (T-344; UI text only, server-generated messages use the bundle) | ✅ | — |
 | Language | Admin-defined labels (pipelines, task forms, canned replies, notification templates) | one language (`labelFa`, free text) | ❌ | T-352 |
 | Channels | Bale/Telegram/email accounts (create, version, test, activate, rollback) | API `/channels/accounts*` (T-202) | ❌ page | T-341 |
 | Channels | Rubika/webchat accounts | SQL (API refuses these providers) | ❌ | T-341 (owner question) |

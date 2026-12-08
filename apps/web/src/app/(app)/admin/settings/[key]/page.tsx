@@ -1,5 +1,4 @@
 // One setting: editor generated from its definition, plus version history with approve/rollback.
-import { translator } from '@lavin/i18n';
 import { Bidi } from '@lavin/ui';
 import { notFound } from 'next/navigation';
 import { SettingEditor } from '../../../../../features/settings/SettingEditor.tsx';
@@ -13,7 +12,7 @@ import type { Session } from '../../../../../lib/auth/store.ts';
 import { loadMe } from '../../../../../lib/me.ts';
 import { allows } from '../../../../../lib/navigation.ts';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
-import { getLocale } from '../../../../../lib/locale.ts';
+import { getLocale, getT } from '../../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 const KEY = /^[a-z_]+(\.[a-z0-9_]+)+$/;
@@ -64,8 +63,7 @@ const Problem = ({ text }: { text: string }) => (
 );
 
 export default async function SettingPage({ params }: { params: Promise<{ key: string }> }) {
-  const locale = await getLocale();
-  const t = translator(locale);
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
   const { key } = await params;
   const session = await requireSession(`/admin/settings/${key}`);
   if (!KEY.test(key)) notFound();

@@ -38,10 +38,15 @@ export default tseslint.config(
     rules: { 'max-lines-per-function': 'off' },
   },
   {
-    // T-343: web text follows the signed-in user's language, so the Persian-default `t` is not
-    // imported there; pages use getT() (server) or useT() (client).
+    // T-343/T-344: web text follows the signed-in user's language and the tenant's overrides of it,
+    // so pages use getT() (server) or useT() (client); only those two bind a translator.
     files: ['apps/web/src/**/*.ts', 'apps/web/src/**/*.tsx'],
-    ignores: ['**/*.test.ts', '**/*.test.tsx'],
+    ignores: [
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      'apps/web/src/lib/locale.ts',
+      'apps/web/src/features/shell/LocaleProvider.tsx',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -49,7 +54,7 @@ export default tseslint.config(
           paths: [
             {
               name: '@lavin/i18n',
-              importNames: ['t'],
+              importNames: ['t', 'translator'],
               message: 'Use getT() (server) or useT() (client) so text follows the UI language.',
             },
           ],

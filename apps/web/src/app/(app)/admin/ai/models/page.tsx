@@ -1,12 +1,12 @@
 // AI model settings (T-310): which model serves each purpose, and every `ai.*` setting with a link
 // to the shared setting editor (versions, second approval for critical ones, rollback). Changing
 // them needs `admin.settings.change` + `ai.model.configure`; the API checks both.
-import { formatNumber, translator, type Locale, type Translate } from '@lavin/i18n';
+import { formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi, Table, type Column } from '@lavin/ui';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import { settingLabel, type Setting } from '../../../../../features/settings/value.ts';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
-import { getLocale } from '../../../../../lib/locale.ts';
+import { getLocale, getT } from '../../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 type Choice = { purpose: string; provider: string; model: string };
@@ -37,8 +37,7 @@ const modelColumns = (t: Translate): Column<Choice>[] => [
   { key: 'model', header: t('ai.models.model'), cell: (row) => <Bidi dir="ltr">{row.model}</Bidi> },
 ];
 
-function settingColumns(locale: Locale): Column<Setting>[] {
-  const t = translator(locale);
+function settingColumns(t: Translate, locale: Locale): Column<Setting>[] {
   return [
     {
       key: 'label',
@@ -64,8 +63,7 @@ function settingColumns(locale: Locale): Column<Setting>[] {
 }
 
 export default async function AiModelsPage() {
-  const locale = await getLocale();
-  const t = translator(locale);
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
   const session = await requireSession('/admin/ai/models');
   const response = await apiFetch(session, '/admin/settings?namespace=ai');
   if (response.status === 403) return <Forbidden title="ai.models.title" />;
@@ -87,7 +85,7 @@ export default async function AiModelsPage() {
         caption={t('ai.models.settings')}
         rows={settings}
         rowKey={(setting) => setting.key}
-        columns={settingColumns(locale)}
+        columns={settingColumns(t, locale)}
         locale={locale}
       />
     </main>

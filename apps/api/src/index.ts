@@ -25,6 +25,7 @@ export {
 } from './modules/knowledge/index.ts';
 export { settingsRoutes } from './modules/settings/index.ts';
 export { localeRoutes, loginAuthorizer, userLocale } from './modules/orgs/index.ts';
+export { createTranslationCache, translationRoutes } from './modules/translations/index.ts';
 export {
   scanPendingAttachments,
   taskProjector,

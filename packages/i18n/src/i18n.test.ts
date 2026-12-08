@@ -3,6 +3,7 @@ import {
   nationalIranPhone,
   normalizeIranPhone,
   daysInJalaliMonth,
+  defaultText,
   direction,
   englishKeys,
   formatDate,
@@ -12,9 +13,11 @@ import {
   jalaliOf,
   messageKeys,
   normalizePersian,
+  placeholdersOf,
   resolveLocale,
   t,
   toLatinDigits,
+  translator,
 } from './index.ts';
 
 const iso = (date: Date) => date.toISOString();
@@ -123,5 +126,24 @@ describe('normalizeIranPhone', () => {
   it('leaves foreign and unknown numbers as cleaned input', () => {
     expect(normalizeIranPhone('+1 (415) 555-2671')).toBe('+14155552671');
     expect(normalizeIranPhone('123')).toBe('123');
+  });
+});
+
+describe('tenant overrides (T-344)', () => {
+  it('replace one text of one language and keep the rest', () => {
+    const persian = translator('fa', { 'nav.home': 'صفحه اصلی' });
+    expect(persian('nav.home')).toBe('صفحه اصلی');
+    expect(persian('nav.boards')).toBe(defaultText('nav.boards', 'fa'));
+    expect(translator('en')('nav.home')).toBe(defaultText('nav.home', 'en'));
+  });
+
+  it('fill placeholders of an override', () => {
+    const custom = translator('fa', { 'common.error': 'خطا: {detail}' });
+    expect(custom('common.error', { detail: 'x' })).toBe('خطا: x');
+  });
+
+  it('list distinct placeholders, sorted', () => {
+    expect(placeholdersOf('{b} و {a} و {b}')).toEqual(['a', 'b']);
+    expect(placeholdersOf('بدون جای‌خالی')).toEqual([]);
   });
 });

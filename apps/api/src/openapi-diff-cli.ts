@@ -16,6 +16,7 @@ import { contentRoutes } from './modules/content/index.ts';
 import { marketingRoutes } from './modules/marketing/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
+import { createTranslationCache, translationRoutes } from './modules/translations/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
 import { salesRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
@@ -44,6 +45,7 @@ const app = await buildApp({
   audit,
   modules: [
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
+    translationRoutes({ pool, audit, cache: createTranslationCache(pool) }),
     tasksRoutes({ pool, audit, engine: { complete: async () => undefined } }),
     workflowRoutes({ pool, audit, engine: null }),
     supportRoutes({ pool, audit }),

@@ -1,10 +1,10 @@
 // Admin settings overview, generated from the API's setting definitions and grouped by namespace.
-import { formatNumber, translator, type Locale } from '@lavin/i18n';
+import { formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi, Table, type Column } from '@lavin/ui';
 import { displayValue, settingLabel, type Setting } from '../../../../features/settings/value.ts';
 import { loadMe } from '../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
-import { getLocale } from '../../../../lib/locale.ts';
+import { getLocale, getT } from '../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,8 +17,7 @@ function groups(settings: Setting[]): [string, Setting[]][] {
   return [...byNamespace];
 }
 
-function columns(locale: Locale): Column<Setting>[] {
-  const t = translator(locale);
+function columns(t: Translate, locale: Locale): Column<Setting>[] {
   return [
     {
       key: 'label',
@@ -51,10 +50,11 @@ function columns(locale: Locale): Column<Setting>[] {
 interface TableProps {
   namespace: string;
   settings: Setting[];
+  t: Translate;
   locale: Locale;
 }
 
-function SettingsTable({ namespace, settings, locale }: TableProps) {
+function SettingsTable({ namespace, settings, t, locale }: TableProps) {
   return (
     <section aria-labelledby={`ns-${namespace}`} className="flex flex-col gap-2">
       <h2 id={`ns-${namespace}`} className="font-semibold">
@@ -64,7 +64,7 @@ function SettingsTable({ namespace, settings, locale }: TableProps) {
         caption={namespace}
         rows={settings}
         rowKey={(item) => item.key}
-        columns={columns(locale)}
+        columns={columns(t, locale)}
         locale={locale}
       />
     </section>
@@ -72,8 +72,7 @@ function SettingsTable({ namespace, settings, locale }: TableProps) {
 }
 
 export default async function SettingsPage() {
-  const locale = await getLocale();
-  const t = translator(locale);
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
   const session = await requireSession('/admin/settings');
   const me = await loadMe();
   const response = await apiFetch(session, '/admin/settings').catch(() => null);
@@ -88,7 +87,13 @@ export default async function SettingsPage() {
       )}
       {settings ? (
         groups(settings).map(([namespace, items]) => (
-          <SettingsTable key={namespace} namespace={namespace} settings={items} locale={locale} />
+          <SettingsTable
+            key={namespace}
+            namespace={namespace}
+            settings={items}
+            t={t}
+            locale={locale}
+          />
         ))
       ) : (
         <p role="alert" className="text-danger-600">

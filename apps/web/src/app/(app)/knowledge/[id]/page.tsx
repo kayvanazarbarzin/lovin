@@ -1,6 +1,6 @@
 // One knowledge document (T-310): the target of a citation link. Out of scope or unknown → the
 // API answers 404 (audited) and the page says "not found".
-import { formatDate, formatNumber, translator, type MessageKey } from '@lavin/i18n';
+import { formatDate, formatNumber, type MessageKey } from '@lavin/i18n';
 import { Bidi } from '@lavin/ui';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -28,8 +28,7 @@ export default async function KnowledgeDocumentPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const locale = await getLocale();
-  const t = translator(locale);
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
   const { id } = await params;
   const session = await requireSession(`/knowledge/${id}`);
   if (!UUID.test(id)) notFound();

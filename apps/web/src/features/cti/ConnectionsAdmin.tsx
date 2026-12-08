@@ -1,7 +1,7 @@
 'use client';
 // PBX connections list with live status (refreshed every 5 s), per-row test/enable/disable, and
 // the add/edit form or the extension mapping of the chosen row.
-import { formatNumber, translator, type Locale } from '@lavin/i18n';
+import { formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi, Button, Table, type Column } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
@@ -51,8 +51,7 @@ function Actions({ connection, actions }: { connection: Connection; actions: Row
   );
 }
 
-function columns(actions: RowActions, locale: Locale): Column<Connection>[] {
-  const t = translator(locale);
+function columns(actions: RowActions, t: Translate, locale: Locale): Column<Connection>[] {
   return [
     { key: 'name', header: t('cti.admin.column.name'), cell: (row) => row.name },
     {
@@ -123,7 +122,7 @@ export function ConnectionsAdmin({ connections }: { connections: Connection[] })
         caption={t('cti.admin.title')}
         rows={connections}
         rowKey={(row) => row.id}
-        columns={columns(actions, locale)}
+        columns={columns(actions, t, locale)}
         locale={locale}
       />
       <PanelView panel={panel} connections={connections} />

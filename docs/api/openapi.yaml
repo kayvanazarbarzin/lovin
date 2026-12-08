@@ -29,6 +29,7 @@ tags:
   - { name: notifications }
   - { name: meetings }
   - { name: inbox }
+  - { name: i18n }
 
 paths:
   /sales/documents:
@@ -2380,6 +2381,69 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: object, properties: { fingerprint: { type: string }, rotated_at: { type: string, format: date-time } } } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /translations/{locale}:
+    get:
+      tags: [i18n]
+      summary: متن‌های جایگزین سازمان برای یک زبان (کلید → متن)؛ وب آن‌ها را روی bundle پیش‌فرض می‌نشاند (T-344)
+      x-permission: authenticated
+      parameters: [ { $ref: '#/components/parameters/TranslationLocale' } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: { type: string } } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /admin/translations:
+    get:
+      tags: [admin]
+      summary: همهٔ کلیدهای متن رابط با متن پیش‌فرض fa و en و جایگزین سازمان؛ جست‌وجو در کلید یا متن (حداکثر ۱۰۰ مورد، total = همهٔ موارد منطبق)
+      description: locale فقط جست‌وجوی متن را به همان زبان محدود می‌کند؛ مجوز admin.settings.change در سطح کل سازمان.
+      x-permission: admin.settings.change
+      parameters:
+        - { name: locale, in: query, schema: { type: string, enum: [fa, en] } }
+        - { name: q, in: query, schema: { type: string, maxLength: 200 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TranslationList' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/translations/{locale}/{key}:
+    parameters:
+      - { $ref: '#/components/parameters/TranslationLocale' }
+      - { name: key, in: path, required: true, schema: { type: string } }
+      - { $ref: '#/components/parameters/IfMatch' }
+    put:
+      tags: [admin]
+      summary: جایگزینی متن یک کلید برای کل سازمان؛ جای‌خالی‌های {name} باید همان متن پیش‌فرض باشد (422 PLACEHOLDER_MISMATCH)
+      description: If-Match = نسخهٔ نشان‌داده‌شده ("0" اگر هرگز جایگزین نشده). متن ساده، حداکثر ۱۰۰۰ نویسه.
+      x-permission: admin.settings.change
+      x-events: [i18n.translations.changed.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [text], properties: { text: { type: string, minLength: 1, maxLength: 1000 } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TranslationEntry' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Validation' }
+    delete:
+      tags: [admin]
+      summary: بازگشت به متن پیش‌فرض (text = null، نسخه بالا می‌رود)
+      x-permission: admin.settings.change
+      x-events: [i18n.translations.changed.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TranslationEntry' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
   /audit/events:
     get:
       tags: [audit]
@@ -2419,6 +2483,7 @@ components:
     IdempotencyKey: { name: Idempotency-Key, in: header, required: false, schema: { type: string, maxLength: 128 } }
     CorrelationId: { name: X-Correlation-ID, in: header, required: false, schema: { type: string, format: uuid } }
     IfMatchOptional: { name: If-Match, in: header, required: false, schema: { type: string }, description: 'نسخهٔ گفتگو؛ ناهمخوان → 412' }
+    TranslationLocale: { name: locale, in: path, required: true, schema: { type: string, enum: [fa, en] } }
     IfMatch: { name: If-Match, in: header, required: true, schema: { type: string }, description: 'نسخه (ETag) برای optimistic locking' }
 
   responses:
@@ -2474,6 +2539,35 @@ components:
         tenant_id: { type: string, format: uuid }
         teams: { type: array, items: { type: string, format: uuid } }
         permissions: { type: object, additionalProperties: { type: string, enum: [tenant, business_unit, team, assigned, own] } }
+    TranslationEntry:
+      type: object
+      required: [locale, key, text, version]
+      properties:
+        locale: { type: string, enum: [fa, en] }
+        key: { type: string }
+        text: { type: [string, 'null'], description: null = متن پیش‌فرض }
+        version: { type: integer }
+    TranslationText:
+      type: object
+      required: [default, override, version]
+      properties:
+        default: { type: string }
+        override: { type: [string, 'null'] }
+        version: { type: integer, description: برای If-Match؛ 0 = هرگز جایگزین نشده }
+    TranslationList:
+      type: object
+      required: [total, items]
+      properties:
+        total: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, fa, en]
+            properties:
+              key: { type: string }
+              fa: { $ref: '#/components/schemas/TranslationText' }
+              en: { $ref: '#/components/schemas/TranslationText' }
     LocaleChoice:
       type: object
       additionalProperties: false

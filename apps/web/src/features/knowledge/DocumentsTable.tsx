@@ -1,7 +1,7 @@
 'use client';
 // Knowledge documents the caller may view, with their indexing status and, for holders of
 // `ai.knowledge.delete`, a delete button that asks first.
-import { formatDate, formatNumber, translator, type Locale } from '@lavin/i18n';
+import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Button, Dialog, Table, type Column } from '@lavin/ui';
 import { useState } from 'react';
 import type { KnowledgeDocument } from './knowledge-model.ts';
@@ -36,8 +36,7 @@ const DocumentLink = ({ document }: { document: KnowledgeDocument }) => (
   </a>
 );
 
-function columns(locale: Locale): Column<KnowledgeDocument>[] {
-  const t = translator(locale);
+function columns(t: Translate, locale: Locale): Column<KnowledgeDocument>[] {
   return [
     {
       key: 'title',
@@ -127,7 +126,7 @@ export function DocumentsTable(props: DocumentsTableProps) {
         caption={t('knowledge.list')}
         rows={props.documents}
         rowKey={(row) => row.id}
-        columns={props.canDelete ? [...columns(locale), deleteColumn] : columns(locale)}
+        columns={props.canDelete ? [...columns(t, locale), deleteColumn] : columns(t, locale)}
         locale={locale}
       />
       <DeleteDialog

@@ -1,5 +1,11 @@
 'use client';
-import { formatDate, formatNumber, translator, type Locale, type MessageKey } from '@lavin/i18n';
+import {
+  formatDate,
+  formatNumber,
+  type Locale,
+  type MessageKey,
+  type Translate,
+} from '@lavin/i18n';
 import { Bidi, Button, Table, type Column } from '@lavin/ui';
 import { useState, useTransition, type ReactNode } from 'react';
 import { approveVersion, rollbackTo } from '../../app/(app)/admin/settings/actions.ts';
@@ -52,9 +58,9 @@ function VersionAction(
 
 function columns(
   actions: (entry: SettingVersion) => ReactNode,
+  t: Translate,
   locale: Locale,
 ): Column<SettingVersion>[] {
-  const t = translator(locale);
   const when = (iso: string | null) =>
     iso ? formatDate(new Date(iso), { withTime: true, locale }) : '—';
   return [
@@ -99,7 +105,7 @@ export function SettingHistory({ entries, ...rights }: Props) {
         caption={t('settings.history.title')}
         rows={entries}
         rowKey={(entry) => String(entry.version)}
-        columns={columns(actions, locale)}
+        columns={columns(actions, t, locale)}
         locale={locale}
       />
       <OutcomeLine outcome={outcome} />

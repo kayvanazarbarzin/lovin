@@ -8,8 +8,10 @@ import {
   buildApp,
   createAuditStore,
   createTokenVerifier,
+  createTranslationCache,
   localeRoutes,
   loginAuthorizer,
+  translationRoutes,
   userLocale,
 } from '@lavin/api';
 import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
@@ -56,9 +58,14 @@ export async function startApi(
     audit,
     readiness: {},
     issuer,
-    // As in server.ts: GET /me resolves the UI language and PUT /me/locale stores the choice.
+    // As in server.ts: GET /me resolves the UI language, PUT /me/locale stores the choice and
+    // /translations/{locale} gives the tenant's text overrides read on every page load.
     resolveLocale: (access) => userLocale(pool, access),
-    modules: [localeRoutes({ pool, audit }), ...modules(audit)],
+    modules: [
+      localeRoutes({ pool, audit }),
+      translationRoutes({ pool, audit, cache: createTranslationCache(pool) }),
+      ...modules(audit),
+    ],
   });
   await app.listen({ host: '127.0.0.1', port: 0 });
   return { app, url: `http://127.0.0.1:${(app.server.address() as AddressInfo).port}` };

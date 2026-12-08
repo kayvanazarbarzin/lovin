@@ -2,7 +2,7 @@
 // Channel accounts list (T-341): provider, name, mode, status, health, active/pending version,
 // verified capabilities, webhook URL and credential fingerprint; for holders of
 // `channels.account.configure` the add/edit form, test and rollback panels. The API decides.
-import { formatNumber, translator, type Locale, type MessageKey } from '@lavin/i18n';
+import { formatNumber, type Locale, type MessageKey, type Translate } from '@lavin/i18n';
 import { Bidi, Button, Table, type Column } from '@lavin/ui';
 import { useState, type ReactNode } from 'react';
 import { AccountForm } from './AccountForm.tsx';
@@ -44,8 +44,7 @@ function Actions({ account, open }: { account: ChannelAccount; open: (panel: Pan
 
 const ltr = (text: string | undefined | null) => <Bidi dir="ltr">{text || '—'}</Bidi>;
 
-function cells(locale: Locale): [string, (row: ChannelAccount) => ReactNode][] {
-  const t = translator(locale);
+function cells(t: Translate, locale: Locale): [string, (row: ChannelAccount) => ReactNode][] {
   const version = (value: number | null) => (value ? formatNumber(value, locale) : '—');
   return [
     ['provider', (row) => t(`channels.provider.${row.provider}`)],
@@ -69,9 +68,12 @@ function cells(locale: Locale): [string, (row: ChannelAccount) => ReactNode][] {
   ];
 }
 
-function columns(open: ((panel: Panel) => void) | null, locale: Locale): Column<ChannelAccount>[] {
-  const t = translator(locale);
-  const list: Column<ChannelAccount>[] = cells(locale).map(([key, cell]) => ({
+function columns(
+  open: ((panel: Panel) => void) | null,
+  t: Translate,
+  locale: Locale,
+): Column<ChannelAccount>[] {
+  const list: Column<ChannelAccount>[] = cells(t, locale).map(([key, cell]) => ({
     key,
     header: t(`channels.admin.column.${key}` as MessageKey),
     cell,
@@ -125,7 +127,7 @@ export function AccountsAdmin(props: { accounts: ChannelAccount[]; canConfigure:
           caption={t('channels.admin.title')}
           rows={props.accounts}
           rowKey={(row) => row.id}
-          columns={columns(props.canConfigure ? setPanel : null, locale)}
+          columns={columns(props.canConfigure ? setPanel : null, t, locale)}
           locale={locale}
         />
       )}
