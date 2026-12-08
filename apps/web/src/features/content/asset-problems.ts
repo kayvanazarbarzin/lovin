@@ -1,4 +1,5 @@
-// Persian text for what the asset API refuses (T-314); file checks share the knowledge texts.
+// Persian text for what the asset, brief and idea APIs refuse (T-314, T-313); file checks share
+// the knowledge texts.
 import { t, type MessageKey } from '@lavin/i18n';
 
 const PROBLEMS: Record<string, MessageKey> = {
@@ -10,6 +11,14 @@ const PROBLEMS: Record<string, MessageKey> = {
   STORAGE_NOT_CONFIGURED: 'asset.problem.storage',
   UNKNOWN_BUSINESS_UNIT: 'brand.problem.unknownUnit',
   ASSET_KIND_MISMATCH: 'asset.problem.kind',
+  VALIDATION_FAILED: 'idea.problem.invalid',
+  VERSION_CONFLICT: 'idea.problem.stale',
+  IDEA_CONVERTED: 'idea.problem.converted',
+  IDEA_NOT_NEW: 'idea.problem.converted',
+  NO_CONTENT_BOARD: 'idea.problem.noBoard',
+  UNKNOWN_BRIEF: 'idea.problem.reference',
+  UNKNOWN_ASSET: 'idea.problem.reference',
+  UNKNOWN_VOICE_ASSET: 'idea.problem.reference',
 };
 
 export function assetProblemText(problem: { status?: number; code: string }): string {

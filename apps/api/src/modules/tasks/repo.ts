@@ -1,4 +1,4 @@
-// task.* reads and writes. Every read of a task goes through scopeFilter (team, assignee, owner).
+// task.* reads and writes. Every read of a task goes through scopeFilter (business unit, team, assignee, owner).
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { TaskForm } from '@lavin/settings';
 import type { Pool, PoolClient } from 'pg';
@@ -7,6 +7,7 @@ import type { Task } from './schema.ts';
 type Database = Pick<Pool, 'query'>;
 export const SCOPE_COLUMNS = {
   tenant: 't.tenant_id',
+  businessUnit: 't.business_unit_id',
   team: 't.team_id',
   assignee: 't.assignee_id',
   owner: 't.owner_id',

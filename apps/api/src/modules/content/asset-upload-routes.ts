@@ -3,7 +3,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
-import { assetActor, sendAsset, type AssetOptions } from './asset-http.ts';
+import { assetActor, sendAsset, type ContentDeps } from './asset-http.ts';
 import { assetView, uploadQuery, versionQuery } from './asset-schema.ts';
 import { addAssetFile, createAsset, receiveAsset, storeAsset } from './asset-upload.ts';
 import { ASSET_UPLOAD, findAsset, kindOf } from './assets.ts';
@@ -12,7 +12,7 @@ import { unitAccess } from './brands.ts';
 const tags = ['content'];
 const config = { permission: ASSET_UPLOAD } as const;
 
-function createRoute(options: AssetOptions): FastifyPluginAsyncZod {
+function createRoute(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     const schema = { tags, querystring: uploadQuery, response: { 201: assetView } };
     app.post('/assets', { config, schema }, async (request, reply) => {
@@ -46,7 +46,7 @@ function createRoute(options: AssetOptions): FastifyPluginAsyncZod {
   };
 }
 
-function versionRoute(options: AssetOptions): FastifyPluginAsyncZod {
+function versionRoute(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     const params = z.object({ id: z.guid() });
     const schema = { tags, params, querystring: versionQuery, response: { 201: assetView } };
@@ -82,7 +82,7 @@ function versionRoute(options: AssetOptions): FastifyPluginAsyncZod {
   };
 }
 
-export function uploadRoutes(options: AssetOptions): FastifyPluginAsyncZod {
+export function uploadRoutes(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     await app.register(createRoute(options));
     await app.register(versionRoute(options));

@@ -11,7 +11,7 @@ import { writeAudit } from '../audit/index.ts';
 import { deleteAsset, updateAssetMeta } from './asset-change.ts';
 import { assetPatch, assetView, listQuery, toAssetView, urlQuery } from './asset-schema.ts';
 import { uploadRoutes } from './asset-upload-routes.ts';
-import { assetActor, sendAsset, type AssetOptions } from './asset-http.ts';
+import { assetActor, sendAsset, type ContentDeps } from './asset-http.ts';
 import {
   ASSET_DELETE,
   ASSET_UPLOAD,
@@ -27,7 +27,7 @@ const tags = ['content'];
 const idParams = z.object({ id: z.guid() });
 const ifMatch = z.object({ 'if-match': z.string().regex(/^(W\/)?"?\d{1,15}"?$/) });
 
-function readRoutes(options: AssetOptions): FastifyPluginAsyncZod {
+function readRoutes(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     const config = { permission: ASSET_VIEW } as const;
     const list = {
@@ -62,7 +62,7 @@ function readRoutes(options: AssetOptions): FastifyPluginAsyncZod {
 
 /** Signed URL of one file of a visible asset, audited as a download; null = no such version. */
 async function signedUrl(
-  options: AssetOptions & { files: NonNullable<AssetOptions['files']> },
+  options: ContentDeps & { files: NonNullable<ContentDeps['files']> },
   actor: Actor,
   input: { asset: AssetRow; number: number },
 ) {
@@ -89,7 +89,7 @@ async function signedUrl(
   return { url, expires_at: new Date(Date.now() + MAX_URL_SECONDS * 1000).toISOString() };
 }
 
-function urlRoute(options: AssetOptions): FastifyPluginAsyncZod {
+function urlRoute(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     const response = { 200: z.object({ url: z.url(), expires_at: z.string() }) };
     const schema = { tags, params: idParams, querystring: urlQuery, response };
@@ -112,7 +112,7 @@ function urlRoute(options: AssetOptions): FastifyPluginAsyncZod {
   };
 }
 
-function patchRoute(options: AssetOptions): FastifyPluginAsyncZod {
+function patchRoute(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     const schema = {
       tags,
@@ -138,7 +138,7 @@ function patchRoute(options: AssetOptions): FastifyPluginAsyncZod {
   };
 }
 
-function deleteRoute(options: AssetOptions): FastifyPluginAsyncZod {
+function deleteRoute(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     const schema = { tags, params: idParams, response: { 204: z.null() } };
     app.delete(
@@ -158,7 +158,7 @@ function deleteRoute(options: AssetOptions): FastifyPluginAsyncZod {
 }
 
 /** Uploads get their own child context: the raw-body parsers apply to them only. */
-export function assetRoutes(options: AssetOptions): FastifyPluginAsyncZod {
+export function assetRoutes(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     await app.register(readRoutes(options));
     await app.register(urlRoute(options));

@@ -1713,6 +1713,105 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { description: STORAGE_NOT_CONFIGURED }
 
+  /briefs:
+    get:
+      tags: [content]
+      summary: فهرست بریف‌ها در دامنه‌ی دید برند (?brand_id=)
+      x-permission: content.brand.view
+      parameters:
+        - { name: brand_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Brief' } } } } } } }
+    post:
+      tags: [content]
+      summary: بریف تازه برای برندی در دامنه‌ی ساخت پیش‌نویس (برند بیرون از دامنه = 404)
+      x-permission: content.draft.create
+      x-events: [content.brief.changed.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BriefCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Brief' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /briefs/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: یک بریف؛ ETag = version
+      x-permission: content.brand.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Brief' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [content]
+      summary: ویرایش بریف با optimistic lock (نویسنده‌ی own فقط بریف خودش)
+      x-permission: content.draft.edit
+      x-events: [content.brief.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BriefPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Brief' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /ideas:
+    get:
+      tags: [content]
+      summary: صندوق ایده‌ها در دامنه‌ی دید برند (?brand_id=&status=&tag=)
+      x-permission: content.brand.view
+      parameters:
+        - { name: brand_id, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { type: string, enum: [new, converted, archived] } }
+        - { name: tag, in: query, schema: { type: string, maxLength: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Idea' } } } } } } }
+    post:
+      tags: [content]
+      summary: ثبت ایده؛ متن نرمال‌شده با ایده‌های همان واحد مقایسه می‌شود (trigram، و embedding اگر AI روشن باشد) و نامزدهای تکراری برمی‌گردند
+      x-permission: content.draft.create
+      x-events: [content.idea.changed.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/IdeaCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Idea' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'UNKNOWN_BRIEF | UNKNOWN_ASSET | UNKNOWN_VOICE_ASSET' }
+
+  /ideas/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: یک ایده؛ ETag = version
+      x-permission: content.brand.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Idea' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [content]
+      summary: ویرایش یا بایگانی ایده با optimistic lock؛ ایده‌ی تبدیل‌شده قفل است
+      x-permission: content.draft.edit
+      x-events: [content.idea.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/IdeaPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Idea' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: IDEA_CONVERTED }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: 'UNKNOWN_BRIEF | UNKNOWN_ASSET | UNKNOWN_VOICE_ASSET' }
+
+  /ideas/{id}/task:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: تبدیل ایده به کارت روی بورد محتوا (key=content)، واگذارشده به فراخواننده؛ ایده converted می‌شود
+      x-permission: content.draft.edit
+      x-permission-also: tasks.task.create
+      x-events: [content.idea.changed.v1, task.created.v1]
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Idea' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'IDEA_NOT_NEW | NO_CONTENT_BOARD' }
+
   /content/{id}/submit-for-review:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -3264,6 +3363,89 @@ components:
         updated_at: { type: string, format: date-time }
         file: { $ref: '#/components/schemas/AssetFile' }
         files: { type: array, items: { $ref: '#/components/schemas/AssetFile' } }
+    BriefSource:
+      type: object
+      required: [title]
+      properties: { title: { type: string, maxLength: 200 }, url: { type: string, format: uri, maxLength: 2000 } }
+    BriefPatch:
+      type: object
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        goal: { type: string, maxLength: 2000 }
+        audience: { type: string, maxLength: 2000 }
+        channel: { type: string, maxLength: 100 }
+        format: { type: string, maxLength: 100 }
+        time_budget_hours: { type: [integer, 'null'], minimum: 1, maximum: 10000 }
+        constraints: { type: string, maxLength: 4000 }
+        sources: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/BriefSource' } }
+    BriefCreate:
+      allOf:
+        - { $ref: '#/components/schemas/BriefPatch' }
+        - { type: object, required: [brand_id, title], properties: { brand_id: { type: string, format: uuid } } }
+    Brief:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        brand_id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        owner_id: { type: string, format: uuid }
+        title: { type: string }
+        goal: { type: string }
+        audience: { type: string }
+        channel: { type: string }
+        format: { type: string }
+        time_budget_hours: { type: [integer, 'null'] }
+        constraints: { type: string }
+        sources: { type: array, items: { $ref: '#/components/schemas/BriefSource' } }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    IdeaPatch:
+      type: object
+      minProperties: 1
+      properties:
+        body: { type: string, minLength: 1, maxLength: 5000 }
+        link: { type: [string, 'null'], format: uri, maxLength: 2000 }
+        asset_id: { type: [string, 'null'], format: uuid }
+        voice_asset_id: { type: [string, 'null'], format: uuid, description: یادداشت صوتی (asset از نوع audio) }
+        brief_id: { type: [string, 'null'], format: uuid }
+        category: { type: string, maxLength: 100 }
+        tags: { type: array, maxItems: 30, items: { type: string, maxLength: 50 } }
+        priority: { type: integer, minimum: 1, maximum: 5 }
+        source: { type: string, maxLength: 200 }
+        status: { type: string, enum: [new, archived] }
+    IdeaCreate:
+      allOf:
+        - { $ref: '#/components/schemas/IdeaPatch' }
+        - { type: object, required: [brand_id, body], properties: { brand_id: { type: string, format: uuid } } }
+    IdeaDuplicate:
+      type: object
+      properties: { id: { type: string, format: uuid }, body: { type: string }, score: { type: number, description: بیشینه‌ی شباهت متنی (trigram ≥ 0.6) و معنایی (cosine ≥ 0.92) } }
+    Idea:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        brand_id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        owner_id: { type: string, format: uuid }
+        body: { type: string }
+        link: { type: [string, 'null'] }
+        asset_id: { type: [string, 'null'], format: uuid }
+        voice_asset_id: { type: [string, 'null'], format: uuid }
+        brief_id: { type: [string, 'null'], format: uuid }
+        category: { type: string }
+        tags: { type: array, items: { type: string } }
+        priority: { type: integer }
+        source: { type: string }
+        status: { type: string, enum: [new, converted, archived] }
+        duplicate_of_id: { type: [string, 'null'], format: uuid }
+        duplicate_score: { type: [number, 'null'] }
+        task_id: { type: [string, 'null'], format: uuid }
+        duplicates: { type: array, description: فقط در پاسخ ثبت/ویرایش متن, items: { $ref: '#/components/schemas/IdeaDuplicate' } }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     MarketingWorkspaceCreate:
       type: object
       required: [business_unit_id, name, starts_at, ends_at]

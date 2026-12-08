@@ -2,7 +2,8 @@
 // (sendDenied); creating for a unit outside the manage scope = 403 + audit; a second brand for a
 // unit = 409; PATCH needs `If-Match: "<version>"` and a stale one is 412. ETag = version.
 // GET /brands/units = units in the manage scope still without a brand (T-312b). Brand Core
-// versions (T-312) live in core-routes.ts, the asset library (T-314) in asset-routes.ts.
+// versions (T-312) live in core-routes.ts, the asset library (T-314) in
+// asset-routes.ts, briefs and ideas (T-313) in brief-routes.ts / idea-routes.ts.
 import type { Access } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
 import type { FastifyReply } from 'fastify';
@@ -26,13 +27,18 @@ import {
 } from './brands.ts';
 import { assetRoutes } from './asset-routes.ts';
 import type { ContentFiles } from './asset-upload.ts';
+import { briefRoutes } from './brief-routes.ts';
 import { coreRoutes } from './core-routes.ts';
+import { ideaRoutes } from './idea-routes.ts';
+import type { Embed } from './idea-checks.ts';
 
 export interface ContentOptions {
   pool: Pool;
   audit: AuditStore;
   /** Object storage + scanner for assets; without it uploads and downloads answer 503. */
   files?: ContentFiles | null | undefined;
+  /** AI gateway embedder for idea duplicates by meaning (T-313); optional. */
+  embed?: Embed | null | undefined;
 }
 
 const name = z.string().trim().min(1).max(200).transform(normalizePersian);
@@ -150,5 +156,7 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(patchRoute(options));
     await app.register(coreRoutes(options));
     await app.register(assetRoutes(options));
+    await app.register(briefRoutes(options));
+    await app.register(ideaRoutes(options));
   };
 }

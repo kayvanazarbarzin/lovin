@@ -94,7 +94,12 @@ const app = await buildApp({
     identityRoutes({ pool, audit }),
     inboxRoutes({ pool, audit }),
     broadcastRoutes({ pool, audit }),
-    contentRoutes({ pool, audit, files }),
+    contentRoutes({
+      pool,
+      audit,
+      files,
+      ...(aiGateway ? { embed: gatewayEmbedder(aiGateway) } : {}),
+    }),
     marketingRoutes({ pool, audit }),
     aiRoutes({ pool, audit, gateway: aiGateway, crm }),
     knowledgeRoutes({

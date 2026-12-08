@@ -1,6 +1,8 @@
-// Cards other modules open without a user (T-217: callback task for a missed call). The card goes
-// to the first column of the board with that key and belongs to the board's owner team; the row,
-// its audit entry and `task.created.v1` are written in the caller's transaction.
+// Cards other modules open (T-217: callback task for a missed call; T-313: content idea → task).
+// The card goes to the first column of the board with that key and belongs to the board's owner
+// team; with `user` it is opened by, assigned to and owned by that user in their business unit
+// (the user is the audit/event actor). Row, audit entry and `task.created.v1` are written in the
+// caller's transaction.
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { ClientBase } from 'pg';
 import { writeAudit } from '../audit/index.ts';
@@ -14,6 +16,8 @@ export interface SystemTask {
   /** Who opens it, e.g. `cti-follow-up`; also the audit actor. */
   actorId: string;
   correlationId: string;
+  /** A user opening the card for themself: assignee/owner, and the card's business unit. */
+  user?: { id: string; businessUnitId: string };
 }
 
 interface Created {
@@ -26,8 +30,8 @@ interface Created {
 async function insertCard(tx: ClientBase, input: SystemTask) {
   const { rows } = await tx.query<Created>(
     `INSERT INTO task.task (tenant_id, board_id, column_id, kind, title, description, team_id,
-                            related_type, related_id)
-     SELECT b.tenant_id, b.id, c.id, 'standalone', $3, $4, b.owner_team, $5, $6
+                            related_type, related_id, assignee_id, owner_id, business_unit_id)
+     SELECT b.tenant_id, b.id, c.id, 'standalone', $3, $4, b.owner_team, $5, $6, $7, $7, $8
        FROM task.board b
        JOIN LATERAL (SELECT id FROM task.board_column WHERE board_id = b.id
                       ORDER BY position LIMIT 1) c ON true
@@ -40,6 +44,8 @@ async function insertCard(tx: ClientBase, input: SystemTask) {
       input.description ?? null,
       input.related?.type ?? null,
       input.related?.id ?? null,
+      input.user?.id ?? null,
+      input.user?.businessUnitId ?? null,
     ],
   );
   return rows[0];
@@ -51,8 +57,8 @@ export async function openSystemTask(tx: ClientBase, input: SystemTask): Promise
   if (!created) return null;
   await writeAudit(tx, {
     tenant_id: input.tenantId,
-    actor_type: 'system',
-    actor_id: input.actorId,
+    actor_type: input.user ? 'user' : 'system',
+    actor_id: input.user?.id ?? input.actorId,
     action: 'tasks.task.create',
     entity_type: 'task',
     entity_id: created.id,
@@ -70,7 +76,9 @@ export async function openSystemTask(tx: ClientBase, input: SystemTask): Promise
       aggregate_id: created.id,
       aggregate_version: 1,
       correlation_id: input.correlationId,
-      actor: { type: 'system', id: input.actorId },
+      actor: input.user
+        ? { type: 'user', id: input.user.id }
+        : { type: 'system', id: input.actorId },
       payload: { board_id: created.board_id, column_id: created.column_id, title: input.title },
     }),
   );
