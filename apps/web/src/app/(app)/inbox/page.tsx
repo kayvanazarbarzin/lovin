@@ -1,7 +1,6 @@
 // Unified inbox (T-210): the server loads the filtered, scoped conversation list, the selected
 // conversation (`?c=`) with its thread and the canned replies; the client keeps them live. The AI
 // assist panel (T-310) shows for holders of `ai.chat.use` or `ai.tool.execute`.
-import { t } from '@lavin/i18n';
 import type { AssistAccess } from '../../../features/ai/AssistPanel.tsx';
 import { ConversationFilters } from '../../../features/inbox/ConversationFilters.tsx';
 import {
@@ -16,6 +15,7 @@ import { InboxView } from '../../../features/inbox/InboxView.tsx';
 import { loadMe, type Me } from '../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../lib/session.ts';
 import { loadThread } from './actions.ts';
+import { getT } from '../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,6 +70,7 @@ async function loadInbox(params: SearchParams) {
 }
 
 export default async function InboxPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const t = await getT();
   const inbox = await loadInbox(await searchParams);
   if (!inbox)
     return (

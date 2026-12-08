@@ -1,9 +1,10 @@
+'use client';
 // AI assist beside the open inbox conversation (T-310; a region, not an aside: it sits in <main>): insights for holders of `ai.chat.use`,
 // the agent and its pending actions for holders of `ai.tool.execute` (hints; the API decides).
-import { t } from '@lavin/i18n';
 import type { ThreadMessage } from '../inbox/inbox-model.ts';
 import { AgentBox } from './AgentBox.tsx';
 import { Insights } from './Insights.tsx';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface AssistAccess {
   canChat: boolean;
@@ -19,6 +20,7 @@ export interface AssistPanelProps extends AssistAccess {
 }
 
 export function AssistPanel(props: AssistPanelProps) {
+  const t = useT();
   return (
     <section
       aria-labelledby="assist-title"

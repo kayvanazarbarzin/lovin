@@ -1,7 +1,6 @@
 'use client';
 // Upload of one knowledge file (T-310): the raw bytes go to the BFF relay with the file's media
 // type and the CSRF token; title, classification and access scope travel in the query.
-import { t } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useId, useState } from 'react';
 import { problemText } from '../ai/problems.ts';
@@ -14,6 +13,8 @@ import {
   type AclChoice,
   type Classification,
 } from './knowledge-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
+import type { Translate } from '@lavin/i18n';
 
 export interface UploadFormProps {
   csrf: string;
@@ -21,9 +22,9 @@ export interface UploadFormProps {
   onUploaded: () => void;
 }
 
-async function send(file: File, query: string, csrf: string): Promise<string | null> {
+async function send(file: File, query: string, csrf: string, t: Translate) {
   const type = mediaTypeOf(file.name);
-  if (!type) return problemText({ code: 'FILE_TYPE_NOT_ALLOWED' });
+  if (!type) return problemText({ code: 'FILE_TYPE_NOT_ALLOWED' }, t);
   const response = await fetch(`/knowledge/upload?${query}`, {
     method: 'POST',
     headers: { 'content-type': type, 'x-csrf-token': csrf },
@@ -31,10 +32,11 @@ async function send(file: File, query: string, csrf: string): Promise<string | n
   }).catch(() => null);
   if (response?.status === 201) return null;
   const body = (await response?.json().catch(() => ({}))) as { code?: string } | undefined;
-  return problemText({ status: response?.status ?? 0, code: body?.code ?? '' });
+  return problemText({ status: response?.status ?? 0, code: body?.code ?? '' }, t);
 }
 
 function useUpload(props: UploadFormProps) {
+  const t = useT();
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
   const [classification, setClassification] = useState<Classification>('internal');
@@ -45,7 +47,7 @@ function useUpload(props: UploadFormProps) {
     if (!file || !title.trim()) return;
     setBusy(true);
     const query = uploadQuery({ title, classification, acl, teamIds: props.teamIds });
-    const problem = await send(file, query, props.csrf);
+    const problem = await send(file, query, props.csrf, t);
     setBusy(false);
     setNotice({ text: problem ?? t('knowledge.uploaded'), failed: Boolean(problem) });
     if (problem) return;
@@ -58,6 +60,7 @@ function useUpload(props: UploadFormProps) {
 }
 
 function FileField(props: { chosen: boolean; onChoose: (file: File | null) => void }) {
+  const t = useT();
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
@@ -77,6 +80,7 @@ function FileField(props: { chosen: boolean; onChoose: (file: File | null) => vo
 }
 
 export function UploadForm(props: UploadFormProps) {
+  const t = useT();
   const form = useUpload(props);
   return (
     <form
@@ -121,6 +125,7 @@ function ScopeFields({
   form: ReturnType<typeof useUpload>;
   hasTeams: boolean;
 }) {
+  const t = useT();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <SelectField

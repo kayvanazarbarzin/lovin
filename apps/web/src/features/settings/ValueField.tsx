@@ -1,8 +1,8 @@
 'use client';
-import { t } from '@lavin/i18n';
 import { Input, Select } from '@lavin/ui';
 import { useId } from 'react';
 import type { Setting } from './value.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 interface Props {
   setting: Setting;
@@ -15,6 +15,7 @@ interface Props {
 const LTR_TYPES = new Set(['url', 'duration', 'secret_ref', 'int']);
 
 function JsonField({ draft, onChange, error, disabled }: Omit<Props, 'setting'>) {
+  const t = useT();
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
@@ -42,6 +43,7 @@ function JsonField({ draft, onChange, error, disabled }: Omit<Props, 'setting'>)
 }
 
 function BoolField({ draft, onChange, disabled }: Omit<Props, 'setting'>) {
+  const t = useT();
   return (
     <label className="flex items-center gap-2 text-sm text-ink">
       <input
@@ -65,6 +67,8 @@ function choicesOf(setting: Setting, draft: string) {
 
 /** The input for one value type; generated from the setting definition. */
 export function ValueField({ setting, ...field }: Props) {
+  const t = useT();
+  const locale = useLocale();
   const type = setting.value_type;
   if (type === 'json') return <JsonField {...field} />;
   if (type === 'bool') return <BoolField {...field} />;
@@ -75,7 +79,7 @@ export function ValueField({ setting, ...field }: Props) {
       : (setting.options ?? []).map((value) => ({ value, label: value }));
     const label = t('settings.field.value');
     const select = { label, options, value: field.draft, onValueChange: field.onChange, disabled };
-    return <Select {...select} />;
+    return <Select {...select} locale={locale} />;
   }
   const secret = type === 'secret_ref';
   return (

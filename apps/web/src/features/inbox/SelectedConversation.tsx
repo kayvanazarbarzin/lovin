@@ -1,7 +1,6 @@
 'use client';
 // The open conversation: header (assign, tags), thread and — for senders — the reply composer,
 // which the assist panel can prefill with a suggested reply.
-import { t } from '@lavin/i18n';
 import {
   addNote,
   assignConversation,
@@ -13,6 +12,7 @@ import { Composer } from './Composer.tsx';
 import { ConversationHeader } from './ConversationHeader.tsx';
 import type { CannedReply, Conversation, ThreadMessage } from './inbox-model.ts';
 import { ThreadView } from './ThreadView.tsx';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface SelectedProps {
   conversation: Conversation;
@@ -28,6 +28,7 @@ export interface SelectedProps {
 }
 
 export function SelectedConversation(props: SelectedProps) {
+  const t = useT();
   const { conversation, run } = props;
   const { id, version } = conversation;
   return (

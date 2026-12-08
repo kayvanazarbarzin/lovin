@@ -20,5 +20,12 @@ export function t(
   });
 }
 
+export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
+
+/** `t` bound to one language: what pages and components receive as the resolved UI language. */
+export function translator(locale: Locale): Translate {
+  return (key, params = {}) => t(key, params, locale);
+}
+
 export const messageKeys = Object.keys(fa) as MessageKey[];
 export const englishKeys = Object.keys(en);

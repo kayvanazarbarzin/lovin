@@ -1,8 +1,10 @@
+'use client';
 // Clickable citations of a grounded answer: one link per cited document version.
-import { t } from '@lavin/i18n';
 import { uniqueSources, type Citation } from './chat-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export function Sources({ citations }: { citations: Citation[] }) {
+  const t = useT();
   const sources = uniqueSources(citations);
   if (sources.length === 0) return null;
   return (

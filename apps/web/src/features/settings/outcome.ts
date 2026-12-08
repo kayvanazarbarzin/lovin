@@ -1,5 +1,5 @@
-// What a settings server action reports back to the editor, and its Persian message.
-import { t, type MessageKey } from '@lavin/i18n';
+// What a settings server action reports back to the editor, and its message in the UI language.
+import type { MessageKey, Translate } from '@lavin/i18n';
 
 export type ActionOutcome =
   | { ok: true; kind: 'active' | 'pending_approval' | 'test_passed' }
@@ -22,7 +22,7 @@ const DONE: Record<'active' | 'pending_approval' | 'test_passed', MessageKey> = 
   test_passed: 'settings.done.testPassed',
 };
 
-export function outcomeMessage(outcome: ActionOutcome): string {
+export function outcomeMessage(outcome: ActionOutcome, t: Translate): string {
   if (outcome.ok) return t(DONE[outcome.kind]);
   const key = PROBLEMS[outcome.code] ?? 'common.error';
   // Test reasons and validation details are short codes/messages from the API, never secrets.

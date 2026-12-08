@@ -1,7 +1,7 @@
 'use client';
 // PBX connections list with live status (refreshed every 5 s), per-row test/enable/disable, and
 // the add/edit form or the extension mapping of the chosen row.
-import { formatNumber, t } from '@lavin/i18n';
+import { formatNumber, translator, type Locale } from '@lavin/i18n';
 import { Bidi, Button, Table, type Column } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
@@ -9,6 +9,7 @@ import { switchConnection, testConnection } from '../../app/(app)/admin/cti/acti
 import { ConnectionForm } from './ConnectionForm.tsx';
 import { ctiOutcomeMessage, type Connection, type CtiOutcome } from './connection-model.ts';
 import { ExtensionsEditor } from './ExtensionsEditor.tsx';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 type Panel = { kind: 'new' } | { kind: 'edit' | 'extensions'; id: string } | null;
 
@@ -19,6 +20,7 @@ interface RowActions {
 }
 
 function Actions({ connection, actions }: { connection: Connection; actions: RowActions }) {
+  const t = useT();
   const { pending, run, open } = actions;
   const id = connection.id;
   const enabled = connection.status !== 'disabled';
@@ -49,7 +51,8 @@ function Actions({ connection, actions }: { connection: Connection; actions: Row
   );
 }
 
-function columns(actions: RowActions): Column<Connection>[] {
+function columns(actions: RowActions, locale: Locale): Column<Connection>[] {
+  const t = translator(locale);
   return [
     { key: 'name', header: t('cti.admin.column.name'), cell: (row) => row.name },
     {
@@ -65,12 +68,13 @@ function columns(actions: RowActions): Column<Connection>[] {
     {
       key: 'version',
       header: t('cti.admin.column.version'),
-      cell: (row) => (row.version > 0 ? formatNumber(row.version) : t('cti.admin.notActive')),
+      cell: (row) =>
+        row.version > 0 ? formatNumber(row.version, locale) : t('cti.admin.notActive'),
     },
     {
       key: 'pending',
       header: t('cti.admin.column.pending'),
-      cell: (row) => (row.pending_version ? formatNumber(row.pending_version) : '—'),
+      cell: (row) => (row.pending_version ? formatNumber(row.pending_version, locale) : '—'),
     },
     {
       key: 'actions',
@@ -90,6 +94,8 @@ function PanelView({ panel, connections }: { panel: Panel; connections: Connecti
 }
 
 export function ConnectionsAdmin({ connections }: { connections: Connection[] }) {
+  const t = useT();
+  const locale = useLocale();
   const router = useRouter();
   const [panel, setPanel] = useState<Panel>(null);
   const [outcome, setOutcome] = useState<CtiOutcome>();
@@ -111,13 +117,14 @@ export function ConnectionsAdmin({ connections }: { connections: Connection[] })
         data-testid="cti-outcome"
         className={outcome?.ok === false ? 'text-danger-600' : 'text-success-600'}
       >
-        {outcome ? ctiOutcomeMessage(outcome) : null}
+        {outcome ? ctiOutcomeMessage(outcome, t) : null}
       </p>
       <Table
         caption={t('cti.admin.title')}
         rows={connections}
         rowKey={(row) => row.id}
-        columns={columns(actions)}
+        columns={columns(actions, locale)}
+        locale={locale}
       />
       <PanelView panel={panel} connections={connections} />
     </div>

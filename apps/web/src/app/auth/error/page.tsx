@@ -1,7 +1,8 @@
-import { t } from '@lavin/i18n';
+import { getT } from '../../../lib/locale.ts';
 
 /** Public: shown when a login callback cannot be completed. */
-export default function LoginError() {
+export default async function LoginError() {
+  const t = await getT();
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 p-8 text-center">
       <p role="alert" className="text-danger-600">

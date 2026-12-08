@@ -2,12 +2,12 @@
 // Test and rollback panels of one channel account (T-341). The test runs the pending version with
 // an optional recipient (verifies `text`) and bot channel (verifies `channel_post`) and shows each
 // check; a pass activates the version. Rollback re-activates an earlier tested version.
-import { t } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useState, useTransition } from 'react';
 import { rollbackAccount, testAccount } from '../../app/(app)/admin/channels/actions.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { type AccountOutcome, type ChannelAccount, type TestCheck } from './account-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface PanelProps {
   account: ChannelAccount;
@@ -15,6 +15,7 @@ export interface PanelProps {
 }
 
 function Checks({ checks }: { checks: TestCheck[] }) {
+  const t = useT();
   if (checks.length === 0) return null;
   return (
     <ul data-testid="channel-checks" className="flex flex-col gap-1 text-sm">
@@ -32,6 +33,7 @@ function Checks({ checks }: { checks: TestCheck[] }) {
 }
 
 export function TestPanel({ account, onDone }: PanelProps) {
+  const t = useT();
   const [checks, setChecks] = useState<TestCheck[]>([]);
   const [pending, startTransition] = useTransition();
   const bot = account.provider !== 'email';
@@ -69,6 +71,7 @@ export function TestPanel({ account, onDone }: PanelProps) {
 }
 
 export function RollbackPanel({ account, onDone }: PanelProps) {
+  const t = useT();
   const earlier = Array.from({ length: Math.max(account.version - 1, 0) }, (_, index) => index + 1);
   const [version, setVersion] = useState(String(earlier.at(-1) ?? ''));
   const [pending, startTransition] = useTransition();

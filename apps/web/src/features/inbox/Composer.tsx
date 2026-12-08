@@ -1,10 +1,10 @@
 'use client';
 // Reply composer: a canned reply fills the text, which the agent can still edit; the same text can
 // instead be saved as an internal note (never sent to the customer).
-import { t } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useId, useState } from 'react';
 import type { CannedReply } from './inbox-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 const FIELD = 'rounded-control border border-line bg-surface px-3 text-sm text-ink';
 
@@ -19,6 +19,7 @@ export interface ComposerProps {
 }
 
 function CannedPicker(props: { canned: CannedReply[]; onPick: (text: string) => void }) {
+  const t = useT();
   if (props.canned.length === 0) return null;
   return (
     <label className="flex flex-col gap-1 text-sm font-medium text-ink">
@@ -43,6 +44,7 @@ function CannedPicker(props: { canned: CannedReply[]; onPick: (text: string) => 
 }
 
 export function Composer(props: ComposerProps) {
+  const t = useT();
   const [text, setText] = useState(props.initialText ?? '');
   const fieldId = useId();
   const submit = async (send: (value: string) => Promise<boolean>) => {
@@ -76,6 +78,7 @@ export function Composer(props: ComposerProps) {
 }
 
 function ComposerButtons(props: { disabled: boolean; onNote: () => void }) {
+  const t = useT();
   return (
     <div className="flex gap-2">
       <Button type="submit" disabled={props.disabled}>

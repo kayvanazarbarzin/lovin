@@ -1,5 +1,8 @@
+import { translator } from '@lavin/i18n';
 import { describe, expect, it } from 'vitest';
 import { connectionBody, ctiOutcomeMessage, parseExtensions } from './connection-model.ts';
+
+const t = translator('fa');
 
 function form(values: Record<string, string>) {
   const data = new FormData();
@@ -56,16 +59,19 @@ describe('PBX connection form', () => {
   });
 
   it('explains a failed test without hiding that the active version stayed', () => {
-    const message = ctiOutcomeMessage({
-      ok: false,
-      code: 'TEST_FAILED',
-      detail: 'Authentication failed',
-      values: { version: 2 },
-    });
+    const message = ctiOutcomeMessage(
+      {
+        ok: false,
+        code: 'TEST_FAILED',
+        detail: 'Authentication failed',
+        values: { version: 2 },
+      },
+      t,
+    );
     expect(message).toContain('Authentication failed');
     expect(message).toContain('۲');
-    expect(ctiOutcomeMessage({ ok: false, code: 'WHATEVER' })).toBe(
-      ctiOutcomeMessage({ ok: false, code: 'ERROR' }),
+    expect(ctiOutcomeMessage({ ok: false, code: 'WHATEVER' }, t)).toBe(
+      ctiOutcomeMessage({ ok: false, code: 'ERROR' }, t),
     );
   });
 });

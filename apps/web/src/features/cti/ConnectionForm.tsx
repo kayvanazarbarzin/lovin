@@ -1,13 +1,14 @@
 'use client';
 // Add/edit form of a PBX connection (T-219). Saving creates a pending version; the secrets typed
 // here are sent once and the inputs are cleared, the API never returns them.
-import { t } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRef, useState, useTransition } from 'react';
 import { saveConnection } from '../../app/(app)/admin/cti/actions.ts';
 import { ctiOutcomeMessage, type Connection, type CtiOutcome } from './connection-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 function Accounts({ creating, hasControl }: { creating: boolean; hasControl: boolean }) {
+  const t = useT();
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
       <p className="text-sm text-muted sm:col-span-2">{t('cti.form.secretHint')}</p>
@@ -37,6 +38,7 @@ function Accounts({ creating, hasControl }: { creating: boolean; hasControl: boo
 }
 
 function Endpoint({ connection }: { connection?: Connection | undefined }) {
+  const t = useT();
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
       <Input name="name" label={t('cti.form.name')} defaultValue={connection?.name} required />
@@ -74,6 +76,7 @@ function Endpoint({ connection }: { connection?: Connection | undefined }) {
 }
 
 export function ConnectionForm({ connection }: { connection?: Connection | undefined }) {
+  const t = useT();
   const [outcome, setOutcome] = useState<CtiOutcome>();
   const [pending, startTransition] = useTransition();
   const form = useRef<HTMLFormElement>(null);
@@ -103,7 +106,7 @@ export function ConnectionForm({ connection }: { connection?: Connection | undef
         </Button>
       </div>
       <p role="status" className={outcome?.ok === false ? 'text-danger-600' : 'text-success-600'}>
-        {outcome ? ctiOutcomeMessage(outcome) : null}
+        {outcome ? ctiOutcomeMessage(outcome, t) : null}
       </p>
     </form>
   );

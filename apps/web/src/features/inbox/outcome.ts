@@ -1,5 +1,5 @@
-// Persian text for an inbox action the API refused (codes of T-209).
-import { t, type MessageKey } from '@lavin/i18n';
+// Text for an inbox action the API refused (codes of T-209).
+import type { MessageKey, Translate } from '@lavin/i18n';
 
 const REFUSALS: Record<string, MessageKey> = {
   VERSION_MISMATCH: 'inbox.refused.version',
@@ -10,7 +10,7 @@ const REFUSALS: Record<string, MessageKey> = {
   NOT_FOUND: 'inbox.refused.notFound',
 };
 
-export function refusalText(outcome: { status: number; code: string }): string {
+export function refusalText(outcome: { status: number; code: string }, t: Translate): string {
   const key = REFUSALS[outcome.code];
   if (key) return t(key);
   if (outcome.status === 404) return t('inbox.refused.notFound');

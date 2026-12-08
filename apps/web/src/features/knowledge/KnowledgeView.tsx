@@ -1,7 +1,6 @@
 'use client';
 // Knowledge admin (T-310): upload form for holders of `ai.knowledge.ingest`, the document list
 // (re-read from the server every few seconds while a document is still being indexed) and delete.
-import { t } from '@lavin/i18n';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { deleteDocument } from '../../app/(app)/knowledge/actions.ts';
@@ -9,6 +8,7 @@ import { problemText } from '../ai/problems.ts';
 import { DocumentsTable } from './DocumentsTable.tsx';
 import { hasPending, type KnowledgeDocument } from './knowledge-model.ts';
 import { UploadForm } from './UploadForm.tsx';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 const REFRESH_MS = 3_000;
 
@@ -21,6 +21,7 @@ export interface KnowledgeViewProps {
 }
 
 export function KnowledgeView(props: KnowledgeViewProps) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -34,7 +35,7 @@ export function KnowledgeView(props: KnowledgeViewProps) {
     setBusy(true);
     const outcome = await deleteDocument(document.id);
     setBusy(false);
-    setNotice(outcome.ok ? t('knowledge.deleted') : problemText(outcome));
+    setNotice(outcome.ok ? t('knowledge.deleted') : problemText(outcome, t));
     router.refresh();
   };
   return (

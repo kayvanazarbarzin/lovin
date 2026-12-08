@@ -1,9 +1,10 @@
 // Admin settings overview, generated from the API's setting definitions and grouped by namespace.
-import { formatNumber, t } from '@lavin/i18n';
+import { formatNumber, translator, type Locale } from '@lavin/i18n';
 import { Bidi, Table, type Column } from '@lavin/ui';
-import { displayValue, type Setting } from '../../../../features/settings/value.ts';
+import { displayValue, settingLabel, type Setting } from '../../../../features/settings/value.ts';
 import { loadMe } from '../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
+import { getLocale } from '../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,46 +17,63 @@ function groups(settings: Setting[]): [string, Setting[]][] {
   return [...byNamespace];
 }
 
-const COLUMNS: Column<Setting>[] = [
-  {
-    key: 'label',
-    header: t('settings.list.name'),
-    cell: (setting) => (
-      <a className="text-brand-700 underline" href={`/admin/settings/${setting.key}`}>
-        {setting.label_fa}
-      </a>
-    ),
-  },
-  {
-    key: 'key',
-    header: t('settings.list.key'),
-    cell: (setting) => <Bidi dir="ltr">{setting.key}</Bidi>,
-  },
-  {
-    key: 'value',
-    header: t('settings.list.value'),
-    cell: (setting) => <Bidi>{displayValue(setting.value, 40)}</Bidi>,
-  },
-  {
-    key: 'version',
-    header: t('settings.history.version'),
-    align: 'end',
-    cell: (setting) => formatNumber(setting.version),
-  },
-];
+function columns(locale: Locale): Column<Setting>[] {
+  const t = translator(locale);
+  return [
+    {
+      key: 'label',
+      header: t('settings.list.name'),
+      cell: (setting) => (
+        <a className="text-brand-700 underline" href={`/admin/settings/${setting.key}`}>
+          {settingLabel(setting, locale)}
+        </a>
+      ),
+    },
+    {
+      key: 'key',
+      header: t('settings.list.key'),
+      cell: (setting) => <Bidi dir="ltr">{setting.key}</Bidi>,
+    },
+    {
+      key: 'value',
+      header: t('settings.list.value'),
+      cell: (setting) => <Bidi>{displayValue(setting.value, 40)}</Bidi>,
+    },
+    {
+      key: 'version',
+      header: t('settings.history.version'),
+      align: 'end',
+      cell: (setting) => formatNumber(setting.version, locale),
+    },
+  ];
+}
 
-function SettingsTable({ namespace, settings }: { namespace: string; settings: Setting[] }) {
+interface TableProps {
+  namespace: string;
+  settings: Setting[];
+  locale: Locale;
+}
+
+function SettingsTable({ namespace, settings, locale }: TableProps) {
   return (
     <section aria-labelledby={`ns-${namespace}`} className="flex flex-col gap-2">
       <h2 id={`ns-${namespace}`} className="font-semibold">
         <bdi dir="ltr">{namespace}</bdi>
       </h2>
-      <Table caption={namespace} rows={settings} rowKey={(item) => item.key} columns={COLUMNS} />
+      <Table
+        caption={namespace}
+        rows={settings}
+        rowKey={(item) => item.key}
+        columns={columns(locale)}
+        locale={locale}
+      />
     </section>
   );
 }
 
 export default async function SettingsPage() {
+  const locale = await getLocale();
+  const t = translator(locale);
   const session = await requireSession('/admin/settings');
   const me = await loadMe();
   const response = await apiFetch(session, '/admin/settings').catch(() => null);
@@ -70,7 +88,7 @@ export default async function SettingsPage() {
       )}
       {settings ? (
         groups(settings).map(([namespace, items]) => (
-          <SettingsTable key={namespace} namespace={namespace} settings={items} />
+          <SettingsTable key={namespace} namespace={namespace} settings={items} locale={locale} />
         ))
       ) : (
         <p role="alert" className="text-danger-600">

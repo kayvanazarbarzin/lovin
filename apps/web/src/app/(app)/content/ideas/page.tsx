@@ -1,7 +1,6 @@
 // Idea inbox (T-313): ideas in the caller's brand-view scope, filterable by status; new ideas for
 // brands in the draft scope, with briefs and library assets to link; "idea → task" opens a card on
 // the content board (key `content`), which the page links to.
-import { t } from '@lavin/i18n';
 import type { Asset } from '../../../../features/content/asset-model.ts';
 import type { Brand } from '../../../../features/content/brand-model.ts';
 import type { Brief, Idea } from '../../../../features/content/idea-model.ts';
@@ -10,6 +9,7 @@ import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
 import { loadMe } from '../../../../lib/me.ts';
 import type { Session } from '../../../../lib/auth/store.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
+import { getT } from '../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -29,6 +29,7 @@ async function contentBoard(session: Session): Promise<string | null> {
 }
 
 export default async function IdeasPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const t = await getT();
   const given = (await searchParams)['status'];
   const status = typeof given === 'string' && STATUSES.includes(given) ? given : '';
   const session = await requireSession(`/content/ideas${status ? `?status=${status}` : ''}`);

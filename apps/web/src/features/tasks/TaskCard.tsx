@@ -1,21 +1,21 @@
 'use client';
 // One draggable card (dnd-kit): pointer or keyboard (Space/Enter, arrows) moves it.
 import { useDraggable } from '@dnd-kit/core';
-import { formatJalali, formatNumber, t } from '@lavin/i18n';
+import { formatDate } from '@lavin/i18n';
 import type { BoardTask } from './board-model.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 const DATE = { month: 'long' } as const;
 
 function CardMeta({ task }: { task: BoardTask }) {
+  const t = useT();
+  const locale = useLocale();
+  const date = (iso: string) => formatDate(new Date(iso), { ...DATE, locale });
   return (
     <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-      <li>{t('tasks.card.priority', { value: formatNumber(task.priority) })}</li>
-      {task.due_at ? (
-        <li>{t('tasks.card.due', { date: formatJalali(new Date(task.due_at), DATE) })}</li>
-      ) : null}
-      {task.sla_due_at ? (
-        <li>{t('tasks.card.sla', { date: formatJalali(new Date(task.sla_due_at), DATE) })}</li>
-      ) : null}
+      <li>{t('tasks.card.priority', { value: task.priority })}</li>
+      {task.due_at ? <li>{t('tasks.card.due', { date: date(task.due_at) })}</li> : null}
+      {task.sla_due_at ? <li>{t('tasks.card.sla', { date: date(task.sla_due_at) })}</li> : null}
       {task.form ? <li>{t('tasks.card.form')}</li> : null}
     </ul>
   );

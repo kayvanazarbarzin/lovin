@@ -1,11 +1,12 @@
 // Living style guide (T-016, AT-11): fixed sample content only, so it is public and static. The
 // browser tests in e2e/ check visual bidi order and accessibility (axe) on this page.
-import { fromJalali, t } from '@lavin/i18n';
+import { fromJalali } from '@lavin/i18n';
 import { Bidi, Calendar, Table } from '@lavin/ui';
 import { SettingEditor } from '../../features/settings/SettingEditor.tsx';
 import { SettingHistory } from '../../features/settings/SettingHistory.tsx';
 import type { Setting, SettingVersion } from '../../features/settings/value.ts';
 import { SampleTaskForm } from '../../features/tasks/SampleTaskForm.tsx';
+import { getT } from '../../lib/locale.ts';
 
 const rows = [{ id: '1', name: 'شرکت آلفا', link: 'https://alpha.example', amount: 1250000 }];
 const meeting = {
@@ -15,7 +16,8 @@ const meeting = {
   end: fromJalali({ year: 1404, month: 1, day: 15, hour: 11 }),
 };
 
-function SampleTable() {
+async function SampleTable() {
+  const t = await getT();
   return (
     <section data-testid="table">
       <Table
@@ -47,7 +49,8 @@ function SampleTable() {
   );
 }
 
-function SampleCard() {
+async function SampleCard() {
+  const t = await getT();
   return (
     <article
       data-testid="card"
@@ -113,7 +116,8 @@ function SampleSetting() {
   );
 }
 
-export default function StyleGuide() {
+export default async function StyleGuide() {
+  const t = await getT();
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 p-8">
       <h1 className="text-xl font-semibold">{t('styleguide.title')}</h1>

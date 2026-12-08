@@ -6,6 +6,7 @@
   "common.error": "خطایی رخ داد. دوباره تلاش کنید.",
   "common.notFound": "پیدا نشد.",
   "common.forbidden": "به این بخش دسترسی ندارید.",
+  "common.listSeparator": "، ",
   "calendar.today": "امروز",
   "calendar.day": "روز",
   "calendar.week": "هفته",

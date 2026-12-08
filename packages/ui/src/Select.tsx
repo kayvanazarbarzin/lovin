@@ -1,4 +1,5 @@
 'use client';
+import { direction, type Locale } from '@lavin/i18n';
 import * as RadixSelect from '@radix-ui/react-select';
 import { useId } from 'react';
 import { cx, FOCUS } from './cx.ts';
@@ -17,7 +18,9 @@ export interface SelectProps {
   placeholder?: string;
   name?: string;
   disabled?: boolean;
+  /** Overrides the direction of `locale` (default Persian, RTL). */
   dir?: 'rtl' | 'ltr';
+  locale?: Locale;
 }
 
 function SelectOptions({ options }: { options: SelectOption[] }) {
@@ -44,14 +47,14 @@ function SelectOptions({ options }: { options: SelectOption[] }) {
   );
 }
 
-export function Select({ label, options, placeholder, dir = 'rtl', ...root }: SelectProps) {
+export function Select({ label, options, placeholder, dir, locale = 'fa', ...root }: SelectProps) {
   const labelId = useId();
   return (
     <div className="flex flex-col gap-1">
       <span id={labelId} className="text-sm font-medium text-ink">
         {label}
       </span>
-      <RadixSelect.Root dir={dir} {...root}>
+      <RadixSelect.Root dir={dir ?? direction(locale)} {...root}>
         <RadixSelect.Trigger
           aria-labelledby={labelId}
           className={cx(

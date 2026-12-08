@@ -2,12 +2,14 @@
 
 import { useState, useTransition } from 'react';
 import { evaluateDecision } from '@lavin/bpmn';
-import { t, type MessageKey } from '@lavin/i18n';
+import type { MessageKey, Translate } from '@lavin/i18n';
 import { Button, Input, Select } from '@lavin/ui';
 import { approveDiscount, saveDiscount } from '../../app/(app)/admin/settings/discounts/actions.ts';
 import { discountPercent, policyTable, routes, type Band } from './discount-policy.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
-const routeLabel = (route: string) => t(route === 'none' ? 'discount.direct' : 'discount.manager');
+const routeLabel = (route: string, t: Translate) =>
+  t(route === 'none' ? 'discount.direct' : 'discount.manager');
 const blank = (): Band => ({ limit: '', route: '' });
 interface Props {
   initial: Band[];
@@ -16,6 +18,7 @@ interface Props {
 }
 
 function RouteSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const t = useT();
   return (
     <label>
       {t('discount.route')}{' '}
@@ -27,7 +30,7 @@ function RouteSelect({ value, onChange }: { value: string; onChange: (value: str
         <option value="">{t('discount.choose')}</option>
         {routes.map((route) => (
           <option key={route} value={route}>
-            {routeLabel(route)}
+            {routeLabel(route, t)}
           </option>
         ))}
       </select>
@@ -38,6 +41,7 @@ function RouteSelect({ value, onChange }: { value: string; onChange: (value: str
 type BandEditor = { bands: Band[]; change: (bands: Band[]) => void; locked: boolean };
 
 function BandFields({ bands, change, locked }: BandEditor) {
+  const t = useT();
   const update = (index: number, patch: Partial<Band>) =>
     change(bands.map((band, i) => (i === index ? { ...band, ...patch } : band)));
   return (
@@ -72,8 +76,11 @@ function BandFields({ bands, change, locked }: BandEditor) {
 }
 
 function RuleType({ bands, change, locked }: BandEditor) {
+  const t = useT();
+  const locale = useLocale();
   return (
     <Select
+      locale={locale}
       label={t('discount.kind')}
       disabled={locked}
       value={bands.length === 1 ? 'single' : 'bands'}
@@ -132,6 +139,7 @@ function FormButtons({
   run: (submit: boolean) => void;
   approve: () => void;
 }) {
+  const t = useT();
   return (
     <div className="flex gap-2">
       {pendingId ? (
@@ -157,6 +165,7 @@ function FormButtons({
 }
 
 export function DiscountForm({ initial, canDeploy, pendingId }: Props) {
+  const t = useT();
   const [bands, change] = useState(initial);
   const [sample, setSample] = useState('۱۰');
   const table = policyTable(bands);
@@ -175,7 +184,7 @@ export function DiscountForm({ initial, canDeploy, pendingId }: Props) {
         value={sample}
         onChange={(e) => setSample(e.target.value)}
       />
-      {outcome && <output>{routeLabel(String(outcome.outputs['approver']))}</output>}
+      {outcome && <output>{routeLabel(String(outcome.outputs['approver']), t)}</output>}
       <FormButtons
         pendingId={pendingId}
         canDeploy={canDeploy}

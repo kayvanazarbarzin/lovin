@@ -1,13 +1,13 @@
 'use client';
 // Knowledge chat (T-310): each question goes through the BFF stream relay; the answer grows as
 // `delta` events arrive and gets its clickable sources with `done`. Earlier turns are sent along.
-import { t } from '@lavin/i18n';
 import { useState } from 'react';
 import { AskForm } from './AskForm.tsx';
 import { applyEvent, historyOf, type ChatTurn } from './chat-model.ts';
 import { problemText } from './problems.ts';
 import { readEvents } from './sse.ts';
 import { Sources } from './Sources.tsx';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 type Update = (turn: ChatTurn) => ChatTurn;
 
@@ -53,6 +53,7 @@ function useChat(csrf: string) {
 }
 
 function Turn({ turn }: { turn: ChatTurn }) {
+  const t = useT();
   const mine = turn.role === 'user';
   return (
     <li
@@ -68,7 +69,7 @@ function Turn({ turn }: { turn: ChatTurn }) {
       </p>
       {turn.failed ? (
         <p role="alert" className="text-sm text-danger-600">
-          {problemText({ code: turn.failed })}
+          {problemText({ code: turn.failed }, t)}
         </p>
       ) : null}
       {turn.pending ? null : <Sources citations={turn.citations} />}
@@ -77,6 +78,7 @@ function Turn({ turn }: { turn: ChatTurn }) {
 }
 
 export function ChatView({ csrf }: { csrf: string }) {
+  const t = useT();
   const { turns, busy, ask } = useChat(csrf);
   return (
     <div className="flex max-w-3xl flex-col gap-4">

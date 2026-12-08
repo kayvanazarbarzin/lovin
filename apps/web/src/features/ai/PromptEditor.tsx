@@ -1,7 +1,7 @@
 'use client';
 // One prompt version: its text (editable while a draft) and the steps its state offers — save,
 // submit for approval, delete, activate (a second user) or roll back to it.
-import { formatNumber, t, type MessageKey } from '@lavin/i18n';
+import type { MessageKey } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useId, useState } from 'react';
 import { changeStatus, deleteDraft, saveDraft } from '../../app/(app)/admin/ai/prompts/actions.ts';
@@ -15,6 +15,7 @@ import {
   type PromptDetail,
   type PromptStep,
 } from './prompt-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface PromptEditorProps {
   prompt: PromptDetail;
@@ -48,6 +49,7 @@ function stepActions(props: PromptEditorProps, draft: { body: string; model_ref:
 }
 
 function Steps(props: PromptEditorProps & { draft: { body: string; model_ref: ModelRef } }) {
+  const t = useT();
   const actions = stepActions(props, props.draft);
   return (
     <div className="flex flex-wrap gap-2">
@@ -75,6 +77,7 @@ function ModelField(props: {
   value: ModelRef;
   onChange: (value: ModelRef) => void;
 }) {
+  const t = useT();
   if (!props.editable)
     return (
       <p className="text-sm">
@@ -92,6 +95,7 @@ function ModelField(props: {
 }
 
 export function PromptEditor(props: PromptEditorProps) {
+  const t = useT();
   const { prompt } = props;
   const [body, setBody] = useState(prompt.body);
   const [modelRef, setModelRef] = useState<ModelRef>(prompt.model_ref);
@@ -100,8 +104,7 @@ export function PromptEditor(props: PromptEditorProps) {
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3">
       <h2 id={titleId} className="font-semibold">
-        <bdi dir="ltr">{prompt.key}</bdi> —{' '}
-        {t('ai.prompt.version', { version: formatNumber(prompt.version) })}
+        <bdi dir="ltr">{prompt.key}</bdi> — {t('ai.prompt.version', { version: prompt.version })}
       </h2>
       <p data-testid="prompt-status" className="text-sm">
         {t('ai.prompt.statusLabel')}: {t(`ai.prompt.status.${prompt.status}`)}

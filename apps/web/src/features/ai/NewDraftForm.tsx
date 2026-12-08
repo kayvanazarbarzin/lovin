@@ -1,11 +1,11 @@
 'use client';
 // New prompt draft: a key (new or existing) with its text; "copy" on a version fills it in.
-import { t } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useState } from 'react';
 import { SelectField } from '../shell/SelectField.tsx';
 import { TextAreaField } from '../shell/TextAreaField.tsx';
 import { MODEL_REFS, PROMPT_KEY, type ModelRef } from './prompt-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface DraftInput {
   key: string;
@@ -20,6 +20,7 @@ export interface NewDraftFormProps {
 }
 
 function KeyField(props: { value: string; onChange: (key: string) => void }) {
+  const t = useT();
   const valid = PROMPT_KEY.test(props.value);
   return (
     <Input
@@ -35,6 +36,7 @@ function KeyField(props: { value: string; onChange: (key: string) => void }) {
 }
 
 export function NewDraftForm(props: NewDraftFormProps) {
+  const t = useT();
   const [draft, setDraft] = useState(props.initial);
   const keyValid = PROMPT_KEY.test(draft.key);
   const change = (patch: Partial<DraftInput>) => setDraft((current) => ({ ...current, ...patch }));

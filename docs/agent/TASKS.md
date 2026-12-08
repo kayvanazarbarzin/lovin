@@ -780,11 +780,11 @@ Done when: unit test of the resolution order; integration test `PUT /me/locale` 
 Evidence: 2026-12-08 `pnpm --filter @lavin/i18n test` 14/14 (resolveLocale order: user → tenant → fa); `vitest run src/me-locale.integration.test.ts` 3/3 (fa fallback, tenant `org.locale`=en, own choice wins for that user only + audited, `user_id`/unknown locale → 400, other user untouched); `playwright test e2e/locale.e2e.ts` 1/1 (tenant en → LTR + English header, switch to فارسی → RTL, kept after sign-out/in, back to English → LTR, axe clean); also `e2e/at-11` + `e2e/session` green, api 283 + web 63 unit tests, typecheck/eslint/prettier clean, `pnpm openapi:diff` 0 problems (`PUT /me/locale` added).
 
 ### T-343 · Locale-aware text in every web page
-Status: todo · Size: M · Mode: single · Depends: T-342
+Status: done · Size: M · Mode: single · Depends: T-342
 Read: T-342 evidence; `apps/web/src/features/*` (search `t(`)
 Do: replace every `t(key)` that assumes `fa` with `getT()`/`useT()`; check RTL/LTR layout of each page (logical CSS only); API problem codes map to i18n keys in both languages; fill missing `en.json` keys; add a test that fails when a key is missing in `en.json` or `fa.json`.
 Done when: `rg "t\('" apps/web/src` shows no call without the resolved locale; key-parity test passes; e2e smoke of shell, settings, inbox, boards, content in `en` and `fa`.
-Evidence:
+Evidence: 2026-12-08 no `t` imported from `@lavin/i18n` in `apps/web/src` (ESLint `no-restricted-imports` now fails on it); all 77 files with `t('` calls bind it via `getT()`/`useT()`/`translator(locale)`/a `t: Translate` parameter; `pnpm --filter @lavin/i18n test` 18/18 incl. `bundles.test.ts` (same keys, non-empty, same `{placeholders}`, no Persian in en.json; fails when a key is removed from en.json — checked); `playwright test e2e/locale-pages.e2e.ts` 2/2 (en 41.5 s, fa 22.2 s: home, settings list + detail, inbox, boards list + board, brands, briefs, ideas, assets — `lang`/`dir`, `<h1>` in the language, no Persian interface text in en, axe 0); regression e2e at-11, inbox, at-06, brand, idea, locale 12/12; `pnpm lint` (+ depcruise 0 violations), `pnpm typecheck` 23/23, web 63 + ui 10 unit tests, prettier clean.
 
 ### T-344 · Translation editor for admins
 Status: todo · Size: M · Mode: single · Depends: T-342, T-015

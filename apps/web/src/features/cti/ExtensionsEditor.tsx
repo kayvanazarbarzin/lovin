@@ -1,19 +1,26 @@
 'use client';
 // Extension → user mapping of one PBX connection (feeds screen pop, T-215).
-import { t } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useEffect, useId, useState, useTransition } from 'react';
 import { loadExtensions, saveExtensions } from '../../app/(app)/admin/cti/actions.ts';
 import { ctiOutcomeMessage, type CtiOutcome } from './connection-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
-export function ExtensionsEditor({ connectionId }: { connectionId: string }) {
+/** The mapping as text, null while it loads. */
+function useExtensions(connectionId: string) {
   const [value, setValue] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<CtiOutcome>();
-  const [pending, startTransition] = useTransition();
-  const id = useId();
   useEffect(() => {
     void loadExtensions(connectionId).then((text) => setValue(text ?? ''));
   }, [connectionId]);
+  return [value, setValue] as const;
+}
+
+export function ExtensionsEditor({ connectionId }: { connectionId: string }) {
+  const t = useT();
+  const [value, setValue] = useExtensions(connectionId);
+  const [outcome, setOutcome] = useState<CtiOutcome>();
+  const [pending, startTransition] = useTransition();
+  const id = useId();
   if (value === null) return <p className="text-sm text-muted">{t('common.loading')}</p>;
   return (
     <form
@@ -41,7 +48,7 @@ export function ExtensionsEditor({ connectionId }: { connectionId: string }) {
         </Button>
       </div>
       <p role="status" className={outcome?.ok === false ? 'text-danger-600' : 'text-success-600'}>
-        {outcome ? ctiOutcomeMessage(outcome) : null}
+        {outcome ? ctiOutcomeMessage(outcome, t) : null}
       </p>
     </form>
   );

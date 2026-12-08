@@ -1,11 +1,12 @@
 'use client';
-import { formatJalali, formatNumber, t, type MessageKey } from '@lavin/i18n';
+import { formatDate, formatNumber, translator, type Locale, type MessageKey } from '@lavin/i18n';
 import { Bidi, Button, Table, type Column } from '@lavin/ui';
 import { useState, useTransition, type ReactNode } from 'react';
 import { approveVersion, rollbackTo } from '../../app/(app)/admin/settings/actions.ts';
 import { OutcomeLine } from './OutcomeLine.tsx';
 import type { ActionOutcome } from './outcome.ts';
 import { displayValue, type SettingVersion, type VersionStatus } from './value.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 const STATUS: Record<VersionStatus, MessageKey> = {
   draft: 'settings.status.draft',
@@ -25,11 +26,10 @@ interface Props {
 }
 type Act = (action: () => Promise<ActionOutcome>) => void;
 
-const when = (iso: string | null) => (iso ? formatJalali(new Date(iso), { withTime: true }) : '—');
-
 function VersionAction(
   props: Omit<Props, 'entries'> & { entry: SettingVersion; act: Act; pending: boolean },
 ) {
+  const t = useT();
   const { entry, settingKey, act, pending } = props;
   if (entry.status === 'pending_approval' && props.canApprove) {
     const label = t('settings.action.approve', { version: entry.version });
@@ -50,13 +50,19 @@ function VersionAction(
   );
 }
 
-function columns(actions: (entry: SettingVersion) => ReactNode): Column<SettingVersion>[] {
+function columns(
+  actions: (entry: SettingVersion) => ReactNode,
+  locale: Locale,
+): Column<SettingVersion>[] {
+  const t = translator(locale);
+  const when = (iso: string | null) =>
+    iso ? formatDate(new Date(iso), { withTime: true, locale }) : '—';
   return [
     {
       key: 'version',
       header: t('settings.history.version'),
       align: 'end',
-      cell: (e) => formatNumber(e.version),
+      cell: (e) => formatNumber(e.version, locale),
     },
     { key: 'status', header: t('settings.history.status'), cell: (e) => t(STATUS[e.status]) },
     {
@@ -76,6 +82,8 @@ function columns(actions: (entry: SettingVersion) => ReactNode): Column<SettingV
 
 /** Version history, newest first, with second approval and rollback where the user may act. */
 export function SettingHistory({ entries, ...rights }: Props) {
+  const t = useT();
+  const locale = useLocale();
   const [outcome, setOutcome] = useState<ActionOutcome>();
   const [pending, startTransition] = useTransition();
   const act: Act = (action) => startTransition(async () => setOutcome(await action()));
@@ -91,7 +99,8 @@ export function SettingHistory({ entries, ...rights }: Props) {
         caption={t('settings.history.title')}
         rows={entries}
         rowKey={(entry) => String(entry.version)}
-        columns={columns(actions)}
+        columns={columns(actions, locale)}
+        locale={locale}
       />
       <OutcomeLine outcome={outcome} />
     </section>

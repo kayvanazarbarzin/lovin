@@ -1,14 +1,15 @@
 // Channel accounts admin (T-341, AT-14): Bale/Telegram/email accounts with versioned edits that
 // become active only after a passing connection test, and rollback. Credentials are write-only.
-import { t } from '@lavin/i18n';
 import type { ChannelAccount } from '../../../../features/channels/account-model.ts';
 import { AccountsAdmin } from '../../../../features/channels/AccountsAdmin.tsx';
 import { loadMe } from '../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
+import { getT } from '../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 
 export default async function ChannelsAdminPage() {
+  const t = await getT();
   const session = await requireSession('/admin/channels');
   const [response, me] = await Promise.all([apiFetch(session, '/channels/accounts'), loadMe()]);
   if (!response.ok) {

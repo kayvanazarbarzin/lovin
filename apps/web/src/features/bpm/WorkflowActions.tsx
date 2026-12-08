@@ -2,12 +2,13 @@
 
 import { useState, useTransition } from 'react';
 import type { SampleVariables } from '@lavin/bpmn';
-import { t, type MessageKey } from '@lavin/i18n';
+import { type MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import {
   saveWorkflowDraft,
   submitWorkflowDraft,
 } from '../../app/(app)/admin/bpm/designer/actions.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 /** What is saved: a BPMN process from the designer or a DMN table from the table editor. */
 export interface WorkflowSource {
@@ -71,6 +72,7 @@ function useSubmission(source: WorkflowSource) {
 }
 
 export function WorkflowActions({ source, setKey, canSubmit, hasProblems }: Props) {
+  const t = useT();
   const state = useSubmission(source);
   const disabled = state.pending || !/^[A-Z]+-[A-Z0-9-]+$/.test(source.key);
   return (

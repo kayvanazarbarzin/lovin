@@ -1,14 +1,19 @@
 // One setting: editor generated from its definition, plus version history with approve/rollback.
-import { t } from '@lavin/i18n';
+import { translator } from '@lavin/i18n';
 import { Bidi } from '@lavin/ui';
 import { notFound } from 'next/navigation';
 import { SettingEditor } from '../../../../../features/settings/SettingEditor.tsx';
 import { SettingHistory } from '../../../../../features/settings/SettingHistory.tsx';
-import type { Setting, SettingVersion } from '../../../../../features/settings/value.ts';
+import {
+  settingLabel,
+  type Setting,
+  type SettingVersion,
+} from '../../../../../features/settings/value.ts';
 import type { Session } from '../../../../../lib/auth/store.ts';
 import { loadMe } from '../../../../../lib/me.ts';
 import { allows } from '../../../../../lib/navigation.ts';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
+import { getLocale } from '../../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 const KEY = /^[a-z_]+(\.[a-z0-9_]+)+$/;
@@ -50,7 +55,17 @@ async function loadSetting(session: Session, key: string) {
   return { setting, entries: (await versions.json()) as SettingVersion[] };
 }
 
+const Problem = ({ text }: { text: string }) => (
+  <main className="p-6">
+    <p role="alert" className="text-danger-600">
+      {text}
+    </p>
+  </main>
+);
+
 export default async function SettingPage({ params }: { params: Promise<{ key: string }> }) {
+  const locale = await getLocale();
+  const t = translator(locale);
   const { key } = await params;
   const session = await requireSession(`/admin/settings/${key}`);
   if (!KEY.test(key)) notFound();
@@ -59,15 +74,7 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
     loadMe(),
     accountChoices(session, key),
   ]);
-  if ('problem' in loaded) {
-    return (
-      <main className="p-6">
-        <p role="alert" className="text-danger-600">
-          {t(loaded.problem)}
-        </p>
-      </main>
-    );
-  }
+  if ('problem' in loaded) return <Problem text={t(loaded.problem)} />;
   const permissions = me?.permissions ?? {};
   const canChange = allows(permissions, 'admin.settings.change', 'tenant');
   const canApprove = allows(permissions, 'admin.settings.approve', 'tenant');
@@ -77,8 +84,8 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
         <a href="/admin/settings" className="text-sm text-brand-700 underline">
           {t('settings.back')}
         </a>
-        <h1 className="text-xl font-semibold">{loaded.setting.label_fa}</h1>
-        <Bidi dir="ltr">{key}</Bidi>
+        <h1 className="text-xl font-semibold">{settingLabel(loaded.setting, locale)}</h1>
+        {locale === 'fa' ? <Bidi dir="ltr">{key}</Bidi> : null}
       </header>
       <SettingEditor
         key={loaded.setting.version}

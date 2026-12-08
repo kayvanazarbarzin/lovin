@@ -1,7 +1,7 @@
 'use client';
 // Prompt registry admin (T-310): versions per key, the selected version with its steps, and a
 // new-draft form. After a step the page is re-read from the API (the server's state wins).
-import { t, type MessageKey } from '@lavin/i18n';
+import { type MessageKey } from '@lavin/i18n';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createDraft } from '../../app/(app)/admin/ai/prompts/actions.ts';
@@ -11,6 +11,7 @@ import { problemText } from './problems.ts';
 import type { PromptDetail, PromptVersion } from './prompt-model.ts';
 import { PromptEditor } from './PromptEditor.tsx';
 import { PromptList } from './PromptList.tsx';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface PromptsViewProps {
   versions: PromptVersion[];
@@ -23,6 +24,7 @@ const EMPTY: DraftInput = { key: '', body: '', model_ref: 'chat' };
 const PAGE = '/admin/ai/prompts';
 
 function usePromptSteps() {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState({ text: '', failed: false });
@@ -31,7 +33,9 @@ function usePromptSteps() {
     const outcome = await action();
     setBusy(false);
     setNotice(
-      outcome.ok ? { text: t(done), failed: false } : { text: problemText(outcome), failed: true },
+      outcome.ok
+        ? { text: t(done), failed: false }
+        : { text: problemText(outcome, t), failed: true },
     );
     if (!outcome.ok) return;
     const created = (outcome.value as { id?: string } | undefined)?.id;

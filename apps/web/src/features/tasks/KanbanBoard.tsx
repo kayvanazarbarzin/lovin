@@ -10,7 +10,6 @@ import {
   type Announcements,
   type DragEndEvent,
 } from '@dnd-kit/core';
-import { t } from '@lavin/i18n';
 import { useState } from 'react';
 import { deleteView, loadBoard, saveView } from '../../app/(app)/tasks/boards/actions.ts';
 import {
@@ -25,6 +24,8 @@ import { BoardToolbar } from './BoardToolbar.tsx';
 import { MoveFormDialog } from './MoveFormDialog.tsx';
 import { useBoardStream } from './useBoardStream.ts';
 import { useKanbanMoves, type Message } from './useKanbanMoves.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
+import type { Translate } from '@lavin/i18n';
 
 export interface KanbanBoardProps {
   initial: Board;
@@ -32,7 +33,7 @@ export interface KanbanBoardProps {
   meId?: string;
 }
 
-function announcements(board: Board): Announcements {
+function announcements(board: Board, t: Translate): Announcements {
   const title = (id: string | number) => findTask(board, String(id))?.title ?? '';
   const column = (id: string | number | undefined) =>
     board.columns.find((item) => item.id === columnOfTarget(String(id ?? '')))?.name ?? '';
@@ -86,6 +87,7 @@ function useSavedViews(boardId: string, initial: SavedView[], apply: (view?: Sav
 type Moves = ReturnType<typeof useKanbanMoves>;
 
 function DraggableGrid(props: GridProps & { moves: Moves }) {
+  const t = useT();
   const { moves, ...grid } = props;
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -99,7 +101,7 @@ function DraggableGrid(props: GridProps & { moves: Moves }) {
       sensors={sensors}
       onDragEnd={onDragEnd}
       accessibility={{
-        announcements: announcements(grid.board),
+        announcements: announcements(grid.board, t),
         screenReaderInstructions: { draggable: t('tasks.dnd.instructions') },
       }}
     >
@@ -124,6 +126,7 @@ function FormStep({ board, moves }: { board: Board; moves: Moves }) {
 }
 
 function useBoardState(initial: Board, initialViews: SavedView[]) {
+  const t = useT();
   const [board, setBoard] = useState(initial);
   const [swimlane, setSwimlane] = useState(initial.swimlane_by);
   const [filters, setFilters] = useState<ViewFilters>({});

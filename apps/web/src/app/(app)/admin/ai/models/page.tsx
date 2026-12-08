@@ -1,11 +1,12 @@
 // AI model settings (T-310): which model serves each purpose, and every `ai.*` setting with a link
 // to the shared setting editor (versions, second approval for critical ones, rollback). Changing
 // them needs `admin.settings.change` + `ai.model.configure`; the API checks both.
-import { formatNumber, t } from '@lavin/i18n';
+import { formatNumber, translator, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi, Table, type Column } from '@lavin/ui';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
-import type { Setting } from '../../../../../features/settings/value.ts';
+import { settingLabel, type Setting } from '../../../../../features/settings/value.ts';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
+import { getLocale } from '../../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 type Choice = { purpose: string; provider: string; model: string };
@@ -22,7 +23,7 @@ function choicesOf(settings: Setting[]): Choice[] {
   );
 }
 
-const MODEL_COLUMNS: Column<Choice>[] = [
+const modelColumns = (t: Translate): Column<Choice>[] => [
   {
     key: 'purpose',
     header: t('ai.models.purpose'),
@@ -36,30 +37,35 @@ const MODEL_COLUMNS: Column<Choice>[] = [
   { key: 'model', header: t('ai.models.model'), cell: (row) => <Bidi dir="ltr">{row.model}</Bidi> },
 ];
 
-const SETTING_COLUMNS: Column<Setting>[] = [
-  {
-    key: 'label',
-    header: t('settings.list.name'),
-    cell: (setting) => (
-      <a className="text-brand-700 underline" href={`/admin/settings/${setting.key}`}>
-        {setting.label_fa}
-      </a>
-    ),
-  },
-  {
-    key: 'key',
-    header: t('settings.list.key'),
-    cell: (setting) => <Bidi dir="ltr">{setting.key}</Bidi>,
-  },
-  {
-    key: 'version',
-    header: t('settings.history.version'),
-    align: 'end',
-    cell: (setting) => formatNumber(setting.version),
-  },
-];
+function settingColumns(locale: Locale): Column<Setting>[] {
+  const t = translator(locale);
+  return [
+    {
+      key: 'label',
+      header: t('settings.list.name'),
+      cell: (setting) => (
+        <a className="text-brand-700 underline" href={`/admin/settings/${setting.key}`}>
+          {settingLabel(setting, locale)}
+        </a>
+      ),
+    },
+    {
+      key: 'key',
+      header: t('settings.list.key'),
+      cell: (setting) => <Bidi dir="ltr">{setting.key}</Bidi>,
+    },
+    {
+      key: 'version',
+      header: t('settings.history.version'),
+      align: 'end',
+      cell: (setting) => formatNumber(setting.version, locale),
+    },
+  ];
+}
 
 export default async function AiModelsPage() {
+  const locale = await getLocale();
+  const t = translator(locale);
   const session = await requireSession('/admin/ai/models');
   const response = await apiFetch(session, '/admin/settings?namespace=ai');
   if (response.status === 403) return <Forbidden title="ai.models.title" />;
@@ -73,14 +79,16 @@ export default async function AiModelsPage() {
         caption={t('ai.models.current')}
         rows={choicesOf(settings)}
         rowKey={(row) => row.purpose}
-        columns={MODEL_COLUMNS}
+        columns={modelColumns(t)}
+        locale={locale}
       />
       <h2 className="font-semibold">{t('ai.models.settings')}</h2>
       <Table
         caption={t('ai.models.settings')}
         rows={settings}
         rowKey={(setting) => setting.key}
-        columns={SETTING_COLUMNS}
+        columns={settingColumns(locale)}
+        locale={locale}
       />
     </main>
   );

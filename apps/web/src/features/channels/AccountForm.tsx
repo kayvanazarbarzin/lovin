@@ -2,7 +2,6 @@
 // Add/edit form of a channel account (T-341). Saving creates a pending version that becomes active
 // only after a passing test; tokens and passwords typed here are sent once, then the inputs are
 // cleared — the API never returns them.
-import { t } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRef, useState, useTransition } from 'react';
 import { saveAccount } from '../../app/(app)/admin/channels/actions.ts';
@@ -14,10 +13,12 @@ import {
   type ChannelAccount,
   type Provider,
 } from './account-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 const SECRETS = ['token', 'smtp_password', 'imap_password'];
 
 function MailServer({ prefix, creating }: { prefix: 'smtp' | 'imap'; creating: boolean }) {
+  const t = useT();
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
       <legend className="text-sm font-semibold">{t(`channels.admin.form.${prefix}`)}</legend>
@@ -58,6 +59,7 @@ function MailServer({ prefix, creating }: { prefix: 'smtp' | 'imap'; creating: b
 }
 
 function Credentials({ provider, creating }: { provider: Provider; creating: boolean }) {
+  const t = useT();
   if (provider !== 'email')
     return (
       <Input
@@ -89,6 +91,7 @@ function Credentials({ provider, creating }: { provider: Provider; creating: boo
 }
 
 function ModeField({ initial }: { initial: 'webhook' | 'polling' }) {
+  const t = useT();
   const [mode, setMode] = useState(initial);
   return (
     <>
@@ -111,6 +114,7 @@ function General(props: {
   provider: Provider;
   pick: (p: Provider) => void;
 }) {
+  const t = useT();
   const { account, provider } = props;
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
@@ -135,6 +139,7 @@ function General(props: {
 }
 
 export function AccountForm({ account }: { account?: ChannelAccount | undefined }) {
+  const t = useT();
   const [provider, setProvider] = useState<Provider>(account?.provider ?? 'bale');
   const [outcome, setOutcome] = useState<AccountOutcome>();
   const [pending, startTransition] = useTransition();
@@ -165,7 +170,7 @@ export function AccountForm({ account }: { account?: ChannelAccount | undefined 
         </Button>
       </div>
       <p role="status" className={outcome?.ok === false ? 'text-danger-600' : 'text-success-600'}>
-        {outcome ? accountOutcomeMessage(outcome) : null}
+        {outcome ? accountOutcomeMessage(outcome, t) : null}
       </p>
     </form>
   );

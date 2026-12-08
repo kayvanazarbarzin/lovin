@@ -1,6 +1,7 @@
-// Persian text for what the asset, brief and idea APIs refuse (T-314, T-313); file checks share
+// Text for what the asset, brief and idea APIs refuse (T-314, T-313); file checks share
 // the knowledge texts.
-import { t, type MessageKey } from '@lavin/i18n';
+import type { MessageKey, Translate } from '@lavin/i18n';
+import { problemKey, type Problem } from '../../lib/problems.ts';
 
 const PROBLEMS: Record<string, MessageKey> = {
   FILE_TOO_LARGE: 'knowledge.problem.tooLarge',
@@ -21,10 +22,5 @@ const PROBLEMS: Record<string, MessageKey> = {
   UNKNOWN_VOICE_ASSET: 'idea.problem.reference',
 };
 
-export function assetProblemText(problem: { status?: number; code: string }): string {
-  const key = PROBLEMS[problem.code];
-  if (key) return t(key);
-  if (problem.status === 403) return t('common.forbidden');
-  if (problem.status === 404) return t('common.notFound');
-  return t('common.error');
-}
+export const assetProblemText = (problem: Problem, t: Translate) =>
+  t(problemKey(PROBLEMS, problem));

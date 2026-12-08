@@ -1,6 +1,6 @@
 // The signed-in user's UI language (T-342) for Server Components: GET /me already resolved
 // user choice → tenant `org.locale` → fa; without a session the UI is Persian.
-import { isLocale, t, type Locale, type MessageKey } from '@lavin/i18n';
+import { isLocale, translator, type Locale, type Translate } from '@lavin/i18n';
 import { cookies } from 'next/headers';
 import { SESSION_COOKIE } from './auth/flow.ts';
 import { loadMe } from './me.ts';
@@ -13,10 +13,7 @@ export async function getLocale(): Promise<Locale> {
   return isLocale(locale) ? locale : 'fa';
 }
 
-export type Translate = (key: MessageKey, params?: Record<string, string | number>) => string;
-
 /** `t` bound to the caller's language. */
 export async function getT(): Promise<Translate> {
-  const locale = await getLocale();
-  return (key, params = {}) => t(key, params, locale);
+  return translator(await getLocale());
 }

@@ -1,6 +1,5 @@
 // Prompt registry admin (T-310): `ai.prompt.view` to see versions; edit/publish steps follow the
 // caller's grants (hints) and are decided by the API (a draft's author cannot activate it).
-import { t } from '@lavin/i18n';
 import type { PromptDetail, PromptVersion } from '../../../../../features/ai/prompt-model.ts';
 import { PromptsView } from '../../../../../features/ai/PromptsView.tsx';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
@@ -8,6 +7,7 @@ import type { Session } from '../../../../../lib/auth/store.ts';
 import { UUID } from '../../../../../lib/api-call.ts';
 import { loadMe } from '../../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
+import { getT } from '../../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -23,6 +23,7 @@ export default async function PromptsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const t = await getT();
   const { id } = await searchParams;
   // A link to one version (e.g. sent to the second approver) survives the sign-in.
   const chosen = typeof id === 'string' && UUID.test(id) ? `?id=${id}` : '';

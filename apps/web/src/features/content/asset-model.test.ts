@@ -37,9 +37,10 @@ describe('asset model', () => {
   });
 
   it('labels exact ratios and falls back to pixel size', () => {
-    expect(ratioLabel(file(1080, 1920))).toBe('۹:۱۶');
-    expect(ratioLabel(file(1201, 628))).toBe('۱٬۲۰۱×۶۲۸');
-    expect(ratioLabel(file(null, null))).toBe('—');
+    expect(ratioLabel(file(1080, 1920), 'fa')).toBe('۹:۱۶');
+    expect(ratioLabel(file(1080, 1920), 'en')).toBe('9:16');
+    expect(ratioLabel(file(1201, 628), 'fa')).toBe('۱٬۲۰۱×۶۲۸');
+    expect(ratioLabel(file(null, null), 'en')).toBe('—');
   });
 
   it('maps extensions to media types and keeps only set filters', () => {

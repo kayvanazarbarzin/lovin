@@ -1,12 +1,13 @@
 'use client';
 import { toBpmnXml, type Design, type NodeKind } from '@lavin/bpmn';
-import { t, type MessageKey } from '@lavin/i18n';
+import { type MessageKey } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { Background, Controls, ReactFlow } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { PropertiesPanel } from './PropertiesPanel.tsx';
 import { useDesigner } from './useDesigner.ts';
 import { WorkflowActions, type WorkflowSource } from './WorkflowActions.tsx';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 const PALETTE: [NodeKind, MessageKey][] = [
   ['userTask', 'bpm.designer.addUserTask'],
@@ -26,6 +27,7 @@ function download(name: string, xml: string) {
 }
 
 function Toolbar({ state }: { state: ReturnType<typeof useDesigner> }) {
+  const t = useT();
   const exportXml = async () => download(state.design.key, await toBpmnXml(state.design));
   return (
     <div className="flex flex-wrap gap-2 border-b border-line bg-surface p-2">
@@ -47,6 +49,7 @@ function Toolbar({ state }: { state: ReturnType<typeof useDesigner> }) {
 }
 
 function Status({ problems }: { problems: string[] }) {
+  const t = useT();
   const text = problems.length
     ? `${t('bpm.designer.problems', { count: problems.length })}: ${problems.join(' · ')}`
     : t('bpm.designer.valid');

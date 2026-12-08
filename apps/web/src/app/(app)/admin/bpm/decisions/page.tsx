@@ -1,11 +1,12 @@
-import { t } from '@lavin/i18n';
 import { DecisionTableEditor } from '../../../../../features/bpm/DecisionTableEditor.tsx';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
+import { getT } from '../../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 
 /** Permissions from /me are a UI hint only; saving and deploying are checked by the API. */
 export default async function DecisionsPage() {
+  const t = await getT();
   const session = await requireSession('/admin/bpm/decisions');
   const response = await apiFetch(session, '/me');
   const me = response.ok

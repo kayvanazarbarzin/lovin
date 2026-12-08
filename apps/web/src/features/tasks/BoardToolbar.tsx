@@ -1,9 +1,9 @@
 'use client';
 // Swimlane grouping, card filters and personal saved views (stored by the API per user).
-import { t } from '@lavin/i18n';
 import { Button, Input, Select } from '@lavin/ui';
 import { useState } from 'react';
 import { SWIMLANES, type SavedView, type Swimlane, type ViewFilters } from './board-model.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 export interface ToolbarProps {
   swimlane: Swimlane;
@@ -20,6 +20,8 @@ export interface ToolbarProps {
 const DEFAULT_VIEW = 'default';
 
 function ViewControls(props: ToolbarProps) {
+  const t = useT();
+  const locale = useLocale();
   const [name, setName] = useState('');
   const options = [
     { value: DEFAULT_VIEW, label: t('tasks.board.view.default') },
@@ -31,6 +33,7 @@ function ViewControls(props: ToolbarProps) {
   return (
     <div className="flex flex-wrap items-end gap-2">
       <Select
+        locale={locale}
         label={t('tasks.board.view')}
         options={options}
         value={props.viewId || DEFAULT_VIEW}
@@ -55,10 +58,13 @@ function ViewControls(props: ToolbarProps) {
 }
 
 export function BoardToolbar(props: ToolbarProps) {
+  const t = useT();
+  const locale = useLocale();
   const { swimlane, filters, onSwimlane, onFilters } = props;
   return (
     <div className="flex flex-wrap items-end gap-4 rounded-control border border-line bg-surface p-3">
       <Select
+        locale={locale}
         label={t('tasks.board.swimlane')}
         options={SWIMLANES.map((value) => ({ value, label: t(`tasks.swimlane.${value}`) }))}
         value={swimlane}

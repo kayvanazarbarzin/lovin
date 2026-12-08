@@ -1,6 +1,6 @@
 // Asset library view model (T-314): API shapes, the media type the browser sends per file
 // extension, tag parsing and the labels the table shows. The API decides types, size and scan.
-import { formatNumber } from '@lavin/i18n';
+import { formatNumber, type Locale } from '@lavin/i18n';
 
 export const ASSET_KINDS = ['image', 'video', 'audio', 'font', 'file'] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
@@ -99,20 +99,21 @@ export function uploadQuery(fields: UploadFields): string {
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 
-/** "۹:۱۶" for an exact small ratio, else the width/height in Persian digits. */
-export function ratioLabel(file: AssetFile | undefined): string {
+/** "۹:۱۶" for an exact small ratio, else the width/height, in the UI language's digits. */
+export function ratioLabel(file: AssetFile | undefined, locale: Locale): string {
   if (!file?.width || !file.height) return '—';
   const divisor = gcd(file.width, file.height);
   const [w, h] = [file.width / divisor, file.height / divisor];
-  if (w <= 32 && h <= 32) return `${formatNumber(w)}:${formatNumber(h)}`;
-  return `${formatNumber(file.width)}×${formatNumber(file.height)}`;
+  if (w <= 32 && h <= 32) return `${formatNumber(w, locale)}:${formatNumber(h, locale)}`;
+  return `${formatNumber(file.width, locale)}×${formatNumber(file.height, locale)}`;
 }
 
-/** Size in KB/MB with Persian digits. */
-export function sizeLabel(bytes: number | undefined): string {
+/** Size in KB/MB in the UI language's digits. */
+export function sizeLabel(bytes: number | undefined, locale: Locale): string {
   if (bytes === undefined) return '—';
-  if (bytes < 1024 * 1024) return `${formatNumber(Math.max(1, Math.round(bytes / 1024)))} KB`;
-  return `${formatNumber(Math.round((bytes / (1024 * 1024)) * 10) / 10)} MB`;
+  if (bytes < 1024 * 1024)
+    return `${formatNumber(Math.max(1, Math.round(bytes / 1024)), locale)} KB`;
+  return `${formatNumber(Math.round((bytes / (1024 * 1024)) * 10) / 10, locale)} MB`;
 }
 
 export function filterQuery(filter: Partial<AssetFilter>): string {

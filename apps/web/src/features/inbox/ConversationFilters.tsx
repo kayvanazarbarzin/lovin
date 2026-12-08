@@ -1,16 +1,17 @@
 // Inbox filters as a plain GET form: the server reads them from the URL, so they work before
 // hydration and survive a reload.
-import { t } from '@lavin/i18n';
+import { getT } from '../../lib/locale.ts';
 import { HANDLED_BY, PROVIDERS, type InboxFilters } from './inbox-model.ts';
 
 const FIELD = 'h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink';
 
-function FilterSelect(props: {
+async function FilterSelect(props: {
   name: string;
   label: string;
   value: string | undefined;
   options: { value: string; label: string }[];
 }) {
+  const t = await getT();
   return (
     <label className="flex flex-col gap-1 text-sm font-medium text-ink">
       {props.label}
@@ -26,7 +27,8 @@ function FilterSelect(props: {
   );
 }
 
-export function ConversationFilters({ filters }: { filters: InboxFilters }) {
+export async function ConversationFilters({ filters }: { filters: InboxFilters }) {
+  const t = await getT();
   return (
     <form method="get" className="flex flex-wrap items-end gap-3" aria-label={t('inbox.filters')}>
       <FilterSelect

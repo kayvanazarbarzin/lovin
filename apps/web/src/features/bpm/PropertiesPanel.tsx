@@ -1,7 +1,7 @@
 'use client';
 import type { DesignEdge, DesignNode } from '@lavin/bpmn';
-import { t } from '@lavin/i18n';
 import { Input } from '@lavin/ui';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export type Selection =
   | { type: 'node'; node: DesignNode; userTasks: DesignNode[] }
@@ -17,6 +17,7 @@ interface Props {
 type NodeProps = { node: DesignNode; onNode: Props['onNode'] };
 
 function UserTaskFields({ node, onNode }: NodeProps) {
+  const t = useT();
   const groups = (value: string) =>
     value
       .split(',')
@@ -39,6 +40,7 @@ function UserTaskFields({ node, onNode }: NodeProps) {
 }
 
 function TimerFields({ node, onNode, userTasks }: NodeProps & { userTasks: DesignNode[] }) {
+  const t = useT();
   // A timer either waits a duration or until a computed due date (`${slaDueAt}`, T-121).
   const byDate = node.dueDate !== undefined;
   return (
@@ -71,6 +73,7 @@ function TimerFields({ node, onNode, userTasks }: NodeProps & { userTasks: Desig
 }
 
 function NodeFields({ node, userTasks, onNode }: NodeProps & { userTasks: DesignNode[] }) {
+  const t = useT();
   return (
     <>
       <Input
@@ -111,6 +114,7 @@ function EdgeFields({
   fromGateway: boolean;
   onEdge: Props['onEdge'];
 }) {
+  const t = useT();
   return (
     <>
       <Input
@@ -143,6 +147,7 @@ function EdgeFields({
 
 /** Edits the selected node or connection; empty strings are kept so validation can name them. */
 export function PropertiesPanel({ selection, onNode, onEdge }: Props) {
+  const t = useT();
   return (
     <aside className="flex w-72 shrink-0 flex-col gap-3 border-s border-line bg-surface p-4">
       <h2 className="text-sm font-semibold">{t('bpm.designer.properties')}</h2>

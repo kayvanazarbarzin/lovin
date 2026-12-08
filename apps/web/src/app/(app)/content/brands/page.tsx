@@ -1,7 +1,6 @@
 // Brand Core (T-312): brands in the caller's `content.brand.view` scope and the chosen brand's
 // core versions. Steps follow the caller's grants (hints); the API decides scope, state and the
 // second-approver rule.
-import { t } from '@lavin/i18n';
 import type { Brand, BrandUnit, CoreVersion } from '../../../../features/content/brand-model.ts';
 import { BrandsView } from '../../../../features/content/BrandsView.tsx';
 import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
@@ -9,6 +8,7 @@ import type { Session } from '../../../../lib/auth/store.ts';
 import { UUID } from '../../../../lib/api-call.ts';
 import { loadMe } from '../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
+import { getT } from '../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -32,6 +32,7 @@ export default async function BrandsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const t = await getT();
   const { brand: chosen } = await searchParams;
   const wanted = typeof chosen === 'string' && UUID.test(chosen) ? chosen : undefined;
   const session = await requireSession(`/content/brands${wanted ? `?brand=${wanted}` : ''}`);

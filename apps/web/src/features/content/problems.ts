@@ -1,5 +1,6 @@
-// Persian text for what the Brand Core API refuses (codes of T-311/T-312/T-312b).
-import { t, type MessageKey } from '@lavin/i18n';
+// Text for what the Brand Core API refuses (codes of T-311/T-312/T-312b).
+import type { MessageKey, Translate } from '@lavin/i18n';
+import { problemKey, type Problem } from '../../lib/problems.ts';
 
 const PROBLEMS: Record<string, MessageKey> = {
   SECOND_APPROVER_REQUIRED: 'brand.problem.secondApprover',
@@ -10,10 +11,4 @@ const PROBLEMS: Record<string, MessageKey> = {
   UNKNOWN_BUSINESS_UNIT: 'brand.problem.unknownUnit',
 };
 
-export function problemText(problem: { status?: number; code: string }): string {
-  const key = PROBLEMS[problem.code];
-  if (key) return t(key);
-  if (problem.status === 403) return t('common.forbidden');
-  if (problem.status === 404) return t('common.notFound');
-  return t('common.error');
-}
+export const problemText = (problem: Problem, t: Translate) => t(problemKey(PROBLEMS, problem));

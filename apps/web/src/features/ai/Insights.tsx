@@ -1,7 +1,7 @@
 'use client';
 // Assist on the open conversation: summary, suggested next action and a suggested reply grounded in
 // the knowledge base (with its sources), which the agent can copy into the reply box.
-import { t, type MessageKey } from '@lavin/i18n';
+import { type MessageKey } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useState } from 'react';
 import { aboutConversation, suggestReply } from '../../app/(app)/ai/actions.ts';
@@ -10,6 +10,7 @@ import type { ThreadMessage } from '../inbox/inbox-model.ts';
 import { replyRequest, type ReplyResult } from './assist-model.ts';
 import { problemText } from './problems.ts';
 import { Sources } from './Sources.tsx';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface InsightsProps {
   conversationId: string;
@@ -24,6 +25,7 @@ interface Found {
 }
 
 function Result(props: { title: MessageKey; testId: string; text: string }) {
+  const t = useT();
   return (
     <section className="flex flex-col gap-1 rounded-control bg-subtle p-3 text-sm">
       <h3 className="font-medium">{t(props.title)}</h3>
@@ -35,6 +37,7 @@ function Result(props: { title: MessageKey; testId: string; text: string }) {
 }
 
 function useInsights(props: InsightsProps) {
+  const t = useT();
   const [found, setFound] = useState<Found>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -43,7 +46,7 @@ function useInsights(props: InsightsProps) {
     setNotice(t('ai.assist.working'));
     const outcome = await call();
     setBusy(false);
-    setNotice(outcome.ok ? '' : problemText(outcome));
+    setNotice(outcome.ok ? '' : problemText(outcome, t));
     if (outcome.ok) setFound((current) => ({ ...current, ...keep(outcome.value) }));
   };
   const { conversationId: id } = props;
@@ -73,6 +76,7 @@ function useInsights(props: InsightsProps) {
 }
 
 function InsightButtons({ insights }: { insights: ReturnType<typeof useInsights> }) {
+  const t = useT();
   const buttons = [
     { label: 'ai.assist.summarize', run: insights.summarize, enabled: true },
     { label: 'ai.assist.nextAction', run: insights.nextAction, enabled: true },
@@ -116,6 +120,7 @@ export function Insights(props: InsightsProps) {
 }
 
 function Suggestion({ reply, onUse }: { reply: ReplyResult; onUse: (text: string) => void }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-2">
       <Result title="ai.assist.suggestion" testId="ai-suggestion" text={reply.answer} />

@@ -6,6 +6,7 @@
   "common.error": "Something went wrong. Please try again.",
   "common.notFound": "Not found.",
   "common.forbidden": "You do not have access to this section.",
+  "common.listSeparator": ", ",
   "calendar.today": "Today",
   "calendar.day": "Day",
   "calendar.week": "Week",

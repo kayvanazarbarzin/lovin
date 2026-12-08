@@ -2,7 +2,7 @@
 // Brand Core page (T-312): brands in scope, the selected brand's versions with their steps, a diff
 // of two versions and the editor; managers also create and rename brands (T-312b). After a step
 // the page is re-read from the API (server wins).
-import { t, type MessageKey } from '@lavin/i18n';
+import { type MessageKey } from '@lavin/i18n';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import {
@@ -26,6 +26,7 @@ import {
 import { CoreDiff } from './CoreDiff.tsx';
 import { CoreEditor } from './CoreEditor.tsx';
 import { VersionList } from './VersionList.tsx';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface BrandsViewProps {
   brands: Brand[];
@@ -43,6 +44,7 @@ const DONE: Record<CoreStep | 'save', MessageKey> = {
 };
 
 function useSteps() {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState({ text: '', failed: false });
@@ -51,7 +53,9 @@ function useSteps() {
     const outcome = await action();
     setBusy(false);
     setNotice(
-      outcome.ok ? { text: t(done), failed: false } : { text: problemText(outcome), failed: true },
+      outcome.ok
+        ? { text: t(done), failed: false }
+        : { text: problemText(outcome, t), failed: true },
     );
     if (outcome.ok) router.refresh();
     return outcome;
@@ -62,6 +66,7 @@ function useSteps() {
 type Steps = ReturnType<typeof useSteps>;
 
 function BrandList(props: { brands: Brand[]; selectedId: string | undefined }) {
+  const t = useT();
   if (props.brands.length === 0) return <p className="text-sm text-muted">{t('brand.empty')}</p>;
   return (
     <nav aria-label={t('brand.list')}>

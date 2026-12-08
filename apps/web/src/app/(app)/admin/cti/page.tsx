@@ -1,10 +1,10 @@
 // PBX admin panel (T-219, CTI-001): connections with live status, versioned edits that become
 // active only after a passing connection test (AT-14), enable/disable and extension mapping.
-import { t } from '@lavin/i18n';
 import { ConnectionsAdmin } from '../../../../features/cti/ConnectionsAdmin.tsx';
 import type { Connection } from '../../../../features/cti/connection-model.ts';
 import type { Session } from '../../../../lib/auth/store.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
+import { getT } from '../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 const MODE_KEY = 'cti.connection_test_mode';
@@ -18,6 +18,7 @@ async function testMode(session: Session): Promise<'gateway' | 'api' | null> {
 }
 
 export default async function CtiAdminPage() {
+  const t = await getT();
   const session = await requireSession('/admin/cti');
   const response = await apiFetch(session, '/cti/connections');
   if (!response.ok) {

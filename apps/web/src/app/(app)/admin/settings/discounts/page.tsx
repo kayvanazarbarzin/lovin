@@ -1,9 +1,9 @@
 import { discountApproval, fromDmnXml } from '@lavin/bpmn';
-import { t } from '@lavin/i18n';
 import { DiscountForm } from '../../../../../features/bpm/DiscountForm.tsx';
 import { discountKey, readBands } from '../../../../../features/bpm/discount-policy.ts';
 import { loadMe } from '../../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
+import { getT } from '../../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 type Version = { id: string; key: string; version: number; status: string };
@@ -26,6 +26,7 @@ async function policy(session: Awaited<ReturnType<typeof requireSession>>) {
 }
 
 export default async function DiscountsPage() {
+  const t = await getT();
   const session = await requireSession('/admin/settings/discounts');
   const me = await loadMe();
   if (!me?.permissions['bpm.definition.design']) return <p role="alert">{t('common.forbidden')}</p>;

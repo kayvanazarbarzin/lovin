@@ -1,11 +1,12 @@
 // Boards the user's tenant has (cards on each are still scope-filtered by the API).
-import { t } from '@lavin/i18n';
 import { notFound } from 'next/navigation';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
+import { getT } from '../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 
 export default async function BoardsPage() {
+  const t = await getT();
   const session = await requireSession('/tasks/boards');
   const response = await apiFetch(session, '/tasks/boards');
   if (response.status === 403) notFound();

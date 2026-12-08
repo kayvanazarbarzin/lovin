@@ -1,12 +1,12 @@
 // Asset library (T-314): assets in the caller's `content.asset.view` scope, filtered by tag, kind
 // or title; upload into a business unit that has a brand (the API checks the upload scope).
-import { t } from '@lavin/i18n';
 import type { Brand } from '../../../../features/content/brand-model.ts';
 import { filterQuery, type Asset } from '../../../../features/content/asset-model.ts';
 import { AssetsView } from '../../../../features/content/AssetsView.tsx';
 import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
 import { loadMe } from '../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
+import { getT } from '../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 type SearchParams = Record<string, string | string[] | undefined>;
@@ -17,6 +17,7 @@ export default async function AssetsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
+  const t = await getT();
   const given = await searchParams;
   const filter = { tag: text(given['tag']), kind: text(given['kind']), q: text(given['q']) };
   const query = filterQuery(filter);

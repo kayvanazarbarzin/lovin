@@ -1,7 +1,7 @@
 'use client';
 // Asset library (T-314): filter by tag/kind/title (a plain GET form, so the URL is shareable), upload
 // for holders of `content.asset.upload`, and the asset list with download and delete.
-import { formatDate, t } from '@lavin/i18n';
+import { formatDate } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -11,6 +11,7 @@ import { assetProblemText } from './asset-problems.ts';
 import { ASSET_KINDS, ratioLabel, sizeLabel, type Asset, type AssetFilter } from './asset-model.ts';
 import { AssetUploadForm } from './AssetUploadForm.tsx';
 import type { Brand } from './brand-model.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 export interface AssetsViewProps {
   assets: Asset[];
@@ -22,6 +23,7 @@ export interface AssetsViewProps {
 }
 
 function FilterForm({ filter }: { filter: AssetFilter }) {
+  const t = useT();
   const [kind, setKind] = useState(filter.kind);
   return (
     <form
@@ -47,8 +49,10 @@ function FilterForm({ filter }: { filter: AssetFilter }) {
 }
 
 function Licence({ asset }: { asset: Asset }) {
+  const t = useT();
+  const locale = useLocale();
   if (!asset.licence_expires_at) return <span>{t('asset.licence.open')}</span>;
-  const date = formatDate(new Date(asset.licence_expires_at));
+  const date = formatDate(new Date(asset.licence_expires_at), { locale });
   if (asset.licence_expired)
     return (
       <span className="font-medium text-danger-600">{t('asset.licence.expired', { date })}</span>
@@ -65,18 +69,20 @@ interface RowProps {
 }
 
 function AssetRow({ asset, canDelete, busy, onDownload, onDelete }: RowProps) {
+  const t = useT();
+  const locale = useLocale();
   return (
     <tr data-testid="asset-row" className="border-t border-line align-top">
       <td className="p-2 font-medium">{asset.title}</td>
       <td className="p-2">{t(`asset.kind.${asset.kind}`)}</td>
       <td className="p-2" data-testid="asset-tags">
-        {asset.tags.join('، ')}
+        {asset.tags.join(t('common.listSeparator'))}
       </td>
       <td className="p-2" dir="ltr">
-        {ratioLabel(asset.file)}
+        {ratioLabel(asset.file, locale)}
       </td>
       <td className="p-2" dir="ltr">
-        {sizeLabel(asset.file?.size_bytes)}
+        {sizeLabel(asset.file?.size_bytes, locale)}
       </td>
       <td className="p-2">
         <Licence asset={asset} />
@@ -96,6 +102,7 @@ function AssetRow({ asset, canDelete, busy, onDownload, onDelete }: RowProps) {
 }
 
 function AssetTable(props: Omit<RowProps, 'asset'> & { assets: Asset[] }) {
+  const t = useT();
   if (props.assets.length === 0) return <p>{t('asset.empty')}</p>;
   const headings = [
     'asset.name',
@@ -128,6 +135,7 @@ function AssetTable(props: Omit<RowProps, 'asset'> & { assets: Asset[] }) {
 }
 
 function useAssetActions() {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -136,13 +144,13 @@ function useAssetActions() {
     const outcome = await assetLink(asset.id);
     setBusy(false);
     if (outcome.ok) window.location.assign(outcome.value.url);
-    else setNotice(assetProblemText(outcome));
+    else setNotice(assetProblemText(outcome, t));
   };
   const remove = async (asset: Asset) => {
     setBusy(true);
     const outcome = await removeAsset(asset.id);
     setBusy(false);
-    setNotice(outcome.ok ? t('asset.deleted') : assetProblemText(outcome));
+    setNotice(outcome.ok ? t('asset.deleted') : assetProblemText(outcome, t));
     router.refresh();
   };
   return { router, busy, notice, download, remove };

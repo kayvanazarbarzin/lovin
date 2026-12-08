@@ -1,10 +1,11 @@
 'use client';
 // Brand Core versions, newest first: status, date, and the steps each offers — load into the
 // editor, approve a draft (a second person) or roll back to an earlier current version.
-import { formatJalali, formatNumber, t } from '@lavin/i18n';
+import { formatDate } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useId } from 'react';
 import { stepsFor, type CoreStep, type CoreVersion } from './brand-model.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 export interface VersionListProps {
   versions: CoreVersion[];
@@ -15,14 +16,18 @@ export interface VersionListProps {
 }
 
 function Row(props: VersionListProps & { version: CoreVersion }) {
+  const t = useT();
+  const locale = useLocale();
   const { version } = props;
   return (
     <tr data-testid="core-version" className="border-b border-line">
-      <td className="p-2">{t('brand.core.version', { version: formatNumber(version.number) })}</td>
+      <td className="p-2">{t('brand.core.version', { version: version.number })}</td>
       <td className="p-2" data-testid="core-version-status">
         {t(`brand.status.${version.status}`)}
       </td>
-      <td className="p-2">{formatJalali(new Date(version.created_at), { withTime: true })}</td>
+      <td className="p-2">
+        {formatDate(new Date(version.created_at), { withTime: true, locale })}
+      </td>
       <td className="p-2">
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => props.onLoad(version)}>
@@ -45,6 +50,7 @@ function Row(props: VersionListProps & { version: CoreVersion }) {
 }
 
 export function VersionList(props: VersionListProps) {
+  const t = useT();
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2">

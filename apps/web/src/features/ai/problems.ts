@@ -1,5 +1,6 @@
-// Persian text for what the AI and knowledge APIs refuse (codes of T-302…T-309).
-import { t, type MessageKey } from '@lavin/i18n';
+// Text for what the AI and knowledge APIs refuse (codes of T-302…T-309).
+import type { MessageKey, Translate } from '@lavin/i18n';
+import { problemKey, type Problem } from '../../lib/problems.ts';
 
 const PROBLEMS: Record<string, MessageKey> = {
   AI_NOT_CONFIGURED: 'ai.problem.notConfigured',
@@ -27,10 +28,4 @@ const PROBLEMS: Record<string, MessageKey> = {
   NOT_FOUND: 'common.notFound',
 };
 
-export function problemText(problem: { status?: number; code: string }): string {
-  const key = PROBLEMS[problem.code];
-  if (key) return t(key);
-  if (problem.status === 403) return t('common.forbidden');
-  if (problem.status === 404) return t('common.notFound');
-  return t('common.error');
-}
+export const problemText = (problem: Problem, t: Translate) => t(problemKey(PROBLEMS, problem));

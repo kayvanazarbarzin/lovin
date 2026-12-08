@@ -1,5 +1,4 @@
 'use client';
-import { t } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useState, useTransition } from 'react';
 import { saveSetting, testSetting } from '../../app/(app)/admin/settings/actions.ts';
@@ -7,6 +6,7 @@ import { OutcomeLine } from './OutcomeLine.tsx';
 import type { ActionOutcome } from './outcome.ts';
 import { draftOf, parseDraft, type Setting } from './value.ts';
 import { ValueField } from './ValueField.tsx';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 const INVALID = {
   required: 'settings.invalid.required',
@@ -15,6 +15,7 @@ const INVALID = {
 } as const;
 
 function Notes({ setting }: { setting: Setting }) {
+  const t = useT();
   return (
     <>
       {setting.sensitivity === 'critical' ? (
@@ -35,6 +36,7 @@ interface ButtonsProps {
 }
 
 function Buttons({ canChange, hasTest, pending, onTest }: ButtonsProps) {
+  const t = useT();
   if (!canChange) return <p className="text-sm text-muted">{t('settings.note.readOnly')}</p>;
   return (
     <div className="flex gap-2">
@@ -52,6 +54,7 @@ function Buttons({ canChange, hasTest, pending, onTest }: ButtonsProps) {
 
 /** Edit form for one setting: test (when the definition has a test) and save with If-Match. */
 export function SettingEditor({ setting, canChange }: { setting: Setting; canChange: boolean }) {
+  const t = useT();
   const [draft, setDraft] = useState(() => draftOf(setting));
   const [error, setError] = useState<string>();
   const [outcome, setOutcome] = useState<ActionOutcome>();

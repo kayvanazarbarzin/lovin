@@ -1,11 +1,13 @@
-import { direction, t } from '@lavin/i18n';
+import { direction } from '@lavin/i18n';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { LocaleProvider } from '../features/shell/LocaleProvider.tsx';
-import { getLocale } from '../lib/locale.ts';
+import { getLocale, getT } from '../lib/locale.ts';
 import './globals.css';
 
-export const metadata: Metadata = { title: t('app.title') };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getT())('app.title') };
+}
 
 /** `lang` and `dir` follow the signed-in user's language (T-342); signed out = Persian. */
 export default async function RootLayout({ children }: { children: ReactNode }) {

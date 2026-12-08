@@ -1,13 +1,14 @@
 'use client';
 // Upload of one asset (T-314): the raw bytes go to the BFF relay with the file's media type and the
 // CSRF token; unit, title, usage rights, licence expiry and tags travel in the query.
-import { t } from '@lavin/i18n';
 import { Button, Input, JalaliDatePicker } from '@lavin/ui';
 import { useId, useState } from 'react';
 import { SelectField } from '../shell/SelectField.tsx';
 import { assetProblemText } from './asset-problems.ts';
 import { ACCEPTED_ASSETS, mediaTypeOf, uploadQuery, type UploadFields } from './asset-model.ts';
 import type { Brand } from './brand-model.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
+import type { Translate } from '@lavin/i18n';
 
 export interface AssetUploadFormProps {
   brands: Brand[];
@@ -15,9 +16,9 @@ export interface AssetUploadFormProps {
   onUploaded: () => void;
 }
 
-async function send(file: File, query: string, csrf: string): Promise<string | null> {
+async function send(file: File, query: string, csrf: string, t: Translate) {
   const type = mediaTypeOf(file.name);
-  if (!type) return assetProblemText({ code: 'FILE_TYPE_NOT_ALLOWED' });
+  if (!type) return assetProblemText({ code: 'FILE_TYPE_NOT_ALLOWED' }, t);
   const response = await fetch(`/content/assets/upload?${query}`, {
     method: 'POST',
     headers: { 'content-type': type, 'x-csrf-token': csrf },
@@ -25,12 +26,13 @@ async function send(file: File, query: string, csrf: string): Promise<string | n
   }).catch(() => null);
   if (response?.status === 201) return null;
   const body = (await response?.json().catch(() => ({}))) as { code?: string } | undefined;
-  return assetProblemText({ status: response?.status ?? 0, code: body?.code ?? '' });
+  return assetProblemText({ status: response?.status ?? 0, code: body?.code ?? '' }, t);
 }
 
 const EMPTY = { title: '', usageRights: '', licenceExpiresAt: null, tags: '' };
 
 function useUpload(props: AssetUploadFormProps) {
+  const t = useT();
   const [file, setFile] = useState<File | null>(null);
   const [unitId, setUnitId] = useState(props.brands[0]?.business_unit_id ?? '');
   const [fields, setFields] = useState<Omit<UploadFields, 'unitId' | 'fileName'>>(EMPTY);
@@ -41,7 +43,7 @@ function useUpload(props: AssetUploadFormProps) {
     if (!file || !ready) return;
     setBusy(true);
     const query = uploadQuery({ ...fields, unitId, fileName: file.name });
-    const problem = await send(file, query, props.csrf);
+    const problem = await send(file, query, props.csrf, t);
     setBusy(false);
     setNotice({ text: problem ?? t('asset.uploaded'), failed: Boolean(problem) });
     if (problem) return;
@@ -55,6 +57,7 @@ function useUpload(props: AssetUploadFormProps) {
 }
 
 function FileField(props: { chosen: boolean; onChoose: (file: File | null) => void }) {
+  const t = useT();
   const id = useId();
   return (
     <div className="flex flex-col gap-1">
@@ -74,6 +77,8 @@ function FileField(props: { chosen: boolean; onChoose: (file: File | null) => vo
 }
 
 function MetaFields({ form }: { form: ReturnType<typeof useUpload> }) {
+  const t = useT();
+  const locale = useLocale();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Input
@@ -86,6 +91,7 @@ function MetaFields({ form }: { form: ReturnType<typeof useUpload> }) {
         label={t('asset.licenceExpiresAt')}
         value={form.fields.licenceExpiresAt ?? ''}
         onChange={(value) => form.set({ licenceExpiresAt: value })}
+        locale={locale}
       />
       <Input
         label={t('asset.tags')}
@@ -99,6 +105,7 @@ function MetaFields({ form }: { form: ReturnType<typeof useUpload> }) {
 
 /** The file and its title (the file name without extension until a title is typed). */
 function SourceFields({ form }: { form: ReturnType<typeof useUpload> }) {
+  const t = useT();
   return (
     <>
       <FileField
@@ -120,6 +127,7 @@ function SourceFields({ form }: { form: ReturnType<typeof useUpload> }) {
 }
 
 export function AssetUploadForm(props: AssetUploadFormProps) {
+  const t = useT();
   const form = useUpload(props);
   return (
     <form

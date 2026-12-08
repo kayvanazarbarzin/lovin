@@ -1,7 +1,7 @@
 // Channel accounts admin model (T-341, T-202 API): API shapes, form → request body and outcome text.
 // Tokens and passwords typed into the form go straight to the API; they are never echoed back,
 // kept here or shown — the list only ever has the credential fingerprint.
-import { t, type MessageKey } from '@lavin/i18n';
+import type { MessageKey, Translate } from '@lavin/i18n';
 
 export type Provider = 'bale' | 'rubika' | 'telegram' | 'email' | 'webchat';
 export const CREATABLE: readonly Provider[] = ['bale', 'telegram', 'email'];
@@ -112,7 +112,7 @@ const PROBLEMS = new Set([
   'UNSUPPORTED_CAPABILITY',
 ]);
 
-export function accountOutcomeMessage(outcome: AccountOutcome): string {
+export function accountOutcomeMessage(outcome: AccountOutcome, t: Translate): string {
   if (outcome.ok) return t(outcome.message, outcome.values);
   if (outcome.code === 'AUTHZ_DENIED') return t('common.forbidden');
   if (outcome.code === 'TEST_FAILED') return t('channels.admin.done.testFailed', outcome.values);

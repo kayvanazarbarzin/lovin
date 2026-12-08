@@ -1,7 +1,7 @@
 'use client';
 // Columns × swimlanes. Each cell is a drop target of its column; the lane only groups cards.
 import { useDroppable } from '@dnd-kit/core';
-import { formatNumber, t } from '@lavin/i18n';
+import type { Translate } from '@lavin/i18n';
 import {
   columnFull,
   laneOf,
@@ -13,6 +13,7 @@ import {
   type ViewFilters,
 } from './board-model.ts';
 import { TaskCard } from './TaskCard.tsx';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface GridProps {
   board: Board;
@@ -26,7 +27,8 @@ export interface GridProps {
 export const columnOfTarget = (id: string) => id.split('::')[0] ?? '';
 
 function ColumnHeader({ column }: { column: BoardColumn }) {
-  const count = formatNumber(column.tasks.length);
+  const t = useT();
+  const count = column.tasks.length;
   const full = columnFull(column);
   return (
     <div className="flex items-baseline justify-between gap-2 rounded-control bg-subtle px-3 py-2">
@@ -37,7 +39,7 @@ function ColumnHeader({ column }: { column: BoardColumn }) {
       >
         {column.wip_limit === null
           ? t('tasks.board.cards', { count })
-          : t('tasks.board.wip', { count, limit: formatNumber(column.wip_limit) })}
+          : t('tasks.board.wip', { count, limit: column.wip_limit })}
       </span>
     </div>
   );
@@ -66,12 +68,13 @@ function Cell(props: GridProps & { column: BoardColumn; lane: string }) {
   );
 }
 
-function laneTitle(board: Board, swimlane: Swimlane, lane: string) {
+function laneTitle(board: Board, swimlane: Swimlane, lane: string, t: Translate) {
   if (swimlane === 'none') return t('tasks.board.lane.all');
   return lane ? (board.lane_names[lane] ?? lane) : t('tasks.board.lane.none');
 }
 
 export function BoardGrid(props: GridProps) {
+  const t = useT();
   const { board, swimlane } = props;
   const template = { gridTemplateColumns: `repeat(${board.columns.length}, minmax(14rem, 1fr))` };
   return (
@@ -83,12 +86,12 @@ export function BoardGrid(props: GridProps) {
         {lanesOf(board, swimlane).map((lane) => (
           <section
             key={lane || '-'}
-            aria-label={laneTitle(board, swimlane, lane)}
+            aria-label={laneTitle(board, swimlane, lane, t)}
             className="contents"
           >
             {swimlane === 'none' ? null : (
               <h3 className="col-span-full pt-2 text-sm font-semibold text-muted">
-                <bdi>{laneTitle(board, swimlane, lane)}</bdi>
+                <bdi>{laneTitle(board, swimlane, lane, t)}</bdi>
               </h3>
             )}
             {board.columns.map((column) => (

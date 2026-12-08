@@ -1,7 +1,7 @@
 'use client';
 // Creative briefs (T-313): a new-brief form for holders of `content.draft.create` (goal, audience,
 // channel, format, time budget, constraints, sources) and the list of briefs in the caller's scope.
-import { formatDate, t } from '@lavin/i18n';
+import { formatDate } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -11,6 +11,7 @@ import { assetProblemText } from './asset-problems.ts';
 import type { Brand } from './brand-model.ts';
 import type { Brief, BriefForm as Form } from './idea-model.ts';
 import { TextArea } from './TextArea.tsx';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 export interface BriefsViewProps {
   briefs: Brief[];
@@ -40,6 +41,7 @@ function Line({
   name,
   max,
 }: Props & { name: 'title' | 'channel' | 'format'; max: number }) {
+  const t = useT();
   return (
     <Input
       label={t(name === 'title' ? 'brief.title.field' : `brief.${name}`)}
@@ -57,6 +59,7 @@ function Area({
   name,
   max,
 }: Props & { name: 'goal' | 'audience' | 'constraints'; max: number }) {
+  const t = useT();
   return (
     <TextArea
       label={t(`brief.${name}`)}
@@ -68,6 +71,7 @@ function Area({
 }
 
 function Fields({ form, set }: Props) {
+  const t = useT();
   const line = (name: 'title' | 'channel' | 'format', max: number) => (
     <Line form={form} set={set} name={name} max={max} />
   );
@@ -103,6 +107,7 @@ function Fields({ form, set }: Props) {
 }
 
 function useBriefForm(brandId: string, onSaved: () => void) {
+  const t = useT();
   const [form, setForm] = useState(() => blank(brandId));
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -111,7 +116,7 @@ function useBriefForm(brandId: string, onSaved: () => void) {
     setBusy(true);
     const outcome = await submitBrief(form);
     setBusy(false);
-    if (!outcome.ok) return setNotice(assetProblemText(outcome));
+    if (!outcome.ok) return setNotice(assetProblemText(outcome, t));
     setNotice(t('brief.saved'));
     setForm(blank(form.brand_id));
     onSaved();
@@ -120,6 +125,7 @@ function useBriefForm(brandId: string, onSaved: () => void) {
 }
 
 function NewBrief({ brands, onSaved }: { brands: Brand[]; onSaved: () => void }) {
+  const t = useT();
   const { form, set, busy, notice, save } = useBriefForm(brands[0]?.id ?? '', onSaved);
   return (
     <form
@@ -150,6 +156,8 @@ function NewBrief({ brands, onSaved }: { brands: Brand[]; onSaved: () => void })
 }
 
 function BriefItem({ brief, brand }: { brief: Brief; brand: string }) {
+  const t = useT();
+  const locale = useLocale();
   const facts = [brief.channel, brief.format].filter(Boolean).join(' · ');
   return (
     <li data-testid="brief-item" className="rounded-control border border-line p-3">
@@ -157,7 +165,7 @@ function BriefItem({ brief, brand }: { brief: Brief; brand: string }) {
         {brief.title}
       </p>
       <p className="text-sm text-muted">
-        {brand} · {formatDate(new Date(brief.created_at))}
+        {brand} · {formatDate(new Date(brief.created_at), { locale })}
         {facts ? ` · ${facts}` : ''}
         {brief.time_budget_hours
           ? ` · ${t('brief.hours', { hours: brief.time_budget_hours })}`
@@ -169,6 +177,7 @@ function BriefItem({ brief, brand }: { brief: Brief; brand: string }) {
 }
 
 export function BriefsView(props: BriefsViewProps) {
+  const t = useT();
   const router = useRouter();
   const names = new Map(props.brands.map((brand) => [brand.id, brand.name]));
   return (

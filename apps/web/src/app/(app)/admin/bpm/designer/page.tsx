@@ -1,12 +1,13 @@
 import { complaintReview } from '@lavin/bpmn';
-import { t } from '@lavin/i18n';
 import { Designer } from '../../../../../features/bpm/Designer.tsx';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
+import { getT } from '../../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 
 /** Permissions from /me are a UI hint only; deploying a definition is checked by the API. */
 export default async function DesignerPage() {
+  const t = await getT();
   const session = await requireSession('/admin/bpm/designer');
   const response = await apiFetch(session, '/me');
   const me = response.ok

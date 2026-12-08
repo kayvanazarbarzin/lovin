@@ -1,11 +1,12 @@
 'use client';
 // Header of the selected conversation: channel, owner, SLA, and the assign and tag actions. The
 // buttons are hints from /me; the API checks every action (scope, version, closed/merged state).
-import { formatJalali, t } from '@lavin/i18n';
+import { formatDate } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useState } from 'react';
 import { providerLabel } from './ConversationList.tsx';
 import type { Conversation } from './inbox-model.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 const TIME = { withTime: true, month: 'numeric' } as const;
 
@@ -20,14 +21,17 @@ export interface HeaderProps {
 }
 
 function SlaLine({ conversation }: { conversation: Conversation }) {
+  const t = useT();
+  const locale = useLocale();
   if (conversation.sla_breached_at)
     return <span className="font-medium text-danger-600">{t('inbox.sla.breached')}</span>;
   if (!conversation.sla_due_at) return null;
-  const date = formatJalali(new Date(conversation.sla_due_at), TIME);
+  const date = formatDate(new Date(conversation.sla_due_at), { ...TIME, locale });
   return <span>{t('inbox.sla.due', { date })}</span>;
 }
 
 function AssignButtons(props: HeaderProps) {
+  const t = useT();
   const mine = props.meId !== undefined && props.conversation.assignee_id === props.meId;
   return (
     <div className="flex gap-2">
@@ -51,7 +55,8 @@ function AssignButtons(props: HeaderProps) {
 }
 
 function TagEditor(props: HeaderProps) {
-  const [text, setText] = useState(props.conversation.tags.join('، '));
+  const t = useT();
+  const [text, setText] = useState(props.conversation.tags.join(t('common.listSeparator')));
   const save = () => props.onTags(text.split(/[,،]/u).map((tag) => tag.trim()));
   return (
     <div className="flex items-end gap-2">
@@ -70,6 +75,7 @@ function TagEditor(props: HeaderProps) {
 }
 
 export function ConversationHeader(props: HeaderProps) {
+  const t = useT();
   const { conversation } = props;
   const owner = !conversation.assignee_id
     ? t('inbox.owner.none')
@@ -79,7 +85,7 @@ export function ConversationHeader(props: HeaderProps) {
   return (
     <header className="flex flex-col gap-3 border-b border-line pb-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{providerLabel(conversation.provider)}</h2>
+        <h2 className="text-lg font-semibold">{providerLabel(conversation.provider, t)}</h2>
         {props.canAssign ? <AssignButtons {...props} /> : null}
       </div>
       <p className="flex flex-wrap gap-3 text-sm text-muted" data-testid="conversation-owner">

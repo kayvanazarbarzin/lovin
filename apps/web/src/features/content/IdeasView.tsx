@@ -1,7 +1,7 @@
 'use client';
 // Idea inbox (T-313): new-idea form for holders of `content.draft.create`, a status filter (plain GET
 // form, shareable URL) and the list with "idea → task" and archive. The API decides each step.
-import { formatDate, t } from '@lavin/i18n';
+import { formatDate } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -13,6 +13,7 @@ import type { Asset } from './asset-model.ts';
 import type { Brand } from './brand-model.ts';
 import { IdeaForm } from './IdeaForm.tsx';
 import { IDEA_STATUSES, scorePercent, type Brief, type Idea } from './idea-model.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 export interface IdeasViewProps {
   ideas: Idea[];
@@ -25,6 +26,7 @@ export interface IdeasViewProps {
 }
 
 function StatusFilter({ status }: { status: string }) {
+  const t = useT();
   const [value, setValue] = useState(status);
   return (
     <form method="get" aria-label={t('idea.filter')} className="flex items-end gap-3">
@@ -54,6 +56,7 @@ interface RowProps {
 }
 
 function Actions({ idea, busy, props, onTask, onArchive }: RowProps) {
+  const t = useT();
   if (idea.status === 'converted' && props.boardHref)
     return (
       <a className="text-brand-700 underline" href={props.boardHref}>
@@ -76,6 +79,8 @@ function Actions({ idea, busy, props, onTask, onArchive }: RowProps) {
 }
 
 function IdeaRow(row: RowProps) {
+  const t = useT();
+  const locale = useLocale();
   const { idea } = row;
   return (
     <tr data-testid="idea-row" className="border-t border-line align-top">
@@ -87,12 +92,12 @@ function IdeaRow(row: RowProps) {
           </span>
         ) : null}
       </td>
-      <td className="p-2">{idea.tags.join('، ')}</td>
+      <td className="p-2">{idea.tags.join(t('common.listSeparator'))}</td>
       <td className="p-2">{t(`idea.priority.${idea.priority as 1}`)}</td>
       <td className="p-2" data-testid="idea-status">
         {t(`idea.status.${idea.status}`)}
       </td>
-      <td className="p-2">{formatDate(new Date(idea.created_at))}</td>
+      <td className="p-2">{formatDate(new Date(idea.created_at), { locale })}</td>
       <td className="p-2">
         <Actions {...row} />
       </td>
@@ -110,6 +115,7 @@ const HEADINGS = [
 ] as const;
 
 function useIdeaActions() {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -117,7 +123,7 @@ function useIdeaActions() {
     setBusy(true);
     const outcome = await step;
     setBusy(false);
-    setNotice(outcome.ok ? done : assetProblemText(outcome));
+    setNotice(outcome.ok ? done : assetProblemText(outcome, t));
     router.refresh();
   };
   return {
@@ -130,6 +136,7 @@ function useIdeaActions() {
 }
 
 function IdeaTable(row: Omit<RowProps, 'idea'>) {
+  const t = useT();
   if (row.props.ideas.length === 0) return <p>{t('idea.empty')}</p>;
   return (
     <table className="w-full text-start text-sm">

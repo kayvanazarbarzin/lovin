@@ -2,7 +2,7 @@
 // RTL form for a BPM user task (E08.F4, T-115), drawn from the task's JSON Schema subset
 // (`bpm.task_forms`). The client check only helps the user; the API validates again and answers
 // 422 FORM_INVALID, whose `errors` (`form_data.<field>`) map back with `problemFieldErrors`.
-import { normalizePersian, t, toLatinDigits, type Locale } from '@lavin/i18n';
+import { direction, normalizePersian, t, toLatinDigits, type Locale } from '@lavin/i18n';
 import { useState, type FormEvent } from 'react';
 import { Button } from './Button.tsx';
 import { Input } from './Input.tsx';
@@ -136,6 +136,7 @@ function ChoiceField({ name, spec, value, error, onChange, locale }: FieldProps)
         label={spec.title}
         name={name}
         placeholder={t('taskForm.choose', {}, locale)}
+        locale={locale}
         options={(spec.enum ?? []).map((option) => ({ value: option, label: option }))}
         {...(typeof value === 'string' && value ? { value } : {})}
         onValueChange={onChange}
@@ -175,7 +176,7 @@ export function TaskForm(props: TaskFormProps) {
     if (!Object.keys(read.errors).length) onSubmit(read.data);
   };
   return (
-    <form dir="rtl" noValidate onSubmit={submit} className="flex flex-col gap-4">
+    <form dir={direction(locale)} noValidate onSubmit={submit} className="flex flex-col gap-4">
       {form.title ? <h3 className="text-base font-semibold text-ink">{form.title}</h3> : null}
       {Object.entries(form.properties).map(([name, spec]) => (
         <Field

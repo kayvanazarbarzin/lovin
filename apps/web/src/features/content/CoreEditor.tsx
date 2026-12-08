@@ -2,7 +2,7 @@
 // The 13 Brand Core sections as one form. Saving always creates a new draft version (the source
 // version is never changed) and is offered only once the form differs from its source; lists take
 // one item per line, a colour "#RRGGBB name".
-import { formatNumber, t, type MessageKey } from '@lavin/i18n';
+import type { MessageKey, Translate } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useState } from 'react';
 import { TextAreaField } from '../shell/TextAreaField.tsx';
@@ -16,6 +16,7 @@ import {
   type CoreForm,
   type FieldKey,
 } from './brand-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface CoreEditorProps {
   initial: CoreForm;
@@ -26,7 +27,8 @@ export interface CoreEditorProps {
   onSave: (form: CoreForm) => void;
 }
 
-export const fieldLabel = (field: FieldKey) => t(`brand.field.${field}` as MessageKey);
+export const fieldLabel = (field: FieldKey, t: Translate) =>
+  t(`brand.field.${field}` as MessageKey);
 
 interface FieldsProps {
   form: CoreForm;
@@ -35,10 +37,11 @@ interface FieldsProps {
 }
 
 function Fields({ form, editable, onChange }: FieldsProps) {
+  const t = useT();
   const area = (field: FieldKey, maxLength: number) => (
     <TextAreaField
       key={field}
-      label={fieldLabel(field)}
+      label={fieldLabel(field, t)}
       maxLength={maxLength}
       readOnly={!editable}
       value={form[field]}
@@ -49,7 +52,7 @@ function Fields({ form, editable, onChange }: FieldsProps) {
     <>
       {TEXT_FIELDS.map((field) => area(field, TEXT_MAX))}
       <Input
-        label={fieldLabel('logo_asset_id')}
+        label={fieldLabel('logo_asset_id', t)}
         hint={t('brand.core.logoHint')}
         dir="ltr"
         maxLength={36}
@@ -63,12 +66,11 @@ function Fields({ form, editable, onChange }: FieldsProps) {
   );
 }
 
-const sourceText = (number: number | null) =>
-  number === null
-    ? t('brand.core.fromEmpty')
-    : t('brand.core.fromVersion', { version: formatNumber(number) });
+const sourceText = (number: number | null, t: Translate) =>
+  number === null ? t('brand.core.fromEmpty') : t('brand.core.fromVersion', { version: number });
 
 export function CoreEditor(props: CoreEditorProps) {
+  const t = useT();
   const [form, setForm] = useState(props.initial);
   const [invalid, setInvalid] = useState<FieldKey | null>(null);
   const changed = FIELDS.some((field) => form[field] !== props.initial[field]);
@@ -84,7 +86,7 @@ export function CoreEditor(props: CoreEditorProps) {
       }}
     >
       <h2 className="font-semibold">{t('brand.core.editor')}</h2>
-      <p className="text-sm text-muted">{sourceText(props.sourceNumber)}</p>
+      <p className="text-sm text-muted">{sourceText(props.sourceNumber, t)}</p>
       <Fields
         form={form}
         editable={props.editable}
@@ -92,7 +94,7 @@ export function CoreEditor(props: CoreEditorProps) {
       />
       {invalid ? (
         <p role="alert" className="text-danger-600">
-          {t('brand.core.invalid', { field: fieldLabel(invalid) })}
+          {t('brand.core.invalid', { field: fieldLabel(invalid, t) })}
         </p>
       ) : null}
       {props.editable ? (

@@ -2,7 +2,7 @@
 // Channel accounts list (T-341): provider, name, mode, status, health, active/pending version,
 // verified capabilities, webhook URL and credential fingerprint; for holders of
 // `channels.account.configure` the add/edit form, test and rollback panels. The API decides.
-import { formatNumber, t, type MessageKey } from '@lavin/i18n';
+import { formatNumber, translator, type Locale, type MessageKey } from '@lavin/i18n';
 import { Bidi, Button, Table, type Column } from '@lavin/ui';
 import { useState, type ReactNode } from 'react';
 import { AccountForm } from './AccountForm.tsx';
@@ -13,10 +13,12 @@ import {
   type AccountOutcome,
   type ChannelAccount,
 } from './account-model.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 type Panel = { kind: 'new' } | { kind: 'edit' | 'test' | 'rollback'; id: string } | null;
 
 function Actions({ account, open }: { account: ChannelAccount; open: (panel: Panel) => void }) {
+  const t = useT();
   const id = account.id;
   const editable = account.provider !== 'rubika' && account.provider !== 'webchat';
   return (
@@ -40,33 +42,36 @@ function Actions({ account, open }: { account: ChannelAccount; open: (panel: Pan
   );
 }
 
-const version = (value: number | null) => (value ? formatNumber(value) : '—');
-
 const ltr = (text: string | undefined | null) => <Bidi dir="ltr">{text || '—'}</Bidi>;
 
-const CELLS: [string, (row: ChannelAccount) => ReactNode][] = [
-  ['provider', (row) => t(`channels.provider.${row.provider}`)],
-  ['name', (row) => <bdi>{row.display_name}</bdi>],
-  ['mode', (row) => t(`channels.mode.${row.mode}`)],
-  [
-    'status',
-    (row) => (
-      <span data-testid="channel-status">
-        {row.version > 0 ? t(`channels.status.${row.status}`) : t('channels.admin.notActive')}
-        {' · '}
-        {t(`channels.health.${row.health}`)}
-      </span>
-    ),
-  ],
-  ['version', (row) => version(row.version)],
-  ['pending', (row) => version(row.pending_version)],
-  ['capabilities', (row) => ltr(verifiedCapabilities(row).join(', '))],
-  ['webhook', (row) => ltr(row.webhook_url)],
-  ['fingerprint', (row) => ltr(row.credential_fingerprint)],
-];
+function cells(locale: Locale): [string, (row: ChannelAccount) => ReactNode][] {
+  const t = translator(locale);
+  const version = (value: number | null) => (value ? formatNumber(value, locale) : '—');
+  return [
+    ['provider', (row) => t(`channels.provider.${row.provider}`)],
+    ['name', (row) => <bdi>{row.display_name}</bdi>],
+    ['mode', (row) => t(`channels.mode.${row.mode}`)],
+    [
+      'status',
+      (row) => (
+        <span data-testid="channel-status">
+          {row.version > 0 ? t(`channels.status.${row.status}`) : t('channels.admin.notActive')}
+          {' · '}
+          {t(`channels.health.${row.health}`)}
+        </span>
+      ),
+    ],
+    ['version', (row) => version(row.version)],
+    ['pending', (row) => version(row.pending_version)],
+    ['capabilities', (row) => ltr(verifiedCapabilities(row).join(', '))],
+    ['webhook', (row) => ltr(row.webhook_url)],
+    ['fingerprint', (row) => ltr(row.credential_fingerprint)],
+  ];
+}
 
-function columns(open: ((panel: Panel) => void) | null): Column<ChannelAccount>[] {
-  const list: Column<ChannelAccount>[] = CELLS.map(([key, cell]) => ({
+function columns(open: ((panel: Panel) => void) | null, locale: Locale): Column<ChannelAccount>[] {
+  const t = translator(locale);
+  const list: Column<ChannelAccount>[] = cells(locale).map(([key, cell]) => ({
     key,
     header: t(`channels.admin.column.${key}` as MessageKey),
     cell,
@@ -95,6 +100,8 @@ function PanelView({ panel, accounts, onDone }: PanelViewProps) {
 }
 
 export function AccountsAdmin(props: { accounts: ChannelAccount[]; canConfigure: boolean }) {
+  const t = useT();
+  const locale = useLocale();
   const [panel, setPanel] = useState<Panel>(null);
   const [outcome, setOutcome] = useState<AccountOutcome>();
   return (
@@ -109,7 +116,7 @@ export function AccountsAdmin(props: { accounts: ChannelAccount[]; canConfigure:
         data-testid="channel-outcome"
         className={outcome?.ok === false ? 'text-danger-600' : 'text-success-600'}
       >
-        {outcome ? accountOutcomeMessage(outcome) : null}
+        {outcome ? accountOutcomeMessage(outcome, t) : null}
       </p>
       {props.accounts.length === 0 ? (
         <p>{t('channels.admin.empty')}</p>
@@ -118,7 +125,8 @@ export function AccountsAdmin(props: { accounts: ChannelAccount[]; canConfigure:
           caption={t('channels.admin.title')}
           rows={props.accounts}
           rowKey={(row) => row.id}
-          columns={columns(props.canConfigure ? setPanel : null)}
+          columns={columns(props.canConfigure ? setPanel : null, locale)}
+          locale={locale}
         />
       )}
       <PanelView panel={panel} accounts={props.accounts} onDone={setOutcome} />

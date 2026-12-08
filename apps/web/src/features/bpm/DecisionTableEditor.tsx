@@ -11,10 +11,10 @@ import {
   type DecisionTable,
   type ValueType,
 } from '@lavin/bpmn';
-import { t } from '@lavin/i18n';
 import { Button, Input, Select } from '@lavin/ui';
 import { useDecisionTable, type DecisionTableState } from './useDecisionTable.ts';
 import { WorkflowActions } from './WorkflowActions.tsx';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 const SAMPLES: Record<string, () => DecisionTable> = {
   'complaint-severity': () => complaintSeverity(),
@@ -49,10 +49,13 @@ const POLICIES = [
 ] as const;
 
 function Settings({ state }: { state: DecisionTableState }) {
+  const t = useT();
+  const locale = useLocale();
   const options = Object.keys(SAMPLES).map((value) => ({ value, label: value }));
   return (
     <>
       <Select
+        locale={locale}
         label={t('bpm.decisions.sample')}
         options={options}
         value={state.table.key}
@@ -64,6 +67,7 @@ function Settings({ state }: { state: DecisionTableState }) {
         onChange={(event) => state.patch({ name: event.target.value })}
       />
       <Select
+        locale={locale}
         label={t('bpm.decisions.hitPolicy')}
         options={POLICIES.map((policy) => ({ value: policy.value, label: t(policy.label) }))}
         value={state.table.hitPolicy}
@@ -76,6 +80,7 @@ function Settings({ state }: { state: DecisionTableState }) {
 }
 
 function Toolbar({ state }: { state: DecisionTableState }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-end gap-2">
       <Settings state={state} />
@@ -104,6 +109,7 @@ function ColumnHeader({
   side: 'inputs' | 'outputs';
   index: number;
 }) {
+  const t = useT();
   const column = state.table[side][index];
   if (!column) return null;
   const variable = 'variable' in column ? column.variable : column.name;
@@ -136,6 +142,7 @@ function ColumnHeader({
 }
 
 function Rules({ state }: { state: DecisionTableState }) {
+  const t = useT();
   const { table } = state;
   return (
     <tbody>
@@ -197,6 +204,7 @@ function Grid({ state }: { state: DecisionTableState }) {
 }
 
 export function DecisionTableEditor({ canSubmit }: { canSubmit: boolean }) {
+  const t = useT();
   const state = useDecisionTable(complaintSeverity());
   const { table } = state;
   return (

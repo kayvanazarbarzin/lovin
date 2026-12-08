@@ -1,16 +1,17 @@
 // Creative briefs (T-313): briefs in the caller's brand-view scope and a form for brands in the
 // draft scope (the API decides).
-import { t } from '@lavin/i18n';
 import type { Brand } from '../../../../features/content/brand-model.ts';
 import { BriefsView } from '../../../../features/content/BriefsView.tsx';
 import type { Brief } from '../../../../features/content/idea-model.ts';
 import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
 import { loadMe } from '../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
+import { getT } from '../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
 
 export default async function BriefsPage() {
+  const t = await getT();
   const session = await requireSession('/content/briefs');
   const [list, brands, me] = await Promise.all([
     apiFetch(session, '/briefs'),

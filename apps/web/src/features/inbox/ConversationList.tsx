@@ -1,15 +1,17 @@
+'use client';
 // The conversation list panel: newest activity first; a link per conversation keeps the filters.
-import { formatJalali, t, type MessageKey } from '@lavin/i18n';
+import { formatDate, type MessageKey, type Translate } from '@lavin/i18n';
 import Link from 'next/link';
 import type { Conversation } from './inbox-model.ts';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 const TIME = { withTime: true, month: 'numeric' } as const;
 
-export function providerLabel(provider: string): string {
+export function providerLabel(provider: string, t: Translate): string {
   return t(`inbox.provider.${provider}` as MessageKey);
 }
 
-function ownerText(conversation: Conversation, meId: string | undefined) {
+function ownerText(conversation: Conversation, meId: string | undefined, t: Translate) {
   if (!conversation.assignee_id) return t('inbox.owner.none');
   return conversation.assignee_id === meId ? t('inbox.owner.me') : t('inbox.owner.other');
 }
@@ -20,6 +22,8 @@ function ConversationItem(props: {
   selected: boolean;
   meId: string | undefined;
 }) {
+  const t = useT();
+  const locale = useLocale();
   const { conversation } = props;
   return (
     <li>
@@ -33,10 +37,10 @@ function ConversationItem(props: {
         }`}
       >
         <span className="flex items-center justify-between gap-2">
-          <span className="font-medium">{providerLabel(conversation.provider)}</span>
+          <span className="font-medium">{providerLabel(conversation.provider, t)}</span>
           {conversation.last_message_at ? (
             <time dateTime={conversation.last_message_at} className="text-xs text-muted">
-              {formatJalali(new Date(conversation.last_message_at), TIME)}
+              {formatDate(new Date(conversation.last_message_at), { ...TIME, locale })}
             </time>
           ) : null}
         </span>
@@ -53,9 +57,10 @@ function ItemMeta({
   conversation: Conversation;
   meId: string | undefined;
 }) {
+  const t = useT();
   return (
     <span className="flex flex-wrap gap-2 text-xs text-muted">
-      <span>{ownerText(conversation, meId)}</span>
+      <span>{ownerText(conversation, meId, t)}</span>
       <span>{t(`inbox.handledBy.${conversation.handled_by}`)}</span>
       {conversation.sla_breached_at ? (
         <span className="font-medium text-danger-600">{t('inbox.sla.breached')}</span>
@@ -75,6 +80,7 @@ export function ConversationList(props: {
   query: string;
   meId: string | undefined;
 }) {
+  const t = useT();
   if (props.conversations.length === 0)
     return <p className="text-sm text-muted">{t('inbox.empty')}</p>;
   const prefix = props.query ? `?${props.query}&` : '?';

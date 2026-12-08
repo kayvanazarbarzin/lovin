@@ -8,7 +8,14 @@ export {
   type JalaliDate,
   type JalaliDateTime,
 } from './jalali.ts';
-export { englishKeys, messageKeys, t, type MessageKey } from './messages.ts';
+export {
+  englishKeys,
+  messageKeys,
+  t,
+  translator,
+  type MessageKey,
+  type Translate,
+} from './messages.ts';
 export {
   direction,
   formatDate,

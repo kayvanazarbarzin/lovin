@@ -2,11 +2,12 @@
 // Optimistic card moves (frontend rules): show the move, ask the API, and on refusal go back to
 // the server's board and say why. A card with a user-task form dropped on an outcome column
 // first opens its form (T-115); a 422 keeps the form open with the field errors.
-import { t, type MessageKey } from '@lavin/i18n';
+import type { MessageKey, Translate } from '@lavin/i18n';
 import { problemFieldErrors, type TaskFormData } from '@lavin/ui';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { loadBoard, moveCard, type MoveOutcome } from '../../app/(app)/tasks/boards/actions.ts';
 import { findTask, moveTask, upsertTask, type Board, type Swimlane } from './board-model.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface PendingForm {
   taskId: string;
@@ -25,7 +26,7 @@ const REFUSALS: Record<string, MessageKey> = {
 };
 
 /** The sentence shown when the server refuses a move. */
-export function refusalText(outcome: Exclude<MoveOutcome, { ok: true }>): string {
+export function refusalText(outcome: Exclude<MoveOutcome, { ok: true }>, t: Translate) {
   if (outcome.status === 412) return t('tasks.refused.version');
   if (outcome.status === 404) return t('tasks.refused.notFound');
   if (outcome.status === 422) return t('tasks.refused.form');
@@ -50,6 +51,7 @@ async function settle(
   setters: Setters,
   move: { board: Board; swimlane: Swimlane; taskId: string; columnId: string; form: boolean },
   outcome: MoveOutcome,
+  t: Translate,
 ) {
   const { setBoard, setPendingForm, setMessage } = setters;
   const task = findTask(move.board, move.taskId);
@@ -66,10 +68,11 @@ async function settle(
     const errors = problemFieldErrors(outcome.errors);
     setPendingForm({ taskId: move.taskId, columnId: move.columnId, errors });
   } else setPendingForm(null);
-  setMessage({ tone: 'error', text: refusalText(outcome) });
+  setMessage({ tone: 'error', text: refusalText(outcome, t) });
 }
 
 export function useKanbanMoves({ board, setBoard, swimlane }: MoveState) {
+  const t = useT();
   const [pendingForm, setPendingForm] = useState<PendingForm | null>(null);
   const [message, setMessage] = useState<Message>(null);
   const [busy, setBusy] = useState(false);
@@ -83,7 +86,7 @@ export function useKanbanMoves({ board, setBoard, swimlane }: MoveState) {
     const outcome = await moveCard(input);
     setBusy(false);
     const move = { board, swimlane, taskId, columnId, form: formData !== undefined };
-    await settle({ setBoard, setPendingForm, setMessage }, move, outcome);
+    await settle({ setBoard, setPendingForm, setMessage }, move, outcome, t);
   };
 
   /** A drop: open the card's form first when the target column completes a user task. */

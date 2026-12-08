@@ -3,7 +3,6 @@
 // conversation's thread with its composer, plus the AI assist panel (T-310) when allowed. Live
 // updates arrive over SSE; every action goes through a BFF server action and the API's answer
 // replaces the local copy.
-import { t } from '@lavin/i18n';
 import { useCallback, useState } from 'react';
 import { loadThread, type ActionOutcome } from '../../app/(app)/inbox/actions.ts';
 import { AssistPanel, type AssistAccess } from '../ai/AssistPanel.tsx';
@@ -20,6 +19,7 @@ import {
 import { refusalText } from './outcome.ts';
 import { SelectedConversation } from './SelectedConversation.tsx';
 import { useInboxStream } from './useInboxStream.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface InboxViewProps {
   conversations: Conversation[];
@@ -63,6 +63,7 @@ function useInboxState(props: InboxViewProps) {
 
 /** Runs one action: busy while it runs, then the API's conversation or the refusal's text. */
 function useActions(state: ReturnType<typeof useInboxState>) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const run = async (action: () => Promise<ActionOutcome>, done: string, thread = false) => {
@@ -70,7 +71,7 @@ function useActions(state: ReturnType<typeof useInboxState>) {
     const outcome = await action();
     setBusy(false);
     if (!outcome.ok) {
-      setNotice(refusalText(outcome));
+      setNotice(refusalText(outcome, t));
       return false;
     }
     state.apply(outcome.conversation);
@@ -114,6 +115,7 @@ function useLiveInbox(state: ReturnType<typeof useInboxState>) {
 }
 
 export function InboxView(props: InboxViewProps) {
+  const t = useT();
   const state = useInboxState(props);
   const { busy, notice, run } = useActions(state);
   const [draft, setDraft] = useState({ text: '', revision: 0 });

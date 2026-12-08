@@ -1,6 +1,6 @@
 // PBX admin panel model (T-219): API shapes, form → request body, and action outcome messages.
 // Secrets typed into the form go straight to the API; they are never echoed back or kept here.
-import { t, type MessageKey } from '@lavin/i18n';
+import type { MessageKey, Translate } from '@lavin/i18n';
 
 export type ConnectionStatus = 'connected' | 'disconnected' | 'disabled' | 'error';
 
@@ -79,7 +79,7 @@ const PROBLEMS = new Set([
   'VALIDATION_FAILED',
 ]);
 
-export function ctiOutcomeMessage(outcome: CtiOutcome): string {
+export function ctiOutcomeMessage(outcome: CtiOutcome, t: Translate): string {
   if (outcome.ok) return t(outcome.message, outcome.values);
   if (outcome.code === 'AUTHZ_DENIED') return t('common.forbidden');
   if (outcome.code === 'TEST_FAILED')
