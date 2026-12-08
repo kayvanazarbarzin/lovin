@@ -754,6 +754,108 @@ Done when: scripted run passes with egress blocked (proved by a failing external
 Evidence:
 """
 
+## Phase FA — Admin control plane and languages (owner request 2026-12-08)
+
+Goal: a system admin sets every runtime setting through admin forms, with no code or file edits; users pick their UI language and admins edit translations (PRD §13, NFR-003). Findings and rules: `docs/agent/ADMIN-CONFIG-AUDIT.md`. Wave 1 (T-341…T-344) runs after T-313 and before T-315; wave 2 (T-345…T-353) after T-333 and before T-400. Owner approved the scope; show each task's new endpoints in its plan before coding.
+
+### T-340 · Admin configuration audit
+Status: done · Size: S · Mode: single · Depends: —
+Read: PRD §13, NFR-003; `env.example`; `packages/settings/src/catalog.ts`
+Do: trace every env variable to its readers, list admin pages/APIs, compare with PRD §13; decide bootstrap vs runtime tier; create tasks for the gaps.
+Done when: `docs/agent/ADMIN-CONFIG-AUDIT.md` exists and every ❌/⚠️/💤 row has a task.
+Evidence: env map script over apps/services/packages (72 variables traced); report with 31 rows; tasks T-341…T-353 added.
+
+### T-341 · Channel accounts admin page
+Status: todo · Size: M · Mode: single · Depends: T-202
+Read: ADMIN-CONFIG-AUDIT.md; `apps/api/src/modules/channels/routes.ts`, `schema.ts`, `test-route.ts`; `apps/web/src/features/cti` (pattern to copy)
+Do: web `/admin/channels` (nav needs `channels.account.view`): list (provider, name, mode, status, health, verified capabilities, webhook URL, credential fingerprint); create form (bale/telegram/email; token or SMTP/IMAP fields write-only); edit = new version; "test connection" with optional test recipient/channel → shows each capability result → activate; version list with rollback. `notify.email_account`/`notify.bale_account` settings get an account picker instead of a raw uuid. All text via i18n keys. Rubika/webchat creation needs a public API change → ask the owner before adding it.
+Done when: e2e against a stub Bot API: create Bale account → test → active, token never returned or shown; user without `channels.account.configure` gets 403 on actions; `pnpm lint && pnpm typecheck` + web tests pass. With an owner token this page's test is also the T-022 live check.
+Evidence:
+
+### T-342 · UI language per user and per tenant
+Status: todo · Size: M · Mode: single · Depends: T-016, T-017
+Read: NFR-003 (PRD search); `packages/i18n/src/messages.ts`, `text.ts`; `apps/web/src/app/layout.tsx`, `lib/me.ts`; `modules/orgs`
+Do: locale = user choice → tenant `org.locale` → `fa`. Store the user choice on `orgs.user_profile` (migration), `GET /me` returns `locale`, `PUT /me/locale` (own only, Zod enum). Web: `<html lang dir>` from the resolved locale, server helper `getT()` and client provider/hook `useT()`, language switcher in the header; numbers/dates follow the locale (fa = Persian digits + Jalali, en = Latin digits + Gregorian), stored times stay UTC.
+Done when: unit test of the resolution order; integration test `PUT /me/locale` (own allowed, no other user); e2e: switch to English → layout LTR, header text English, choice kept after sign-out/in; tenant default applies to a user without a choice.
+Evidence:
+
+### T-343 · Locale-aware text in every web page
+Status: todo · Size: M · Mode: single · Depends: T-342
+Read: T-342 evidence; `apps/web/src/features/*` (search `t(`)
+Do: replace every `t(key)` that assumes `fa` with `getT()`/`useT()`; check RTL/LTR layout of each page (logical CSS only); API problem codes map to i18n keys in both languages; fill missing `en.json` keys; add a test that fails when a key is missing in `en.json` or `fa.json`.
+Done when: `rg "t\('" apps/web/src` shows no call without the resolved locale; key-parity test passes; e2e smoke of shell, settings, inbox, boards, content in `en` and `fa`.
+Evidence:
+
+### T-344 · Translation editor for admins
+Status: todo · Size: M · Mode: single · Depends: T-342, T-015
+Read: ADMIN-CONFIG-AUDIT.md; `packages/i18n/src/messages.ts`; `modules/settings` (versions, audit pattern)
+Do: table `conf.translation_override` (tenant_id, locale, key, text, version, updated_by, updated_at) by migration. API (permission `admin.settings.change`, no RBAC change): `GET /admin/translations?locale&q` (key, default text from the bundle, override), `PUT /admin/translations/{locale}/{key}` (If-Match; plain text; the `{placeholders}` must equal the default's; length limit), `DELETE` = back to default; audit + `i18n.translations.changed.v1` in the same transaction. `t()` reads bundle + tenant overrides (cache per tenant, invalidated by the event). Web `/admin/translations`: search by key or text, fa and en side by side, edit, revert.
+Done when: integration: fa override of a nav label (e.g. "خانه" → "صفحه اصلی") appears on the next page load without restart or deploy; placeholder mismatch 422; user without permission 403; other tenant unchanged; revert restores the default.
+Evidence:
+
+### T-345 · Identity settings: LDAP/AD, OTP policy, scheduled sync
+Status: todo · Size: M · Mode: single · Depends: T-013, T-015
+Read: ADMIN-CONFIG-AUDIT.md; `infra/keycloak/realm/lavin.yaml` (LDAP component); `packages/http` Keycloak admin adapter; `apps/api/src/org-cli.ts`
+Do: settings `identity.ldap` (url ldap/ldaps, bind DN, users/groups DN, enabled) + secret `identity.ldap_bind_password`, `identity.admin_otp`, `identity.sync_interval`; test action = LDAP bind + search; apply = Keycloak admin API (adapter) updates the LDAP component and OTP flow; realm-as-code stops owning those fields (decision line in DECISIONS.md). Worker job runs the AD sync on the interval. Admin page `/admin/identity`.
+Done when: integration with the test AD (`stack:up:ad`): wrong bind password → test fails, nothing applied; correct one → Keycloak component updated, sync job imports users; `stack:up` does not overwrite the UI values.
+Evidence:
+
+### T-346 · Users and role bindings admin
+Status: todo · Size: M · Mode: single · Depends: T-011, T-013
+Read: ADMIN-CONFIG-AUDIT.md; `packages/authz` (bindings, `AUTHZ_CHANGED_EVENT`); permission matrix `iam.*`
+Do: API `GET /admin/users` (search, paging; `iam.user.read`), `GET/PUT /admin/users/{id}/roles` (role + scope; `iam.role.manage`; audit + `authz.changed.v1`); user search used as the picker for CTI extensions and setting history names. Web `/admin/users`. Granting super/security/system admin also grants the Keycloak role (OTP switch).
+Done when: integration allow/deny/cross-tenant for each route; role change visible on the next request (cache generation); e2e assign a role from the page.
+Evidence:
+
+### T-347 · AD group mapping, local accounts, session revoke
+Status: todo · Size: M · Mode: single · Depends: T-346, T-345
+Read: `auth.group_role_mapping` (migration 0004); Keycloak admin adapter
+Do: CRUD of AD group → role mapping (`iam.group.map`); local account create/disable/reset-password link via Keycloak admin API (`iam.user.create|disable`); revoke sessions (`iam.session.revoke`); all audited. Pages under `/admin/users`.
+Done when: integration with test AD: mapped group grants the role after sync; disabled user's token refused after revoke; deny tests per permission.
+Evidence:
+
+### T-348 · Organization structure and work calendars
+Status: todo · Size: M · Mode: single · Depends: T-121, T-346
+Read: `modules/orgs`, `modules/support/sla.ts`; migrations 0004, 0011
+Do: API + page `/admin/organization`: business units, teams, members (user picker), work calendar (tz, week start, hours, official holidays switch, lunar holidays list) with versions; `org.week_start` read by the Jalali calendar UI; events for consumers that cache org data.
+Done when: SLA due time changes after a calendar edit (integration); member change reflected in scope filters; deny tests.
+Evidence:
+
+### T-349 · Object storage and antivirus endpoints in settings
+Status: todo · Size: S · Mode: single · Depends: T-117
+Read: `packages/files/src/config.ts`; `packages/settings/src/files.ts`
+Do: settings `files.storage` (endpoint, public URL, bucket; secret key as secret_ref) and `files.antivirus_endpoint` (host, port), permission `admin.integrations.manage`, test actions (bucket write/read/delete; clamd PING); readers use the setting and fall back to `.env` only when unset.
+Done when: integration: change endpoint → test fails on a wrong one and the old one stays active; upload works after switching to a second SeaweedFS.
+Evidence:
+
+### T-350 · Channel, AI and meeting endpoints in settings
+Status: todo · Size: M · Mode: single · Depends: T-203, T-205, T-302, T-124
+Read: `apps/api/src/config.ts`, `apps/worker/src/config.ts`, `services/ai-gateway/src/main.ts`
+Do: settings for Bot API base URLs (Bale/Telegram/Rubika), public webhook base, AI gateway URL, Ollama/vLLM URLs, Jitsi URL + app id + app secret (secret_ref); `admin.integrations.manage`; test actions; SSRF guard on admin-entered URLs except an explicit internal allowlist; readers re-read on `setting.changed`, `.env` only as first-boot default.
+Done when: integration per group: bad URL refused by test, good URL used without restart (or flagged "restart required" where a process cannot reload).
+Evidence:
+
+### T-351 · System status page, operations settings and secrets list
+Status: todo · Size: M · Mode: single · Depends: T-018, T-349, T-350
+Read: `packages/observability`; `modules/settings` (`requiresRestart`, `/admin/secrets`)
+Do: `/admin/system`: health and version of API, worker, gateways and engines; settings saved but waiting for a restart; `ops.log_level` and telemetry endpoint actually applied (log level live, telemetry on restart); `ops.public_base_url` used for links and webhooks with a warning when it differs from `LAVIN_WEB_URL`; list of named secrets (name, fingerprint, rotated at) with write-only rotate (`admin.secrets.rotate`).
+Done when: integration: log level change takes effect without restart; secret rotate never returns the value; status page shows a stopped worker as down.
+Evidence:
+
+### T-352 · Translatable admin-defined labels
+Status: todo · Size: M · Mode: single · Depends: T-344
+Read: `packages/settings/src/pipelines.ts`, `task-forms.ts`, `canned-replies.ts`; notify templates
+Do: labels in pipelines, task forms, canned replies and notification templates become `{fa, en}` (fa required); schema migration of stored setting values by a new version (no data dropped); forms show both languages; UI shows the user's locale with fa fallback.
+Done when: unit tests of the schemas; existing values still load; e2e: English user sees English stage names.
+Evidence:
+
+### T-353 · Install-time `.env` generator
+Status: todo · Size: S · Mode: single · Depends: T-005
+Read: `env.example`; ADMIN-CONFIG-AUDIT.md §Bootstrap tier
+Do: `pnpm setup:env --host <name>` writes `.env` with random secrets for the bootstrap tier, the KEK file and hostnames; refuses to overwrite an existing `.env`; prints no secret. Install doc `docs/ops/INSTALL.md` (Persian and English) says the admin never edits files after this step.
+Done when: fresh clone → `setup:env` → `stack:up` → `db:migrate && authz:seed && org:install` works; second run refuses.
+Evidence:
+
 ### T-400 · EXPAND F5: EVAL (E15), Hardening/Backup/Load/Release (E18)
 Status: todo · Depends: F4 done · same format. Must cover AT-09, 10, 12, 15, 16, 19.
 
