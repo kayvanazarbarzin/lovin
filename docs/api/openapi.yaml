@@ -1622,15 +1622,123 @@ paths:
       responses:
         '202': { description: Submitted }
 
-  /campaigns:
+  /marketing/workspaces:
+    get:
+      tags: [marketing]
+      summary: Marketing workspaceهای در scope (واحد کسب‌وکار یا مالک) — T-320، ADR-008 §2، MKT-001
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/MarketingWorkspace' } } } } } } }
     post:
       tags: [marketing]
+      summary: ساخت workspace (هدف، بازار، پرسونا، بودجه، KPI، بازه)؛ مالک = سازنده؛ ETag = version
       x-permission: marketing.campaign.create
-      x-events: [campaign.created.v1]
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/CorrelationId' } ]
+      x-events: [marketing.workspace.created.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MarketingWorkspaceCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/MarketingWorkspace' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'UNKNOWN_BUSINESS_UNIT' }
+
+  /marketing/workspaces/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [marketing]
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MarketingWorkspace' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [marketing]
+      summary: ویرایش workspace با optimistic lock (بدنه = زیرمجموعه‌ای از فیلدهای ساخت، بدون واحد)
+      x-permission: marketing.campaign.edit
+      x-events: [marketing.workspace.updated.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MarketingWorkspacePatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/MarketingWorkspace' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: 'INVALID_PERIOD' }
+
+  /campaigns:
+    get:
+      tags: [marketing]
+      summary: کمپین‌های در scope (واحد، تیم یا مالک)؛ فیلتر اختیاری workspace_id — T-320
+      x-permission: marketing.campaign.view
+      parameters:
+        - { name: workspace_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Campaign' } } } } } } }
+    post:
+      tags: [marketing]
+      summary: ساخت کمپین در یک workspace (واحد کسب‌وکار از workspace)؛ وضعیت draft؛ ETag = version
+      x-permission: marketing.campaign.create
+      x-events: [marketing.campaign.created.v1]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignCreate' } } } }
       responses:
-        '201': { description: Created }
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Campaign' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'UNKNOWN_TEAM' }
+
+  /campaigns/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [marketing]
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Campaign' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [marketing]
+      summary: ویرایش فیلدهای برنامه‌ی کمپین (نه وضعیت) با optimistic lock
+      x-permission: marketing.campaign.edit
+      x-events: [marketing.campaign.updated.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Campaign' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: 'INVALID_PERIOD | UNKNOWN_TEAM' }
+
+  /campaigns/{id}/touchpoints:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [marketing]
+      summary: touchpointهای یک کمپین (کمپین باید در scope مشاهده باشد)
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Touchpoint' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [marketing]
+      summary: افزودن touchpoint (کانال، حساب کانال، پیش‌نویس محتوا، زمان، UTM)؛ کمپین در scope ویرایش
+      x-permission: marketing.campaign.edit
+      x-events: [marketing.touchpoint.created.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TouchpointCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Touchpoint' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT' }
+
+  /campaigns/{id}/touchpoints/{touchpointId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: touchpointId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [marketing]
+      x-permission: marketing.campaign.edit
+      x-events: [marketing.touchpoint.updated.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TouchpointPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Touchpoint' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT' }
 
   /ai/reply:
     post:
@@ -3011,17 +3119,88 @@ components:
         ended_at: { type: [string, 'null'], format: date-time }
         match: { type: object, properties: { contact_id: { type: string }, confidence: { type: number } } }
         has_recording: { type: boolean }
-    CampaignCreate:
+    Money:
+      type: [object, 'null']
+      required: [amount, currency]
+      properties: { amount: { type: string, pattern: '^\d{1,16}(\.\d{1,2})?$' }, currency: { type: string, pattern: '^[A-Z]{3}$' } }
+    Kpi:
       type: object
-      required: [name, starts_at]
+      required: [key, target]
+      properties: { key: { type: string, maxLength: 100 }, target: { type: number } }
+    MarketingWorkspaceCreate:
+      type: object
+      required: [business_unit_id, name, starts_at, ends_at]
       properties:
-        name: { type: string }
-        objective: { type: string }
-        budget: { type: object, properties: { amount: { type: string }, currency: { type: string } } }
+        business_unit_id: { type: string, format: uuid }
+        name: { type: string, maxLength: 200 }
+        goal: { type: string, maxLength: 2000 }
+        market: { type: string, maxLength: 2000 }
+        personas: { type: array, maxItems: 20, items: { type: object, required: [name, description], properties: { name: { type: string }, description: { type: string } } } }
+        budget: { $ref: '#/components/schemas/Money' }
+        kpis: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/Kpi' } }
         starts_at: { type: string, format: date-time }
         ends_at: { type: string, format: date-time }
-        segment_ids: { type: array, items: { type: string, format: uuid } }
-        kpis: { type: array, items: { type: object, properties: { key: { type: string }, target: { type: number } } } }
+    MarketingWorkspacePatch:
+      description: هر زیرمجموعه‌ی غیرخالی از فیلدهای MarketingWorkspaceCreate به‌جز business_unit_id
+      type: object
+      minProperties: 1
+    MarketingWorkspace:
+      allOf:
+        - { $ref: '#/components/schemas/MarketingWorkspaceCreate' }
+        - type: object
+          properties: { id: { type: string, format: uuid }, owner_id: { type: string, format: uuid }, version: { type: integer }, created_at: { type: string, format: date-time }, updated_at: { type: string, format: date-time } }
+    CampaignCreate:
+      type: object
+      required: [workspace_id, name, starts_at, ends_at]
+      properties:
+        workspace_id: { type: string, format: uuid }
+        name: { type: string, maxLength: 200 }
+        objective: { type: string, maxLength: 2000 }
+        team_id: { type: [string, 'null'], format: uuid }
+        budget: { $ref: '#/components/schemas/Money' }
+        kpis: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/Kpi' } }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+    CampaignPatch:
+      description: هر زیرمجموعه‌ی غیرخالی از فیلدهای CampaignCreate به‌جز workspace_id
+      type: object
+      minProperties: 1
+    Campaign:
+      allOf:
+        - { $ref: '#/components/schemas/CampaignCreate' }
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            business_unit_id: { type: string, format: uuid }
+            owner_id: { type: string, format: uuid }
+            status: { type: string, enum: [draft, approved, running, paused, completed, cancelled] }
+            version: { type: integer }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    TouchpointCreate:
+      type: object
+      required: [channel]
+      properties:
+        channel: { type: string, enum: [bale, rubika, telegram, email, sms, instagram, website, manual] }
+        channel_account_id: { type: [string, 'null'], format: uuid }
+        content_draft_id: { type: [string, 'null'], format: uuid }
+        scheduled_at: { type: [string, 'null'], format: date-time }
+        utm: { $ref: '#/components/schemas/Utm' }
+    TouchpointPatch:
+      description: هر زیرمجموعه‌ی غیرخالی از فیلدهای TouchpointCreate
+      type: object
+      minProperties: 1
+    Touchpoint:
+      allOf:
+        - { $ref: '#/components/schemas/TouchpointCreate' }
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            campaign_id: { type: string, format: uuid }
+            status: { type: string, enum: [planned, scheduled, running, done, cancelled] }
+            version: { type: integer }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
     EvalRun:
       type: object
       properties:

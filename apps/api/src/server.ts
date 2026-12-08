@@ -21,6 +21,7 @@ import { loginAuthorizer } from './modules/orgs/index.ts';
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
 import { contentRoutes } from './modules/content/index.ts';
+import { marketingRoutes } from './modules/marketing/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { aiRoutes } from './modules/ai/index.ts';
@@ -94,6 +95,7 @@ const app = await buildApp({
     inboxRoutes({ pool, audit }),
     broadcastRoutes({ pool, audit }),
     contentRoutes({ pool, audit }),
+    marketingRoutes({ pool, audit }),
     aiRoutes({ pool, audit, gateway: aiGateway, crm }),
     knowledgeRoutes({
       pool,

@@ -13,6 +13,7 @@ import { knowledgeRoutes } from './modules/knowledge/index.ts';
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
 import { contentRoutes } from './modules/content/index.ts';
+import { marketingRoutes } from './modules/marketing/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
@@ -53,6 +54,7 @@ const app = await buildApp({
     inboxRoutes({ pool, audit }),
     broadcastRoutes({ pool, audit }),
     contentRoutes({ pool, audit }),
+    marketingRoutes({ pool, audit }),
     aiRoutes({ pool, audit }),
     knowledgeRoutes({ pool, audit, files: null }),
     crmRoutes({ pool, audit, crm }),

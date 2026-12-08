@@ -656,11 +656,11 @@ Done when: integration: draft with forbidden word → fail with reason, approval
 Evidence:
 
 ### T-320 · `mktg` schema: workspace, campaign, touchpoint API
-Status: doing · Size: M · Mode: single · Depends: T-301
+Status: done · Size: M · Mode: single · Depends: T-301
 Read: ADR-008; database instructions; PRD MKT-001, MKT-002 (search); permissions `marketing.campaign.*`
 Do: migration `mktg.workspace` (goal, market, personas, budget, KPIs, owner, period), `mktg.campaign`, `mktg.touchpoint` (channel, content draft ref, schedule) with `tenant_id`, `business_unit_id`, `version`; API `/marketing/workspaces`, `/marketing/campaigns`, `/campaigns/{id}/touchpoints`; events `marketing.campaign.*.v1`; ETag/If-Match.
 Done when: `pnpm db:migrate` on fresh DB + db-migrate integration green; API integration: create/edit with 412 on stale version; marketing_specialist of BU-A cannot see BU-B campaign (404 + audit); viewer edit → 403; openapi:diff updated.
-Evidence:
+Evidence: 2026-12-08 — migration 0041 (`mktg.workspace|campaign|touchpoint`) applied on fresh Testcontainers DBs and the local DB (`pnpm db:migrate` → Applied 0041); tools/db-migrate vitest 14/14; `vitest run marketing.integration` 5/5 (workspace create 201 + ETag, other unit 403; campaign create + PATCH If-Match "1"→200 ETag "2", stale 412, bad period 422; unit-B marketing_manager GET → 404 + denied audit, list empty, create into A workspace 404; team viewer reads 200, PATCH 403; content_creator create 403; touchpoints create/patch/412/unknown account 422, unit-B 404; outbox `marketing.{workspace,campaign,touchpoint}.{created,updated}.v1` at row versions). `pnpm lint` ok (depcruise 0), api typecheck ok, api unit 265 passed, `pnpm openapi:diff` 0 problems (155/160).
 
 ### T-321 · UTM builder, self-hosted short links, lead forms and landing pages
 Status: todo · Size: M · Mode: single · Depends: T-320, T-105
