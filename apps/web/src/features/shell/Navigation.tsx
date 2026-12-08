@@ -1,11 +1,12 @@
 'use client';
-import { t } from '@lavin/i18n';
 import { usePathname } from 'next/navigation';
 import { activeHref, type NavigationItem } from '../../lib/navigation.ts';
+import { useT } from './LocaleProvider.tsx';
 
 /** Side navigation; the current page's link carries aria-current. */
 export function Navigation({ items }: { items: NavigationItem[] }) {
   const current = activeHref(items, usePathname());
+  const t = useT();
   return (
     <nav aria-label={t('nav.label')} className="flex flex-col gap-1 p-3">
       {items.map((item) => (

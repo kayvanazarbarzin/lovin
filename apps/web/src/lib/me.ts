@@ -5,6 +5,8 @@ import { apiFetch, currentSession } from './session.ts';
 export interface Me {
   id?: string;
   display_name?: string;
+  /** Resolved UI language (T-342): user choice → tenant `org.locale` → fa. */
+  locale?: string;
   teams?: string[];
   permissions: Record<string, string>;
 }

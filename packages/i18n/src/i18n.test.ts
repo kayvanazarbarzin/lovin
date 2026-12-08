@@ -3,6 +3,7 @@ import {
   nationalIranPhone,
   normalizeIranPhone,
   daysInJalaliMonth,
+  direction,
   englishKeys,
   formatDate,
   formatNumber,
@@ -11,6 +12,7 @@ import {
   jalaliOf,
   messageKeys,
   normalizePersian,
+  resolveLocale,
   t,
   toLatinDigits,
 } from './index.ts';
@@ -89,6 +91,17 @@ describe('formatters and text', () => {
     expect(t('calendar.events', { count: 12 })).toBe('۱۲ رویداد');
     expect(t('calendar.events', { count: 12 }, 'en')).toBe('12 events');
     expect(englishKeys.sort()).toEqual([...messageKeys].sort());
+  });
+});
+
+describe('resolveLocale', () => {
+  it('takes the user choice, then the tenant default, then Persian', () => {
+    expect(resolveLocale('en', 'fa')).toBe('en');
+    expect(resolveLocale('fa', 'en')).toBe('fa');
+    expect(resolveLocale(null, 'en')).toBe('en');
+    expect(resolveLocale(undefined, undefined)).toBe('fa');
+    expect(resolveLocale('de', 'fr')).toBe('fa');
+    expect(direction(resolveLocale(null, 'en'))).toBe('ltr');
   });
 });
 

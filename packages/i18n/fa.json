@@ -717,5 +717,6 @@
   "channels.admin.problem.NO_PENDING_VERSION": "نسخهٔ در انتظار آزمونی نیست.",
   "channels.admin.problem.VERSION_CHANGED": "نسخه در این فاصله تغییر کرد؛ صفحه را تازه کنید.",
   "channels.admin.problem.VERSION_NOT_RESTORABLE": "این نسخه هرگز آزمون موفق نداشته و قابل بازگشت نیست.",
-  "channels.admin.problem.UNSUPPORTED_CAPABILITY": "این سرویس آزمونِ خواسته‌شده را پشتیبانی نمی‌کند."
+  "channels.admin.problem.UNSUPPORTED_CAPABILITY": "این سرویس آزمونِ خواسته‌شده را پشتیبانی نمی‌کند.",
+  "locale.label": "زبان"
 }

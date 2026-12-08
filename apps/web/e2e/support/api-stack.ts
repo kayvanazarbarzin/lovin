@@ -4,7 +4,14 @@
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { resolve } from 'node:path';
-import { buildApp, createAuditStore, createTokenVerifier, loginAuthorizer } from '@lavin/api';
+import {
+  buildApp,
+  createAuditStore,
+  createTokenVerifier,
+  localeRoutes,
+  loginAuthorizer,
+  userLocale,
+} from '@lavin/api';
 import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
 import { MIGRATIONS_DIR, startLavinDatabase, withClient } from '@lavin/test-kit';
 import type pg from 'pg';
@@ -49,7 +56,9 @@ export async function startApi(
     audit,
     readiness: {},
     issuer,
-    modules: modules(audit),
+    // As in server.ts: GET /me resolves the UI language and PUT /me/locale stores the choice.
+    resolveLocale: (access) => userLocale(pool, access),
+    modules: [localeRoutes({ pool, audit }), ...modules(audit)],
   });
   await app.listen({ host: '127.0.0.1', port: 0 });
   return { app, url: `http://127.0.0.1:${(app.server.address() as AddressInfo).port}` };

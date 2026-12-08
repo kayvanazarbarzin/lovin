@@ -717,5 +717,6 @@
   "channels.admin.problem.NO_PENDING_VERSION": "There is no version awaiting a test.",
   "channels.admin.problem.VERSION_CHANGED": "The version changed meanwhile; refresh the page.",
   "channels.admin.problem.VERSION_NOT_RESTORABLE": "This version never passed a test and cannot be restored.",
-  "channels.admin.problem.UNSUPPORTED_CAPABILITY": "This service does not support the requested test."
+  "channels.admin.problem.UNSUPPORTED_CAPABILITY": "This service does not support the requested test.",
+  "locale.label": "Language"
 }

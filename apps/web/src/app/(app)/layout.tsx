@@ -1,9 +1,11 @@
-// App shell for signed-in pages: header with sign-out and permission-aware navigation. There is
-// no global search box until search exists (no placeholder UI).
-import { t } from '@lavin/i18n';
+// App shell for signed-in pages: header with language switcher, sign-out and permission-aware
+// navigation, in the user's language (T-342). There is no global search box until search exists
+// (no placeholder UI).
 import { Button } from '@lavin/ui';
 import type { ReactNode } from 'react';
+import { LanguageSwitcher } from '../../features/shell/LanguageSwitcher.tsx';
 import { Navigation } from '../../features/shell/Navigation.tsx';
+import { getT } from '../../lib/locale.ts';
 import { loadMe } from '../../lib/me.ts';
 import { visibleNavigation } from '../../lib/navigation.ts';
 import { currentSession } from '../../lib/session.ts';
@@ -12,7 +14,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
   // Without a session the page itself redirects to the login.
   if (!session) return children;
-  const me = await loadMe();
+  const [me, t] = await Promise.all([loadMe(), getT()]);
   return (
     <div className="flex min-h-screen flex-col">
       <header className="flex items-center justify-between gap-4 border-b border-line bg-surface px-6 py-3">
@@ -20,6 +22,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           {t('app.title')}
         </a>
         <div className="flex items-center gap-3">
+          <LanguageSwitcher />
           {me?.display_name ? <span className="text-sm text-muted">{me.display_name}</span> : null}
           <form method="post" action="/auth/logout">
             <input type="hidden" name="csrf" value={session.csrf} />

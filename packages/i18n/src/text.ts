@@ -87,6 +87,16 @@ export function formatJalali(date: Date, options: Omit<DateFormatOptions, 'local
   return formatDate(date, { ...options, locale: 'fa' });
 }
 
+export const LOCALES: readonly Locale[] = ['fa', 'en'];
+export const isLocale = (value: unknown): value is Locale =>
+  typeof value === 'string' && (LOCALES as readonly string[]).includes(value);
+
+/** UI language (NFR-003): the user's choice, else the tenant's `org.locale`, else Persian. */
+export function resolveLocale(choice: unknown, tenantDefault: unknown): Locale {
+  if (isLocale(choice)) return choice;
+  return isLocale(tenantDefault) ? tenantDefault : 'fa';
+}
+
 export function direction(locale: Locale): 'rtl' | 'ltr' {
   return locale === 'fa' ? 'rtl' : 'ltr';
 }

@@ -16,7 +16,7 @@ import {
 import { bearerToken, type Principal, type VerifyToken } from './auth.ts';
 import { auditDenial } from './deny.ts';
 import { healthRoutes, type ReadinessCheck } from './health.ts';
-import { meRoutes } from './me.ts';
+import { meRoutes, type ResolveLocale } from './me.ts';
 import { auditRoutes, type AuditStore } from './modules/audit/index.ts';
 import { registerProblemHandlers, sendProblem } from './problem.ts';
 
@@ -49,6 +49,8 @@ export interface AppOptions {
   logger?: LoggerSettings;
   /** Feature routes, registered under /api/v1 behind authentication and the permission guard. */
   modules?: FastifyPluginAsyncZod[];
+  /** UI language returned by GET /me (T-342: user choice → tenant `org.locale` → fa). */
+  resolveLocale?: ResolveLocale;
 }
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
@@ -76,7 +78,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(
     async (api) => {
       api.addHook('onRequest', guard(options));
-      await api.register(meRoutes);
+      await api.register(meRoutes(options.resolveLocale));
       await api.register(auditRoutes(options.audit));
       for (const module of options.modules ?? []) await api.register(module);
       api.get(

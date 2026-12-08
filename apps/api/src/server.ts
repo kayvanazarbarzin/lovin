@@ -17,7 +17,7 @@ import { createTokenVerifier } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { databaseCheck, natsCheck } from './health.ts';
 import { createAuditStore, startAuditVerification } from './modules/audit/index.ts';
-import { loginAuthorizer } from './modules/orgs/index.ts';
+import { localeRoutes, loginAuthorizer, userLocale } from './modules/orgs/index.ts';
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
 import { contentRoutes } from './modules/content/index.ts';
@@ -78,7 +78,9 @@ const app = await buildApp({
   readiness: { database: databaseCheck(pool), nats: natsCheck(bus.connection) },
   issuer: config.oidc.issuer,
   logger: true,
+  resolveLocale: (access) => userLocale(pool, access),
   modules: [
+    localeRoutes({ pool, audit }),
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
     tasksRoutes({ pool, audit, engine, files }),
     workflowRoutes({ pool, audit, engine: flowable }),

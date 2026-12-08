@@ -1,4 +1,4 @@
-import { t } from '@lavin/i18n';
+import { getT } from '../../lib/locale.ts';
 import { loadMe } from '../../lib/me.ts';
 import { requireSession } from '../../lib/session.ts';
 
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export default async function Home() {
   await requireSession('/');
   // An unreachable API shows the error line instead of failing the whole page.
-  const me = await loadMe();
+  const [me, t] = await Promise.all([loadMe(), getT()]);
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
       <h1 className="text-xl font-semibold">{t('home.title')}</h1>

@@ -773,11 +773,11 @@ Done when: e2e against a stub Bot API: create Bale account → test → active, 
 Evidence: 2026-12-08 — `playwright test channels.e2e.ts` 2 passed (twice; one earlier repeat failed at container health check before any step) against real Keycloak + channels API + a Bot API stand-in: break-glass (super_admin) creates a Bale account → "not active yet", token input cleared after save; test with chat id 42 → "version active", passing checks listed, status active, verified `text` shown, sendMessage reached the stand-in, page HTML never contains the token; axe 0 ×2; `/admin/settings/notify.bale_account` offers the account by name (account picker). Second test: edit → pending v2, role swapped to viewer in the DB, "run test" → API 403 shown as "no access", versions stay active/pending. web unit 68 (account-model 6), i18n 13 (fa/en same keys); `pnpm lint` ok (depcruise 0); api + web typecheck. No API change (rubika/webchat creation still needs the owner's OK — STATE open question); T-022 live check still needs an owner token.
 
 ### T-342 · UI language per user and per tenant
-Status: todo · Size: M · Mode: single · Depends: T-016, T-017
+Status: done · Size: M · Mode: single · Depends: T-016, T-017
 Read: NFR-003 (PRD search); `packages/i18n/src/messages.ts`, `text.ts`; `apps/web/src/app/layout.tsx`, `lib/me.ts`; `modules/orgs`
 Do: locale = user choice → tenant `org.locale` → `fa`. Store the user choice on `orgs.user_profile` (migration), `GET /me` returns `locale`, `PUT /me/locale` (own only, Zod enum). Web: `<html lang dir>` from the resolved locale, server helper `getT()` and client provider/hook `useT()`, language switcher in the header; numbers/dates follow the locale (fa = Persian digits + Jalali, en = Latin digits + Gregorian), stored times stay UTC.
 Done when: unit test of the resolution order; integration test `PUT /me/locale` (own allowed, no other user); e2e: switch to English → layout LTR, header text English, choice kept after sign-out/in; tenant default applies to a user without a choice.
-Evidence:
+Evidence: 2026-12-08 `pnpm --filter @lavin/i18n test` 14/14 (resolveLocale order: user → tenant → fa); `vitest run src/me-locale.integration.test.ts` 3/3 (fa fallback, tenant `org.locale`=en, own choice wins for that user only + audited, `user_id`/unknown locale → 400, other user untouched); `playwright test e2e/locale.e2e.ts` 1/1 (tenant en → LTR + English header, switch to فارسی → RTL, kept after sign-out/in, back to English → LTR, axe clean); also `e2e/at-11` + `e2e/session` green, api 283 + web 63 unit tests, typecheck/eslint/prettier clean, `pnpm openapi:diff` 0 problems (`PUT /me/locale` added).
 
 ### T-343 · Locale-aware text in every web page
 Status: todo · Size: M · Mode: single · Depends: T-342

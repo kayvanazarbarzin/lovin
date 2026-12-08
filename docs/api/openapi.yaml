@@ -140,6 +140,18 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /me/locale:
+    put:
+      tags: [iam]
+      summary: زبان رابط کاربر جاری (فقط برای خود کاربر)؛ بدون انتخاب، پیش‌فرض سازمان (org.locale) و سپس fa
+      x-permission: authenticated
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LocaleChoice' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LocaleChoice' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /me/notification-preferences:
     get:
       tags: [notifications]
@@ -2462,6 +2474,12 @@ components:
         tenant_id: { type: string, format: uuid }
         teams: { type: array, items: { type: string, format: uuid } }
         permissions: { type: object, additionalProperties: { type: string, enum: [tenant, business_unit, team, assigned, own] } }
+    LocaleChoice:
+      type: object
+      additionalProperties: false
+      required: [locale]
+      properties:
+        locale: { type: string, enum: [fa, en] }
     Notification:
       type: object
       required: [id, template, params, subject, text, read_at, created_at]

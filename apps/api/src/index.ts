@@ -24,7 +24,7 @@ export {
   type IngestDeps,
 } from './modules/knowledge/index.ts';
 export { settingsRoutes } from './modules/settings/index.ts';
-export { loginAuthorizer } from './modules/orgs/index.ts';
+export { localeRoutes, loginAuthorizer, userLocale } from './modules/orgs/index.ts';
 export {
   scanPendingAttachments,
   taskProjector,
