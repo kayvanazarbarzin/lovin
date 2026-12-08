@@ -19,6 +19,7 @@ import { createTokenVerifier } from './auth.ts';
 import { createAuditStore } from './modules/audit/index.ts';
 import { broadcastFanout, broadcastRoutes } from './modules/broadcasts/index.ts';
 import { recordConsent } from './modules/consent/index.ts';
+import { segmentContacts } from './modules/marketing/index.ts';
 import { startMigratedDatabase } from './test-support/database.ts';
 
 disableRyukOnWindows();
@@ -112,7 +113,7 @@ beforeAll(async () => {
     audit,
     readiness: {},
     issuer: issuer.issuer,
-    modules: [broadcastRoutes({ pool, audit })],
+    modules: [broadcastRoutes({ pool, audit, segments: segmentContacts })],
   });
   close = async () => {
     await app.close();

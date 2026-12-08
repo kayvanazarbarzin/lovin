@@ -1143,13 +1143,13 @@ paths:
   /channels/broadcasts:
     post:
       tags: [channels]
-      summary: پیش‌نویس ارسال انبوه (مخاطبان CRM در دامنهٔ دید سازنده)؛ تا تأیید نفر دوم چیزی ارسال نمی‌شود
+      summary: پیش‌نویس ارسال انبوه (مخاطبان CRM در دامنهٔ دید سازنده، یا مخاطبان یک نسخهٔ سگمنت که در پیش‌نویس ثابت می‌شوند)؛ تا تأیید نفر دوم چیزی ارسال نمی‌شود
       x-permission: channels.message.send
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BroadcastCreate' } } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Broadcast' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { description: ACCOUNT_NOT_USABLE | SUBJECT_REQUIRED | CONTACT_NOT_FOUND }
+        '422': { description: ACCOUNT_NOT_USABLE | SUBJECT_REQUIRED | CONTACT_NOT_FOUND | UNKNOWN_SEGMENT_VERSION | SEGMENT_CHANNEL_MISMATCH | SEGMENT_EMPTY | SEGMENT_TOO_LARGE }
 
   /channels/broadcasts/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -2058,7 +2058,7 @@ paths:
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Touchpoint' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT' }
+        '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT | UNKNOWN_SEGMENT_VERSION | SEGMENT_CHANNEL_MISMATCH' }
 
   /campaigns/{id}/touchpoints/{touchpointId}:
     parameters:
@@ -2074,7 +2074,69 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Touchpoint' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT' }
+        '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT | UNKNOWN_SEGMENT_VERSION | SEGMENT_CHANNEL_MISMATCH' }
+
+  /marketing/segments:
+    get:
+      tags: [marketing]
+      summary: سگمنت‌های در scope (واحد، تیم یا مالک) با نسخهٔ جاری — T-322، MKT-003
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Segment' } } } } } } }
+    post:
+      tags: [marketing]
+      summary: ساخت سگمنت با نسخهٔ ۱ (کانال هدف + قواعد)؛ مالک = سازنده؛ ETag = version
+      x-permission: marketing.segment.manage
+      x-events: [marketing.segment.created.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Segment' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'UNKNOWN_BUSINESS_UNIT | UNKNOWN_TEAM' }
+
+  /marketing/segments/preview:
+    post:
+      tags: [marketing]
+      summary: پیش‌نمایش قواعد ذخیره‌نشده — شمار مخاطبان منطبق در دامنهٔ crm.contact.view کاربر، شمار مجاز (consent + سقف تکرار + آدرس) و نمونه؛ تلفن/ایمیل فقط با crm.contact.export
+      x-permission: marketing.campaign.view
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentPreviewRequest' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentPreview' } } } }
+
+  /marketing/segments/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [marketing]
+      summary: سگمنت با همهٔ نسخه‌ها (جدیدترین اول)
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentDetail' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [marketing]
+      summary: ویرایش با optimistic lock؛ تغییر قواعد یا کانال = نسخهٔ جدید (نسخه‌ها تغییرناپذیرند)
+      x-permission: marketing.segment.manage
+      x-events: [marketing.segment.updated.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Segment' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: 'UNKNOWN_TEAM' }
+
+  /marketing/segments/{id}/preview:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: version, in: query, schema: { type: integer, minimum: 1 }, description: شمارهٔ نسخه؛ پیش‌فرض نسخهٔ جاری }
+    get:
+      tags: [marketing]
+      summary: پیش‌نمایش یک نسخهٔ ذخیره‌شده با همان تابع audience که fan-out ارسال انبوه اجرا می‌کند
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentPreview' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /ai/reply:
     post:
@@ -3475,22 +3537,25 @@ components:
             business_unit_id: { type: string, format: uuid }
     Broadcast:
       type: object
-      required: [id, account_id, provider, status, contact_count, version, recipients]
+      required: [id, account_id, provider, status, contact_count, segment_version_id, version, recipients]
       properties:
         id: { type: string, format: uuid }
         account_id: { type: string, format: uuid }
         provider: { type: string }
         status: { type: string, enum: [draft, approved] }
         contact_count: { type: integer }
+        segment_version_id: { type: [string, 'null'], format: uuid }
         version: { type: integer }
         recipients: { type: object, additionalProperties: { type: integer }, description: 'requested | no_consent | opted_out | no_address | frequency_cap → count' }
     BroadcastCreate:
       type: object
-      required: [account_id, contact_ids, text]
+      description: دقیقاً یکی از contact_ids یا segment_version_id
+      required: [account_id, text]
       additionalProperties: false
       properties:
         account_id: { type: string, format: uuid }
         contact_ids: { type: array, minItems: 1, maxItems: 1000, items: { type: string, pattern: '^[0-9]{1,20}$' } }
+        segment_version_id: { type: string, format: uuid, description: 'مخاطبان منطبق در دامنهٔ سازنده (حداکثر ۱۰٬۰۰۰)؛ کانال سگمنت = کانال حساب' }
         subject: { type: string, maxLength: 998, description: required for an email account }
         text: { type: string, minLength: 1, maxLength: 4096 }
     PbxConnection:
@@ -3820,6 +3885,7 @@ components:
         channel: { type: string, enum: [bale, rubika, telegram, email, sms, instagram, website, manual] }
         channel_account_id: { type: [string, 'null'], format: uuid }
         content_draft_id: { type: [string, 'null'], format: uuid }
+        segment_version_id: { type: [string, 'null'], format: uuid, description: نسخهٔ سگمنتی که کاربر می‌بیند و کانالش همین کانال است }
         scheduled_at: { type: [string, 'null'], format: date-time }
         utm: { $ref: '#/components/schemas/Utm' }
     TouchpointPatch:
@@ -3837,6 +3903,115 @@ components:
             version: { type: integer }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
+    SegmentDefinition:
+      type: object
+      additionalProperties: false
+      properties:
+        match: { type: string, enum: [all, any], default: all }
+        rules:
+          type: array
+          maxItems: 20
+          items:
+            oneOf:
+              - type: object
+                required: [kind, field, op]
+                properties:
+                  kind: { const: field }
+                  field: { type: string, enum: [name, phone, email, account_id, team_id, owner_id] }
+                  op: { type: string, enum: [eq, neq, contains, starts_with, is_set, is_not_set] }
+                  value: { type: string, maxLength: 200, description: 'لازم جز برای is_set/is_not_set؛ مقایسه بدون حساسیت به حروف' }
+              - type: object
+                required: [kind, source, presence, period]
+                properties:
+                  kind: { const: activity }
+                  source: { type: string, enum: [message, call, case, deal] }
+                  presence: { type: string, enum: [any, none] }
+                  period: { $ref: '#/components/schemas/SegmentPeriod' }
+              - type: object
+                required: [kind, channel, state]
+                properties:
+                  kind: { const: consent }
+                  channel: { type: string, enum: [email, bale, telegram, rubika] }
+                  state: { type: string, enum: [granted, opted_out, none] }
+              - type: object
+                required: [kind, period]
+                properties:
+                  kind: { const: changed }
+                  period: { $ref: '#/components/schemas/SegmentPeriod' }
+    SegmentPeriod:
+      oneOf:
+        - { type: object, required: [last_days], properties: { last_days: { type: integer, minimum: 1, maximum: 3650 } } }
+        - { type: object, required: [from, to], properties: { from: { type: string, format: date-time }, to: { type: string, format: date-time } } }
+    SegmentCreate:
+      type: object
+      required: [business_unit_id, name, channel, definition]
+      additionalProperties: false
+      properties:
+        business_unit_id: { type: string, format: uuid }
+        team_id: { type: [string, 'null'], format: uuid }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        channel: { type: string, enum: [email, bale, telegram, rubika], description: کانال هدف (consent و سقف تکرار روی همین کانال) }
+        definition: { $ref: '#/components/schemas/SegmentDefinition' }
+    SegmentPatch:
+      description: هر زیرمجموعه‌ی غیرخالی از name، team_id، channel، definition
+      type: object
+      minProperties: 1
+    Segment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        team_id: { type: [string, 'null'], format: uuid }
+        owner_id: { type: string, format: uuid }
+        name: { type: string }
+        current_version: { type: integer }
+        segment_version_id: { type: string, format: uuid, description: شناسهٔ نسخهٔ جاری برای broadcast یا touchpoint }
+        channel: { type: string }
+        definition: { $ref: '#/components/schemas/SegmentDefinition' }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    SegmentDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Segment' }
+        - type: object
+          properties:
+            versions:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  number: { type: integer }
+                  channel: { type: string }
+                  definition: { $ref: '#/components/schemas/SegmentDefinition' }
+                  created_by: { type: string, format: uuid }
+                  created_at: { type: string, format: date-time }
+    SegmentPreviewRequest:
+      type: object
+      required: [channel, definition]
+      properties:
+        channel: { type: string, enum: [email, bale, telegram, rubika] }
+        definition: { $ref: '#/components/schemas/SegmentDefinition' }
+    SegmentPreview:
+      type: object
+      required: [matched, allowed, suppressed, sample]
+      properties:
+        matched: { type: integer, description: مخاطبان منطبق در دامنهٔ crm.contact.view کاربر }
+        allowed: { type: integer, description: آن‌هایی که ارسال انبوه روی این کانال اکنون به آن‌ها می‌فرستد }
+        suppressed: { type: object, properties: { no_consent: { type: integer }, opted_out: { type: integer }, no_address: { type: integer }, frequency_cap: { type: integer } } }
+        sample:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [id, crm_ref]
+            properties:
+              id: { type: string, format: uuid }
+              crm_ref: { type: string }
+              name: { type: string }
+              phone: { type: string, description: فقط با crm.contact.export در دامنهٔ مخاطب }
+              email: { type: string, description: فقط با crm.contact.export در دامنهٔ مخاطب }
     EvalRun:
       type: object
       properties:

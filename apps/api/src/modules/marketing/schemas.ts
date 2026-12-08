@@ -85,6 +85,7 @@ const touchpointFields = {
   channel: z.enum(CHANNELS),
   channel_account_id: z.guid().nullable(),
   content_draft_id: z.guid().nullable(),
+  segment_version_id: z.guid().nullable(),
   scheduled_at: instant.nullable(),
   utm,
 };
@@ -92,6 +93,7 @@ export const touchpointCreate = z.strictObject({
   channel: touchpointFields.channel,
   channel_account_id: touchpointFields.channel_account_id.default(null),
   content_draft_id: touchpointFields.content_draft_id.default(null),
+  segment_version_id: touchpointFields.segment_version_id.default(null),
   scheduled_at: touchpointFields.scheduled_at.default(null),
   utm: utm.default({}),
 });
@@ -100,6 +102,7 @@ export const touchpointPatch = z
     channel: touchpointFields.channel.optional(),
     channel_account_id: touchpointFields.channel_account_id.optional(),
     content_draft_id: touchpointFields.content_draft_id.optional(),
+    segment_version_id: touchpointFields.segment_version_id.optional(),
     scheduled_at: touchpointFields.scheduled_at.optional(),
     utm: utm.optional(),
   })
@@ -146,6 +149,7 @@ export const touchpointView = z.object({
   channel: z.string(),
   channel_account_id: z.guid().nullable(),
   content_draft_id: z.guid().nullable(),
+  segment_version_id: z.guid().nullable(),
   scheduled_at: iso.nullable(),
   status: z.string(),
   utm: z.record(z.string(), z.string()),

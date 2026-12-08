@@ -1,5 +1,6 @@
 // Broadcast drafts and approval (T-211, E10.F9). The creator needs `channels.message.send` and may
-// address only contacts they can see (`crm.contact.view` on the CRM projection). Approval needs
+// address only contacts they can see (`crm.contact.view` on the CRM projection): hand-picked, or
+// the contacts a segment version matches in their scope (T-322), frozen into the draft. Approval needs
 // `channels.broadcast.approve` in the broadcast's scope (tenant / business unit of its account) and
 // is refused to the creator; it writes `broadcast.approved.v1`, which starts the fan-out.
 import { scopeFilter, type Access } from '@lavin/authz';
@@ -11,6 +12,8 @@ export const SEND = 'channels.message.send' as const;
 export const APPROVE = 'channels.broadcast.approve' as const;
 export const BROADCAST_APPROVED = 'broadcast.approved.v1';
 export const BROADCAST_PROVIDERS = ['email', 'bale', 'telegram', 'rubika'] as const;
+/** Most contacts one broadcast addresses (the `chnl.broadcast.contact_ids` check). */
+export const MAX_BROADCAST_CONTACTS = 10_000;
 
 export interface Actor {
   access: Access;
@@ -27,17 +30,35 @@ export interface BroadcastRow {
   created_by: string;
   approved_by: string | null;
   contact_count: number;
+  segment_version_id: string | null;
   version: number;
 }
 
 export interface DraftInput {
   accountId: string;
-  contactIds: string[];
+  /** Exactly one of these two names the audience. */
+  contactIds?: string[] | undefined;
+  segmentVersionId?: string | undefined;
   subject?: string | undefined;
   text: string;
 }
 
-export type CreateRefusal = 'ACCOUNT_NOT_USABLE' | 'SUBJECT_REQUIRED' | 'CONTACT_NOT_FOUND';
+/** A segment version's channel and the contacts it matches in this principal's scope (at most
+ * MAX_BROADCAST_CONTACTS + 1); undefined when the principal cannot see the segment. */
+export type SegmentSource = (
+  db: ClientBase,
+  access: Access,
+  versionId: string,
+) => Promise<{ channel: string; contactIds: string[] } | undefined>;
+
+export type CreateRefusal =
+  | 'ACCOUNT_NOT_USABLE'
+  | 'SUBJECT_REQUIRED'
+  | 'CONTACT_NOT_FOUND'
+  | 'UNKNOWN_SEGMENT_VERSION'
+  | 'SEGMENT_CHANNEL_MISMATCH'
+  | 'SEGMENT_EMPTY'
+  | 'SEGMENT_TOO_LARGE';
 
 async function usableAccount(tx: ClientBase, tenantId: string, accountId: string) {
   const { rows } = await tx.query<{ provider: string; business_unit_id: string | null }>(
@@ -76,29 +97,55 @@ async function auditStatus(tx: ClientBase, actor: Actor, input: { id: string; st
   });
 }
 
+/** The contacts the draft addresses, all visible to the creator, or why there are none. */
+async function audienceOf(
+  tx: ClientBase,
+  actor: Actor,
+  input: { draft: DraftInput; provider: string; segments: SegmentSource },
+): Promise<{ contactIds: string[] } | { refused: CreateRefusal }> {
+  const { draft } = input;
+  if (draft.segmentVersionId === undefined) {
+    const contactIds = [...new Set(draft.contactIds ?? [])];
+    if ((await visibleContacts(tx, actor.access, contactIds)) !== contactIds.length)
+      return { refused: 'CONTACT_NOT_FOUND' };
+    return { contactIds };
+  }
+  const segment = await input.segments(tx, actor.access, draft.segmentVersionId);
+  if (!segment) return { refused: 'UNKNOWN_SEGMENT_VERSION' };
+  if (segment.channel !== input.provider) return { refused: 'SEGMENT_CHANNEL_MISMATCH' };
+  if (segment.contactIds.length === 0) return { refused: 'SEGMENT_EMPTY' };
+  if (segment.contactIds.length > MAX_BROADCAST_CONTACTS) return { refused: 'SEGMENT_TOO_LARGE' };
+  return { contactIds: segment.contactIds };
+}
+
 export async function createDraft(
   tx: ClientBase,
   actor: Actor,
   input: DraftInput,
+  segments: SegmentSource,
 ): Promise<{ id: string } | { refused: CreateRefusal }> {
   const tenantId = actor.access.tenantId;
   const account = await usableAccount(tx, tenantId, input.accountId);
   if (!account) return { refused: 'ACCOUNT_NOT_USABLE' };
   if (account.provider === 'email' && !input.subject) return { refused: 'SUBJECT_REQUIRED' };
-  const contactIds = [...new Set(input.contactIds)];
-  if ((await visibleContacts(tx, actor.access, contactIds)) !== contactIds.length)
-    return { refused: 'CONTACT_NOT_FOUND' };
+  const audience = await audienceOf(tx, actor, {
+    draft: input,
+    provider: account.provider,
+    segments,
+  });
+  if ('refused' in audience) return audience;
   const { rows } = await tx.query<{ id: string }>(
-    `INSERT INTO chnl.broadcast
-       (tenant_id, account_id, business_unit_id, subject, body, contact_ids, created_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    `INSERT INTO chnl.broadcast (tenant_id, account_id, business_unit_id, subject, body,
+       contact_ids, segment_version_id, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
     [
       tenantId,
       input.accountId,
       account.business_unit_id,
       account.provider === 'email' ? input.subject : null,
       input.text,
-      contactIds,
+      audience.contactIds,
+      input.segmentVersionId ?? null,
       actor.userId,
     ],
   );
@@ -119,7 +166,7 @@ export async function findBroadcast(
   });
   const { rows } = await tx.query<BroadcastRow>(
     `SELECT b.id, b.tenant_id, b.account_id, a.provider, b.status, b.created_by, b.approved_by,
-            cardinality(b.contact_ids) AS contact_count, b.version
+            cardinality(b.contact_ids) AS contact_count, b.segment_version_id, b.version
        FROM chnl.broadcast b JOIN chnl.account a ON a.id = b.account_id
       WHERE b.id = $1 AND b.tenant_id = $2
         AND (b.created_by = $3 OR ${filter.text}) ${input.lock ? 'FOR UPDATE OF b' : ''}`,

@@ -1,6 +1,6 @@
-// Shared by workspaces, campaigns and touchpoints (ADR-008 §2, T-320): permission keys, the
-// "would this new row be in my scope" check, optimistic-lock updates and the audit + outbox pair
-// every change writes in its own transaction.
+// Shared by workspaces, campaigns, touchpoints (ADR-008 §2, T-320) and segments (T-322): permission
+// keys, the "would this new row be in my scope" check, optimistic-lock updates and the audit +
+// outbox pair every change writes in its own transaction.
 import { scopeFilter, type Access } from '@lavin/authz';
 import { createEvent, writeOutbox, type Queryable } from '@lavin/events';
 import type { ClientBase } from 'pg';
@@ -16,7 +16,7 @@ export interface Actor {
   correlationId: string;
 }
 
-export type Entity = 'workspace' | 'campaign' | 'touchpoint';
+export type Entity = 'workspace' | 'campaign' | 'touchpoint' | 'segment';
 
 export type UpdateResult<Row> =
   | { kind: 'updated'; row: Row }
@@ -41,6 +41,16 @@ export async function rowAllowed(
     [access.tenantId, input.businessUnitId, input.teamId, input.ownerId, ...scope.values],
   );
   return rows[0]?.allowed === true;
+}
+
+/** A team of the row's business unit (null = no team). */
+export async function teamFits(db: Queryable, input: { teamId: string | null; unitId: string }) {
+  if (input.teamId === null) return true;
+  const { rows } = await db.query(
+    'SELECT 1 FROM orgs.team WHERE id = $1 AND business_unit_id = $2',
+    [input.teamId, input.unitId],
+  );
+  return rows.length === 1;
 }
 
 /** `INSERT` of one row; column names come from code, never input. */
@@ -80,6 +90,8 @@ export async function updateColumns<Row>(
 
 export interface Change {
   entity: Entity;
+  /** Audit action; default: the campaign create/edit permission. */
+  action?: string;
   kind: 'created' | 'updated';
   id: string;
   version: number;
@@ -93,7 +105,7 @@ export async function recordChange(tx: ClientBase, actor: Actor, change: Change)
     tenant_id: actor.access.tenantId,
     actor_type: 'user',
     actor_id: actor.actorId,
-    action: change.kind === 'created' ? CREATE : EDIT,
+    action: change.action ?? (change.kind === 'created' ? CREATE : EDIT),
     entity_type: `marketing.${change.entity}`,
     entity_id: change.id,
     changes: change.changes,

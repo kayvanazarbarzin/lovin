@@ -1,6 +1,8 @@
 // Touchpoints (ADR-008 §2, PRD MKT-002, T-320): one channel step of a campaign, scoped through its
 // campaign (view to list, edit to add or change). A channel account, when given, must be the
-// tenant's account of that channel. Running a touchpoint (status moves) comes with T-324/T-325.
+// tenant's account of that channel; a segment version (T-322), when given, must be one the caller
+// can see, of the same channel. Running a touchpoint (status moves) comes with T-324/T-325.
+import type { Access } from '@lavin/authz';
 import type { Queryable } from '@lavin/events';
 import type { ClientBase } from 'pg';
 import type { CampaignRow } from './campaigns.ts';
@@ -14,6 +16,7 @@ import {
   type Patch,
   type UpdateResult,
 } from './records.ts';
+import { findVersion } from './segments.ts';
 
 export const CHANNELS = [
   'bale',
@@ -30,6 +33,7 @@ export interface TouchpointFields {
   channel: (typeof CHANNELS)[number];
   channel_account_id: string | null;
   content_draft_id: string | null;
+  segment_version_id: string | null;
   scheduled_at: Date | null;
   utm: Record<string, string>;
 }
@@ -45,7 +49,8 @@ export interface TouchpointRow extends TouchpointFields {
 }
 
 const COLUMNS = `x.id, x.campaign_id, x.business_unit_id, x.channel, x.channel_account_id,
-  x.content_draft_id, x.scheduled_at, x.status, x.utm, x.version, x.created_at, x.updated_at`;
+  x.content_draft_id, x.segment_version_id, x.scheduled_at, x.status, x.utm, x.version,
+  x.created_at, x.updated_at`;
 
 export async function listTouchpoints(db: Queryable, campaignId: string) {
   const { rows } = await db.query<TouchpointRow>(
@@ -77,12 +82,28 @@ async function accountFits(
   return rows.length === 1;
 }
 
+/** Refusal code for the row's channel account and segment version, or null when both fit. */
+async function referencesFit(
+  db: Queryable,
+  access: Access,
+  row: Pick<TouchpointFields, 'channel' | 'channel_account_id' | 'segment_version_id'>,
+) {
+  const account = { accountId: row.channel_account_id, channel: row.channel };
+  if (!(await accountFits(db, { tenantId: access.tenantId, ...account })))
+    return 'UNKNOWN_CHANNEL_ACCOUNT';
+  if (row.segment_version_id === null) return null;
+  const version = await findVersion(db, access, { versionId: row.segment_version_id });
+  if (!version) return 'UNKNOWN_SEGMENT_VERSION';
+  return version.channel === row.channel ? null : 'SEGMENT_CHANNEL_MISMATCH';
+}
+
 function columnsOf(fields: Patch<TouchpointFields>) {
   const columns: Record<string, unknown> = {};
   for (const key of [
     'channel',
     'channel_account_id',
     'content_draft_id',
+    'segment_version_id',
     'scheduled_at',
   ] as const) {
     if (fields[key] !== undefined) columns[key] = fields[key];
@@ -96,6 +117,7 @@ const eventPayload = (row: TouchpointRow) => ({
   campaign_id: row.campaign_id,
   business_unit_id: row.business_unit_id,
   channel: row.channel,
+  segment_version_id: row.segment_version_id,
   scheduled_at: row.scheduled_at?.toISOString() ?? null,
   status: row.status,
 });
@@ -106,9 +128,8 @@ export async function createTouchpoint(
   input: { campaign: CampaignRow; fields: TouchpointFields },
 ): Promise<{ kind: 'created'; row: TouchpointRow } | { kind: 'invalid'; code: string }> {
   const { fields } = input;
-  const account = { accountId: fields.channel_account_id, channel: fields.channel };
-  if (!(await accountFits(tx, { tenantId: actor.access.tenantId, ...account })))
-    return { kind: 'invalid', code: 'UNKNOWN_CHANNEL_ACCOUNT' };
+  const refusal = await referencesFit(tx, actor.access, fields);
+  if (refusal) return { kind: 'invalid', code: refusal };
   const row = await insertRow<TouchpointRow>(
     tx,
     { table: 'mktg.touchpoint', returning: COLUMNS },
@@ -138,10 +159,8 @@ export async function updateTouchpoint(
   const current = await findTouchpoint(tx, { campaignId: input.campaignId, id: input.id });
   if (!current) return { kind: 'missing' };
   if (Number(current.version) !== input.version) return { kind: 'stale' };
-  const merged = merge(current, input.fields);
-  const account = { accountId: merged.channel_account_id, channel: merged.channel };
-  if (!(await accountFits(tx, { tenantId: actor.access.tenantId, ...account })))
-    return { kind: 'invalid', code: 'UNKNOWN_CHANNEL_ACCOUNT' };
+  const refusal = await referencesFit(tx, actor.access, merge(current, input.fields));
+  if (refusal) return { kind: 'invalid', code: refusal };
   const row = await updateColumns<TouchpointRow>(
     tx,
     { table: 'mktg.touchpoint', id: input.id, returning: COLUMNS },

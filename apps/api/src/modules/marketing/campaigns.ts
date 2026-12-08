@@ -10,6 +10,7 @@ import {
   merge,
   recordChange,
   rowAllowed,
+  teamFits,
   updateColumns,
   validPeriod,
   CREATE,
@@ -87,16 +88,6 @@ export async function findCampaign(
     [input.id, ...scope.values],
   );
   return rows[0];
-}
-
-/** A team of the campaign's business unit (null = no team). */
-async function teamFits(db: Queryable, input: { teamId: string | null; unitId: string }) {
-  if (input.teamId === null) return true;
-  const { rows } = await db.query(
-    'SELECT 1 FROM orgs.team WHERE id = $1 AND business_unit_id = $2',
-    [input.teamId, input.unitId],
-  );
-  return rows.length === 1;
 }
 
 function columnsOf(fields: Patch<CampaignFields>) {

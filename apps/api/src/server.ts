@@ -21,7 +21,7 @@ import { localeRoutes, loginAuthorizer, userLocale } from './modules/orgs/index.
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
 import { contentRoutes } from './modules/content/index.ts';
-import { marketingRoutes } from './modules/marketing/index.ts';
+import { marketingRoutes, segmentContacts } from './modules/marketing/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import {
@@ -112,7 +112,7 @@ const app = await buildApp({
     channelRoutes({ pool, audit, kek, ...config.channels }),
     identityRoutes({ pool, audit }),
     inboxRoutes({ pool, audit }),
-    broadcastRoutes({ pool, audit }),
+    broadcastRoutes({ pool, audit, segments: segmentContacts }),
     contentRoutes({
       pool,
       audit,

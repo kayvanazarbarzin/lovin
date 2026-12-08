@@ -20,24 +20,34 @@ import {
   SEND,
   type Actor,
   type BroadcastRow,
+  type SegmentSource,
 } from './store.ts';
 
 export interface BroadcastOptions {
   pool: Pool;
   audit: AuditStore;
+  /** The marketing module's segment resolver (wired by the server; marketing depends on us). */
+  segments: SegmentSource;
 }
 
-const createBody = z.strictObject({
-  account_id: z.uuid(),
-  /** CRM (Corteza) contact record ids. */
-  contact_ids: z
-    .array(z.string().regex(/^\d{1,20}$/))
-    .min(1)
-    .max(1000),
-  /** Required for an email account, ignored otherwise. */
-  subject: z.string().trim().min(1).max(998).optional(),
-  text: z.string().trim().min(1).max(4096),
-});
+const createBody = z
+  .strictObject({
+    account_id: z.uuid(),
+    /** CRM (Corteza) contact record ids. */
+    contact_ids: z
+      .array(z.string().regex(/^\d{1,20}$/))
+      .min(1)
+      .max(1000)
+      .optional(),
+    /** A segment version instead: its contacts in the creator's scope, frozen into the draft. */
+    segment_version_id: z.uuid().optional(),
+    /** Required for an email account, ignored otherwise. */
+    subject: z.string().trim().min(1).max(998).optional(),
+    text: z.string().trim().min(1).max(4096),
+  })
+  .refine((body) => (body.contact_ids === undefined) !== (body.segment_version_id === undefined), {
+    message: 'give either contact_ids or segment_version_id',
+  });
 
 const broadcastView = z.object({
   id: z.uuid(),
@@ -45,6 +55,7 @@ const broadcastView = z.object({
   provider: z.string(),
   status: z.enum(['draft', 'approved']),
   contact_count: z.int(),
+  segment_version_id: z.uuid().nullable(),
   version: z.int(),
   /** Recipients so far: `requested`, or the suppression reason → count. */
   recipients: z.record(z.string(), z.int()),
@@ -60,9 +71,10 @@ async function toView(
   tx: Parameters<typeof recipientCounts>[0],
   row: BroadcastRow,
 ): Promise<z.infer<typeof broadcastView>> {
-  const { id, account_id, provider, status, contact_count, version } = row;
+  const { id, account_id, provider, status, contact_count, segment_version_id, version } = row;
   const recipients = await recipientCounts(tx, id);
-  return { id, account_id, provider, status, contact_count, version, recipients };
+  const counts = { contact_count, segment_version_id, version, recipients };
+  return { id, account_id, provider, status, ...counts };
 }
 
 function createRoute(options: BroadcastOptions): FastifyPluginAsyncZod {
@@ -74,10 +86,16 @@ function createRoute(options: BroadcastOptions): FastifyPluginAsyncZod {
       async (request, reply) => {
         const actor = actorOf(request);
         if (!actor) return sendDenied(options.audit, request, reply, { status: 403, action: SEND });
-        const { account_id, contact_ids, subject, text } = request.body;
-        const input = { accountId: account_id, contactIds: contact_ids, subject, text };
+        const { account_id, contact_ids, segment_version_id, subject, text } = request.body;
+        const input = {
+          accountId: account_id,
+          contactIds: contact_ids,
+          segmentVersionId: segment_version_id,
+          subject,
+          text,
+        };
         const result = await transaction(options.pool, async (tx) => {
-          const created = await createDraft(tx, actor, input);
+          const created = await createDraft(tx, actor, input, options.segments);
           if ('refused' in created) return created;
           const row = await findBroadcast(tx, { access: actor.access, id: created.id });
           if (!row) throw new Error('created broadcast not readable');
