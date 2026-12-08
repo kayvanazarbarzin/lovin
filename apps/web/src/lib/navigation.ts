@@ -28,6 +28,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
     permission: 'admin.settings.view',
     scope: 'tenant',
   },
+  { href: '/admin/channels', label: 'nav.channels', permission: 'channels.account.view' },
   {
     href: '/admin/cti',
     label: 'nav.pbx',

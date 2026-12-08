@@ -16,6 +16,8 @@ export interface Setting {
   sensitivity: 'normal' | 'sensitive' | 'critical';
   requires_restart: boolean;
   has_test: boolean;
+  /** Set by the page, not the API: the values to pick from (e.g. channel accounts by name). */
+  choices?: { value: string; label: string }[];
 }
 
 export type VersionStatus =

@@ -766,11 +766,11 @@ Done when: `docs/agent/ADMIN-CONFIG-AUDIT.md` exists and every ❌/⚠️/💤 r
 Evidence: env map script over apps/services/packages (72 variables traced); report with 31 rows; tasks T-341…T-353 added.
 
 ### T-341 · Channel accounts admin page
-Status: todo · Size: M · Mode: single · Depends: T-202
+Status: done · Size: M · Mode: single · Depends: T-202
 Read: ADMIN-CONFIG-AUDIT.md; `apps/api/src/modules/channels/routes.ts`, `schema.ts`, `test-route.ts`; `apps/web/src/features/cti` (pattern to copy)
 Do: web `/admin/channels` (nav needs `channels.account.view`): list (provider, name, mode, status, health, verified capabilities, webhook URL, credential fingerprint); create form (bale/telegram/email; token or SMTP/IMAP fields write-only); edit = new version; "test connection" with optional test recipient/channel → shows each capability result → activate; version list with rollback. `notify.email_account`/`notify.bale_account` settings get an account picker instead of a raw uuid. All text via i18n keys. Rubika/webchat creation needs a public API change → ask the owner before adding it.
 Done when: e2e against a stub Bot API: create Bale account → test → active, token never returned or shown; user without `channels.account.configure` gets 403 on actions; `pnpm lint && pnpm typecheck` + web tests pass. With an owner token this page's test is also the T-022 live check.
-Evidence:
+Evidence: 2026-12-08 — `playwright test channels.e2e.ts` 2 passed (twice; one earlier repeat failed at container health check before any step) against real Keycloak + channels API + a Bot API stand-in: break-glass (super_admin) creates a Bale account → "not active yet", token input cleared after save; test with chat id 42 → "version active", passing checks listed, status active, verified `text` shown, sendMessage reached the stand-in, page HTML never contains the token; axe 0 ×2; `/admin/settings/notify.bale_account` offers the account by name (account picker). Second test: edit → pending v2, role swapped to viewer in the DB, "run test" → API 403 shown as "no access", versions stay active/pending. web unit 68 (account-model 6), i18n 13 (fa/en same keys); `pnpm lint` ok (depcruise 0); api + web typecheck. No API change (rubika/webchat creation still needs the owner's OK — STATE open question); T-022 live check still needs an owner token.
 
 ### T-342 · UI language per user and per tenant
 Status: todo · Size: M · Mode: single · Depends: T-016, T-017

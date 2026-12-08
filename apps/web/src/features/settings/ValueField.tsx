@@ -56,14 +56,23 @@ function BoolField({ draft, onChange, disabled }: Omit<Props, 'setting'>) {
   );
 }
 
+/** Choices given by the page; a stored value that is no longer offered stays visible as itself. */
+function choicesOf(setting: Setting, draft: string) {
+  const choices = setting.choices ?? [];
+  const known = !draft || choices.some((choice) => choice.value === draft);
+  return known ? choices : [...choices, { value: draft, label: draft }];
+}
+
 /** The input for one value type; generated from the setting definition. */
 export function ValueField({ setting, ...field }: Props) {
   const type = setting.value_type;
   if (type === 'json') return <JsonField {...field} />;
   if (type === 'bool') return <BoolField {...field} />;
   const disabled = field.disabled ?? false;
-  if (type === 'enum') {
-    const options = (setting.options ?? []).map((value) => ({ value, label: value }));
+  if (type === 'enum' || setting.choices) {
+    const options = setting.choices
+      ? choicesOf(setting, field.draft)
+      : (setting.options ?? []).map((value) => ({ value, label: value }));
     const label = t('settings.field.value');
     const select = { label, options, value: field.draft, onValueChange: field.onChange, disabled };
     return <Select {...select} />;

@@ -12,6 +12,26 @@ import { apiFetch, requireSession } from '../../../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
 const KEY = /^[a-z_]+(\.[a-z0-9_]+)+$/;
+/** Settings that hold a channel account id: picked from the accounts of that provider (T-341). */
+const ACCOUNT_SETTINGS: Record<string, string> = {
+  'notify.email_account': 'email',
+  'notify.bale_account': 'bale',
+};
+
+async function accountChoices(session: Session, key: string) {
+  const provider = ACCOUNT_SETTINGS[key];
+  if (!provider) return undefined;
+  const response = await apiFetch(session, '/channels/accounts');
+  if (!response.ok) return undefined;
+  const accounts = (await response.json()) as {
+    id: string;
+    provider: string;
+    display_name: string;
+  }[];
+  return accounts
+    .filter((account) => account.provider === provider)
+    .map((account) => ({ value: account.id, label: account.display_name }));
+}
 
 /** The setting and its history, or the problem key to show; unknown keys end in notFound(). */
 async function loadSetting(session: Session, key: string) {
@@ -34,7 +54,11 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
   const { key } = await params;
   const session = await requireSession(`/admin/settings/${key}`);
   if (!KEY.test(key)) notFound();
-  const [loaded, me] = await Promise.all([loadSetting(session, key), loadMe()]);
+  const [loaded, me, choices] = await Promise.all([
+    loadSetting(session, key),
+    loadMe(),
+    accountChoices(session, key),
+  ]);
   if ('problem' in loaded) {
     return (
       <main className="p-6">
@@ -56,7 +80,11 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
         <h1 className="text-xl font-semibold">{loaded.setting.label_fa}</h1>
         <Bidi dir="ltr">{key}</Bidi>
       </header>
-      <SettingEditor key={loaded.setting.version} setting={loaded.setting} canChange={canChange} />
+      <SettingEditor
+        key={loaded.setting.version}
+        setting={choices ? { ...loaded.setting, choices } : loaded.setting}
+        canChange={canChange}
+      />
       <SettingHistory settingKey={key} entries={loaded.entries} {...{ canChange, canApprove }} />
     </main>
   );
