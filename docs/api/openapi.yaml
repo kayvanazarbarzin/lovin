@@ -1623,11 +1623,12 @@ paths:
   /assets:
     get:
       tags: [content]
-      summary: کتابخانه‌ی asset در scope واحد کسب‌وکار؛ فیلتر tag، kind، q (عنوان) — T-314، CNT-008
+      summary: کتابخانه‌ی asset در scope واحد کسب‌وکار؛ فیلتر tag، kind، business_unit_id، q (عنوان) — T-314، CNT-008
       x-permission: content.asset.view
       parameters:
         - { name: tag, in: query, schema: { type: string } }
         - { name: kind, in: query, schema: { type: string, enum: [image, video, audio, font, file] } }
+        - { name: business_unit_id, in: query, schema: { type: string, format: uuid }, description: فقط asset‌های این واحد (همچنان داخل scope فراخواننده) }
         - { name: q, in: query, schema: { type: string } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Asset' } } } } } } }

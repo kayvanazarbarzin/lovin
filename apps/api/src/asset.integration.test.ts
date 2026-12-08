@@ -27,7 +27,7 @@ import { startMigratedDatabase } from './test-support/database.ts';
 disableRyukOnWindows();
 const tenant = randomUUID();
 const units = { a: '', b: '' };
-const people: Record<'managerA' | 'creatorA' | 'managerB', TestPerson> = {} as never;
+const people: Record<'managerA' | 'creatorA' | 'managerB' | 'admin', TestPerson> = {} as never;
 let pool: pg.Pool;
 let store: ObjectStore;
 let app: Awaited<ReturnType<typeof buildApp>>;
@@ -54,6 +54,7 @@ async function seed(issuer: Awaited<ReturnType<typeof createTestIssuer>>) {
   people.managerA = await person('marketing_manager', units.a);
   people.creatorA = await person('content_creator', units.a);
   people.managerB = await person('marketing_manager', units.b);
+  people.admin = await createPerson(pool, issuer, { tenantId: tenant, role: 'super_admin' });
 }
 
 beforeAll(async () => {
@@ -166,6 +167,20 @@ describe('T-314 asset library', () => {
       (await upload(people.creatorA, png(1, 1), { title: 'ب', business_unit_id: units.b }))
         .statusCode,
     ).toBe(403);
+    const inB = await upload(people.managerB, png(10, 10), {
+      title: 'ب',
+      business_unit_id: units.b,
+    });
+    expect(inB.statusCode).toBe(201);
+    const ids = async (query: string) =>
+      (await call(people.admin, 'GET', `/assets?kind=image${query}`))
+        .json()
+        ['items'].map((item: { id: string }) => item.id)
+        .sort();
+    expect(await ids('')).toEqual([story, String(other.json()['id']), inB.json()['id']].sort());
+    expect(await ids(`&business_unit_id=${units.a}`)).toEqual(
+      [story, String(other.json()['id'])].sort(),
+    );
   });
 
   it('adds a version of the same kind only', async () => {

@@ -39,8 +39,9 @@ function readRoutes(options: ContentDeps): FastifyPluginAsyncZod {
       const actor = assetActor(request);
       if (!actor)
         return sendDenied(options.audit, request, reply, { status: 403, action: ASSET_VIEW });
-      const { tag, kind, q } = request.query;
-      const rows = await listAssets(options.pool, actor.access, { tag, kind, search: q });
+      const { tag, kind, q, business_unit_id: businessUnitId } = request.query;
+      const filter = { tag, kind, search: q, businessUnitId };
+      const rows = await listAssets(options.pool, actor.access, filter);
       return reply.send({ items: rows.map((row) => toAssetView(row, { file: row.file })) });
     });
     const read = { tags, params: idParams, response: { 200: assetView } };

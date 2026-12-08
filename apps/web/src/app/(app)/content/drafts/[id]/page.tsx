@@ -37,11 +37,11 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   const [versions, comments, assets] = await Promise.all([
     items<VersionMeta>(session, `/drafts/${id}/versions`),
     items<DraftComment>(session, `/drafts/${id}/comments`),
-    permissions['content.asset.view'] ? items<Asset>(session, '/assets?kind=image') : [],
+    permissions['content.asset.view']
+      ? items<Asset>(session, `/assets?kind=image&business_unit_id=${draft.business_unit_id}`)
+      : [],
   ]);
-  const images = assets.filter(
-    (asset) => asset.business_unit_id === draft.business_unit_id && !asset.licence_expired,
-  );
+  const images = assets.filter((asset) => !asset.licence_expired);
   const can = {
     edit: canEditDraft(permissions['content.draft.edit'], draft, me?.id),
     comment: Boolean(permissions['content.draft.comment']),

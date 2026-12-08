@@ -80,10 +80,12 @@ export interface AssetFilter {
   tag?: string | undefined;
   kind?: AssetKind | undefined;
   search?: string | undefined;
+  /** Only this unit (still inside the caller's scope), e.g. images for a draft (T-315). */
+  businessUnitId?: string | undefined;
 }
 
 export async function listAssets(db: Queryable, access: Access, filter: AssetFilter) {
-  const scope = assetScope(access, ASSET_VIEW, 4);
+  const scope = assetScope(access, ASSET_VIEW, 5);
   const { rows } = await db.query<AssetRow & { file: AssetFile }>(
     `SELECT ${COLUMNS}, row_to_json(f) AS file
        FROM cntn.asset a
@@ -91,9 +93,16 @@ export async function listAssets(db: Queryable, access: Access, filter: AssetFil
                       WHERE v.asset_id = a.id AND v.number = a.current_version) f ON true
       WHERE a.deleted_at IS NULL AND ($1::text IS NULL OR $1 = ANY (a.tags))
         AND ($2::text IS NULL OR a.kind = $2)
-        AND ($3::text IS NULL OR a.title ILIKE '%' || $3 || '%') AND ${scope.text}
+        AND ($3::text IS NULL OR a.title ILIKE '%' || $3 || '%')
+        AND ($4::uuid IS NULL OR a.business_unit_id = $4) AND ${scope.text}
       ORDER BY a.updated_at DESC, a.id LIMIT 200`,
-    [filter.tag ?? null, filter.kind ?? null, filter.search ?? null, ...scope.values],
+    [
+      filter.tag ?? null,
+      filter.kind ?? null,
+      filter.search ?? null,
+      filter.businessUnitId ?? null,
+      ...scope.values,
+    ],
   );
   return rows.map((row) => ({ ...row, file: fileFromJson(row.file) }));
 }

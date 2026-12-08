@@ -29,6 +29,7 @@ export const versionQuery = z.object({ file_name: z.string().min(1).max(255) });
 export const listQuery = z.object({
   tag: tag.optional(),
   kind: z.enum(['image', 'video', 'audio', 'font', 'file']).optional(),
+  business_unit_id: z.guid().optional(),
   q: z.string().trim().min(1).max(100).transform(normalizePersian).optional(),
 });
 export const assetPatch = z
