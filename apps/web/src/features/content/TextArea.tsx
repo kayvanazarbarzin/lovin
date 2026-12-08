@@ -1,5 +1,5 @@
-// A labelled multi-line field for the content forms; `dir="auto"` keeps mixed Persian/English text
-// in its own direction.
+// A labelled multi-line field for the content forms; `dir="auto"` (default) keeps mixed
+// Persian/English text in its own direction, drafts may force `rtl`/`ltr` per block (T-315).
 import { useId } from 'react';
 
 export interface TextAreaProps {
@@ -10,6 +10,7 @@ export interface TextAreaProps {
   hint?: string;
   rows?: number;
   required?: boolean;
+  dir?: 'auto' | 'rtl' | 'ltr';
 }
 
 export function TextArea(props: TextAreaProps) {
@@ -22,7 +23,7 @@ export function TextArea(props: TextAreaProps) {
       </label>
       <textarea
         id={id}
-        dir="auto"
+        dir={props.dir ?? 'auto'}
         rows={props.rows ?? 3}
         maxLength={props.maxLength}
         required={props.required}

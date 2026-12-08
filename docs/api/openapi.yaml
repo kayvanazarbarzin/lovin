@@ -1825,6 +1825,123 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 'IDEA_NOT_NEW | NO_CONTENT_BOARD' }
 
+  /drafts:
+    get:
+      tags: [content]
+      summary: پیش‌نویس‌های محتوا در دامنه‌ی دید (?brand_id=&format=)، تازه‌ترین ویرایش اول
+      x-permission: content.draft.view
+      parameters:
+        - { name: brand_id, in: query, schema: { type: string, format: uuid } }
+        - { name: format, in: query, schema: { $ref: '#/components/schemas/DraftFormat' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Draft' } } } } } } }
+    post:
+      tags: [content]
+      summary: پیش‌نویس تازه با نسخه‌ی ۱ برای برندی در دامنه‌ی ساخت (برند بیرون از دامنه = 404)
+      x-permission: content.draft.create
+      x-events: [content.draft.changed.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DraftCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/DraftDetail' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: ASSET_LICENCE_EXPIRED }
+        '422': { description: 'UNKNOWN_BRIEF | UNKNOWN_ASSET' }
+
+  /drafts/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: پیش‌نویس با بلوک‌های نسخه‌ی جاری و افراد درگیر (مالک، نویسندگان نسخه‌ها، نظردهندگان)؛ ETag = version
+      x-permission: content.draft.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DraftDetail' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /drafts/{id}/versions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: نسخه‌های پیش‌نویس (بدون متن)، تازه‌ترین اول
+      x-permission: content.draft.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/DraftVersionMeta' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [content]
+      summary: ذخیره‌ی نسخه‌ی تازه با optimistic lock (If-Match = version پیش‌نویس)؛ نویسنده‌ی own فقط پیش‌نویس خودش
+      x-permission: content.draft.edit
+      x-events: [content.draft.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DraftBody' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/DraftDetail' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: ASSET_LICENCE_EXPIRED }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: UNKNOWN_ASSET }
+
+  /drafts/{id}/versions/{number}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      tags: [content]
+      summary: یک نسخه با بلوک‌هایش
+      x-permission: content.draft.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DraftVersion' } } } }
+        '404': { description: 'NOT_FOUND | VERSION_NOT_FOUND' }
+
+  /drafts/{id}/versions/{number}/rollback:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    post:
+      tags: [content]
+      summary: بازگشت = نسخه‌ی تازه با بلوک‌های نسخه‌ی number (restored_from)؛ همان قفل و بررسی asset ذخیره
+      x-permission: content.draft.edit
+      x-events: [content.draft.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/DraftDetail' } } } }
+        '404': { description: 'NOT_FOUND | VERSION_NOT_FOUND' }
+        '409': { description: ASSET_LICENCE_EXPIRED }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: UNKNOWN_ASSET }
+
+  /drafts/{id}/diff:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: تفاوت دو نسخه — بلوک‌های same/added/removed/changed و تفاوت واژه‌به‌واژه‌ی بلوک‌های تغییرکرده
+      x-permission: content.draft.view
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: to, in: query, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DraftDiff' } } } }
+        '404': { description: 'NOT_FOUND | VERSION_NOT_FOUND' }
+
+  /drafts/{id}/comments:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: نظرهای پیش‌نویس به ترتیب زمان
+      x-permission: content.draft.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/DraftComment' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [content]
+      summary: نظر روی نسخه‌ی جاری (یا version_number)؛ کاربران نام‌برده یک اعلان می‌گیرند (template content.mentioned، فقط شناسه‌ی پیش‌نویس)
+      x-permission: content.draft.comment
+      x-events: [notification.requested.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DraftCommentCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/DraftComment' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'UNKNOWN_MENTION | VERSION_NOT_FOUND' }
+
   /content/{id}/submit-for-review:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -3558,6 +3675,93 @@ components:
         version: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    DraftFormat: { type: string, enum: [article, landing, email, caption, cta, headline, video_script, call_script, objection_reply, ad_copy] }
+    DraftBlock:
+      type: object
+      required: [type, text]
+      properties:
+        type: { type: string, enum: [heading, paragraph, list, quote, cta, image] }
+        dir: { type: string, enum: [auto, rtl, ltr], default: auto, description: جهت متن همین بلوک }
+        text: { type: string, maxLength: 20000, description: ی/ک عربی فارسی می‌شود؛ ارقام همان‌طور که نوشته شده‌اند می‌مانند }
+        asset_id: { type: [string, 'null'], format: uuid, description: فقط و حتماً برای بلوک image؛ asset همان واحد با مجوز معتبر }
+    DraftBody:
+      type: object
+      required: [blocks]
+      properties:
+        blocks: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/DraftBlock' } }
+    DraftCreate:
+      type: object
+      required: [brand_id, format, title]
+      properties:
+        brand_id: { type: string, format: uuid }
+        brief_id: { type: [string, 'null'], format: uuid }
+        format: { $ref: '#/components/schemas/DraftFormat' }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        blocks: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/DraftBlock' } }
+    Draft:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        brand_id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        brief_id: { type: [string, 'null'], format: uuid }
+        format: { $ref: '#/components/schemas/DraftFormat' }
+        title: { type: string }
+        owner_id: { type: string, format: uuid }
+        current_version: { type: integer }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    DraftDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Draft' }
+        - type: object
+          properties:
+            blocks: { type: array, items: { $ref: '#/components/schemas/DraftBlock' } }
+            people: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, display_name: { type: string } } } }
+    DraftVersionMeta:
+      type: object
+      properties:
+        number: { type: integer }
+        restored_from: { type: [integer, 'null'] }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    DraftVersion:
+      allOf:
+        - { $ref: '#/components/schemas/DraftVersionMeta' }
+        - { type: object, properties: { blocks: { type: array, items: { $ref: '#/components/schemas/DraftBlock' } } } }
+    DraftDiff:
+      type: object
+      properties:
+        from: { type: integer }
+        to: { type: integer }
+        blocks:
+          type: array
+          items:
+            type: object
+            required: [op]
+            properties:
+              op: { type: string, enum: [same, added, removed, changed] }
+              block: { $ref: '#/components/schemas/DraftBlock' }
+              before: { $ref: '#/components/schemas/DraftBlock' }
+              after: { $ref: '#/components/schemas/DraftBlock' }
+              words: { type: array, items: { type: object, properties: { op: { type: string, enum: [same, added, removed] }, text: { type: string } } } }
+    DraftCommentCreate:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 4000 }
+        mentions: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+        version_number: { type: integer, minimum: 1 }
+    DraftComment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        version_number: { type: integer }
+        author_id: { type: string, format: uuid }
+        body: { type: string }
+        mentions: { type: array, items: { type: string, format: uuid } }
+        created_at: { type: string, format: date-time }
     MarketingWorkspaceCreate:
       type: object
       required: [business_unit_id, name, starts_at, ends_at]

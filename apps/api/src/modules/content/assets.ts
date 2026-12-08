@@ -169,17 +169,19 @@ export async function recordAsset(
 export type AssetUse = 'usable' | 'missing' | 'licence_expired';
 
 /**
- * Whether an asset may go into a new draft or publication at `at`: it must exist in the tenant,
- * not be deleted, and its licence must not have expired (drafts T-315, publish T-324).
+ * Whether an asset may go into a new draft or publication at `at`: it must exist in the tenant
+ * (and in `businessUnitId` when given), not be deleted, and its licence must not have expired
+ * (drafts T-315, publish T-324).
  */
 export async function assetUse(
   db: Queryable,
-  input: { tenantId: string; assetId: string; at: Date },
+  input: { tenantId: string; assetId: string; at: Date; businessUnitId?: string },
 ): Promise<AssetUse> {
   const { rows } = await db.query<{ expired: boolean }>(
     `SELECT coalesce(licence_expires_at <= $3, false) AS expired FROM cntn.asset
-      WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
-    [input.assetId, input.tenantId, input.at],
+      WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+        AND ($4::uuid IS NULL OR business_unit_id = $4)`,
+    [input.assetId, input.tenantId, input.at, input.businessUnitId ?? null],
   );
   const row = rows[0];
   if (!row) return 'missing';

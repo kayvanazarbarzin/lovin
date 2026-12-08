@@ -3,7 +3,8 @@
 // unit = 409; PATCH needs `If-Match: "<version>"` and a stale one is 412. ETag = version.
 // GET /brands/units = units in the manage scope still without a brand (T-312b). Brand Core
 // versions (T-312) live in core-routes.ts, the asset library (T-314) in
-// asset-routes.ts, briefs and ideas (T-313) in brief-routes.ts / idea-routes.ts.
+// asset-routes.ts, briefs and ideas (T-313) in brief-routes.ts / idea-routes.ts, drafts (T-315) in
+// draft-routes.ts.
 import type { Access } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
 import type { FastifyReply } from 'fastify';
@@ -29,6 +30,7 @@ import { assetRoutes } from './asset-routes.ts';
 import type { ContentFiles } from './asset-upload.ts';
 import { briefRoutes } from './brief-routes.ts';
 import { coreRoutes } from './core-routes.ts';
+import { draftRoutes } from './draft-routes.ts';
 import { ideaRoutes } from './idea-routes.ts';
 import type { Embed } from './idea-checks.ts';
 
@@ -158,5 +160,6 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(assetRoutes(options));
     await app.register(briefRoutes(options));
     await app.register(ideaRoutes(options));
+    await app.register(draftRoutes(options));
   };
 }

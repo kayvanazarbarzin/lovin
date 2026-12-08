@@ -1,4 +1,4 @@
-// Seed of the RBAC templates from docs/security/permission-matrix.csv (131 permissions × 16 roles).
+// Seed of the RBAC templates from docs/security/permission-matrix.csv (133 permissions × 16 roles).
 // Additive and idempotent: it inserts missing permissions, template roles and grants and updates
 // permission metadata, but never changes or deletes a template grant, because templates are
 // editable in the admin panel (docs/security/README.md rule 7).

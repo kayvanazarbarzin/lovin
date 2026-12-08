@@ -6,6 +6,10 @@ const TEMPLATES = {
     subject: 'notification.case.escalated.subject',
     text: 'notification.case.escalated.text',
   },
+  'content.mentioned': {
+    subject: 'notification.content.mentioned.subject',
+    text: 'notification.content.mentioned.text',
+  },
   'task.mentioned': {
     subject: 'notification.task.mentioned.subject',
     text: 'notification.task.mentioned.text',
