@@ -50,10 +50,10 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 | Files | Upload size/types, antivirus mode | settings | ✅ | — |
 | Files | Object storage `S3_*`, ClamAV host/port | settings `files.storage`, `files.antivirus_endpoint` (critical, tested; `.env` only while unset) | ✅ | T-349 |
 | Meetings | `JITSI_PUBLIC_URL`, `JITSI_APP_ID`; app secret | setting `meet.jitsi` (URL, app id, domain; read per link); secret `meet.jitsi_app_secret` | ✅ (secrets page: T-351) | T-350 |
-| Secrets | Named secrets not tied to a setting (`meet.jitsi_app_secret`, `crm.corteza.client_secret`) | API only | ⚠️ | T-351 |
-| Operations | `ops.public_base_url`, `ops.log_level` | settings form | 💤 | T-351 |
-| Operations | Telemetry `OTEL_EXPORTER_OTLP_ENDPOINT` | `.env` | ❌ | T-351 |
-| Operations | Service health / version / pending restarts page | — | ❌ | T-351 |
+| Secrets | Named secrets not tied to a setting (`meet.jitsi_app_secret`, `crm.corteza.client_secret`) | `/admin/system`: name, fingerprint, rotated at; write-only rotate (`GET /admin/secrets`, `PUT /admin/secrets/{name}`) | ✅ | T-351 |
+| Operations | `ops.public_base_url`, `ops.log_level` | settings form; log level applied live in the API (`setting.changed.v1`); public base URL used by webhooks, unsubscribe and short links, warning on `/admin/system` when it differs from `LAVIN_WEB_URL` | ✅ | T-351 |
+| Operations | Telemetry `OTEL_EXPORTER_OTLP_ENDPOINT` | setting `ops.telemetry_endpoint` (critical, restart) wins over `.env` in API and worker | ✅ | T-351 |
+| Operations | Service health / version / pending restarts page | `/admin/system` (API, worker, AI gateway, engines; `LAVIN_VERSION`) | ✅ | T-351 |
 | Operations | Backup schedule/target, certificates, reverse proxy, deployment controller | not built | ❌ | T-400 (F5 E18) |
 | BPM/CRM | Pipelines, lead scoring, task forms | settings form, raw JSON editor | ⚠️ works, hard to use | later (not scheduled) |
 

@@ -9,7 +9,14 @@ import {
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
 import { liveFileServices, loadFileConfig } from '@lavin/files';
-import { CATALOG, loadKek, readFileEndpoints, readSecret, syncDefinitions } from '@lavin/settings';
+import {
+  CATALOG,
+  loadKek,
+  readFileEndpoints,
+  readOpsSettings,
+  readSecret,
+  syncDefinitions,
+} from '@lavin/settings';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import { buildApp } from './app.ts';
@@ -32,6 +39,13 @@ import { calendarRoutes } from './modules/calendar/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import {
+  applyLogLevel,
+  onLogLevelChanged,
+  SETTING_CHANGED_EVENT,
+  systemRoutes,
+} from './modules/system/index.ts';
+import { systemComponents } from './system-components.ts';
+import {
   createTranslationCache,
   onTranslationsChanged,
   TRANSLATIONS_CHANGED_EVENT,
@@ -52,10 +66,12 @@ import { flowableClient } from '@lavin/workflow-facade';
 
 import { startTelemetry, stopTelemetry } from '@lavin/observability/sdk';
 
-startTelemetry('lavin-api');
+const startedAt = new Date();
 const config = loadConfig(process.env);
 const kek = await loadKek(config.kekFile);
 const pool = new pg.Pool({ ...config.database, max: 10, connectionTimeoutMillis: 2_000 });
+// The admin's `ops.telemetry_endpoint` (T-351) is read once: it applies on restart.
+startTelemetry('lavin-api', undefined, (await readOpsSettings(pool)).telemetryEndpoint);
 const bus = await connectEventBus({ ...config.nats, name: 'lavin-api', maxReconnectAttempts: -1 });
 // No offline queue: while Valkey is down, decisions come straight from Postgres.
 const valkey = new Redis({ ...config.valkey, enableOfflineQueue: false, maxRetriesPerRequest: 1 });
@@ -94,6 +110,7 @@ const audit = createAuditStore(pool);
 const aiGateway = config.aiGateway
   ? liveGateway(pool, { url: config.aiGateway.url, token: serviceToken(config.aiGateway) })
   : null;
+const fileBoot = loadFileConfig(process.env);
 const files = await fileServices();
 const app = await buildApp({
   verifyToken: createTokenVerifier(config.oidc),
@@ -112,6 +129,21 @@ const app = await buildApp({
       kek,
       definitions: CATALOG,
       internalHosts: config.internalHosts,
+    }),
+    systemRoutes({
+      pool,
+      audit,
+      startedAt,
+      webUrl: config.webUrl,
+      components: systemComponents({
+        config,
+        pool,
+        kek,
+        bus,
+        valkey,
+        flowable,
+        files: { services: files, boot: fileBoot },
+      }),
     }),
     translationRoutes({ pool, audit, cache: translations }),
     tasksRoutes({
@@ -165,10 +197,20 @@ const app = await buildApp({
   ],
 });
 const stopVerification = startAuditVerification(pool, app.log);
+// `ops.log_level` (T-351): applied now and again on every change, without a restart.
+await applyLogLevel(pool, app.log);
+const logLevelEvents = await consume({
+  bus,
+  pool,
+  consumer: 'api-log-level',
+  eventTypes: [SETTING_CHANGED_EVENT],
+  handler: onLogLevelChanged(pool, app.log),
+});
 app.addHook('onClose', async () => {
   await stopVerification();
   await authzEvents.stop();
   await translationEvents.stop();
+  await logLevelEvents.stop();
   await bus.connection.drain();
   valkey.disconnect();
   await pool.end();
@@ -201,7 +243,7 @@ async function fileServices() {
   const { tenantId } = config;
   const read = tenantId ? () => readFileEndpoints(pool, kek, tenantId) : undefined;
   const files = await liveFileServices({
-    boot: loadFileConfig(process.env),
+    boot: fileBoot,
     ...(read ? { read } : {}),
   });
   await files?.store.ensureBucket();

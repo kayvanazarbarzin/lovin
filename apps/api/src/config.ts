@@ -52,6 +52,11 @@ const envSchema = z.object({
   // Internal services (`host:port`, comma-separated) that admin-entered endpoints may point at;
   // every other private address is refused by the SSRF guard of the settings tests (T-350).
   LAVIN_INTERNAL_HOSTS: z.string().default(''),
+  // System status page (T-351): the release shown for the API, where the worker answers `/health`,
+  // and the local Ollama checked when the `ai.ollama_url` setting is unset.
+  LAVIN_VERSION: z.string().min(1).optional(),
+  WORKER_HEALTH_URL: z.url().default('http://127.0.0.1:3002/health'),
+  OLLAMA_URL: z.url().optional(),
 });
 
 function corteza(e: z.infer<typeof envSchema>) {
@@ -74,6 +79,14 @@ function channels(e: z.infer<typeof envSchema>) {
         ...(e.TELEGRAM_API_URL ? { telegram: e.TELEGRAM_API_URL } : {}),
       },
     },
+  };
+}
+
+function system(e: z.infer<typeof envSchema>) {
+  return {
+    version: e.LAVIN_VERSION ?? null,
+    workerHealthUrl: e.WORKER_HEALTH_URL,
+    ollamaUrl: e.OLLAMA_URL ?? null,
   };
 }
 
@@ -139,5 +152,6 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     jitsi: e.JITSI_PUBLIC_URL
       ? { publicUrl: e.JITSI_PUBLIC_URL, appId: e.JITSI_APP_ID, domain: e.JITSI_DOMAIN }
       : null,
+    system: system(e),
   };
 }

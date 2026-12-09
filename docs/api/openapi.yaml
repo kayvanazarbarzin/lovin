@@ -2927,6 +2927,76 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Validation' }
 
+  /admin/system:
+    get:
+      tags: [admin]
+      summary: وضعیت سامانه — سلامت و نسخهٔ API، worker، درگاه‌ها و موتورها؛ تنظیم‌های فعال‌شده پس از راه‌اندازی که منتظر راه‌اندازی دوباره‌اند؛ مقایسهٔ ops.public_base_url با LAVIN_WEB_URL (T-351)
+      description: فقط با admin.settings.view در سطح کل سازمان. هر بررسی حداکثر ۳ ثانیه؛ off یعنی پیکربندی نشده.
+      x-permission: admin.settings.view
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [checked_at, components, pending_restart, public_base_url]
+                properties:
+                  checked_at: { type: string, format: date-time }
+                  components:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, kind, status, version]
+                      properties:
+                        name: { type: string }
+                        kind: { type: string, enum: [app, gateway, engine] }
+                        status: { type: string, enum: [up, down, 'off'] }
+                        version: { type: [string, 'null'] }
+                  pending_restart:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, label_fa, version, activated_at]
+                      properties:
+                        key: { type: string }
+                        label_fa: { type: string }
+                        version: { type: integer }
+                        activated_at: { type: string, format: date-time }
+                  public_base_url:
+                    type: object
+                    required: [value, web_url, differs]
+                    properties:
+                      value: { type: [string, 'null'] }
+                      web_url: { type: string }
+                      differs: { type: boolean }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/secrets:
+    get:
+      tags: [admin]
+      summary: فهرست secretهای نام‌دار سازمان — فقط نام، fingerprint و زمان چرخش؛ مقدار هرگز برنمی‌گردد (T-351)
+      x-permission: admin.secrets.rotate
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, fingerprint, rotated_at]
+                      properties:
+                        name: { type: string }
+                        fingerprint: { type: string }
+                        rotated_at: { type: string, format: date-time }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /admin/secrets/{name}:
     parameters: [ { name: name, in: path, required: true, schema: { type: string } } ]
     put:

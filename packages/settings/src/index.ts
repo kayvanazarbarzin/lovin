@@ -110,6 +110,8 @@ export {
   readIntegrationEndpoints,
   type IntegrationEndpoints,
 } from './integration-endpoints-read.ts';
+export { LOG_LEVEL_KEY, LOG_LEVELS, TELEMETRY_ENDPOINT_KEY, type LogLevel } from './ops.ts';
+export { readOpsSettings, type OpsSettings } from './ops-read.ts';
 export {
   CHANNEL_PROXY_KEY,
   channelProxySchema,

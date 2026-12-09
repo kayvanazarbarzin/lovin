@@ -1,5 +1,6 @@
 // PUT /admin/secrets/{name}: write-only (AT-08). The response carries the fingerprint and rotation
-// time; the value is never returned, logged or audited.
+// time; the value is never returned, logged or audited. GET /admin/secrets (T-351) lists the same
+// metadata for every live secret of the tenant, never a value.
 import { storeSecret, type Kek } from '@lavin/settings';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
@@ -12,7 +13,37 @@ import { tenantWide } from './service.ts';
 type App = Parameters<FastifyPluginAsyncZod>[0];
 const ROTATE = 'admin.secrets.rotate';
 
+interface SecretRow {
+  name: string;
+  fingerprint: string;
+  rotated_at: Date;
+}
+
+function secretListRoute(app: App, options: { pool: Pool; audit: AuditStore }) {
+  const routeSchema = { tags: ['admin'], response: { 200: schema.secretList } };
+  app.get(
+    '/admin/secrets',
+    { config: { permission: ROTATE }, schema: routeSchema },
+    async (request, reply) => {
+      const access = request.access;
+      if (!access) throw new Error('permission guard did not run');
+      if (!tenantWide(access, ROTATE)) {
+        return sendDenied(options.audit, request, reply, { status: 403, action: ROTATE });
+      }
+      const { rows } = await options.pool.query<SecretRow>(
+        `SELECT name, fingerprint, rotated_at FROM conf.secret_ref
+          WHERE tenant_id = $1 AND revoked_at IS NULL ORDER BY name`,
+        [access.tenantId],
+      );
+      return {
+        items: rows.map((row) => ({ ...row, rotated_at: row.rotated_at.toISOString() })),
+      };
+    },
+  );
+}
+
 export function secretRoute(app: App, options: { pool: Pool; audit: AuditStore; kek: Kek }) {
+  secretListRoute(app, options);
   const routeSchema = {
     tags: ['admin'],
     params: schema.nameParams,

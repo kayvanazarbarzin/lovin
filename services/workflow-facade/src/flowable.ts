@@ -171,6 +171,8 @@ export function flowableClient(options: { baseUrl: string; username: string; pas
   const routes = connect(options);
   const send = routes.bpmn;
   return {
+    /** The engine's version, e.g. `7.1.0` (system status page, T-351). */
+    engineVersion: async () => (await send<{ version: string }>('/management/engine')).version,
     /** Deploys one BPMN or DMN file; Flowable validates it against the XSD. */
     deploy: (name: string, xml: string, kind?: DefinitionKind) =>
       deployResource(routes, { name, xml, ...(kind ? { kind } : {}) }),

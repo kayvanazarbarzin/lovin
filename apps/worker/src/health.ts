@@ -42,7 +42,7 @@ export function createHealth(log: (job: string, error: unknown) => void) {
 
 /** Serves `GET /health` (200 ok, 503 unavailable); everything else is 404. */
 export async function serveHealth(
-  snapshot: () => ReturnType<Health['snapshot']>,
+  snapshot: () => ReturnType<Health['snapshot']> & { version?: string | null },
   listen: { host: string; port: number },
 ): Promise<{ url: string; server: Server }> {
   const server = createServer((request, response) => {

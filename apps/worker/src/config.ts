@@ -54,6 +54,8 @@ const envSchema = z.object({
   CHANNEL_IMAP_POLL_MS: z.coerce.number().int().min(100).default(60_000),
   WORKER_HEALTH_HOST: z.string().default('127.0.0.1'),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(0).default(3002),
+  // The release reported by `/health` for the system status page (T-351).
+  LAVIN_VERSION: z.string().min(1).optional(),
   // Idle poll interval of the engine relay; the outbox relay wakes on NOTIFY.
   WORKER_POLL_MS: z.coerce.number().int().positive().default(250),
 });
@@ -167,6 +169,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     files: loadFileConfig(env),
     kekFile: e.LAVIN_KEK_FILE ?? null,
     health: { host: e.WORKER_HEALTH_HOST, port: e.WORKER_HEALTH_PORT },
+    version: e.LAVIN_VERSION ?? null,
     pollMs: e.WORKER_POLL_MS,
   };
 }

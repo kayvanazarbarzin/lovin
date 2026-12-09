@@ -81,5 +81,8 @@ export const secretResult = z.object({
   fingerprint: z.string(),
   rotated_at: z.iso.datetime({ offset: true }),
 });
+export const secretList = z.object({
+  items: z.array(secretResult.extend({ name: z.string() })),
+});
 
 export type ChangeResult = z.infer<typeof changeResult>;

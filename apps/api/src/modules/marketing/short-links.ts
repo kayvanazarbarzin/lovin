@@ -2,10 +2,11 @@
 // The stored target already carries the UTM parameters (touchpoint UTM over the defaults: source =
 // channel, campaign = campaign name), so the public redirect is one lookup. A click stores its time
 // and whether the visitor looked like a bot, nothing about the person. The printed address is
-// `<base>/l/<code>`: base = tenant setting, else the web URL of the installation.
+// `<base>/l/<code>`: base = tenant setting, else the public base URL of the installation
+// (`ops.public_base_url`, T-351), else LAVIN_WEB_URL.
 import { randomInt } from 'node:crypto';
 import type { Queryable } from '@lavin/events';
-import { activeValues } from '@lavin/settings';
+import { activeValues, PUBLIC_BASE_URL_KEY } from '@lavin/settings';
 import type { ClientBase } from 'pg';
 import type { CampaignRow } from './campaigns.ts';
 import { EDIT, json, recordChange, type Actor } from './records.ts';
@@ -34,12 +35,17 @@ export interface ShortLinkRow {
 
 const COLUMNS = 's.id, s.campaign_id, s.touchpoint_id, s.code, s.target_url, s.utm, s.created_at';
 
-/** The base printed links start with: the tenant's setting (http/https only), else `fallback`. */
+/**
+ * The base printed links start with: the tenant's setting, else the installation's public base URL
+ * (http/https only), else `fallback`.
+ */
 export async function shortLinkBase(db: Queryable, tenantId: string, fallback: string) {
-  const values = await activeValues(db, tenantId, 'prod', [SHORT_LINK_BASE_KEY]);
-  const value = values.get(SHORT_LINK_BASE_KEY)?.value;
-  const base = typeof value === 'string' && /^https?:\/\//u.test(value) ? value : fallback;
-  return base.replace(/\/+$/u, '');
+  const keys = [SHORT_LINK_BASE_KEY, PUBLIC_BASE_URL_KEY];
+  const values = await activeValues(db, tenantId, 'prod', keys);
+  const base = keys
+    .map((key) => values.get(key)?.value)
+    .find((value): value is string => typeof value === 'string' && /^https?:\/\//u.test(value));
+  return (base ?? fallback).replace(/\/+$/u, '');
 }
 
 export async function listShortLinks(db: Queryable, touchpointId: string) {

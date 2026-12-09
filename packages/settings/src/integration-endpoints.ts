@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import type { SettingDefinition } from './definition.ts';
 import { endpointUrl, FILE_ENDPOINT_DEFINITIONS, FILE_ENDPOINT_SCHEMAS } from './file-endpoints.ts';
+import { TELEMETRY_ENDPOINT_KEY } from './ops.ts';
 
 export const BOT_API_URLS_KEY = 'channels.bot_api_urls';
 export const AI_GATEWAY_URL_KEY = 'ai.gateway_url';
@@ -101,4 +102,5 @@ export const ENDPOINT_SCHEMAS: Record<string, z.ZodType> = {
   [OLLAMA_URL_KEY]: endpointUrl,
   [VLLM_URL_KEY]: endpointUrl,
   [JITSI_KEY]: jitsiSchema,
+  [TELEMETRY_ENDPOINT_KEY]: endpointUrl,
 };

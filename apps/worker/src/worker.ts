@@ -163,7 +163,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
   };
   const jobs = await startJobs(resources, health);
   const served = await serveHealth(
-    () => health.snapshot({ nats: !bus.connection.isClosed() }),
+    () => ({ ...health.snapshot({ nats: !bus.connection.isClosed() }), version: config.version }),
     config.health,
   );
   return {

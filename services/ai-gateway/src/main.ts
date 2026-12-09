@@ -40,6 +40,7 @@ const app = buildServer({
   ollama: ollamaDriver({ baseUrl: env['OLLAMA_URL'] ?? 'http://127.0.0.1:11434' }),
   ...(vllmUrl ? { vllm: openAiCompatibleDriver({ baseUrl: vllmUrl, label: 'vllm' }) } : {}),
   ...(kekFile ? { kek: await loadKek(kekFile) } : {}),
+  version: env['LAVIN_VERSION'] ?? null,
   onError: (error) =>
     console.error(
       JSON.stringify({

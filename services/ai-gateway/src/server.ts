@@ -20,6 +20,8 @@ export interface ServerOptions extends GatewayDeps {
   /** Upper bound for one upstream call (CPU chat can take minutes). */
   timeoutMs?: number;
   onError?: (error: unknown) => void;
+  /** The release shown on the system status page (LAVIN_VERSION, T-351). */
+  version?: string | null;
 }
 
 const message = z.strictObject({
@@ -86,7 +88,7 @@ export function buildServer(options: ServerOptions) {
       verified.reason === 'unavailable' ? 'AUTHN_UNAVAILABLE' : 'AUTHN_FAILED',
     );
   });
-  app.get('/health/live', async () => ({ status: 'ok' }));
+  app.get('/health/live', async () => ({ status: 'ok', version: options.version ?? null }));
   app.post('/v1/chat', (request, reply) => chat(options, request, reply));
   app.post('/v1/embed', (request, reply) => embed(options, request, reply));
   app.post('/v1/rerank', (request, reply) => rerank(options, request, reply));

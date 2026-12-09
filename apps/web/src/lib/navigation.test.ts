@@ -9,8 +9,12 @@ describe('permission-aware navigation', () => {
     expect(hrefs({ 'crm.lead.view': 'assigned', 'crm.deal.view': 'own' })).toEqual(['/']);
   });
 
-  it('a tenant-wide settings grant shows the settings link; a team grant does not', () => {
-    expect(hrefs({ 'admin.settings.view': 'tenant' })).toEqual(['/', '/admin/settings']);
+  it('a tenant-wide settings grant shows the settings and system links; a team grant does not', () => {
+    expect(hrefs({ 'admin.settings.view': 'tenant' })).toEqual([
+      '/',
+      '/admin/settings',
+      '/admin/system',
+    ]);
     expect(hrefs({ 'admin.settings.view': 'team' })).toEqual(['/']);
   });
 

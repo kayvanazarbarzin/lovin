@@ -17,7 +17,7 @@ type Database = Parameters<typeof activeValues>[0];
 
 export const PUBLIC_BASE_URL_KEY = 'ops.public_base_url';
 /** Matches no tenant, so only global (tenant-less) values are read. */
-const NO_TENANT = '00000000-0000-0000-0000-000000000000';
+export const NO_TENANT = '00000000-0000-0000-0000-000000000000';
 const KEYS = [
   BOT_API_URLS_KEY,
   AI_GATEWAY_URL_KEY,
