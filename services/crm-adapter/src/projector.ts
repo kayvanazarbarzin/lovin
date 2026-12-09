@@ -25,13 +25,14 @@ export interface ProjectionTarget {
 }
 
 const UPSERT = `
-  INSERT INTO sale.crm_record (tenant_id, entity, record_id, revision, team_id, owner_user_id, fields, changed_at, deleted)
-  SELECT $1, $2, r.record_id, r.revision, r.team_id, r.owner_user_id, r.fields, r.changed_at, r.deleted
+  INSERT INTO sale.crm_record (tenant_id, entity, record_id, revision, team_id, owner_user_id, fields, created_at, changed_at, deleted)
+  SELECT $1, $2, r.record_id, r.revision, r.team_id, r.owner_user_id, r.fields, r.created_at, r.changed_at, r.deleted
     FROM jsonb_to_recordset($3::jsonb) AS r(record_id text, revision integer, team_id uuid,
-      owner_user_id uuid, fields jsonb, changed_at timestamptz, deleted boolean)
+      owner_user_id uuid, fields jsonb, created_at timestamptz, changed_at timestamptz, deleted boolean)
   ON CONFLICT (tenant_id, entity, record_id) DO UPDATE SET revision = excluded.revision,
     team_id = excluded.team_id, owner_user_id = excluded.owner_user_id, fields = excluded.fields,
-    changed_at = excluded.changed_at, deleted = excluded.deleted, projected_at = now()
+    created_at = excluded.created_at, changed_at = excluded.changed_at, deleted = excluded.deleted,
+    projected_at = now()
   WHERE sale.crm_record.revision < excluded.revision OR (excluded.deleted AND NOT sale.crm_record.deleted)
   RETURNING record_id, revision, team_id, owner_user_id, deleted, (xmax = 0) AS created`;
 
@@ -79,6 +80,7 @@ async function applyPage(target: ProjectionTarget, entity: CrmEntity, records: C
     team_id: uuidOrNull(record.teamId),
     owner_user_id: uuidOrNull(record.ownerUserId),
     fields: record.fields,
+    created_at: record.createdAt,
     changed_at: record.deletedAt ?? record.updatedAt ?? record.createdAt,
     deleted: record.deletedAt !== null,
   }));

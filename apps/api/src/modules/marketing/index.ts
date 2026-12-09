@@ -12,4 +12,5 @@ export { campaignHook } from './campaign-hook.ts';
 export { startCampaignReview } from './campaign-starter.ts';
 export { campaignStageHandlers } from './campaign-stage.ts';
 export { runDueTouchpoints, type CampaignRunDeps } from './campaign-run.ts';
+export { refreshMarketingAnalytics } from './analytics.ts';
 export { collectContentMetrics, type MetricsDeps } from './content-metrics.ts';

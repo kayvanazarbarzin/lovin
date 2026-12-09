@@ -158,5 +158,16 @@ describe('T-103: Corteza adapter hardening', () => {
       expect(byRecord.get(record.id)?.changes).toEqual(expected);
       expect(byRecord.get(record.id)?.aggregate).toBe(recordAggregateId(tenant, 'lead', record.id));
     });
+    // T-328: the projection keeps Corteza's creation time (analytics day of a lead)
+    const created = await pool.query<{ id: string; created_at: Date }>(
+      `SELECT record_id AS id, created_at FROM sale.crm_record
+        WHERE tenant_id = $1 AND entity = 'lead' AND record_id = ANY($2)`,
+      [tenant, records.map((record) => record.id)],
+    );
+    expect(created.rows).toHaveLength(records.length);
+    for (const row of created.rows) {
+      const record = records.find((item) => item.id === row.id);
+      expect(row.created_at.toISOString()).toBe(new Date(record?.createdAt ?? '').toISOString());
+    }
   });
 });

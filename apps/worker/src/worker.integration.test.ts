@@ -236,6 +236,8 @@ describe('worker crash and restart (T-101)', () => {
     const body = (await response.json()) as { status: string; jobs: Record<string, unknown> };
     expect(Object.keys(body.jobs).sort()).toEqual(
       [
+        'analytics-changes',
+        'analytics-refresh',
         'broadcast-fanout',
         'campaign-review-starter',
         'campaign-run',

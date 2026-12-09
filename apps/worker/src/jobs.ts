@@ -18,12 +18,7 @@ import {
 } from '@lavin/api';
 import {
   botSendHandler,
-  checkChannelHealth,
   emailSendHandler,
-  fetchInboundMedia,
-  markStuckSends,
-  pollMailboxes,
-  pollRubika,
   webchatSendHandler,
   SEND_REQUESTED_EVENT,
   type BotSendDeps,
@@ -48,6 +43,8 @@ import {
 } from '@lavin/events';
 import { relayEngineEvents, type FlowableClient } from '@lavin/workflow-facade';
 import type pg from 'pg';
+import { analyticsRefresh } from './analytics-refresh.ts';
+import { channelHealth, channelMaintenance } from './channel-jobs.ts';
 import { startExternalJobs, type ExternalWorker } from './external-jobs.ts';
 import { campaignRun } from './campaign-run.ts';
 import { contentMetrics } from './content-metrics.ts';
@@ -94,9 +91,6 @@ const CRM_RECONCILE_MS = 15 * 60_000;
 const SCAN_IDLE_MS = 60_000;
 const RETENTION_IDLE_MS = 60 * 60_000;
 const KNOWLEDGE_IDLE_MS = 5_000;
-const CHANNEL_HEALTH_MS = 60_000;
-const CHANNEL_MEDIA_MS = 5_000;
-const MEDIA_BATCH = 20;
 const INBOX_SLA_MS = 30_000;
 const INBOX_SLA_BATCH = 100;
 const CRM_ENTITIES: CrmEntity[] = ['lead', 'account', 'contact', 'deal'];
@@ -158,8 +152,13 @@ function channelConsumers(channels: Resources['channels']): ConsumerDefinition[]
   ];
 }
 
-function consumers(resources: Resources, health: Health): Promise<Running[]> {
+function consumers(
+  resources: Resources,
+  health: Health,
+  extra: ConsumerDefinition[],
+): Promise<Running[]> {
   const definitions = [
+    ...extra,
     ...backgroundConsumers(resources.flowable, resources.aiResponder),
     ...(resources.flowable
       ? [documentConsumer(resources.tenantId, resources.flowable, salesDocumentPdf)]
@@ -246,61 +245,6 @@ function knowledgeIngestion(resources: Resources, health: Health): Running | nul
   });
 }
 
-/** PRD §8.1 `health()`: every active channel account, once a minute (T-201). */
-function channelHealth(resources: Resources, health: Health): Running | null {
-  const channels = resources.channels;
-  if (!channels) return null;
-  return startLoop({
-    step: async () => {
-      await checkChannelHealth(channels.bot);
-      return false;
-    },
-    idleMs: CHANNEL_HEALTH_MS,
-    report: health.reporter('channel-health'),
-  });
-}
-
-/** Inbound pollers: Rubika accounts in polling mode (T-205), IMAP of email accounts (T-206). */
-function inboundPollers(channels: NonNullable<Resources['channels']>, health: Health): Running[] {
-  const rubika = startLoop({
-    step: async () => (await pollRubika(channels.bot)) > 0,
-    idleMs: CHANNEL_MEDIA_MS,
-    report: health.reporter('channel-rubika-poll'),
-  });
-  const imap = startLoop({
-    step: async () => {
-      await pollMailboxes(channels.bot.pool, channels.bot.kek);
-      return false;
-    },
-    idleMs: channels.imapPollMs,
-    report: health.reporter('channel-imap'),
-  });
-  return [rubika, imap];
-}
-
-/** T-204: inbound media downloads and the stuck-send marker (never a second automatic send). */
-function channelMaintenance(resources: Resources, health: Health): Running[] {
-  const channels = resources.channels;
-  if (!channels) return [];
-  const { media } = channels;
-  const stuck = startLoop({
-    step: async () => {
-      await markStuckSends(channels.bot.pool);
-      return false;
-    },
-    idleMs: CHANNEL_HEALTH_MS,
-    report: health.reporter('channel-stuck'),
-  });
-  const pollers = inboundPollers(channels, health);
-  if (!media) return [stuck, ...pollers];
-  const fetcher = startLoop({
-    step: async () => (await fetchInboundMedia(media, MEDIA_BATCH)) === MEDIA_BATCH,
-    idleMs: CHANNEL_MEDIA_MS,
-    report: health.reporter('channel-media'),
-  });
-  return [stuck, ...pollers, fetcher];
-}
-
 /** T-209: first-response SLA breaches of inbox conversations (one event per breach). */
 function inboxSla(resources: Resources, health: Health): Running {
   return startLoop({
@@ -311,10 +255,11 @@ function inboxSla(resources: Resources, health: Health): Running {
 }
 
 export async function startJobs(resources: Resources, health: Health): Promise<Running[]> {
+  const analytics = analyticsRefresh(resources, health);
   const jobs = [
     engineRelay(resources, health),
     await outboxRelay(resources, health),
-    ...(await consumers(resources, health)),
+    ...(await consumers(resources, health, [analytics.consumer])),
     crmProjector(resources, health),
     crmReconciliation(resources, health),
     attachmentScan(resources, health),
@@ -324,9 +269,10 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     contentPublishing(resources, health),
     campaignRun(resources, health),
     contentMetrics(resources, health),
-    channelHealth(resources, health),
+    analytics.job,
+    channelHealth(resources.channels, health),
     inboxSla(resources, health),
-    ...channelMaintenance(resources, health),
+    ...channelMaintenance(resources.channels, health),
     ...(resources.external ? startExternalJobs(resources.external, health) : []),
   ];
   return jobs.filter((job): job is Running => job !== null);

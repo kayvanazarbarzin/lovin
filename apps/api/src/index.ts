@@ -1,7 +1,7 @@
 export { API_PREFIX, buildApp, type AppOptions, type RoutePermission } from './app.ts';
 export { backgroundConsumers, PROCESS_BOARDS, type ConsumerDefinition } from './consumers.ts';
 export type { AssistDeps } from './modules/ai/index.ts';
-export { leadScoringConsumer } from './modules/crm/index.ts';
+export { leadScoringConsumer, refreshSalesAnalytics } from './modules/crm/index.ts';
 export { slaDueHandler } from './modules/support/index.ts';
 export { inboxRouter, inboxRoutes, markSlaBreaches } from './modules/inbox/index.ts';
 export { documentConsumer, salesRoutes } from './modules/sales/index.ts';
@@ -38,6 +38,7 @@ export {
   campaignVisible,
   collectContentMetrics,
   marketingRoutes,
+  refreshMarketingAnalytics,
   runDueTouchpoints,
   type CampaignRunDeps,
 } from './modules/marketing/index.ts';

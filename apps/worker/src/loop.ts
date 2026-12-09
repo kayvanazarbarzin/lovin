@@ -1,5 +1,6 @@
 // A polling job: runs `step` again at once while it reports more work, sleeps `idleMs` when idle
-// and backs off with jitter after failures. `stop` lets the current step finish (graceful).
+// and backs off with jitter after failures. `stop` lets the current step finish (graceful); `wake`
+// ends a sleep early (no effect while a step runs).
 import { backoffDelay, DEFAULT_BACKOFF, type BackoffOptions, type Running } from '@lavin/events';
 
 export type Outcome = { ok: true } | { ok: false; error: unknown };
@@ -28,7 +29,7 @@ function interruptibleSleep() {
   };
 }
 
-export function startLoop(options: LoopOptions): Running {
+export function startLoop(options: LoopOptions): Running & { wake(): void } {
   const timer = interruptibleSleep();
   let stopped = false;
   const loop = (async () => {
@@ -55,5 +56,6 @@ export function startLoop(options: LoopOptions): Running {
       timer.wake();
       await loop;
     },
+    wake: () => timer.wake(),
   };
 }
