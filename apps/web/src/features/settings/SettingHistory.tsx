@@ -29,6 +29,8 @@ interface Props {
   entries: SettingVersion[];
   canChange: boolean;
   canApprove: boolean;
+  /** Author names by profile id (T-346); an unknown author shows the start of the id. */
+  names?: Readonly<Record<string, string>>;
 }
 type Act = (action: () => Promise<ActionOutcome>) => void;
 
@@ -60,6 +62,7 @@ function columns(
   actions: (entry: SettingVersion) => ReactNode,
   t: Translate,
   locale: Locale,
+  names: Readonly<Record<string, string>>,
 ): Column<SettingVersion>[] {
   const when = (iso: string | null) =>
     iso ? formatDate(new Date(iso), { withTime: true, locale }) : '—';
@@ -78,6 +81,16 @@ function columns(
     },
     { key: 'created', header: t('settings.history.created'), cell: (e) => when(e.created_at) },
     {
+      key: 'actor',
+      header: t('settings.history.actor'),
+      cell: (e) =>
+        names[e.actor_id] ? (
+          <bdi>{names[e.actor_id]}</bdi>
+        ) : (
+          <Bidi dir="ltr">{e.actor_id.slice(0, 8)}</Bidi>
+        ),
+    },
+    {
       key: 'activated',
       header: t('settings.history.activated'),
       cell: (e) => when(e.activated_at),
@@ -87,7 +100,7 @@ function columns(
 }
 
 /** Version history, newest first, with second approval and rollback where the user may act. */
-export function SettingHistory({ entries, ...rights }: Props) {
+export function SettingHistory({ entries, names = {}, ...rights }: Props) {
   const t = useT();
   const locale = useLocale();
   const [outcome, setOutcome] = useState<ActionOutcome>();
@@ -105,7 +118,7 @@ export function SettingHistory({ entries, ...rights }: Props) {
         caption={t('settings.history.title')}
         rows={entries}
         rowKey={(entry) => String(entry.version)}
-        columns={columns(actions, t, locale)}
+        columns={columns(actions, t, locale, names)}
         locale={locale}
       />
       <OutcomeLine outcome={outcome} />

@@ -19,6 +19,11 @@ describe('permission-aware navigation', () => {
     expect(hrefs({ 'admin.settings.view': 'team' })).toEqual(['/']);
   });
 
+  it('a tenant-wide iam.user.read grant shows the users link; a team grant does not', () => {
+    expect(hrefs({ 'iam.user.read': 'tenant' })).toEqual(['/', '/admin/users']);
+    expect(hrefs({ 'iam.user.read': 'team' })).toEqual(['/']);
+  });
+
   it('process designers see the BPM pages', () => {
     expect(hrefs({ 'bpm.definition.design': 'tenant' })).toEqual([
       '/',

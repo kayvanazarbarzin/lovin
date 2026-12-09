@@ -6,4 +6,6 @@ export {
   type IdentityDeps,
 } from './apply.ts';
 export { identityService } from './service.ts';
+export { onRolesChanged } from './realm-roles.ts';
+export { iamRoutes, type IamOptions } from './user-routes.ts';
 export { adminDirectory, syncDirectoryWhenDue, type DirectorySyncDeps } from './sync.ts';

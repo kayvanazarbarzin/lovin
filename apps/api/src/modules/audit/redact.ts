@@ -43,6 +43,8 @@ const IDENTIFIER_FIELDS = new Set([
   'recording_id',
   'identity_id',
   'suggestion_id',
+  // role change requests awaiting a second approver (T-346)
+  'request_id',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 // Admin-defined codes such as pipeline keys and stage ids (lowercase ASCII, cannot hold a name,

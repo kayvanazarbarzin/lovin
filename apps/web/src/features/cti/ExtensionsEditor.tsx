@@ -4,6 +4,7 @@ import { Button } from '@lavin/ui';
 import { useEffect, useId, useState, useTransition } from 'react';
 import { loadExtensions, saveExtensions } from '../../app/(app)/admin/cti/actions.ts';
 import { ctiOutcomeMessage, type CtiOutcome } from './connection-model.ts';
+import { MappingPeople } from './ExtensionPeople.tsx';
 import { useT } from '../shell/LocaleProvider.tsx';
 
 /** The mapping as text, null while it loads. */
@@ -42,6 +43,7 @@ export function ExtensionsEditor({ connectionId }: { connectionId: string }) {
         value={value}
         onChange={(event) => setValue(event.target.value)}
       />
+      <MappingPeople text={value} onChange={setValue} />
       <div>
         <Button type="submit" disabled={pending}>
           {t('cti.extensions.save')}

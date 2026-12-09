@@ -57,6 +57,8 @@ export {
 export { settingsRoutes } from './modules/settings/index.ts';
 export {
   adminDirectory,
+  iamRoutes,
+  onRolesChanged,
   syncDirectoryWhenDue,
   type DirectorySyncDeps,
 } from './modules/iam/index.ts';

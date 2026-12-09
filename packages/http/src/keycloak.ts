@@ -2,6 +2,7 @@
 // admin on the local port) and, since T-345, the API admin routes and the worker AD sync as the
 // confidential client lavin-admin-api (service account, owner-approved realm-management roles).
 import { identityOperations, type AdminRequest } from './keycloak-identity.ts';
+import { roleOperations } from './keycloak-roles.ts';
 
 export interface OperatorLogin {
   port: number;
@@ -39,6 +40,7 @@ export function keycloakDirectory(login: OperatorLogin | ServiceLogin) {
       admin('/user-storage/' + encodeURIComponent(id) + '/sync?action=triggerFullSync', 'POST'),
     clearUsers: () => admin('/clear-user-cache', 'POST'),
     ...identityOperations(request),
+    ...roleOperations(request),
   };
 }
 

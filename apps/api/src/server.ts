@@ -38,7 +38,7 @@ import {
 import { calendarRoutes } from './modules/calendar/index.ts';
 import { analyticsRoutes } from './modules/analytics/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
-import { identityService } from './modules/iam/index.ts';
+import { iamRoutes, identityService } from './modules/iam/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import {
   applyLogLevel,
@@ -101,7 +101,9 @@ const translationEvents = await consume({
 });
 await syncDefinitions(pool, CATALOG);
 // Identity settings in Keycloak (T-345) as client lavin-admin-api; without it their test fails.
-const identity = config.keycloakAdmin ? identityService({ pool, kek, ...config.keycloakAdmin }) : null;
+const identity = config.keycloakAdmin
+  ? identityService({ pool, kek, ...config.keycloakAdmin })
+  : null;
 const flowable = config.flowable ? flowableClient(config.flowable) : null;
 const engine = flowable ?? {
   complete: () => Promise.reject(new Error('BPM engine not configured (FLOWABLE_REST_URL)')),
@@ -151,6 +153,7 @@ const app = await buildApp({
       }),
     }),
     translationRoutes({ pool, audit, cache: translations }),
+    iamRoutes({ pool, audit }),
     tasksRoutes({
       pool,
       audit,

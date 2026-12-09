@@ -46,6 +46,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
     permission: 'admin.settings.view',
     scope: 'tenant',
   },
+  { href: '/admin/users', label: 'nav.users', permission: 'iam.user.read', scope: 'tenant' },
   {
     href: '/admin/translations',
     label: 'nav.translations',

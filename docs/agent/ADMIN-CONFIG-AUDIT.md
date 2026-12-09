@@ -25,10 +25,10 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 
 | Area | Setting | Today | State | Task |
 |---|---|---|---|---|
-| Identity | LDAP/AD URL, bind DN, bind password, users/groups DN, enabled | `.env` → realm YAML (keycloak-config-cli on `stack:up`) | ❌ | T-345 |
-| Identity | Admin OTP policy | `.env` → realm | ❌ | T-345 |
-| Identity | AD sync | `pnpm org:sync` by hand, no schedule | ❌ | T-345 |
-| Identity | Users, role bindings, scopes | `pnpm authz:seed` / SQL; no API | ❌ | T-346 |
+| Identity | LDAP/AD URL, bind DN, bind password, users/groups DN, enabled | `/admin/identity`: setting `identity.ldap` (connect + bind test, second approver) + secret `identity.ldap_bind_password` → Keycloak Admin API; `stack:up` keeps it | ✅ | T-345 |
+| Identity | Admin OTP policy | `/admin/identity`: setting `identity.admin_otp` (`iam.role.manage`, second approver) binds the browser flow | ✅ | T-345 |
+| Identity | AD sync | worker job every `identity.sync_interval` (default 1 h); `pnpm org:sync` still works | ✅ | T-345 |
+| Identity | Users, role bindings, scopes | `/admin/users` (picker, roles editor; sensitive roles need a second approver; admin roles mirrored in Keycloak) | ✅ | T-346 |
 | Identity | AD group → role mapping (`auth.group_role_mapping`) | SQL | ❌ | T-347 |
 | Identity | Local accounts, disable, session revoke | Keycloak console | ❌ | T-347 |
 | Organization | Business units, teams, members | SQL; no API | ❌ | T-348 |
@@ -44,7 +44,7 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 | Channels | Proxy, rate limits, broadcast cap, canned replies, first-response SLA | settings | ✅ | — |
 | Channels | `notify.email_account` / `notify.bale_account` | settings, raw uuid typed by hand | ⚠️ | T-341 (account picker) |
 | CTI | PBX connections, test mode, follow-up, recording retention | `/admin/cti`, settings | ✅ | — |
-| CTI | Extension → user mapping | `/admin/cti`, raw user ids | ⚠️ | T-346 (user picker) |
+| CTI | Extension → user mapping | `/admin/cti`, user picker + names of mapped users | ✅ | T-346 |
 | AI | Models, remote provider, refusal topics, first responder, prompts | settings, `/admin/ai/*` | ✅ | — |
 | AI | `AI_GATEWAY_URL`, `OLLAMA_URL`, `VLLM_URL` | settings `ai.gateway_url`, `ai.ollama_url`, `ai.vllm_url` (read per call) | ✅ | T-350 |
 | Files | Upload size/types, antivirus mode | settings | ✅ | — |

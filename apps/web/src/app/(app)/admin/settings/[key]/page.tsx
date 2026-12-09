@@ -12,6 +12,7 @@ import type { Session } from '../../../../../lib/auth/store.ts';
 import { loadMe } from '../../../../../lib/me.ts';
 import { allows } from '../../../../../lib/navigation.ts';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
+import { userNames } from '../../users/actions.ts';
 import { getLocale, getT } from '../../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
@@ -74,6 +75,7 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
   ]);
   if ('problem' in loaded) return <Problem text={t(loaded.problem)} />;
   const permissions = me?.permissions ?? {};
+  const names = await userNames(loaded.entries.map((entry) => entry.actor_id));
   const canChange = allows(permissions, 'admin.settings.change', 'tenant');
   const canApprove = allows(permissions, 'admin.settings.approve', 'tenant');
   return (
@@ -90,7 +92,12 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
         setting={choices ? { ...loaded.setting, choices } : loaded.setting}
         canChange={canChange}
       />
-      <SettingHistory settingKey={key} entries={loaded.entries} {...{ canChange, canApprove }} />
+      <SettingHistory
+        settingKey={key}
+        entries={loaded.entries}
+        names={names}
+        {...{ canChange, canApprove }}
+      />
     </main>
   );
 }

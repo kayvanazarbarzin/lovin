@@ -1,4 +1,5 @@
 export const packageName = '@lavin/http';
 export { keycloakDirectory, type OperatorLogin, type ServiceLogin } from './keycloak.ts';
 export type { DirectorySpec, LdapCheck } from './keycloak-identity.ts';
+export { ADMIN_REALM_ROLES, type AdminRealmRole, type AdminRoleSync } from './keycloak-roles.ts';
 export { checkOutboundUrl, hostPort, probeStatus, type OutboundCheck } from './outbound.ts';
