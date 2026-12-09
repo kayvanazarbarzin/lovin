@@ -213,7 +213,10 @@ function jobHelpers(stack: Stack) {
 }
 
 /** `consumers`: more consumers on the stack's event pump (T-325: the broadcast fan-out). */
-export async function startPublishStack(consumers: [string, EventHandler][] = []) {
+export async function startPublishStack(
+  consumers: [string, EventHandler][] = [],
+  options: { ai?: boolean } = {},
+) {
   const token = `${randomBytes(4).readUInt32BE()}:${randomBytes(20).toString('hex')}`;
   const kekBytes = randomBytes(32);
   const kek = kekFromBytes(kekBytes);
@@ -227,7 +230,7 @@ export async function startPublishStack(consumers: [string, EventHandler][] = []
     if (!pool) throw new Error('stack not started');
     return botSendHandler({ pool, kek, baseUrls: { bale: bale.url } }, 'bale')(event, tx);
   };
-  const stack = await startReviewStack([['bale-send', sender], ...consumers]);
+  const stack = await startReviewStack([['bale-send', sender], ...consumers], options);
   holder.stack = stack;
   const accounts = await seedAccounts(stack, kek, token);
   const board = boardHelpers(stack);

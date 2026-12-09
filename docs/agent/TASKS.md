@@ -754,14 +754,14 @@ Done when: integration: export without permission → 403; analyst export has ma
 Evidence:
 
 ### T-332 · E2E-03 acceptance: idea to publish on Rubika
-Status: todo · Size: S · Mode: single · Depends: T-319, T-324, T-327
+Status: done · Size: S · Mode: single · Depends: T-319, T-324, T-327
 Read: PRD §17 E2E-03; `docs/acceptance-evidence/E2E-02.md` (format)
 Do: one integration/E2E test chaining idea → brief + Brand Core → AI variant → brandguard → writer + brand manager approval → Rubika manual handoff with evidence and Bale native publish → metrics with provenance; write `docs/acceptance-evidence/E2E-03.md`.
 Done when: the E2E test passes end to end on the local stack; evidence file lists commands, outputs and trace ids; no step marked success without receipt/evidence.
-Evidence:
+Evidence: 2026-12-09 — `apps/api/src/e2e-03.integration.test.ts` (stack `startPublishStack([], { ai: true })`: migrated DB + Flowable 7.2 + BPM-CONTENT-01, real AI gateway on local Ollama qwen2.5:7b/bge-m3, Bale Bot API stand-in; every event delivered twice): `vitest run e2e-03` 5/5 in 41 s — brief → idea (brief_id) → workspace/campaign → `/drafts/batch` (brief, idea, campaign linked) → variant v2 with ai {content.variants v1, ollama:qwen2.5:7b@845dbda0ea48, trace f74b7aef…, brand core v1} → submit of AI version 409 AI_VERSION_NOT_ACCEPTED, accepted as v3 → brandguard v3 warn (cta no_brand_cta; tone pass, rubric trace 47c89701…) → reviewed / approved by brand approver / scheduled → publish card before receipt 409 publication_pending → Bale one post, receipt 7001 → Rubika awaiting_manual + manual card, review stays scheduled until evidence → evidence → review exported → metrics: impressions/clicks unknown with reason, leads 1 / conversions 0 source crm. Evidence file `docs/acceptance-evidence/E2E-03.md` (commands, outputs, trace ids, deviations: EVAL not called — brandguard stands in, no AI image, Bale stand-in, Rubika manual by design). Regression content-brandguard, content-review, content-publish, content-ai 16/16; `pnpm lint` ok (depcruise 0), api typecheck ok.
 
 ### T-333 · AT-12 offline acceptance for F4
-Status: todo · Size: S · Mode: single · Depends: T-310, T-332
+Status: blocked · Size: S · Mode: single · Depends: T-310, T-332
 Read: PRD AT-12 (search); compose networks
 Do: test run with the stack on an internal-only network (no egress): CRM edits, content drafting + approval, BPM transitions and local-model chat work; outbound channels show `queued`/`failed` clearly; record evidence `docs/acceptance-evidence/AT-12.md` (EVAL part added in F5).
 Done when: scripted run passes with egress blocked (proved by a failing external curl inside the API container); channel sends end `failed` with reason, not success.
@@ -808,14 +808,14 @@ Done when: integration: fa override of a nav label (e.g. "خانه" → "صفح�
 Evidence: 2026-12-08 — `vitest run src/translations.integration.test.ts` 6/6 (nav.home "خانه"→"صفحه اصلی" on the next GET /translations/fa with a warm cache; 422 PLACEHOLDER_MISMATCH missing/extra; viewer 403 on list/PUT/DELETE; other tenant {} and 412 on a foreign version; DELETE → default, stale If-Match 412; event clears a second process cache); `playwright test translations` 1/1 (edit on /admin/translations → nav shows "صفحه اصلی" after reload, revert → "خانه", axe clean); `@lavin/i18n` test 2 files/24; `pnpm lint` + web/api typecheck green; `openapi:diff` 0 problems; api unit 287. Full api integration run: failures only from Docker address-pool exhaustion/Ollama (knowledge-ingest, slice, workflow-definitions); the AI + meeting files pass alone (5 files/25). Local DB migrated to 0045.
 
 ### T-345 · Identity settings: LDAP/AD, OTP policy, scheduled sync
-Status: todo · Size: M · Mode: single · Depends: T-013, T-015
+Status: blocked · Size: M · Mode: single · Depends: T-013, T-015
 Read: ADMIN-CONFIG-AUDIT.md; `infra/keycloak/realm/lavin.yaml` (LDAP component); `packages/http` Keycloak admin adapter; `apps/api/src/org-cli.ts`
 Do: settings `identity.ldap` (url ldap/ldaps, bind DN, users/groups DN, enabled) + secret `identity.ldap_bind_password`, `identity.admin_otp`, `identity.sync_interval`; test action = LDAP bind + search; apply = Keycloak admin API (adapter) updates the LDAP component and OTP flow; realm-as-code stops owning those fields (decision line in DECISIONS.md). Worker job runs the AD sync on the interval. Admin page `/admin/identity`.
 Done when: integration with the test AD (`stack:up:ad`): wrong bind password → test fails, nothing applied; correct one → Keycloak component updated, sync job imports users; `stack:up` does not overwrite the UI values.
 Evidence:
 
 ### T-346 · Users and role bindings admin
-Status: todo · Size: M · Mode: single · Depends: T-011, T-013
+Status: blocked · Size: M · Mode: single · Depends: T-011, T-013
 Read: ADMIN-CONFIG-AUDIT.md; `packages/authz` (bindings, `AUTHZ_CHANGED_EVENT`); permission matrix `iam.*`
 Do: API `GET /admin/users` (search, paging; `iam.user.read`), `GET/PUT /admin/users/{id}/roles` (role + scope; `iam.role.manage`; audit + `authz.changed.v1`); user search used as the picker for CTI extensions and setting history names. Web `/admin/users`. Granting super/security/system admin also grants the Keycloak role (OTP switch).
 Done when: integration allow/deny/cross-tenant for each route; role change visible on the next request (cache generation); e2e assign a role from the page.

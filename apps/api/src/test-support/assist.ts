@@ -82,7 +82,8 @@ async function prepareOrg(db: AssistStack['db'], issuer: TestIssuer) {
   return { pool, tenant, teams, person };
 }
 
-async function startGateway(pool: pg.Pool, issuer: TestIssuer, tenant: string) {
+/** The real AI gateway on local Ollama for one tenant, with a service token for the API. */
+export async function startAiGateway(pool: pg.Pool, issuer: TestIssuer, tenant: string) {
   const gateway = buildServer({
     pool,
     verify: serviceTokenVerifier(
@@ -115,7 +116,7 @@ export async function startAssistStack(
 ): Promise<AssistStack> {
   const db = await startLavinDatabase();
   const org = await prepareOrg(db, issuer);
-  const { gateway, client } = await startGateway(org.pool, issuer, org.tenant);
+  const { gateway, client } = await startAiGateway(org.pool, issuer, org.tenant);
   const audit = createAuditStore(org.pool);
   const logs: string[] = [];
   const stream = new Writable({
@@ -168,7 +169,11 @@ export async function addDocument(stack: AssistStack, doc: Doc) {
 }
 
 /** Makes `body` the active version of prompt `key`; returns the version id. */
-export async function activatePrompt(stack: AssistStack, key: string, body: string) {
+export async function activatePrompt(
+  stack: Pick<AssistStack, 'pool' | 'tenant'>,
+  key: string,
+  body: string,
+) {
   await stack.pool.query(
     "UPDATE aiml.prompt_version SET status = 'retired' WHERE tenant_id = $1 AND prompt_key = $2",
     [stack.tenant, key],

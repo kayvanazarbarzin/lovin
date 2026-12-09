@@ -5,7 +5,8 @@
 // check) and an event pump running the projector, the starter and any extra consumers (T-324: the
 // Bale sender). T-325: BPM-CAMPAIGN-01 is deployed too, with its starter, its card hook and the
 // `marketing` board. T-319: the pump runs the brandguard (no AI gateway: tone = warn) unless the
-// caller brings its own `content-brandguard` consumer.
+// caller brings its own `content-brandguard` consumer. T-332: with `{ ai: true }` the real AI
+// gateway on local Ollama serves the content routes (variants) and the brandguard tone check.
 import { randomUUID } from 'node:crypto';
 import { loadAccess } from '@lavin/authz';
 import { campaignApproval, contentApproval, toBpmnXml } from '@lavin/bpmn';
@@ -17,6 +18,7 @@ import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
 import { calendarRoutes } from '../modules/calendar/index.ts';
+import { gatewayEmbedder } from '../modules/knowledge/index.ts';
 import {
   brandguardOnReview,
   contentRoutes,
@@ -32,11 +34,13 @@ import {
   startCampaignReview,
 } from '../modules/marketing/index.ts';
 import { taskProjector, tasksRoutes } from '../modules/tasks/index.ts';
+import { startAiGateway } from './assist.ts';
 import { startMigratedDatabase } from './database.ts';
 import { eventPump, startEngine } from './slice.ts';
 
 type Issuer = Awaited<ReturnType<typeof createTestIssuer>>;
 type Engine = Awaited<ReturnType<typeof startEngine>>['flowable'];
+type Ai = Awaited<ReturnType<typeof startAiGateway>> | null;
 type Role =
   'managerA' | 'manager2A' | 'manager3A' | 'creatorA' | 'approverA' | 'agentA' | 'managerB';
 
@@ -146,8 +150,9 @@ async function seed(pool: pg.Pool, issuer: Issuer, tenant: string) {
 }
 
 /** The content, tasks (with both card hooks), marketing and calendar APIs. */
-function stackApp(pool: pg.Pool, issuer: Issuer, engine: Engine) {
+function stackApp(pool: pg.Pool, issuer: Issuer, engine: Engine, ai: Ai) {
   const audit = createAuditStore(pool);
+  const copy = ai ? { gateway: ai.client, embed: gatewayEmbedder(ai.client) } : {};
   return buildApp({
     verifyToken: createTokenVerifier(
       { issuer: issuer.issuer, audience: 'lavin-api', jwksUrl: issuer.issuer },
@@ -158,7 +163,7 @@ function stackApp(pool: pg.Pool, issuer: Issuer, engine: Engine) {
     readiness: {},
     issuer: issuer.issuer,
     modules: [
-      contentRoutes({ pool, audit, engine, campaigns: campaignVisible }),
+      contentRoutes({ pool, audit, engine, campaigns: campaignVisible, ...copy }),
       tasksRoutes({
         pool,
         audit,
@@ -171,7 +176,26 @@ function stackApp(pool: pg.Pool, issuer: Issuer, engine: Engine) {
   });
 }
 
-export async function startReviewStack(consumers: [string, EventHandler][] = []) {
+/** The worker's consumers of the stack, then the caller's (which may replace the brandguard). */
+function stackConsumers(engine: Engine, ai: Ai, consumers: [string, EventHandler][]) {
+  const boards = { [contentApproval.key]: 'content', [campaignApproval.key]: 'marketing' };
+  const own = consumers.some(([name]) => name === 'content-brandguard');
+  const brandguard: [string, EventHandler][] = own
+    ? []
+    : [['content-brandguard', brandguardOnReview(ai?.client ?? null)]];
+  return [
+    ['task-projector', taskProjector(boards)],
+    ['content-review-starter', startContentReview(engine)],
+    ['campaign-review-starter', startCampaignReview(engine)],
+    ...brandguard,
+    ...consumers,
+  ] as [string, EventHandler][];
+}
+
+export async function startReviewStack(
+  consumers: [string, EventHandler][] = [],
+  options: { ai?: boolean } = {},
+) {
   const network = await new Network().start();
   const [started, bpm] = await Promise.all([startMigratedDatabase(8), startEngine(network)]);
   const pool = started.pool;
@@ -180,24 +204,20 @@ export async function startReviewStack(consumers: [string, EventHandler][] = [])
   const seeded = await seed(pool, issuer, tenant);
   await bpm.flowable.deploy('content', await toBpmnXml(contentApproval));
   await bpm.flowable.deploy('campaign', await toBpmnXml(campaignApproval));
-  const boards = { [contentApproval.key]: 'content', [campaignApproval.key]: 'marketing' };
-  const settle = eventPump({ lavin: pool, bpm }, tenant, [
-    ['task-projector', taskProjector(boards)],
-    ['content-review-starter', startContentReview(bpm.flowable)],
-    ['campaign-review-starter', startCampaignReview(bpm.flowable)],
-    ...(consumers.some(([name]) => name === 'content-brandguard')
-      ? []
-      : ([['content-brandguard', brandguardOnReview(null)]] as [string, EventHandler][])),
-    ...consumers,
-  ]);
-  const app = await stackApp(pool, issuer, bpm.flowable);
+  const ai = options.ai ? await startAiGateway(pool, issuer, tenant) : null;
+  const settle = eventPump(
+    { lavin: pool, bpm },
+    tenant,
+    stackConsumers(bpm.flowable, ai, consumers),
+  );
+  const app = await stackApp(pool, issuer, bpm.flowable, ai);
   const stop = async () => {
-    await app.close();
+    await Promise.all([app.close(), ai?.gateway.close()]);
     await Promise.all([pool.end(), bpm.data.end()]);
     await Promise.all([bpm.engine.stop(), started.database.container.stop()]);
     await bpm.database.stop();
     await network.stop();
   };
   const database = started.database.app;
-  return { pool, app, bpm, settle, tenant, database, ...seeded, stop };
+  return { pool, app, bpm, settle, tenant, database, ...seeded, stop, gateway: ai?.client ?? null };
 }
