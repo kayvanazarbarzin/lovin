@@ -106,6 +106,7 @@ type Modules = NonNullable<Parameters<typeof buildApp>[0]['modules']>;
 type ExtraModules = (deps: {
   pool: pg.Pool;
   audit: ReturnType<typeof createAuditStore>;
+  gateway: { url: string; token: () => Promise<string> };
 }) => Modules;
 
 export async function startAssistStack(
@@ -135,7 +136,7 @@ export async function startAssistStack(
     logger: { level: 'info', stream },
     modules: [
       aiRoutes({ pool: org.pool, audit, gateway: client }),
-      ...extra({ pool: org.pool, audit }),
+      ...extra({ pool: org.pool, audit, gateway: client }),
     ],
   });
   const stop = async () => {

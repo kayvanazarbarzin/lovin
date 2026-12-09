@@ -1769,6 +1769,24 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
 
+  /briefs/{id}/ideas/generate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: ایده‌های AI از یک بریف (T-318، CNT-004) به صندوق ایده با source=ai و ai (prompt/model/trace/منابع)؛ بر پایه‌ی Brand Core مصوب و دانش مصوب؛ ادعای بی‌منبع و کلمه‌ی ممنوع حذف و گزارش می‌شود
+      x-permission: content.draft.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { count: { type: integer, minimum: 1, maximum: 5, default: 3 } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/GeneratedIdeas' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: NO_APPROVED_BRAND_CORE }
+        '502': { description: AI_GATEWAY_FAILED }
+        '503': { description: AI_NOT_CONFIGURED یا AI_PROMPT_NOT_ACTIVE (prompt فعال content.ideas) }
+
   /ideas:
     get:
       tags: [content]
@@ -1956,8 +1974,27 @@ paths:
       responses:
         '202': { description: Accepted, content: { application/json: { schema: { $ref: '#/components/schemas/ContentReview' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: REVIEW_OPEN }
+        '409': { description: 'REVIEW_OPEN، یا AI_VERSION_NOT_ACCEPTED (T-318): نسخه‌ی جاری را AI نوشته و هنوز کسی نسخه‌ی خودش را ذخیره نکرده (پذیرش = ذخیره یا rollback به آن نسخه)' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /drafts/{id}/variants:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: نسخه‌های AI یک پیش‌نویس (T-318، CNT-005) در قالب همان پیش‌نویس، بر پایه‌ی Brand Core مصوب و دانش مصوبِ در دسترس کاربر؛ هر نسخه با ai (prompt/model/trace/منابع/حذف‌های گارد) ذخیره می‌شود و پیش از بازبینی باید انسان آن را بپذیرد؛ ادعای بی‌منبع و کلمه‌ی ممنوع حذف و گزارش می‌شود
+      x-permission: content.draft.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, properties: { count: { type: integer, minimum: 1, maximum: 3, default: 1 } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/DraftVariants' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: REVIEW_OPEN }
+        '422': { description: NO_APPROVED_BRAND_CORE }
+        '502': { description: AI_GATEWAY_FAILED }
+        '503': { description: AI_NOT_CONFIGURED یا AI_PROMPT_NOT_ACTIVE (prompt فعال content.variants) }
 
   /drafts/{id}/schedule:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -4126,6 +4163,58 @@ components:
         restored_from: { type: [integer, 'null'] }
         created_by: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
+        ai: { oneOf: [ { $ref: '#/components/schemas/AiProvenance' }, { type: 'null' } ] }
+    AiProvenance:
+      description: منشأ متن AI (T-318)؛ برای متن انسان null
+      type: object
+      required: [prompt_key, prompt_version, model_version, trace_id, brand_core_version_id, brand_core_version, sources, flags, removed]
+      properties:
+        prompt_key: { type: string }
+        prompt_version: { type: [integer, 'null'] }
+        model_version: { type: string }
+        trace_id: { type: string, format: uuid }
+        brand_core_version_id: { type: string, format: uuid }
+        brand_core_version: { type: integer }
+        sources:
+          description: 'منابعی که متن به آن‌ها ارجاع داده ([n])؛ kind = brand_core (version_id, field, index) یا knowledge (document_id, doc_version, chunk_id)'
+          type: array
+          items: { type: object, additionalProperties: { oneOf: [ { type: string }, { type: integer } ] } }
+        flags: { type: array, items: { type: string, enum: [uncited_claim_removed, forbidden_word_removed] } }
+        removed:
+          type: object
+          properties: { uncited_claim: { type: integer }, forbidden_word: { type: integer } }
+    GeneratedIdeas:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              body: { type: string }
+              duplicate_of_id: { type: [string, 'null'], format: uuid }
+              ai: { $ref: '#/components/schemas/AiProvenance' }
+        flags: { type: array, items: { type: string } }
+        removed: { type: object, properties: { uncited_claim: { type: integer }, forbidden_word: { type: integer } } }
+        trace_id: { type: string, format: uuid }
+    DraftVariants:
+      type: object
+      properties:
+        draft_id: { type: string, format: uuid }
+        current_version: { type: integer }
+        versions:
+          type: array
+          items: { type: object, properties: { number: { type: integer }, ai: { $ref: '#/components/schemas/AiProvenance' } } }
+        skipped:
+          description: نسخه‌هایی که گارد کامل خالی کرد؛ چیزی ذخیره نشد
+          type: array
+          items:
+            type: object
+            properties:
+              flags: { type: array, items: { type: string } }
+              removed: { type: object, properties: { uncited_claim: { type: integer }, forbidden_word: { type: integer } } }
+              trace_id: { type: string, format: uuid }
     DraftVersion:
       allOf:
         - { $ref: '#/components/schemas/DraftVersionMeta' }

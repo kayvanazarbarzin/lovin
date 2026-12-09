@@ -15,6 +15,7 @@ import { EDIT } from './content-record.ts';
 import { visibleDraft } from './draft-http.ts';
 import { draftParams, ifMatch } from './draft-schema.ts';
 import { DRAFT_VIEW, findDraft } from './drafts.ts';
+import { currentIsAi } from './ai-copy.ts';
 import { listReviews, submitDraft, type ReviewRow, type StepRow } from './review.ts';
 
 const tags = ['content'];
@@ -81,7 +82,7 @@ const toStepView = (row: StepRow) => ({
   created_at: row.created_at.toISOString(),
 });
 
-type Submitted = { kind: 'missing' } | { kind: 'stale' } | { kind: 'open' } | ReviewRow;
+type Submitted = { kind: 'missing' | 'stale' | 'open' | 'ai' } | ReviewRow;
 type App = Parameters<FastifyPluginAsyncZod>[0];
 
 /** The locked draft's current version goes to review, or why not. */
@@ -95,6 +96,8 @@ async function submit(options: ContentDeps, request: FastifyRequest<{ Params: { 
     const draft = await findDraft(tx, actor.access, lock);
     if (!draft) return { kind: 'missing' };
     if (Number(draft.version) !== expected) return { kind: 'stale' };
+    // T-318: an AI version enters review only once a person saved a version of their own
+    if (await currentIsAi(tx, draft)) return { kind: 'ai' };
     return (await submitDraft(tx, actor, draft)) ?? { kind: 'open' };
   });
 }
@@ -111,7 +114,8 @@ function submitRoute(app: App, options: ContentDeps) {
         return sendDenied(options.audit, request, reply, { status: 404, action: EDIT });
       if (result.kind === 'stale')
         return sendProblem(request, reply, { status: 412, code: 'VERSION_CONFLICT' });
-      return sendProblem(request, reply, { status: 409, code: 'REVIEW_OPEN' });
+      const code = result.kind === 'ai' ? 'AI_VERSION_NOT_ACCEPTED' : 'REVIEW_OPEN';
+      return sendProblem(request, reply, { status: 409, code });
     },
   );
 }

@@ -34,12 +34,13 @@ export interface VersionMeta {
   restored_from: number | null;
   created_by: string;
   created_at: Date;
+  ai: Record<string, unknown> | null;
 }
 export type VersionRow = VersionMeta & { body: DraftBody };
 
 const COLUMNS = `x.id, x.brand_id, x.business_unit_id, x.brief_id, x.campaign_id, x.idea_id, x.format,
   x.title, x.owner_id, x.current_version, x.version, x.created_at, x.updated_at`;
-const META = 'number, restored_from, created_by, created_at';
+const META = 'number, restored_from, created_by, created_at, ai';
 
 export interface DraftFilter {
   brandId?: string | undefined;

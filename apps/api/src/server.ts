@@ -133,7 +133,7 @@ const app = await buildApp({
       files,
       engine: flowable,
       campaigns: campaignVisible,
-      ...(aiGateway ? { embed: gatewayEmbedder(aiGateway) } : {}),
+      ...(aiGateway ? { embed: gatewayEmbedder(aiGateway), gateway: aiGateway } : {}),
     }),
     marketingRoutes({ pool, audit, crm, webUrl: config.webUrl }),
     calendarRoutes({ pool, audit }),

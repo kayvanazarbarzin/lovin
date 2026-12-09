@@ -1,4 +1,5 @@
 // Shared by the content routes (T-313/T-314): dependencies, the acting user and the asset reply.
+import type { AiGateway } from '../ai/index.ts';
 import type { Access } from '@lavin/authz';
 import type { Queryable } from '@lavin/events';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -23,6 +24,8 @@ export interface ContentDeps {
    * not import marketing); without it batch drafts for a campaign answer 503.
    */
   campaigns?: CampaignCheck | null | undefined;
+  /** AI gateway for generated ideas and variants (T-318); without it they answer 503. */
+  gateway?: AiGateway | null | undefined;
 }
 
 export type CampaignCheck = (db: Queryable, access: Access, campaignId: string) => Promise<boolean>;

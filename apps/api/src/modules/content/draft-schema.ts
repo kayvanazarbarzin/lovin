@@ -52,11 +52,24 @@ export const draftDetail = draftView.extend({
   blocks: z.array(blockView),
   people: z.array(person),
 });
+/** Provenance of an AI-generated idea or version (T-318); null for a person's. */
+export const aiMetaView = z.object({
+  prompt_key: z.string(),
+  prompt_version: z.number().int().nullable(),
+  model_version: z.string(),
+  trace_id: z.guid(),
+  brand_core_version_id: z.guid(),
+  brand_core_version: z.number().int(),
+  sources: z.array(z.record(z.string(), z.union([z.string(), z.number()]))),
+  flags: z.array(z.string()),
+  removed: z.object({ uncited_claim: z.number().int(), forbidden_word: z.number().int() }),
+});
 export const versionMetaView = z.object({
   number: z.number().int(),
   restored_from: z.number().int().nullable(),
   created_by: z.guid(),
   created_at: iso,
+  ai: aiMetaView.nullable(),
 });
 export const versionView = versionMetaView.extend({ blocks: z.array(blockView) });
 const wordPart = z.object({ op: z.enum(['same', 'added', 'removed']), text: z.string() });
@@ -87,6 +100,7 @@ export const toVersionMeta = (row: VersionMeta) => ({
   restored_from: row.restored_from,
   created_by: row.created_by,
   created_at: row.created_at.toISOString(),
+  ai: row.ai as z.infer<typeof aiMetaView> | null,
 });
 export const toVersionView = (row: VersionRow) => ({
   ...toVersionMeta(row),

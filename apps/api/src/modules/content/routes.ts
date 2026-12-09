@@ -25,6 +25,7 @@ import {
   VIEW,
   type BrandRow,
 } from './brands.ts';
+import { aiCopyRoutes } from './ai-copy-routes.ts';
 import { assetRoutes } from './asset-routes.ts';
 import type { ContentDeps } from './asset-http.ts';
 import { briefRoutes } from './brief-routes.ts';
@@ -163,5 +164,6 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(templateRoutes(options));
     await app.register(renderRoutes(options));
     await app.register(publicationRoutes(options));
+    await app.register(aiCopyRoutes(options));
   };
 }
