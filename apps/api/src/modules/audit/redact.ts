@@ -1,4 +1,5 @@
 // Callers supply field names from their domain schema. Keep free text and unknown values private.
+import { z } from 'zod';
 import { dealTransitionRefusal, scoreOverrideReason } from './schema.ts';
 
 const SCOPES = new Set(['global', 'tenant', 'business_unit', 'team', 'assigned', 'own']);
@@ -50,6 +51,39 @@ const CODE = /^[a-z][a-z0-9_-]{0,39}$/;
 // `tool`/`tool_refusal`: agent tool names and refusal codes (T-308).
 const CODE_FIELDS = new Set(['from_stage', 'to_stage', 'pipeline_key', 'tool', 'tool_refusal']);
 const INTEGER_FIELDS = new Set(['version', 'pipeline_version', 'result_status']);
+// Analytics exports (T-331): report name, row count, the filter used and the failure code.
+const EXPORT_REPORT = /^[a-z_]{1,20}$/;
+const EXPORT_ERROR = /^EXPORT_[A-Z_]{1,30}$/;
+const CHANNEL = /^[a-z0-9_.-]{1,100}$/;
+const exportFilter = z
+  .object({
+    from: z.iso.datetime(),
+    to: z.iso.datetime(),
+    channel: z.string().nullable(),
+    campaign_id: z.guid().nullable(),
+    team_id: z.guid().nullable(),
+    status: z.string().regex(CODE).nullable(),
+    outcome: z.enum(['open', 'won', 'lost']).nullable(),
+    owner_id: z.guid().nullable(),
+  })
+  .strict();
+
+/** A value of an export audit row, or undefined when the field is not one of them. */
+function exportValue(field: string, value: unknown): unknown {
+  if (field === 'row_count' && Number.isSafeInteger(value)) return value;
+  if (field === 'truncated' && typeof value === 'boolean') return value;
+  if (field === 'report' && typeof value === 'string' && EXPORT_REPORT.test(value)) return value;
+  if (field === 'error' && typeof value === 'string' && EXPORT_ERROR.test(value)) return value;
+  if (field !== 'filter') return undefined;
+  const filter = exportFilter.safeParse(value);
+  if (!filter.success) return undefined;
+  // utm_source values are free text: keep only plain codes.
+  const channel = filter.data.channel;
+  return {
+    ...filter.data,
+    channel: channel === null || CHANNEL.test(channel) ? channel : '[REDACTED]',
+  };
+}
 
 export function redactChanges(changes: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
@@ -59,6 +93,8 @@ export function redactChanges(changes: Record<string, unknown>): Record<string, 
 
 function safeValue(field: string, value: unknown): unknown {
   if (value === null) return null;
+  const exported = exportValue(field, value);
+  if (exported !== undefined) return exported;
   if (
     (field === 'before' || field === 'after') &&
     typeof value === 'object' &&

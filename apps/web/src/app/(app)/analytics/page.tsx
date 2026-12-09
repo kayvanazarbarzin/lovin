@@ -4,6 +4,8 @@
 import { formatDate } from '@lavin/i18n';
 import { DashboardFilters } from '../../../features/analytics/DashboardFilters.tsx';
 import { DashboardView } from '../../../features/analytics/DashboardView.tsx';
+import { ExportButton } from '../../../features/analytics/ExportButton.tsx';
+import { exportFilter } from '../../../features/analytics/export-model.ts';
 import {
   apiQuery,
   lastDay,
@@ -13,10 +15,22 @@ import {
 } from '../../../features/analytics/dashboard-model.ts';
 import { Forbidden } from '../../../features/shell/Forbidden.tsx';
 import { getLocale, getT } from '../../../lib/locale.ts';
+import { loadMe } from '../../../lib/me.ts';
+import { allows } from '../../../lib/navigation.ts';
 import { apiFetch, requireSession } from '../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
 type SearchParams = Record<string, string | string[] | undefined>;
+const TABLES = [
+  'funnel',
+  'sources',
+  'campaigns',
+  'velocity',
+  'loss_reasons',
+  'agents',
+  'leads',
+  'deals',
+] as const;
 
 export default async function AnalyticsPage({
   searchParams,
@@ -25,7 +39,7 @@ export default async function AnalyticsPage({
 }) {
   const filters = readFilters(await searchParams);
   const session = await requireSession(pageHref('/analytics', filters));
-  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const [t, locale, me] = await Promise.all([getT(), getLocale(), loadMe()]);
   const response = await apiFetch(session, `/reports/dashboard?${apiQuery(filters)}`);
   if (response.status === 403) return <Forbidden title="analytics.title" />;
   if (!response.ok) throw new Error(`dashboard: ${response.status}`);
@@ -43,6 +57,9 @@ export default async function AnalyticsPage({
         </p>
       </div>
       <DashboardFilters filters={filters} period={period} options={data.options} />
+      {allows(me?.permissions ?? {}, 'analytics.data.export') ? (
+        <ExportButton reports={TABLES} filter={exportFilter(filters)} />
+      ) : null}
       <DashboardView data={data} filters={filters} t={t} locale={locale} />
     </main>
   );

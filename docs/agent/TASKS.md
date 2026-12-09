@@ -747,11 +747,11 @@ Done when: integration: analyst response contains no phone/email/name fields wit
 Evidence: 2026-12-09 — API `modules/analytics` (`GET /reports/dashboard`, `/reports/dashboard/leads|deals`, `analytics.dashboard.view`; crm `dealStageResolver` shared with `wonDeals`); web `/analytics` + `/analytics/leads|deals` (Jalali GET filters, KPI tiles, bar lists, velocity/win-loss/agent tables), nav link. `dashboard.integration.test.ts` 11/11 (team-scoped manager = team A1 totals only incl. money/overdue; team filter outside scope → 0; super admin tenant totals; unit B only unit B; analyst: no won_amount, JSON has no phone/e-mail/name/company, lead drilldown rows without PII fields, deal drilldown without amounts; manager drilldown PII + amount; creator/agent 403 on all 3; to<from → 400). Playwright `e2e/analytics.e2e.ts` 2/2 (Jalali 1405/10/11–1405/11/11 → URL UTC starts, period «از ۱۱ دی ۱۴۰۵ تا ۱۱ بهمن ۱۴۰۵», leads ۲ then channel bale ۱ / ۱۰۰٪, funnel bar → drilldown with name+phone; analyst drilldown 2 rows without name/phone; axe 0 on each page). roi + deal-reports integration 11/11; unit: api 377, web 94, i18n 21; `pnpm lint` (depcruise 0), typecheck 24/24, `openapi:diff` 0 problems (229/235).
 
 ### T-331 · Export with RBAC and PII masking
-Status: todo · Size: S · Mode: single · Depends: T-330
+Status: done · Size: S · Mode: single · Depends: T-330
 Read: epics E16.F3; permission `analytics.data.export`; `packages/files`
 Do: export of any dashboard table/drilldown as CSV (UTF-8 BOM for Excel, Jalali dates) built by a worker job, masked by field policy, stored via `packages/files` with a short-lived link; every export audited with filter + row count.
 Done when: integration: export without permission → 403; analyst export has masked PII columns; link expires; audit row has row count; 50k-row export completes without blocking the API (job).
-Evidence:
+Evidence: 2026-12-09 `vitest run export.integration` 7/7 — no `analytics.data.export` → 403; analyst CSV: name/phone/e-mail `***`, BOM + Jalali dates; manager: own team PII only; audit row `analytics.data.export` with filter + row_count, other users 404; deal amounts `***` outside financial scope; link after expiry → 410 `EXPORT_EXPIRED` and object removed; 50 004-row lead export: POST 202 in < 2 s, job done (1.8 s), row_count 50004. dashboard + export + roi integration 25/25; e2e `analytics.e2e.ts` 2/2 (export button queues, axe 0); unit api 380, web 98, worker 15, i18n 21; `pnpm lint` (depcruise 0), typecheck 24/24; `openapi:diff` 232/238, 0 problems; migration 0061 applied locally.
 
 ### T-332 · E2E-03 acceptance: idea to publish on Rubika
 Status: done · Size: S · Mode: single · Depends: T-319, T-324, T-327

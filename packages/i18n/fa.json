@@ -1168,5 +1168,18 @@
   "analytics.col.title": "عنوان",
   "analytics.col.outcome": "نتیجه",
   "analytics.col.amount": "مبلغ",
-  "analytics.hidden": "—"
+  "analytics.hidden": "—",
+  "analytics.col.owner": "مالک",
+  "analytics.col.pipeline": "پایپ‌لاین",
+  "analytics.export.button": "خروجی CSV",
+  "analytics.export.title": "جدول خروجی",
+  "analytics.export.queued": "در صف ساخت…",
+  "analytics.export.running": "در حال ساخت…",
+  "analytics.export.done": "آماده است: {count} ردیف",
+  "analytics.export.truncated": "فقط {count} ردیف اول در فایل است؛ فیلتر را محدودتر کنید.",
+  "analytics.export.failed": "ساخت خروجی ناموفق بود.",
+  "analytics.export.forbidden": "مجوز خروجی گرفتن ندارید.",
+  "analytics.export.expired": "مهلت دانلود این خروجی تمام شده است.",
+  "analytics.export.download": "دانلود فایل",
+  "analytics.export.validUntil": "تا {time} قابل دانلود است."
 }

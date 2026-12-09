@@ -189,14 +189,22 @@ async function workerFiles(config: WorkerConfig, lavin: pg.Pool) {
   return liveFileServices({ boot: config.files, read });
 }
 
-/** Jobs on stored files: antivirus scan, recording retention, template renders (T-317). */
+/** Jobs on stored files: antivirus scan, recording retention, template renders, exports. */
 function fileJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
-  if (!files) return { attachmentScan: null, recordingRetention: null, contentRender: null };
+  if (!files) {
+    return {
+      attachmentScan: null,
+      recordingRetention: null,
+      contentRender: null,
+      reportExport: null,
+    };
+  }
   const { store, clamd } = files;
   return {
     attachmentScan: clamd ? { pool: lavin, store, clamd } : null,
     recordingRetention: { pool: lavin, store },
     contentRender: { pool: lavin, tenantId: config.tenantId, store },
+    reportExport: { pool: lavin, tenantId: config.tenantId, store },
   };
 }
 

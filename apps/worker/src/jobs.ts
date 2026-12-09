@@ -12,6 +12,7 @@ import {
   type AssistDeps,
   type ConsumerDefinition,
   type IngestDeps,
+  type ExportJobDeps,
   type RenderJobDeps,
   type RetentionDeps,
   type ScanDeps,
@@ -50,6 +51,7 @@ import { campaignRun } from './campaign-run.ts';
 import { contentMetrics } from './content-metrics.ts';
 import { contentPublishing } from './content-publish.ts';
 import { contentRenders } from './content-render.ts';
+import { reportExports } from './report-export.ts';
 import { salesDocumentPdf } from './sales-document-pdf.ts';
 import type { Health } from './health.ts';
 import { startLoop, type Outcome } from './loop.ts';
@@ -80,6 +82,8 @@ export interface Resources {
   knowledgeIngestion: IngestDeps | null;
   /** Template renders (T-317); null without object storage. */
   contentRender: Omit<RenderJobDeps, 'render'> | null;
+  /** CSV exports of the dashboard (T-331); null without object storage. */
+  reportExport: ExportJobDeps | null;
   /** AI first responder in channel conversations (T-309); null without the AI gateway. */
   aiResponder: AssistDeps | null;
   pollMs: number;
@@ -266,6 +270,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     recordingRetention(resources, health),
     knowledgeIngestion(resources, health),
     contentRenders(resources.contentRender, health),
+    reportExports(resources.reportExport, health),
     contentPublishing(resources, health),
     campaignRun(resources, health),
     contentMetrics(resources, health),

@@ -145,6 +145,9 @@ test('Jalali range and channel filter the figures; the funnel opens the drilldow
   await expect(page.getByRole('heading', { name: 'ریز لیدها' })).toBeVisible();
   await expect(page.getByRole('table')).toContainText('علی رضایی');
   await expect(page.getByRole('table')).toContainText('+989120000001');
+  await hydrated(page);
+  await page.getByRole('button', { name: 'خروجی CSV' }).click();
+  await expect(page.getByTestId('export').getByRole('status')).toHaveText('در صف ساخت…');
   await expectNoAxeViolations(page);
 });
 

@@ -18,7 +18,7 @@ const CHANNEL = `coalesce(nullif(lower(btrim(r.fields ->> 'utm_source')), ''),
 const STATUS = `coalesce(nullif(r.fields ->> 'status', ''), 'new')`;
 const CREATED = 'coalesce(r.created_at, r.changed_at)';
 
-interface LeadRow {
+export interface LeadRow {
   record_id: string;
   status: string;
   source: string | null;
@@ -67,7 +67,13 @@ function leadScopes(access: Access) {
   return { scope, pii };
 }
 
-async function leadRows(pool: Pool, access: Access, filter: LeadFilter) {
+/** Leads of the filter, newest first, at most `limit` (one more than shown tells `truncated`). */
+export async function leadRows(
+  pool: Pool,
+  access: Access,
+  input: { filter: LeadFilter; limit: number },
+) {
+  const { filter, limit } = input;
   const { scope, pii } = leadScopes(access);
   const { rows } = await pool.query<LeadRow>(
     `SELECT r.record_id, ${STATUS} AS status, r.fields ->> 'source' AS source, ${CHANNEL} AS channel,
@@ -95,7 +101,7 @@ async function leadRows(pool: Pool, access: Access, filter: LeadFilter) {
       filter.teamId,
       filter.status,
       filter.ownerId,
-      DRILLDOWN_LIMIT + 1,
+      limit,
       ...scope.values,
       ...pii.values,
     ],
@@ -103,7 +109,7 @@ async function leadRows(pool: Pool, access: Access, filter: LeadFilter) {
   return rows;
 }
 
-function leadItem(access: Access, row: LeadRow): LeadItem {
+export function leadItem(access: Access, row: LeadRow): LeadItem {
   const item: LeadItem & Record<string, unknown> = {
     id: recordAggregateId(access.tenantId, 'lead', row.record_id),
     status: row.status,
@@ -123,7 +129,7 @@ function leadItem(access: Access, row: LeadRow): LeadItem {
 }
 
 export async function leadDrilldown(pool: Pool, access: Access, filter: LeadFilter) {
-  const rows = await leadRows(pool, access, filter);
+  const rows = await leadRows(pool, access, { filter, limit: DRILLDOWN_LIMIT + 1 });
   return {
     items: rows.slice(0, DRILLDOWN_LIMIT).map((row) => leadItem(access, row)),
     truncated: rows.length > DRILLDOWN_LIMIT,
@@ -135,7 +141,8 @@ export interface DealFilter extends Filters {
   ownerId: string | null;
 }
 
-export async function dealDrilldown(pool: Pool, access: Access, filter: DealFilter) {
+/** Every deal of the filter with its outcome, newest first. */
+export async function dealItems(pool: Pool, access: Access, filter: DealFilter) {
   const rows = await dealRows(pool, access, filter);
   const outcomes = await outcomesOf(pool, access.tenantId, rows);
   const visible = dealFieldsVisible(access);
@@ -143,7 +150,7 @@ export async function dealDrilldown(pool: Pool, access: Access, filter: DealFilt
     .map((row, index) => ({ row, outcome: outcomes[index] ?? 'open' }))
     .filter(({ outcome }) => !filter.outcome || outcome === filter.outcome)
     .filter(({ row }) => !filter.ownerId || row.owner_user_id === filter.ownerId);
-  const items = matched.slice(0, DRILLDOWN_LIMIT).map(({ row, outcome }) => ({
+  return matched.map(({ row, outcome }) => ({
     id: recordAggregateId(access.tenantId, 'deal', row.record_id),
     title: row.title,
     pipeline_key: row.pipeline_key,
@@ -157,5 +164,9 @@ export async function dealDrilldown(pool: Pool, access: Access, filter: DealFilt
       : {}),
     ...(visible.lostReason && row.lost_reason ? { lost_reason: row.lost_reason } : {}),
   }));
-  return { items, truncated: matched.length > DRILLDOWN_LIMIT };
+}
+
+export async function dealDrilldown(pool: Pool, access: Access, filter: DealFilter) {
+  const items = await dealItems(pool, access, filter);
+  return { items: items.slice(0, DRILLDOWN_LIMIT), truncated: items.length > DRILLDOWN_LIMIT };
 }

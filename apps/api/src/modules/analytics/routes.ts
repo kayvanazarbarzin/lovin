@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { dashboard } from './dashboard.ts';
 import { dealDrilldown, leadDrilldown } from './drilldown.ts';
 import { filterQuery, resolveFilters } from './filters.ts';
+import { exportRoutes } from './export-routes.ts';
 import { DASHBOARD, type AnalyticsOptions } from './options.ts';
 import { dashboardView, dealItem, leadItem, listOf } from './schemas.ts';
 
@@ -21,6 +22,7 @@ const dealQuery = filterQuery.and(
 
 export function analyticsRoutes(options: AnalyticsOptions): FastifyPluginAsyncZod {
   return async (app) => {
+    await app.register(exportRoutes(options));
     const schema = { tags, querystring: filterQuery, response: { 200: dashboardView } };
     app.get('/reports/dashboard', { config, schema }, async (request) => {
       const access = request.access as Access;

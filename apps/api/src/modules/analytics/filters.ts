@@ -8,18 +8,20 @@ import { z } from 'zod';
 const DAY = 86_400_000;
 const instant = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
 
-export const filterQuery = z
-  .object({
-    from: instant.optional(),
-    to: instant.optional(),
-    channel: z.string().trim().toLowerCase().min(1).max(100).optional(),
-    campaign_id: z.guid().optional(),
-    team_id: z.guid().optional(),
-  })
-  .refine((value) => !value.from || !value.to || value.to > value.from, {
-    message: 'to must be after from',
-    path: ['to'],
-  });
+export const filterFields = z.object({
+  from: instant.optional(),
+  to: instant.optional(),
+  channel: z.string().trim().toLowerCase().min(1).max(100).optional(),
+  campaign_id: z.guid().optional(),
+  team_id: z.guid().optional(),
+});
+
+/** The period must end after it starts. */
+export const periodValid = (value: { from?: Date | undefined; to?: Date | undefined }) =>
+  !value.from || !value.to || value.to > value.from;
+export const periodError = () => ({ message: 'to must be after from', path: ['to'] });
+
+export const filterQuery = filterFields.refine(periodValid, periodError());
 
 export interface Filters {
   from: Date;

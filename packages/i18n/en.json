@@ -1168,5 +1168,18 @@
   "analytics.col.title": "Title",
   "analytics.col.outcome": "Outcome",
   "analytics.col.amount": "Amount",
-  "analytics.hidden": "—"
+  "analytics.hidden": "—",
+  "analytics.col.owner": "Owner",
+  "analytics.col.pipeline": "Pipeline",
+  "analytics.export.button": "Export CSV",
+  "analytics.export.title": "Table to export",
+  "analytics.export.queued": "Queued…",
+  "analytics.export.running": "Building…",
+  "analytics.export.done": "Ready: {count} rows",
+  "analytics.export.truncated": "Only the first {count} rows are in the file; narrow the filters.",
+  "analytics.export.failed": "The export failed.",
+  "analytics.export.forbidden": "You may not export this data.",
+  "analytics.export.expired": "This export has expired.",
+  "analytics.export.download": "Download file",
+  "analytics.export.validUntil": "Available until {time}."
 }

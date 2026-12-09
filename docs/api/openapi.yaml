@@ -2641,6 +2641,43 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DashboardDealList' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /reports/dashboard/exports:
+    post:
+      tags: [analytics]
+      summary: صف کردن خروجی CSV یک جدول داشبورد یا drilldown (T-331، E16.F3) — worker آن را با دسترسی و سیاست فیلد درخواست‌کننده می‌سازد
+      description: >-
+        report = leads | deals | funnel | sources | campaigns | velocity | loss_reasons | agents؛ فیلترها همان داشبورد (دورهٔ پیش‌فرض همین حالا ثابت می‌شود).
+        فایل UTF-8 با BOM، تاریخ‌ها جلالی با ارقام لاتین؛ نام/تلفن/ایمیل/شرکت بدون crm.lead.export روی همان لید و مبلغ بیرون از دامنهٔ مالی «***».
+        حداکثر ۱۰۰٬۰۰۰ ردیف (truncated). هر خروجی با فیلتر و تعداد ردیف ممیزی می‌شود.
+      x-permission: analytics.data.export
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReportExportRequest' } } } }
+      responses:
+        '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/ReportExport' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /reports/dashboard/exports/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [analytics]
+      summary: وضعیت یک خروجی — فقط برای کسی که آن را خواسته است
+      x-permission: analytics.data.export
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ReportExport' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /reports/dashboard/exports/{id}/url:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [analytics]
+      summary: لینک دانلود امضاشدهٔ حداکثر ۵ دقیقه‌ای تا پایان عمر خروجی (یک ساعت پس از ساخت؛ ممیزی می‌شود)
+      x-permission: analytics.data.export
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [url, expires_at], properties: { url: { type: string, format: uri }, expires_at: { type: string, format: date-time } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: EXPORT_NOT_READY }
+        '410': { description: EXPORT_EXPIRED }
+        '503': { description: STORAGE_NOT_CONFIGURED }
+
   /ai/reply:
     post:
       tags: [ai]
@@ -5154,6 +5191,31 @@ components:
               created_at: { type: string, format: date-time }
               amount: { type: [number, 'null'] }
               lost_reason: { type: string }
+    ReportExportRequest:
+      type: object
+      required: [report]
+      properties:
+        report: { type: string, enum: [leads, deals, funnel, sources, campaigns, velocity, loss_reasons, agents] }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        channel: { type: string, maxLength: 100 }
+        campaign_id: { type: string, format: uuid }
+        team_id: { type: string, format: uuid }
+        status: { type: string, pattern: '^[a-z_]{1,40}$', description: فقط برای leads }
+        outcome: { type: string, enum: [open, won, lost], description: فقط برای deals }
+        owner_id: { type: string, format: uuid }
+    ReportExport:
+      type: object
+      required: [id, report, status, error, row_count, truncated, created_at, expires_at]
+      properties:
+        id: { type: string, format: uuid }
+        report: { type: string, enum: [leads, deals, funnel, sources, campaigns, velocity, loss_reasons, agents] }
+        status: { type: string, enum: [queued, running, done, failed, expired] }
+        error: { type: [string, 'null'], enum: [EXPORT_FORBIDDEN, EXPORT_FAILED, null] }
+        row_count: { type: [integer, 'null'] }
+        truncated: { type: boolean }
+        created_at: { type: string, format: date-time }
+        expires_at: { type: [string, 'null'], format: date-time }
     EvalRun:
       type: object
       properties:

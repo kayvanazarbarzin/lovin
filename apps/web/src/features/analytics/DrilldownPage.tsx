@@ -1,5 +1,5 @@
 // Shared frame of the two drilldown pages (T-330): title, the way back with the same filters, the
-// table and a note when the API cut the list at its limit.
+// table and a note when the API cut the list at its limit; `actions` holds the export (T-331).
 import type { MessageKey } from '@lavin/i18n';
 import type { ReactNode } from 'react';
 import { getT } from '../../lib/locale.ts';
@@ -9,6 +9,7 @@ export interface DrilldownFrameProps {
   back: string;
   truncated: boolean;
   count: number;
+  actions?: ReactNode;
   children: ReactNode;
 }
 
@@ -17,6 +18,7 @@ export async function DrilldownFrame({
   back,
   truncated,
   count,
+  actions,
   children,
 }: DrilldownFrameProps) {
   const t = await getT();
@@ -28,6 +30,7 @@ export async function DrilldownFrame({
           {t('analytics.back')}
         </a>
       </div>
+      {actions}
       {truncated ? (
         <p role="status" className="text-sm text-muted">
           {t('analytics.truncated', { count })}
