@@ -11,6 +11,7 @@ import {
   scanPendingAttachments,
   type AssistDeps,
   type ConsumerDefinition,
+  type DirectorySyncDeps,
   type IngestDeps,
   type ExportJobDeps,
   type RenderJobDeps,
@@ -51,6 +52,7 @@ import { campaignRun } from './campaign-run.ts';
 import { contentMetrics } from './content-metrics.ts';
 import { contentPublishing } from './content-publish.ts';
 import { contentRenders } from './content-render.ts';
+import { directorySync } from './directory-sync.ts';
 import { reportExports } from './report-export.ts';
 import { salesDocumentPdf } from './sales-document-pdf.ts';
 import type { Health } from './health.ts';
@@ -86,6 +88,8 @@ export interface Resources {
   reportExport: ExportJobDeps | null;
   /** AI first responder in channel conversations (T-309); null without the AI gateway. */
   aiResponder: AssistDeps | null;
+  /** AD sync (T-345); null without the Keycloak admin client. */
+  directorySync: DirectorySyncDeps | null;
   pollMs: number;
 }
 
@@ -277,6 +281,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     analytics.job,
     channelHealth(resources.channels, health),
     inboxSla(resources, health),
+    directorySync(resources.directorySync, health),
     ...channelMaintenance(resources.channels, health),
     ...(resources.external ? startExternalJobs(resources.external, health) : []),
   ];

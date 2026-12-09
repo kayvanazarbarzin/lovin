@@ -38,6 +38,7 @@ import {
 import { calendarRoutes } from './modules/calendar/index.ts';
 import { analyticsRoutes } from './modules/analytics/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
+import { identityService } from './modules/iam/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import {
   applyLogLevel,
@@ -99,6 +100,8 @@ const translationEvents = await consume({
   handler: onTranslationsChanged(translations),
 });
 await syncDefinitions(pool, CATALOG);
+// Identity settings in Keycloak (T-345) as client lavin-admin-api; without it their test fails.
+const identity = config.keycloakAdmin ? identityService({ pool, kek, ...config.keycloakAdmin }) : null;
 const flowable = config.flowable ? flowableClient(config.flowable) : null;
 const engine = flowable ?? {
   complete: () => Promise.reject(new Error('BPM engine not configured (FLOWABLE_REST_URL)')),
@@ -130,6 +133,7 @@ const app = await buildApp({
       kek,
       definitions: CATALOG,
       internalHosts: config.internalHosts,
+      testActions: identity?.testActions ?? {},
     }),
     systemRoutes({
       pool,
@@ -208,11 +212,13 @@ const logLevelEvents = await consume({
   eventTypes: [SETTING_CHANGED_EVENT],
   handler: onLogLevelChanged(pool, app.log),
 });
+const identityEvents = await identity?.start(bus, app.log);
 app.addHook('onClose', async () => {
   await stopVerification();
   await authzEvents.stop();
   await translationEvents.stop();
   await logLevelEvents.stop();
+  await identityEvents?.stop();
   await bus.connection.drain();
   valkey.disconnect();
   await pool.end();

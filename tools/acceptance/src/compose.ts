@@ -13,7 +13,11 @@ const PROFILES = ['core', 'crm', 'bpm', 'ai', 'offline'].flatMap((name) => ['--p
  * secret it already has (stable across reruns of a kept stack: Flowable stores its admin at first
  * start), never written to disk.
  */
-const RUN_SECRETS = ['FLOWABLE_REST_PASSWORD', 'CORTEZA_JWT_SECRET'];
+const RUN_SECRETS = [
+  'FLOWABLE_REST_PASSWORD',
+  'CORTEZA_JWT_SECRET',
+  'KEYCLOAK_ADMIN_API_CLIENT_SECRET',
+];
 
 export type Env = Record<string, string | undefined>;
 

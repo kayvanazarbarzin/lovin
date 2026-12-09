@@ -138,7 +138,8 @@ describe('realm lavin', () => {
   });
 
   it('admin OTP switch on: an admin without OTP must enrol, then is asked once per login', async () => {
-    await stack.applyRealm({ KEYCLOAK_ADMIN_OTP_REQUIREMENT: 'CONDITIONAL' });
+    // The admin OTP setting (T-345) binds the browser flow through the Admin API.
+    await stack.directory.bindBrowserFlow(true);
     expect(await browserLogin(web, sysadmin)).toEqual({ kind: 'otp-enrolment-required' });
     const enrolment = await browserLogin(web, { ...sysadmin, enrolTotp: true });
     expect(realmRoles(claims(enrolment))).toContain('system_admin');
@@ -167,8 +168,10 @@ describe('realm lavin', () => {
     );
     expect(events.length).toBe(2);
 
-    // Re-applying the realm (every `stack:up`) keeps the password and the enrolled OTP.
-    await stack.applyRealm({ KEYCLOAK_ADMIN_OTP_REQUIREMENT: 'CONDITIONAL' });
+    // Re-applying the realm (every `stack:up`) keeps the password, the enrolled OTP and the
+    // admin OTP flow the setting bound.
+    await stack.applyRealm();
+    expect(await stack.directory.browserFlow()).toBe('lavin-browser-admin-otp');
     expect(await browserLogin(web, breakGlass)).toEqual({ kind: 'otp-required' });
   });
 });

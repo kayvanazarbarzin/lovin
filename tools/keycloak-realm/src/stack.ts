@@ -3,6 +3,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { freePort } from '@lavin/test-kit';
+import { keycloakDirectory } from '../../../packages/http/src/index.ts';
 import {
   GenericContainer,
   Network,
@@ -25,6 +26,7 @@ export interface StackSecrets {
   tenantId: string;
   webClientSecret: string;
   workerClientSecret: string;
+  adminApiClientSecret: string;
   breakGlassPassword: string;
   adUserPassword: string;
   bindPassword: string;
@@ -34,27 +36,36 @@ export interface RealmStack {
   keycloakUrl: string;
   secrets: StackSecrets;
   samba: StartedTestContainer;
-  /** Re-runs keycloak-config-cli; overrides replace realm variables (e.g. the admin OTP switch). */
+  /** Admin API as lavin-admin-api: the identity settings adapter (AD component, admin OTP flow). */
+  directory: ReturnType<typeof keycloakDirectory>;
+  /** Re-runs keycloak-config-cli (what every `stack:up` does); overrides replace realm variables. */
   applyRealm(overrides?: Record<string, string>): Promise<void>;
   stop(): Promise<void>;
 }
+
+/** The Samba test AD as /admin/identity would describe it (T-345). */
+export const TEST_AD = {
+  url: 'ldaps://dc1.lavin.test:636',
+  bindDn: `CN=svc-keycloak,${AD_BASE_DN}`,
+  usersDn: AD_BASE_DN,
+  groupsDn: AD_BASE_DN,
+};
 
 /** Random password that meets AD complexity and the realm password policy. */
 export function secret(): string {
   return `${randomBytes(18).toString('base64url')}Aa1-`;
 }
 
-export async function startRealmStack(overrides: Record<string, string> = {}): Promise<RealmStack> {
+/**
+ * Starts the stack and, unless `directory: false`, applies what the identity settings would: the
+ * test AD as user federation and the browser flow without mandatory admin OTP.
+ */
+export async function startRealmStack(
+  overrides: Record<string, string> = {},
+  options: { directory?: boolean } = {},
+): Promise<RealmStack> {
   const network = await new Network().start();
-  const secrets: StackSecrets = {
-    adminPassword: secret(),
-    tenantId: randomUUID(),
-    webClientSecret: secret(),
-    workerClientSecret: secret(),
-    breakGlassPassword: secret(),
-    adUserPassword: secret(),
-    bindPassword: secret(),
-  };
+  const secrets = newSecrets();
   const samba = await startSamba(network, secrets);
   const caPem = (await samba.exec(['cat', '/var/lib/samba/private/tls/ca.pem'])).output;
   const keycloak = await startKeycloak(network, caPem, secrets.adminPassword);
@@ -65,10 +76,18 @@ export async function startRealmStack(overrides: Record<string, string> = {}): P
       ...changes,
     });
   await apply();
+  const keycloakUrl = `http://${keycloak.getHost()}:${keycloak.getMappedPort(8080)}`;
+  const directory = keycloakDirectory({
+    url: keycloakUrl,
+    clientId: 'lavin-admin-api',
+    clientSecret: secrets.adminApiClientSecret,
+  });
+  if (options.directory !== false) await applyTestDirectory(directory, secrets);
   return {
-    keycloakUrl: `http://${keycloak.getHost()}:${keycloak.getMappedPort(8080)}`,
+    keycloakUrl,
     secrets,
     samba,
+    directory,
     applyRealm: apply,
     stop: async () => {
       await keycloak.stop();
@@ -76,6 +95,28 @@ export async function startRealmStack(overrides: Record<string, string> = {}): P
       await network.stop();
     },
   };
+}
+
+function newSecrets(): StackSecrets {
+  return {
+    adminPassword: secret(),
+    tenantId: randomUUID(),
+    webClientSecret: secret(),
+    workerClientSecret: secret(),
+    adminApiClientSecret: secret(),
+    breakGlassPassword: secret(),
+    adUserPassword: secret(),
+    bindPassword: secret(),
+  };
+}
+
+async function applyTestDirectory(
+  directory: ReturnType<typeof keycloakDirectory>,
+  secrets: StackSecrets,
+) {
+  await directory.bindBrowserFlow(false);
+  const ad = { ...TEST_AD, enabled: true, bindPassword: secrets.bindPassword };
+  await directory.applyDirectory({ ...ad, tenantId: secrets.tenantId });
 }
 
 async function startSamba(network: StartedNetwork, secrets: StackSecrets) {
@@ -127,8 +168,12 @@ async function applyRealm(
   adminPassword: string,
   realmVariables: Record<string, string>,
 ): Promise<void> {
-  const cli = await new GenericContainer(CONFIG_CLI_IMAGE)
+  const output: string[] = [];
+  const container = new GenericContainer(CONFIG_CLI_IMAGE)
     .withNetwork(network)
+    .withLogConsumer((stream) =>
+      stream.on('data', (line: Buffer | string) => output.push(String(line))),
+    )
     .withEnvironment({
       KEYCLOAK_URL: 'http://keycloak:8080',
       KEYCLOAK_USER: 'admin',
@@ -136,14 +181,20 @@ async function applyRealm(
       KEYCLOAK_AVAILABILITYCHECK_ENABLED: 'true',
       IMPORT_FILES_LOCATIONS: '/config/*',
       IMPORT_VARSUBSTITUTION_ENABLED: 'true',
+      // Same as compose: the AD component belongs to the identity settings (T-345).
+      IMPORT_MANAGED_COMPONENT: 'no-delete',
       ...realmVariables,
     })
     .withCopyDirectoriesToContainer([
       { source: resolve(INFRA, 'keycloak/realm'), target: '/config' },
     ])
     .withWaitStrategy(Wait.forOneShotStartup())
-    .withStartupTimeout(STARTUP_MS)
-    .start();
+    .withStartupTimeout(STARTUP_MS);
+  // The one-shot container is gone when start() fails: keep its errors for the test report.
+  const cli = await container.start().catch((error: unknown) => {
+    const errors = output.filter((line) => /ERROR|Exception/.test(line)).slice(-5);
+    throw new Error(`keycloak-config-cli failed: ${errors.join(' | ')}`, { cause: error });
+  });
   await cli.stop();
 }
 
@@ -159,13 +210,7 @@ function realmEnvironment(secrets: StackSecrets): Record<string, string> {
     KEYCLOAK_CTI_GATEWAY_CLIENT_SECRET: secret(),
     KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET: secret(),
     KEYCLOAK_API_SERVICE_CLIENT_SECRET: secret(),
+    KEYCLOAK_ADMIN_API_CLIENT_SECRET: secrets.adminApiClientSecret,
     KEYCLOAK_BREAKGLASS_PASSWORD: secrets.breakGlassPassword,
-    KEYCLOAK_ADMIN_OTP_REQUIREMENT: 'DISABLED',
-    KEYCLOAK_LDAP_ENABLED: 'true',
-    KEYCLOAK_LDAP_URL: 'ldaps://dc1.lavin.test:636',
-    KEYCLOAK_LDAP_BIND_DN: `CN=svc-keycloak,${AD_BASE_DN}`,
-    KEYCLOAK_LDAP_BIND_PASSWORD: secrets.bindPassword,
-    KEYCLOAK_LDAP_USERS_DN: AD_BASE_DN,
-    KEYCLOAK_LDAP_GROUPS_DN: AD_BASE_DN,
   };
 }

@@ -174,14 +174,10 @@ services:
       KEYCLOAK_CTI_GATEWAY_CLIENT_SECRET: ${KEYCLOAK_CTI_GATEWAY_CLIENT_SECRET:?set in .env}
       KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET: ${KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET:?set in .env}
       KEYCLOAK_API_SERVICE_CLIENT_SECRET: ${KEYCLOAK_API_SERVICE_CLIENT_SECRET:?set in .env}
+      KEYCLOAK_ADMIN_API_CLIENT_SECRET: ${KEYCLOAK_ADMIN_API_CLIENT_SECRET:?set in .env}
       KEYCLOAK_BREAKGLASS_PASSWORD: ${KEYCLOAK_BREAKGLASS_PASSWORD:?set in .env}
-      KEYCLOAK_ADMIN_OTP_REQUIREMENT: ${KEYCLOAK_ADMIN_OTP_REQUIREMENT:-DISABLED}
-      KEYCLOAK_LDAP_ENABLED: ${KEYCLOAK_LDAP_ENABLED:-false}
-      KEYCLOAK_LDAP_URL: ${KEYCLOAK_LDAP_URL:-ldaps://dc1.lavin.test:636}
-      KEYCLOAK_LDAP_BIND_DN: ${KEYCLOAK_LDAP_BIND_DN:-CN=svc-keycloak,CN=Users,DC=lavin,DC=test}
-      KEYCLOAK_LDAP_BIND_PASSWORD: ${KEYCLOAK_LDAP_BIND_PASSWORD:?set in .env}
-      KEYCLOAK_LDAP_USERS_DN: ${KEYCLOAK_LDAP_USERS_DN:-CN=Users,DC=lavin,DC=test}
-      KEYCLOAK_LDAP_GROUPS_DN: ${KEYCLOAK_LDAP_GROUPS_DN:-CN=Users,DC=lavin,DC=test}
+      # The AD component belongs to the identity settings (T-345): never delete it on import.
+      IMPORT_MANAGED_COMPONENT: no-delete
     volumes:
       - ../keycloak/realm:/config:ro
     depends_on:
@@ -200,7 +196,7 @@ services:
         aliases: [dc1.lavin.test]
     environment:
       SAMBA_ADMIN_PASSWORD: ${SAMBA_ADMIN_PASSWORD:-}
-      LDAP_BIND_PASSWORD: ${KEYCLOAK_LDAP_BIND_PASSWORD:-}
+      LDAP_BIND_PASSWORD: ${SAMBA_BIND_PASSWORD:-}
       TEST_USER_PASSWORD: ${SAMBA_TEST_USER_PASSWORD:-}
     volumes:
       - keycloak-truststores:/export-tls

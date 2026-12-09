@@ -8,6 +8,7 @@ import {
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
 import {
+  adminDirectory,
   campaignStageHandlers,
   gatewayEmbedder,
   liveGateway,
@@ -131,6 +132,25 @@ function externalWorker(config: WorkerConfig, lavin: pg.Pool): ExternalWorker | 
   };
 }
 
+/** Jobs that run only when their engine or connector is configured. */
+async function optionalJobs(
+  config: WorkerConfig,
+  lavin: pg.Pool,
+  valkey: Redis | null,
+  files: Files,
+) {
+  return {
+    crm: await crmConnector(config, lavin),
+    external: externalWorker(config, lavin),
+    channels: await channelSenders(config, lavin, valkey, files),
+    ...fileJobs(config, lavin, files),
+    ...aiJobs(config, lavin, files),
+    directorySync: config.keycloakAdmin
+      ? { pool: lavin, directory: adminDirectory(config.keycloakAdmin), tenantId: config.tenantId }
+      : null,
+  };
+}
+
 function pool(connection: pg.PoolConfig, max: number, log: Log) {
   const created = new pg.Pool({ ...connection, max, connectionTimeoutMillis: 2_000 });
   created.on('error', (error) => log('database', error)); // idle client lost; the pool reconnects
@@ -154,11 +174,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     engine,
     bus,
     flowable: config.flowable ? flowableClient(config.flowable) : null,
-    crm: await crmConnector(config, lavin),
-    external: externalWorker(config, lavin),
-    channels: await channelSenders(config, lavin, valkey, files),
-    ...fileJobs(config, lavin, files),
-    ...aiJobs(config, lavin, files),
+    ...(await optionalJobs(config, lavin, valkey, files)),
     pollMs: config.pollMs,
   };
   const jobs = await startJobs(resources, health);

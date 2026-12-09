@@ -1181,5 +1181,13 @@
   "analytics.export.forbidden": "مجوز خروجی گرفتن ندارید.",
   "analytics.export.expired": "مهلت دانلود این خروجی تمام شده است.",
   "analytics.export.download": "دانلود فایل",
-  "analytics.export.validUntil": "تا {time} قابل دانلود است."
+  "analytics.export.validUntil": "تا {time} قابل دانلود است.",
+  "nav.identity": "هویت و ورود",
+  "identity.title": "هویت و ورود",
+  "identity.hint": "اتصال به Active Directory، اجباری بودن OTP برای مدیران و فاصلهٔ همگام‌سازی AD. هر تغییر پیش از ذخیره آزموده می‌شود، تغییرهای حساس تأیید نفر دوم می‌خواهند و پس از فعال شدن بی‌درنگ در Keycloak اعمال می‌شوند.",
+  "identity.settings": "تنظیمات هویت",
+  "identity.password.title": "گذرواژهٔ حساب اتصال به AD",
+  "identity.password.hint": "پیش از ویرایش «اتصال به Active Directory» گذرواژهٔ حساب اتصال (bind) را اینجا ذخیره کنید؛ آزمون اتصال با همین گذرواژه از سوی Keycloak انجام می‌شود. گذرواژه دیگر نمایش داده نمی‌شود.",
+  "identity.password.fingerprint": "اثر انگشت گذرواژهٔ فعلی: {fingerprint}",
+  "identity.password.unset": "گذرواژه‌ای ذخیره نشده است."
 }

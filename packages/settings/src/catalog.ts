@@ -290,7 +290,7 @@ export function valueSchema(definition: SettingDefinition): z.ZodType {
     case 'json':
       return KEY_SCHEMAS[definition.key] ?? z.json();
     case 'duration':
-      return z.string().regex(DURATION, 'ISO 8601 duration expected');
+      return KEY_SCHEMAS[definition.key] ?? z.string().regex(DURATION, 'ISO 8601 duration expected');
     case 'url':
       return KEY_SCHEMAS[definition.key] ?? z.url({ protocol: /^(https?|ldaps?)$/ }).max(2000);
     case 'secret_ref':

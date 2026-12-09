@@ -36,6 +36,8 @@ const envSchema = z.object({
   KEYCLOAK_PORT: port.default(8080),
   WORKER_CLIENT_ID: z.string().min(1).default('lavin-worker'),
   KEYCLOAK_WORKER_CLIENT_SECRET: z.string().min(1).optional(),
+  // AD sync (T-345) through the Keycloak Admin API as client lavin-admin-api; off without it.
+  KEYCLOAK_ADMIN_API_CLIENT_SECRET: z.string().min(1).optional(),
   // Knowledge ingestion (T-304): embeds through the AI gateway as WORKER_CLIENT_ID; on only with
   // AI_GATEWAY_URL, KEYCLOAK_WORKER_CLIENT_SECRET and object storage (S3_*).
   AI_GATEWAY_URL: z.url().optional(),
@@ -134,6 +136,16 @@ function channels(e: z.infer<typeof envSchema>) {
   };
 }
 
+function keycloakAdmin(e: z.infer<typeof envSchema>) {
+  if (!e.KEYCLOAK_ADMIN_API_CLIENT_SECRET) return null;
+  const issuer = e.OIDC_ISSUER ?? `http://localhost:${e.KEYCLOAK_PORT}/realms/lavin`;
+  return {
+    url: issuer.replace(/\/realms\/[^/]+$/, ''),
+    clientId: 'lavin-admin-api',
+    clientSecret: e.KEYCLOAK_ADMIN_API_CLIENT_SECRET,
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
@@ -164,6 +176,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     serviceTasks: serviceTasks(e),
     channels: channels(e),
     knowledge: knowledge(e),
+    keycloakAdmin: keycloakAdmin(e),
     // Antivirus re-scan of attachments (T-117): on with S3_* and CLAMAV_HOST; the admin's
     // `files.*` settings win when LAVIN_KEK_FILE is set (T-349).
     files: loadFileConfig(env),

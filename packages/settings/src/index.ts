@@ -118,6 +118,21 @@ export {
   readIntegrationEndpoints,
   type IntegrationEndpoints,
 } from './integration-endpoints-read.ts';
+export {
+  durationMs,
+  IDENTITY_ADMIN_OTP_KEY,
+  IDENTITY_LDAP_KEY,
+  IDENTITY_LDAP_TEST,
+  IDENTITY_SYNC_INTERVAL_KEY,
+  LDAP_BIND_PASSWORD_SECRET,
+  ldapSettingSchema,
+  type LdapSetting,
+} from './identity.ts';
+export {
+  readIdentitySettings,
+  readLdapBindPassword,
+  type IdentitySettings,
+} from './identity-read.ts';
 export { LOG_LEVEL_KEY, LOG_LEVELS, TELEMETRY_ENDPOINT_KEY, type LogLevel } from './ops.ts';
 export { readOpsSettings, type OpsSettings } from './ops-read.ts';
 export {

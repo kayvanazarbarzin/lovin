@@ -20,11 +20,11 @@ describe('generateEnv', () => {
     for (const value of values) expect(value).toMatch(/^[\w-]{32}$|^[0-9a-f-]{36}$/);
   });
 
-  it('gives a new tenant id and a password compose requires even with AD off', () => {
+  it('gives a new tenant id and the Keycloak admin client secret (AD is set in the UI)', () => {
     const { content, generated } = generateEnv(template, 'localhost');
     expect(valueOf(content, 'LAVIN_TENANT_ID')).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4/);
-    expect(generated).toContain('KEYCLOAK_LDAP_BIND_PASSWORD');
-    expect(valueOf(content, 'KEYCLOAK_LDAP_ENABLED')).toBe('false');
+    expect(generated).toContain('KEYCLOAK_ADMIN_API_CLIENT_SECRET');
+    expect(content).not.toMatch(/^KEYCLOAK_LDAP_/m);
   });
 
   it('leaves test fixtures, set values and optional settings alone', () => {

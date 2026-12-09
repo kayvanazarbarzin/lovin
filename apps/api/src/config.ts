@@ -43,6 +43,9 @@ const envSchema = z.object({
   AI_GATEWAY_URL: z.url().optional(),
   API_SERVICE_CLIENT_ID: z.string().min(1).default('lavin-api-service'),
   KEYCLOAK_API_SERVICE_CLIENT_SECRET: z.string().min(1).optional(),
+  // Keycloak Admin API as client lavin-admin-api (T-345): identity settings test and apply. Off
+  // without the secret or LAVIN_TENANT_ID; reached at the JWKS address (the in-network one).
+  KEYCLOAK_ADMIN_API_CLIENT_SECRET: z.string().min(1).optional(),
   // Public web origin (T-321): short links are printed as `<base>/l/<code>` with this base unless
   // the tenant setting marketing.short_link_base_url says otherwise.
   LAVIN_WEB_URL: z.url().default('http://localhost:3000'),
@@ -109,6 +112,18 @@ function aiGateway(e: z.infer<typeof envSchema>, issuer: string) {
   };
 }
 
+function keycloakAdmin(e: z.infer<typeof envSchema>, jwksUrl: string) {
+  if (!e.KEYCLOAK_ADMIN_API_CLIENT_SECRET || !e.LAVIN_TENANT_ID) return null;
+  return {
+    login: {
+      url: jwksUrl.replace(/\/realms\/[^/]+\/protocol\/openid-connect\/certs$/, ''),
+      clientId: 'lavin-admin-api',
+      clientSecret: e.KEYCLOAK_ADMIN_API_CLIENT_SECRET,
+    },
+    tenantId: e.LAVIN_TENANT_ID,
+  };
+}
+
 const commaList = (value: string) =>
   value
     .split(',')
@@ -123,16 +138,13 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   }
   const e = parsed.data;
   const issuer = e.OIDC_ISSUER ?? `http://localhost:${e.KEYCLOAK_PORT}/realms/lavin`;
+  const jwksUrl = e.OIDC_JWKS_URL ?? `${issuer}/protocol/openid-connect/certs`;
   return {
     listen: { host: e.API_HOST, port: e.API_PORT },
     trustedProxies: commaList(e.API_TRUSTED_PROXIES),
     internalHosts: commaList(e.LAVIN_INTERNAL_HOSTS),
     webUrl: e.LAVIN_WEB_URL,
-    oidc: {
-      issuer,
-      audience: 'lavin-api',
-      jwksUrl: e.OIDC_JWKS_URL ?? `${issuer}/protocol/openid-connect/certs`,
-    },
+    oidc: { issuer, audience: 'lavin-api', jwksUrl },
     database: {
       host: e.POSTGRES_HOST,
       port: e.POSTGRES_PORT,
@@ -149,6 +161,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     corteza: corteza(e),
     channels: channels(e),
     aiGateway: aiGateway(e, issuer),
+    keycloakAdmin: keycloakAdmin(e, jwksUrl),
     jitsi: e.JITSI_PUBLIC_URL
       ? { publicUrl: e.JITSI_PUBLIC_URL, appId: e.JITSI_APP_ID, domain: e.JITSI_DOMAIN }
       : null,

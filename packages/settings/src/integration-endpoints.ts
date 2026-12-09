@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import type { SettingDefinition } from './definition.ts';
 import { endpointUrl, FILE_ENDPOINT_DEFINITIONS, FILE_ENDPOINT_SCHEMAS } from './file-endpoints.ts';
+import { IDENTITY_DEFINITIONS, IDENTITY_SCHEMAS } from './identity.ts';
 import { TELEMETRY_ENDPOINT_KEY } from './ops.ts';
 
 export const BOT_API_URLS_KEY = 'channels.bot_api_urls';
@@ -89,14 +90,16 @@ const DEFINITIONS: readonly SettingDefinition[] = [
   },
 ];
 
-/** Every service endpoint an admin sets (files T-349, channels/AI/meetings T-350). */
+/** Every service endpoint an admin sets (files T-349, channels/AI/meetings T-350, AD T-345). */
 export const ENDPOINT_DEFINITIONS: readonly SettingDefinition[] = [
   ...FILE_ENDPOINT_DEFINITIONS,
   ...DEFINITIONS,
+  ...IDENTITY_DEFINITIONS,
 ];
 
 export const ENDPOINT_SCHEMAS: Record<string, z.ZodType> = {
   ...FILE_ENDPOINT_SCHEMAS,
+  ...IDENTITY_SCHEMAS,
   [BOT_API_URLS_KEY]: botApiUrlsSchema,
   [AI_GATEWAY_URL_KEY]: endpointUrl,
   [OLLAMA_URL_KEY]: endpointUrl,

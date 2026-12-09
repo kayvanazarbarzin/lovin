@@ -1,8 +1,30 @@
-// Operator-only adapter for the existing local Keycloak Admin API. The runtime API has no admin client.
-export function keycloakDirectory(config: { port: number; username: string; password: string }) {
-  if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535)
-    throw new Error('invalid Keycloak port');
-  const admin = adminClient(`http://127.0.0.1:${config.port}`, config);
+// Keycloak Admin API adapter for realm `lavin`. Two callers: the operator CLI (`pnpm org:*`, master
+// admin on the local port) and, since T-345, the API admin routes and the worker AD sync as the
+// confidential client lavin-admin-api (service account, owner-approved realm-management roles).
+import { identityOperations, type AdminRequest } from './keycloak-identity.ts';
+
+export interface OperatorLogin {
+  port: number;
+  username: string;
+  password: string;
+}
+
+/** lavin-admin-api: `url` is the Keycloak base URL the caller reaches (e.g. http://keycloak:8080). */
+export interface ServiceLogin {
+  url: string;
+  clientId: string;
+  clientSecret: string;
+}
+
+export function keycloakDirectory(login: OperatorLogin | ServiceLogin) {
+  const request = adminRequest(login);
+  async function admin(path: string, method = 'GET', allowMissing = false) {
+    const response = await request(path, { method });
+    if (allowMissing && response.status === 404) return null;
+    if (!response.ok)
+      throw new Error(`Keycloak directory request failed (HTTP ${response.status})`);
+    return (response.status === 204 ? null : response.json()) as Promise<unknown>;
+  }
   const user = (id: string) => '/users/' + encodeURIComponent(id);
   return {
     breakGlass: () => admin('/users?username=breakglass&exact=true&briefRepresentation=false'),
@@ -16,49 +38,71 @@ export function keycloakDirectory(config: { port: number; username: string; pass
     syncUsers: (id: string) =>
       admin('/user-storage/' + encodeURIComponent(id) + '/sync?action=triggerFullSync', 'POST'),
     clearUsers: () => admin('/clear-user-cache', 'POST'),
+    ...identityOperations(request),
   };
 }
 
-/** Admin API caller for realm `lavin`; renews the operator token once on 401. */
-function adminClient(origin: string, credentials: { username: string; password: string }) {
+function adminRequest(login: OperatorLogin | ServiceLogin): AdminRequest {
+  const origin = 'url' in login ? baseUrl(login.url) : localOrigin(login.port);
+  const signIn = () => ('url' in login ? serviceToken(origin, login) : masterToken(origin, login));
   let token: string | undefined;
-  return async function admin(path: string, method = 'GET', allowMissing = false) {
-    const url = origin + '/admin/realms/lavin' + path;
+  return async (path, init = {}) => {
     for (let attempt = 0; attempt < 2; attempt++) {
-      token ??= await masterToken(origin, credentials);
-      const response = await fetch(url, {
-        method,
-        headers: { authorization: 'Bearer ' + token },
+      token ??= await signIn();
+      const response = await fetch(origin + '/admin/realms/lavin' + path, {
+        method: init.method ?? 'GET',
+        headers: {
+          authorization: 'Bearer ' + token,
+          ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
+        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
         redirect: 'error',
         signal: AbortSignal.timeout(30_000),
       });
-      if (response.status === 401) {
-        token = undefined;
-        continue;
-      }
-      if (allowMissing && response.status === 404) return null;
-      if (!response.ok)
-        throw new Error(`Keycloak directory request failed (HTTP ${response.status})`);
-      return (response.status === 204 ? null : response.json()) as Promise<unknown>;
+      if (response.status !== 401) return response;
+      token = undefined;
     }
     throw new Error('Keycloak directory authentication failed');
   };
 }
 
-async function masterToken(origin: string, config: { username: string; password: string }) {
-  const response = await fetch(origin + '/realms/master/protocol/openid-connect/token', {
+function localOrigin(port: number) {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('invalid Keycloak port');
+  return `http://127.0.0.1:${port}`;
+}
+
+function baseUrl(url: string) {
+  const parsed = new URL(url);
+  if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error('invalid Keycloak URL');
+  return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+}
+
+async function serviceToken(origin: string, login: ServiceLogin) {
+  return fetchToken(origin + '/realms/lavin/protocol/openid-connect/token', {
+    grant_type: 'client_credentials',
+    client_id: login.clientId,
+    client_secret: login.clientSecret,
+  });
+}
+
+async function masterToken(origin: string, login: OperatorLogin) {
+  return fetchToken(origin + '/realms/master/protocol/openid-connect/token', {
+    client_id: 'admin-cli',
+    grant_type: 'password',
+    username: login.username,
+    password: login.password,
+  });
+}
+
+async function fetchToken(url: string, fields: Record<string, string>) {
+  const response = await fetch(url, {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(10_000),
-    body: new URLSearchParams({
-      client_id: 'admin-cli',
-      grant_type: 'password',
-      username: config.username,
-      password: config.password,
-    }),
+    body: new URLSearchParams(fields),
   });
-  if (!response.ok) throw new Error(`Keycloak operator login failed (HTTP ${response.status})`);
+  if (!response.ok) throw new Error(`Keycloak admin login failed (HTTP ${response.status})`);
   const body = (await response.json()) as { access_token?: unknown };
-  if (typeof body.access_token !== 'string') throw new Error('missing Keycloak operator token');
+  if (typeof body.access_token !== 'string') throw new Error('missing Keycloak admin token');
   return body.access_token;
 }

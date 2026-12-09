@@ -1181,5 +1181,13 @@
   "analytics.export.forbidden": "You may not export this data.",
   "analytics.export.expired": "This export has expired.",
   "analytics.export.download": "Download file",
-  "analytics.export.validUntil": "Available until {time}."
+  "analytics.export.validUntil": "Available until {time}.",
+  "nav.identity": "Identity and sign-in",
+  "identity.title": "Identity and sign-in",
+  "identity.hint": "The Active Directory connection, mandatory OTP for admins and the AD sync interval. Every change is tested before it is stored, sensitive changes need a second approver, and once active they are applied to Keycloak at once.",
+  "identity.settings": "Identity settings",
+  "identity.password.title": "AD bind account password",
+  "identity.password.hint": "Store the bind account's password here before editing the Active Directory connection; Keycloak tests the connection with it. The password is never shown again.",
+  "identity.password.fingerprint": "Current password fingerprint: {fingerprint}",
+  "identity.password.unset": "No password stored."
 }

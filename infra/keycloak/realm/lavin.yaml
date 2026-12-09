@@ -32,7 +32,8 @@ eventsEnabled: true
 eventsExpiration: 7776000
 adminEventsEnabled: true
 adminEventsDetailsEnabled: false
-browserFlow: lavin-browser
+# No `browserFlow` here: the admin OTP setting (T-345, /admin/identity) binds lavin-browser or
+# lavin-browser-admin-otp through the Admin API, and the realm import must not reset that choice.
 attributes:
   # keycloak-config-cli imports `userProfile` only when this realm attribute is set.
   userProfileEnabled: 'true'
@@ -86,9 +87,9 @@ userProfile:
 
 roles:
   realm:
-    # Composite target of every admin role; with the admin OTP switch on, these users must use OTP.
+    # Composite target of every admin role; lavin-browser-admin-otp makes OTP mandatory for them.
     - name: mfa_required
-      description: OTP is mandatory when KEYCLOAK_ADMIN_OTP_REQUIREMENT is CONDITIONAL
+      description: OTP is mandatory for these users when the admin OTP setting is on
     - name: super_admin
       description: ADR-003 admin role
       composite: true
@@ -103,11 +104,11 @@ roles:
       composites: { realm: [mfa_required] }
 
 # OTP is voluntary (owner, 2026-11-27): anyone may enrol from the account console and is then asked
-# at every login. The admin switch (env KEYCLOAK_ADMIN_OTP_REQUIREMENT: DISABLED | CONDITIONAL)
-# makes it mandatory for mfa_required users; they are never asked twice.
+# at every login. The admin OTP setting (T-345) binds lavin-browser-admin-otp instead, which makes
+# it mandatory for mfa_required users; they are never asked twice. Both flows are fixed here.
 authenticationFlows:
   - alias: lavin-browser
-    description: Browser login; OTP if enrolled, or mandatory for admins when switched on
+    description: Browser login; OTP if enrolled
     providerId: basic-flow
     topLevel: true
     builtIn: false
@@ -121,7 +122,7 @@ authenticationFlows:
         priority: 20
         authenticatorFlow: true
   - alias: lavin-browser-forms
-    description: Password, then OTP
+    description: Password, then OTP if enrolled
     providerId: basic-flow
     topLevel: false
     builtIn: false
@@ -133,10 +134,6 @@ authenticationFlows:
       - flowAlias: lavin-otp
         requirement: CONDITIONAL
         priority: 20
-        authenticatorFlow: true
-      - flowAlias: lavin-admin-otp
-        requirement: $(env:KEYCLOAK_ADMIN_OTP_REQUIREMENT)
-        priority: 30
         authenticatorFlow: true
   - alias: lavin-otp
     description: OTP for users who enrolled it
@@ -152,8 +149,54 @@ authenticationFlows:
         requirement: REQUIRED
         priority: 20
         authenticatorFlow: false
-  - alias: lavin-admin-otp
-    description: Admins without OTP must enrol (only when the admin switch is on)
+  - alias: lavin-browser-admin-otp
+    description: Browser login; OTP if enrolled, mandatory for admins
+    providerId: basic-flow
+    topLevel: true
+    builtIn: false
+    authenticationExecutions:
+      - authenticator: auth-cookie
+        requirement: ALTERNATIVE
+        priority: 10
+        authenticatorFlow: false
+      - flowAlias: lavin-admin-forms
+        requirement: ALTERNATIVE
+        priority: 20
+        authenticatorFlow: true
+  - alias: lavin-admin-forms
+    description: Password, then OTP if enrolled or an admin
+    providerId: basic-flow
+    topLevel: false
+    builtIn: false
+    authenticationExecutions:
+      - authenticator: auth-username-password-form
+        requirement: REQUIRED
+        priority: 10
+        authenticatorFlow: false
+      - flowAlias: lavin-admin-enrolled-otp
+        requirement: CONDITIONAL
+        priority: 20
+        authenticatorFlow: true
+      - flowAlias: lavin-admin-required-otp
+        requirement: CONDITIONAL
+        priority: 30
+        authenticatorFlow: true
+  - alias: lavin-admin-enrolled-otp
+    description: OTP for users who enrolled it
+    providerId: basic-flow
+    topLevel: false
+    builtIn: false
+    authenticationExecutions:
+      - authenticator: conditional-user-configured
+        requirement: REQUIRED
+        priority: 10
+        authenticatorFlow: false
+      - authenticator: auth-otp-form
+        requirement: REQUIRED
+        priority: 20
+        authenticatorFlow: false
+  - alias: lavin-admin-required-otp
+    description: Admins without OTP must enrol
     providerId: basic-flow
     topLevel: false
     builtIn: false
@@ -180,7 +223,7 @@ authenticatorConfig:
       negate: 'false'
   - alias: lavin-otp-not-done
     config:
-      flow_to_check: lavin-otp
+      flow_to_check: lavin-admin-enrolled-otp
       check_result: not-executed
 
 clientScopes:
@@ -380,6 +423,21 @@ clients:
     serviceAccountsEnabled: true
     defaultClientScopes: [basic, lavin-service]
     optionalClientScopes: []
+  # Keycloak Admin API caller (T-345): identity settings (LDAP component, admin OTP flow), LDAP
+  # tests and AD sync. Used only by the API's admin routes and the worker; owner-approved roles.
+  - clientId: lavin-admin-api
+    name: Lavin admin (Keycloak Admin API)
+    enabled: true
+    protocol: openid-connect
+    publicClient: false
+    secret: $(env:KEYCLOAK_ADMIN_API_CLIENT_SECRET)
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    # kc-admin-api (built in since Keycloak 26.8) adds the Admin API audience the Admin API demands.
+    defaultClientScopes: [basic, roles, kc-admin-api]
+    optionalClientScopes: []
   # Built-in client: its password grant would skip the browser-flow OTP.
   - clientId: admin-cli
     directAccessGrantsEnabled: false
@@ -398,104 +456,8 @@ users:
       - type: password
         value: $(env:KEYCLOAK_BREAKGLASS_PASSWORD)
         temporary: false
-
-components:
-  org.keycloak.storage.UserStorageProvider:
-    - name: active-directory
-      providerId: ldap
-      config:
-        enabled: ['$(env:KEYCLOAK_LDAP_ENABLED)']
-        priority: ['0']
-        vendor: [ad]
-        connectionUrl: ['$(env:KEYCLOAK_LDAP_URL)']
-        startTls: ['false']
-        useTruststoreSpi: [always]
-        connectionPooling: ['true']
-        connectionTimeout: ['5000']
-        readTimeout: ['10000']
-        authType: [simple]
-        bindDn: ['$(env:KEYCLOAK_LDAP_BIND_DN)']
-        bindCredential: ['$(env:KEYCLOAK_LDAP_BIND_PASSWORD)']
-        editMode: [READ_ONLY]
-        usersDn: ['$(env:KEYCLOAK_LDAP_USERS_DN)']
-        usernameLDAPAttribute: [sAMAccountName]
-        rdnLDAPAttribute: [cn]
-        uuidLDAPAttribute: [objectGUID]
-        userObjectClasses: ['person, organizationalPerson, user']
-        searchScope: ['2']
-        # Skip disabled AD accounts (Guest, krbtgt, leavers).
-        customUserSearchFilter: ['(!(userAccountControl:1.2.840.113556.1.4.803:=2))']
-        pagination: ['true']
-        importEnabled: ['true']
-        syncRegistrations: ['false']
-        trustEmail: ['true']
-        batchSizeForSync: ['1000']
-        fullSyncPeriod: ['86400']
-        changedSyncPeriod: ['900']
-        cachePolicy: [DEFAULT]
-        allowKerberosAuthentication: ['false']
-        useKerberosForPasswordAuthentication: ['false']
-        validatePasswordPolicy: ['false']
-      subComponents:
-        org.keycloak.storage.ldap.mappers.LDAPStorageMapper:
-          - name: username
-            providerId: user-attribute-ldap-mapper
-            config:
-              ldap.attribute: [sAMAccountName]
-              user.model.attribute: [username]
-              read.only: ['true']
-              always.read.value.from.ldap: ['false']
-              is.mandatory.in.ldap: ['true']
-          - name: first name
-            providerId: user-attribute-ldap-mapper
-            config:
-              ldap.attribute: [givenName]
-              user.model.attribute: [firstName]
-              read.only: ['true']
-              always.read.value.from.ldap: ['true']
-              is.mandatory.in.ldap: ['false']
-          - name: last name
-            providerId: user-attribute-ldap-mapper
-            config:
-              ldap.attribute: [sn]
-              user.model.attribute: [lastName]
-              read.only: ['true']
-              always.read.value.from.ldap: ['true']
-              is.mandatory.in.ldap: ['false']
-          - name: email
-            providerId: user-attribute-ldap-mapper
-            config:
-              ldap.attribute: [mail]
-              user.model.attribute: [email]
-              read.only: ['true']
-              always.read.value.from.ldap: ['false']
-              is.mandatory.in.ldap: ['false']
-          - name: MSAD account controls
-            providerId: msad-user-account-control-mapper
-            config:
-              ldap.password.policy.hints.enabled: ['false']
-          # One organisation today: every AD user belongs to the configured tenant.
-          - name: tenant_id
-            providerId: hardcoded-attribute-mapper
-            config:
-              user.model.attribute: [tenant_id]
-              attribute.value: ['$(env:LAVIN_TENANT_ID)']
-          # Only AD groups named lavin-* become Keycloak groups (mapped to roles in auth.group_role_mapping).
-          - name: groups
-            providerId: group-ldap-mapper
-            config:
-              groups.dn: ['$(env:KEYCLOAK_LDAP_GROUPS_DN)']
-              groups.ldap.filter: ['(cn=lavin-*)']
-              group.name.ldap.attribute: [cn]
-              mapped.group.attributes: [distinguishedName]
-              group.object.classes: [group]
-              preserve.group.inheritance: ['false']
-              ignore.missing.groups: ['true']
-              membership.ldap.attribute: [member]
-              membership.attribute.type: [DN]
-              membership.user.ldap.attribute: [sAMAccountName]
-              mode: [READ_ONLY]
-              user.roles.retrieve.strategy: [LOAD_GROUPS_BY_MEMBER_ATTRIBUTE_RECURSIVELY]
-              memberof.ldap.attribute: [memberOf]
-              drop.non.existing.groups.during.sync: ['false']
-              groups.path: [/]
+  - username: service-account-lavin-admin-api
+    enabled: true
+    serviceAccountClientId: lavin-admin-api
+    clientRoles:
+      realm-management: [view-users, manage-users, manage-realm]
