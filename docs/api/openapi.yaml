@@ -444,7 +444,7 @@ paths:
   /deals:
     post:
       tags: [crm]
-      summary: ثبت Deal روی نسخه منتشرشده Pipeline (مرحله اول) — SALE-005
+      summary: ثبت Deal روی نسخه منتشرشده Pipeline (مرحله اول) — SALE-005؛ lead_id اختیاری (T-329)
       x-permission: crm.deal.create
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DealCreate' } } } }
       responses:
@@ -2517,6 +2517,76 @@ paths:
                   items: { type: array, items: { $ref: '#/components/schemas/ContentTargetMetrics' } }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /campaigns/{id}/costs:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [marketing]
+      summary: ثبت دستی یک هزینهٔ کمپین یا یکی از touchpointهایش با منبع و دوره (T-329، AT-15)؛ ارز = ارز کمپین؛ ثبت‌ها فقط افزودنی‌اند
+      x-permission: marketing.campaign.edit
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CostEntryCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CostEntry' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'UNKNOWN_TOUCHPOINT | CURRENCY_MISMATCH' }
+    get:
+      tags: [marketing]
+      summary: هزینه‌های ثبت‌شدهٔ یک کمپین (T-329)
+      x-permission: analytics.financial.view
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CostEntry' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /marketing/costs/import:
+    post:
+      tags: [marketing]
+      summary: ورود هزینه‌ها از CSV (T-329، AT-15) — همه یا هیچ
+      description: >-
+        سرستون‌ها campaign_id,touchpoint_id,amount,currency,period_start,period_end,source,note (touchpoint_id، currency و note اختیاری).
+        روزها جلالی (1405/09/01) یا میلادی (2026-11-22)، هر دو سر دوره شامل، در منطقهٔ زمانی سازمان. ارقام و جداکننده‌های فارسی پذیرفته‌اند.
+        حداکثر ۱ مگابایت و ۵۰۰۰ ردیف. هر ردیف خراب → 422 INVALID_ROWS با errors[].path = /rows/<ردیف>/<ستون> و errors[].message = کد مشکل
+        (invalid_id، invalid_amount، invalid_date، before_start، required، unknown_campaign، unknown_touchpoint، currency_mismatch، …) و هیچ ردیفی ذخیره نمی‌شود.
+      x-permission: marketing.campaign.edit
+      requestBody: { required: true, content: { text/csv: { schema: { type: string } } } }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [import_id, entries]
+                properties:
+                  import_id: { type: string, format: uuid }
+                  entries: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /reports/marketing/roi:
+    get:
+      tags: [marketing]
+      summary: بازده کمپین‌ها با منشأ هر عدد (T-329، AT-15) — CPL، نرخ تبدیل، درآمد Dealهای برنده و ROI با انتساب first-touch (پیش‌فرض) یا last-touch و سبد unknown
+      description: >-
+        انتساب برای هر شخص: لمس‌ها = رکوردهای لیدی که کمپین موجودی را نام می‌برند (لید ادغام‌شده برای لید نگه‌داشته‌شده). درآمد = Dealهای برنده
+        که از راه lead_id یا تطبیق تلفن/ایمیل مخاطب Deal با لید به یک شخص می‌رسند (links). هزینه و CPL فقط با analytics.financial.view روی کمپین؛
+        درآمد و ROI افزون بر آن با مبلغ Deal قابل‌دید. کمپین بدون هزینهٔ ثبت‌شده cost=null (نامعلوم، نه ۰).
+      x-permission: marketing.analytics.view
+      parameters:
+        - { name: model, in: query, schema: { type: string, enum: [first_touch, last_touch], default: first_touch } }
+        - { name: campaign_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignRoiReport' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /ai/reply:
     post:
       tags: [ai]
@@ -3439,6 +3509,7 @@ components:
         lost_reason: { type: string }
         contact_id: { type: [string, 'null'], format: uuid }
         account_id: { type: [string, 'null'], format: uuid }
+        lead_id: { type: [string, 'null'], format: uuid, description: لیدی که Deal از آن آمده (انتساب درآمد به کمپین، T-329) }
         owner_id: { type: [string, 'null'], format: uuid }
         team_id: { type: [string, 'null'], format: uuid }
         version: { type: integer }
@@ -3452,6 +3523,7 @@ components:
         pipeline_key: { type: string, maxLength: 40 }
         contact_id: { type: string, format: uuid }
         account_id: { type: string, format: uuid }
+        lead_id: { type: string, format: uuid, description: 'لید زنده‌ای که سازنده می‌بیند؛ وگرنه 422 UNKNOWN_LEAD (T-329)' }
     DealBoard:
       type: object
       properties:
@@ -4794,6 +4866,110 @@ components:
             clicks: { $ref: '#/components/schemas/ContentMetric' }
             leads: { $ref: '#/components/schemas/ContentMetric' }
             conversions: { $ref: '#/components/schemas/ContentMetric' }
+    CostEntryCreate:
+      type: object
+      required: [amount, period_starts_at, period_ends_at, source]
+      properties:
+        amount: { type: string, pattern: '^\d{1,16}(\.\d{1,2})?$' }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: باید ارز کمپین باشد }
+        period_starts_at: { type: string, format: date-time }
+        period_ends_at: { type: string, format: date-time, description: پس از period_starts_at (انحصاری) }
+        source: { type: string, maxLength: 100, description: 'منبع هزینه، مثلاً فاکتور یا خروجی پنل تبلیغات' }
+        touchpoint_id: { type: string, format: uuid }
+        note: { type: string, maxLength: 500 }
+    CostEntry:
+      type: object
+      required: [id, campaign_id, touchpoint_id, amount, currency, period_starts_at, period_ends_at, source, method, import_id, note, created_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        campaign_id: { type: string, format: uuid }
+        touchpoint_id: { type: [string, 'null'], format: uuid }
+        amount: { type: string }
+        currency: { type: string }
+        period_starts_at: { type: string, format: date-time }
+        period_ends_at: { type: string, format: date-time }
+        source: { type: string }
+        method: { type: string, enum: [manual, csv] }
+        import_id: { type: [string, 'null'], format: uuid }
+        note: { type: string }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    RoiCount:
+      type: object
+      required: [value, source, as_of]
+      properties:
+        value: { type: integer }
+        source: { type: string, enum: [crm] }
+        as_of: { type: string, format: date-time }
+    RoiComputed:
+      type: object
+      required: [value, source, formula]
+      properties:
+        value: { type: [number, 'null'], description: null = محاسبه‌پذیر نیست (مخرج صفر یا هزینهٔ نامعلوم) }
+        source: { type: string, enum: [computed] }
+        formula: { type: string }
+    RoiRevenue:
+      type: object
+      required: [value, source, deals, links, as_of]
+      properties:
+        value: { type: number }
+        source: { type: string, enum: [crm] }
+        deals: { type: integer }
+        links:
+          type: object
+          description: تعداد Dealها به تفکیک راه رسیدن به لید
+          properties: { lead_id: { type: integer }, contact_match: { type: integer }, none: { type: integer } }
+        as_of: { type: string, format: date-time }
+    RoiCost:
+      type: object
+      required: [value, currency, source, entries, sources, as_of]
+      properties:
+        value: { type: [number, 'null'], description: null = هیچ هزینه‌ای ثبت نشده (نامعلوم) }
+        currency: { type: string }
+        source: { type: string, enum: [cost_entry] }
+        entries: { type: integer }
+        sources:
+          type: array
+          items:
+            type: object
+            properties:
+              source: { type: string }
+              amount: { type: number }
+              entries: { type: integer }
+              last_recorded_at: { type: string, format: date-time }
+        as_of: { type: string, format: date-time }
+    CampaignRoiReport:
+      type: object
+      required: [model, default_model, as_of, campaigns, unknown]
+      properties:
+        model: { type: string, enum: [first_touch, last_touch] }
+        default_model: { type: string, enum: [first_touch, last_touch] }
+        as_of: { type: string, format: date-time }
+        campaigns:
+          type: array
+          items:
+            type: object
+            required: [campaign_id, name, status, currency, leads, converted, conversion_rate]
+            properties:
+              campaign_id: { type: string, format: uuid }
+              name: { type: string }
+              status: { type: string }
+              currency: { type: string }
+              leads: { $ref: '#/components/schemas/RoiCount' }
+              converted: { $ref: '#/components/schemas/RoiCount' }
+              conversion_rate: { $ref: '#/components/schemas/RoiComputed' }
+              cost: { $ref: '#/components/schemas/RoiCost' }
+              cost_per_lead: { $ref: '#/components/schemas/RoiComputed' }
+              revenue: { $ref: '#/components/schemas/RoiRevenue' }
+              roi: { $ref: '#/components/schemas/RoiComputed' }
+        unknown:
+          type: object
+          description: لیدهای بدون لمس کمپین (در دامنهٔ کاربر) و Dealهای برنده‌ای که به هیچ کمپینی نمی‌رسند (در دامنهٔ مالی کاربر)
+          required: [leads, converted]
+          properties:
+            leads: { $ref: '#/components/schemas/RoiCount' }
+            converted: { $ref: '#/components/schemas/RoiCount' }
+            revenue: { $ref: '#/components/schemas/RoiRevenue' }
     EvalRun:
       type: object
       properties:

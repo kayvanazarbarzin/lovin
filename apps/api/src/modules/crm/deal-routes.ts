@@ -55,6 +55,8 @@ function createRoute(options: CrmOptions): FastifyPluginAsyncZod {
         const record = await createDeal(options, request, request.body);
         if (record === 'unknown_pipeline')
           return sendProblem(request, reply, { status: 422, code: 'UNKNOWN_PIPELINE' });
+        if (record === 'unknown_lead')
+          return sendProblem(request, reply, { status: 422, code: 'UNKNOWN_LEAD' });
         if (!record)
           return sendDenied(options.audit, request, reply, {
             status: 403,

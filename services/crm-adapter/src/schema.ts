@@ -73,6 +73,8 @@ export const CORE_MODULES: Record<string, { name: string; fields: CortezaField[]
       { name: 'pipeline_version', kind: 'Number', label: 'نسخه خط فروش' },
       text('lost_reason', 'علت از دست رفتن'),
       text('stage_note', 'یادداشت مرحله'),
+      // T-329: the lead the deal came from, for campaign attribution of its revenue.
+      text('lead_id', 'لید'),
     ],
   },
 };

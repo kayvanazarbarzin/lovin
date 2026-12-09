@@ -1,5 +1,6 @@
 // @integration — SALE-005/006 (T-109): versioned pipelines, guarded deal moves and the deal board on
-// real Corteza and PostgreSQL.
+// real Corteza and PostgreSQL; a deal names the lead it came from (T-329).
+import { randomUUID } from 'node:crypto';
 import { startProjector } from '@lavin/crm-adapter';
 import { PIPELINES_KEY, type Pipeline } from '@lavin/settings';
 import { createPerson, disableRyukOnWindows } from '@lavin/test-kit';
@@ -217,4 +218,20 @@ it('scopes deal creation, reads and the board to the caller', async () => {
   expect((await call(people.outsider, path)).status).toBe(403);
   expect((await call(sales, path)).body).toMatchObject({ id: deal['id'], stage_id: 'new' });
   expect((await call(people.outsider, 'GET /deals/boards/b2b')).status).toBe(403);
+});
+
+it('T-329 links a deal to a lead its creator may view; any other lead id is unknown', async () => {
+  const lead = await call(sales, 'POST /leads', { full_name: 'خریدار نوروز', source: 'api' });
+  expect(lead.status).toBe(201);
+  const body = { title: 'از لید', pipeline_key: 'b2b', lead_id: lead.body['id'] };
+  const linked = await call(sales, 'POST /deals', body);
+  expect(linked.status).toBe(201);
+  expect(linked.body).toMatchObject({ lead_id: lead.body['id'] });
+  const read = await call(sales, `GET /deals/${String(linked.body['id'])}`);
+  expect(read.body).toMatchObject({ lead_id: lead.body['id'] });
+  const other = await call(people.managerB, 'POST /leads', { full_name: 'تیم ب', source: 'api' });
+  const hidden = await call(sales, 'POST /deals', { ...body, lead_id: other.body['id'] });
+  expect(hidden).toMatchObject({ status: 422, body: { code: 'UNKNOWN_LEAD' } });
+  const made = await call(sales, 'POST /deals', { ...body, lead_id: randomUUID() });
+  expect(made).toMatchObject({ status: 422, body: { code: 'UNKNOWN_LEAD' } });
 });

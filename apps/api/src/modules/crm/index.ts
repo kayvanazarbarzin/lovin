@@ -6,3 +6,5 @@ export { timelineDigest } from './timeline-digest.ts';
 export { submitFormLead, type FormLead, type FormLeadResult } from './form-intake.ts';
 export { refreshSalesAnalytics } from './analytics.ts';
 export { campaignLeadCounts, type CampaignLeadCounts } from './campaign-leads.ts';
+export { wonDeals, type WonDeal, type DealLeadLink } from './won-deals.ts';
+export { visibleFields as dealFieldsVisible } from './deal-report.ts';

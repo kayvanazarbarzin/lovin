@@ -114,6 +114,12 @@ function recordMove(
   });
 }
 
+/** The lead a new deal names must be a live one the creator may view (else unknown, not leaked). */
+async function leadVisible(options: CrmOptions, access: Access, leadId: string) {
+  const recordId = recordIdOf(access.tenantId, 'lead', leadId);
+  return recordId !== null && (await options.crm.get(access, 'lead', recordId)) !== null;
+}
+
 /** A new deal on the first stage of the published version; null when out of the create scope. */
 export async function createDeal(
   options: CrmOptions,
@@ -121,6 +127,8 @@ export async function createDeal(
   input: z.infer<typeof dealCreate>,
 ) {
   const access = request.access as Access;
+  if (input.lead_id && !(await leadVisible(options, access, input.lead_id)))
+    return 'unknown_lead' as const;
   const published = await pipelinesAt(options.pool, access.tenantId);
   const pipeline = published?.pipelines.find((item) => item.key === input.pipeline_key);
   if (!published || !pipeline) return 'unknown_pipeline' as const;

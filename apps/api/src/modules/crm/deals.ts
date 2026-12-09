@@ -62,6 +62,7 @@ export const deal = z.object({
   lost_reason: z.string().optional(),
   contact_id: z.guid().nullable(),
   account_id: z.guid().nullable(),
+  lead_id: z.guid().nullable(),
   owner_id: z.guid().nullable(),
   team_id: z.guid().nullable(),
   version: z.int(),
@@ -80,6 +81,7 @@ export function toDeal(access: Access, record: CrmRecord): Deal {
     pipeline_version: typeof f['pipeline_version'] === 'number' ? f['pipeline_version'] : 0,
     contact_id: uuid(f['contact_id']),
     account_id: uuid(f['account_id']),
+    lead_id: uuid(f['lead_id']),
     owner_id: uuid(record.ownerUserId),
     team_id: uuid(record.teamId),
     version: record.revision,
@@ -98,6 +100,7 @@ export const dealCreate = z.strictObject({
   pipeline_key: z.string().max(40),
   contact_id: z.guid().optional(),
   account_id: z.guid().optional(),
+  lead_id: z.guid().optional(),
 });
 
 /** Corteza fields of a new deal on the first stage of the pinned pipeline version. */
@@ -110,6 +113,7 @@ export function newDealFields(
     amount: input.amount,
     contact_id: input.contact_id,
     account_id: input.account_id,
+    lead_id: input.lead_id,
     pipeline_key: pinned.pipeline.key,
     pipeline_version: pinned.version,
     stage: pinned.pipeline.stages[0]?.id,
