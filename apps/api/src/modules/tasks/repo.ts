@@ -1,6 +1,6 @@
 // task.* reads and writes. Every read of a task goes through scopeFilter (business unit, team, assignee, owner).
 import { scopeFilter, type Access } from '@lavin/authz';
-import type { TaskForm } from '@lavin/settings';
+import { formIn, type LabelLocale, type TaskForm } from '@lavin/settings';
 import type { Pool, PoolClient } from 'pg';
 import type { Task } from './schema.ts';
 
@@ -56,6 +56,11 @@ export function toTask(row: TaskRow): Task {
   };
 }
 
+/** The card with its pinned form's titles in `locale`, Persian where none is set (T-352). */
+export function taskIn(task: Task, locale: LabelLocale): Task {
+  return task.form ? { ...task, form: formIn(task.form, locale) } : task;
+}
+
 export type Swimlane = 'team' | 'campaign' | 'account' | 'assignee' | 'none';
 
 /** Boards of the caller's tenant (cards on them are still scope-filtered). */
@@ -81,19 +86,26 @@ async function laneNames(db: Database, tenantId: string, rows: TaskRow[]) {
   return Object.fromEntries(names.map((row) => [row.id, row.name]));
 }
 
-export async function boardWithTasks(db: Database, access: Access, boardId: string) {
+interface ColumnRow {
+  id: string;
+  name: string;
+  wip_limit: number | null;
+  outcome: string | null;
+}
+
+export async function boardWithTasks(
+  db: Database,
+  access: Access,
+  boardId: string,
+  locale: LabelLocale,
+) {
   const board = await db.query<{ id: string; name: string; swimlane_by: Swimlane | null }>(
     'SELECT id, name, swimlane_by FROM task.board WHERE id = $1 AND tenant_id = $2',
     [boardId, access.tenantId],
   );
   const found = board.rows[0];
   if (!found) return null;
-  const columns = await db.query<{
-    id: string;
-    name: string;
-    wip_limit: number | null;
-    outcome: string | null;
-  }>(
+  const columns = await db.query<ColumnRow>(
     'SELECT id, name, wip_limit, bpm_outcome AS outcome FROM task.board_column WHERE board_id = $1 ORDER BY position',
     [boardId],
   );
@@ -111,7 +123,9 @@ export async function boardWithTasks(db: Database, access: Access, boardId: stri
     lane_names: await laneNames(db, access.tenantId, tasks.rows),
     columns: columns.rows.map((column) => ({
       ...column,
-      tasks: tasks.rows.filter((row) => row.column_id === column.id).map(toTask),
+      tasks: tasks.rows
+        .filter((row) => row.column_id === column.id)
+        .map((row) => taskIn(toTask(row), locale)),
     })),
   };
 }

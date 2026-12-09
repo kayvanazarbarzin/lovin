@@ -76,7 +76,7 @@ const all = { amount: true, lostReason: true };
 
 describe('funnelReport', () => {
   it('matches the hand-computed funnel, weighting each deal by its pinned version', () => {
-    expect(funnelReport(input, all)).toEqual({
+    expect(funnelReport(input, all, 'fa')).toEqual({
       pipeline_key: 'b2b',
       name: 'فروش سازمانی',
       version: 2,
@@ -101,9 +101,35 @@ describe('funnelReport', () => {
   });
 
   it('leaves out amounts the caller may not see', () => {
-    const report = funnelReport(input, { amount: false, lostReason: true });
+    const report = funnelReport(input, { amount: false, lostReason: true }, 'fa');
     expect(report.open).toEqual({ deals: 5 });
     expect(report.stages.every((stage) => !('amount' in stage))).toBe(true);
+  });
+
+  it('names the pipeline and stages in English where set, else in Persian (T-352)', () => {
+    const named: Pipeline = {
+      ...v2,
+      name: { fa: 'فروش سازمانی', en: 'Enterprise sales' },
+      stages: v2.stages.map((stage) =>
+        stage.id === 'won' ? { ...stage, name: { fa: 'موفق', en: 'Won' } } : stage,
+      ),
+    };
+    const pinned = new Map([
+      [1, v1],
+      [2, named],
+    ]);
+    const report = funnelReport({ ...input, published: named, pinned }, all, 'en');
+    expect(report.name).toBe('Enterprise sales');
+    expect(report.stages.map((stage) => stage.name)).toEqual([
+      'جدید',
+      'پیشنهاد',
+      'Won',
+      'ناموفق',
+      'واجد شرایط',
+    ]);
+    expect(funnelReport({ ...input, published: named, pinned }, all, 'fa').name).toBe(
+      'فروش سازمانی',
+    );
   });
 });
 

@@ -4,7 +4,7 @@
 // stage that a later version removed still shows as a column, so no deal disappears from the board.
 import { scopeFilter, type Access } from '@lavin/authz';
 import { recordAggregateId } from '@lavin/crm-adapter';
-import type { Pipeline, PipelineStage } from '@lavin/settings';
+import { labelIn, type LabelLocale, type Pipeline, type PipelineStage } from '@lavin/settings';
 import type { Pool } from 'pg';
 import { pipelinesAt } from './deals.ts';
 
@@ -70,7 +70,12 @@ function card(access: Access, row: Row, pipeline: Pipeline | undefined) {
 type Card = ReturnType<typeof card>;
 
 /** Published stages first, then stages only older versions still hold. */
-function boardColumns(published: Pipeline, older: Iterable<Pipeline>, cards: Card[]) {
+function boardColumns(
+  published: Pipeline,
+  older: Iterable<Pipeline>,
+  cards: Card[],
+  locale: LabelLocale,
+) {
   const stages = new Map<string, PipelineStage>(published.stages.map((item) => [item.id, item]));
   for (const pipeline of older)
     for (const stage of pipeline.stages)
@@ -78,14 +83,15 @@ function boardColumns(published: Pipeline, older: Iterable<Pipeline>, cards: Car
         stages.set(stage.id, stage);
   return [...stages.values()].map(({ id, name, probability, outcome }) => ({
     id,
-    name,
+    name: labelIn(name, locale),
     probability,
     outcome: outcome ?? null,
     deals: cards.filter((item) => item.stage_id === id),
   }));
 }
 
-export async function dealBoard(pool: Pool, access: Access, key: string) {
+/** The board with pipeline and stage names in `locale` (T-352). */
+export async function dealBoard(pool: Pool, access: Access, key: string, locale: LabelLocale) {
   const published = await pipelinesAt(pool, access.tenantId);
   const pipeline = published?.pipelines.find((item) => item.key === key);
   if (!published || !pipeline) return null;
@@ -97,8 +103,8 @@ export async function dealBoard(pool: Pool, access: Access, key: string) {
   );
   return {
     id: pipeline.key,
-    name: pipeline.name,
+    name: labelIn(pipeline.name, locale),
     version: published.version,
-    columns: boardColumns(pipeline, pinned.values(), cards),
+    columns: boardColumns(pipeline, pinned.values(), cards, locale),
   };
 }

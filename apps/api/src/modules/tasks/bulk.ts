@@ -4,7 +4,9 @@
 // reported as `not_found` (existence is not revealed) and audited as a denial.
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { userLocale } from '../orgs/index.ts';
 import type { CardDeps } from './guard.ts';
+import { taskIn } from './repo.ts';
 import { task } from './schema.ts';
 import { transitionTask, type TransitionDeps, type TransitionOutcome } from './transition.ts';
 
@@ -41,6 +43,7 @@ export function bulkRoute(app: App, options: CardDeps & TransitionDeps) {
       const access = request.access;
       if (!access?.userId) throw new Error('permission guard did not run');
       const caller = { access, actorId: access.userId, correlationId: request.id };
+      const locale = await userLocale(options.pool, access);
       const moved: z.infer<typeof task>[] = [];
       const skipped: { id: string; reason: string }[] = [];
       for (const item of request.body.items) {
@@ -50,7 +53,7 @@ export function bulkRoute(app: App, options: CardDeps & TransitionDeps) {
           expectedVersion: item.expected_version,
         });
         if (outcome.kind === 'done') {
-          moved.push(outcome.task);
+          moved.push(taskIn(outcome.task, locale));
           continue;
         }
         skipped.push({ id: item.id, reason: reasonOf(outcome) });

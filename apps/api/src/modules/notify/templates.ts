@@ -1,5 +1,6 @@
-// Notification templates → i18n keys (Persian default). Same text for in-app, email and Bale.
-import { t, type MessageKey } from '@lavin/i18n';
+// Notification templates → i18n keys (Persian default). Same text for in-app, email and Bale, in
+// the reader's language (T-352): in-app in the caller's, email/Bale in the recipient's.
+import { t, type Locale, type MessageKey } from '@lavin/i18n';
 
 const TEMPLATES = {
   'case.escalated': {
@@ -19,8 +20,12 @@ const TEMPLATES = {
 export type TemplateName = keyof typeof TEMPLATES;
 export const TEMPLATE_NAMES = Object.keys(TEMPLATES) as [TemplateName, ...TemplateName[]];
 
-export function renderNotification(template: string, params: Record<string, string>) {
+export function renderNotification(
+  template: string,
+  params: Record<string, string>,
+  locale: Locale,
+) {
   const keys = TEMPLATES[template as TemplateName];
   if (!keys) return { subject: template, text: template };
-  return { subject: t(keys.subject, params), text: t(keys.text, params) };
+  return { subject: t(keys.subject, params, locale), text: t(keys.text, params, locale) };
 }

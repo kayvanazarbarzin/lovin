@@ -1,12 +1,14 @@
 // The caller's own notifications and channel preferences (T-122). Any signed-in user may call
 // these, but only for their own profile: the owner comes from `request.access`, never the input.
 // Callers without a profile (service clients) are refused.
+import type { Access } from '@lavin/authz';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { problemSchema } from '../../problem.ts';
+import { userLocale } from '../orgs/index.ts';
 import type { AuditStore } from '../audit/index.ts';
 import { listNotifications, markRead, streamNotifications, type Owner } from './inbox.ts';
 import { CHANNELS, preferenceSchema, readPreferences, writePreferences } from './preferences.ts';
@@ -75,7 +77,8 @@ function inboxRoutes(app: App, options: NotifyOptions) {
     async (request, reply) => {
       const owner = ownerOf(request);
       if (!owner) return refuse(options, request, reply);
-      return { items: await listNotifications(options.pool, owner, request.query) };
+      const locale = await userLocale(options.pool, request.access as Access);
+      return { items: await listNotifications(options.pool, owner, request.query, locale) };
     },
   );
   app.get('/notifications/stream', { config, schema: { tags } }, async (request, reply) => {

@@ -1,10 +1,11 @@
 // Unified inbox API (T-209, PRD §Inbox): reads are scoped by `channels.message.view`; actions are in
 // action-routes.ts. Out of scope = 404 + audit, as everywhere.
 import type { Access } from '@lavin/authz';
-import { activeValues, CANNED_REPLIES_KEY, cannedRepliesSchema } from '@lavin/settings';
+import { activeValues, CANNED_REPLIES_KEY, cannedRepliesSchema, labelIn } from '@lavin/settings';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
+import { userLocale } from '../orgs/index.ts';
 import { actionRoutes } from './action-routes.ts';
 import { conversationSchema, type InboxOptions } from './change.ts';
 import {
@@ -131,7 +132,9 @@ function cannedRoutes(options: InboxOptions): FastifyPluginAsyncZod {
           CANNED_REPLIES_KEY,
         ]);
         const parsed = cannedRepliesSchema.safeParse(values.get(CANNED_REPLIES_KEY)?.value ?? []);
-        return { items: parsed.success ? parsed.data : [] };
+        const locale = await userLocale(options.pool, access);
+        const items = parsed.success ? parsed.data : [];
+        return { items: items.map((item) => ({ ...item, title: labelIn(item.title, locale) })) };
       },
     );
   };

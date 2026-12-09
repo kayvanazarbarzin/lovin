@@ -6,7 +6,8 @@ import { OUTBOX_CHANNEL } from '@lavin/events';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { openEventStream } from '../../sse.ts';
-import { toTask, visibleTask } from './repo.ts';
+import { userLocale } from '../orgs/index.ts';
+import { taskIn, toTask, visibleTask } from './repo.ts';
 
 const TYPES = ['task.created.v1', 'task.transitioned.v1'];
 
@@ -32,6 +33,7 @@ export async function streamBoard(
   input: { access: Access; boardId: string },
 ) {
   const { access, boardId } = input;
+  const locale = await userLocale(pool, access);
   const sent = new Set<string>();
   let since = new Date(Date.now() - 1_000);
   await openEventStream(
@@ -45,7 +47,8 @@ export async function streamBoard(
           if (sent.has(event.id)) continue;
           sent.add(event.id);
           const task = await visibleTask(pool, access, event.aggregate_id);
-          if (task) send({ id: event.id, event: event.event_type, data: toTask(task) });
+          if (task)
+            send({ id: event.id, event: event.event_type, data: taskIn(toTask(task), locale) });
         }
       },
     },

@@ -6,6 +6,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { sendProblem } from '../../problem.ts';
+import { userLocale } from '../orgs/index.ts';
 import { DEAL_SCOPE_COLUMNS, pinnedPipelines } from './deal-board.ts';
 import {
   funnelReport,
@@ -95,7 +96,7 @@ export function reportRoutes(options: CrmOptions): FastifyPluginAsyncZod {
         const access = request.access as Access;
         const input = await reportInput(options.pool, access, request.query.pipeline_key);
         return input
-          ? funnelReport(input, visibleFields(access))
+          ? funnelReport(input, visibleFields(access), await userLocale(options.pool, access))
           : sendProblem(request, reply, unknown);
       },
     );

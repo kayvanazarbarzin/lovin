@@ -3,7 +3,7 @@
 // stage's outcome and probability are the ones the deals were moved under; a stage a later version
 // removed still shows while deals hold it, as on the deal board.
 import type { Access } from '@lavin/authz';
-import type { Pipeline, PipelineStage } from '@lavin/settings';
+import { labelIn, type LabelLocale, type Pipeline, type PipelineStage } from '@lavin/settings';
 
 /** Deals of one pipeline counted per (pinned version, stage, lost reason). */
 export interface DealGroup {
@@ -66,7 +66,8 @@ function add(sum: Sum, group: DealGroup, probability: number) {
   sum.weighted += (group.amount * probability) / 100;
 }
 
-export function funnelReport(input: ReportInput, visible: Visible) {
+/** Pipeline and stage names in `locale` (T-352). */
+export function funnelReport(input: ReportInput, visible: Visible, locale: LabelLocale) {
   const byStage = new Map<string, Sum>();
   const open = empty();
   for (const group of input.groups) {
@@ -81,11 +82,19 @@ export function funnelReport(input: ReportInput, visible: Visible) {
     visible.amount ? { amount: round(sum.amount), weighted_amount: round(sum.weighted) } : {};
   return {
     pipeline_key: input.published.key,
-    name: input.published.name,
+    name: labelIn(input.published.name, locale),
     version: input.version,
     stages: columns(input).map(({ id, name, probability, outcome }) => {
       const sum = byStage.get(id) ?? empty();
-      return { id, name, probability, outcome: outcome ?? null, deals: sum.deals, ...money(sum) };
+      const text = labelIn(name, locale);
+      return {
+        id,
+        name: text,
+        probability,
+        outcome: outcome ?? null,
+        deals: sum.deals,
+        ...money(sum),
+      };
     }),
     open: { deals: open.deals, ...money(open) },
   };

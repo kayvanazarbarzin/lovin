@@ -1,7 +1,10 @@
 // The caller's in-app notifications: list, mark read, and a live SSE stream. Every query is bound
 // to the caller's own profile id, so nobody can read or mark another user's notifications.
+import type { Access } from '@lavin/authz';
+import type { Locale } from '@lavin/i18n';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
+import { userLocale } from '../orgs/index.ts';
 import { openEventStream } from '../../sse.ts';
 import { NOTIFICATION_CHANNEL } from './fanout.ts';
 import { renderNotification } from './templates.ts';
@@ -19,12 +22,12 @@ export interface Owner {
   userId: string;
 }
 
-function toNotification(row: Row) {
+function toNotification(row: Row, locale: Locale) {
   return {
     id: row.id,
     template: row.template,
     params: row.params,
-    ...renderNotification(row.template, row.params),
+    ...renderNotification(row.template, row.params, locale),
     read_at: row.read_at?.toISOString() ?? null,
     created_at: row.created_at.toISOString(),
   };
@@ -38,12 +41,13 @@ export async function listNotifications(
   pool: Pool,
   owner: Owner,
   query: { limit: number; unread: boolean },
+  locale: Locale,
 ): Promise<Notification[]> {
   const { rows } = await pool.query<Row>(
     `${SELECT} AND (NOT $3 OR read_at IS NULL) ORDER BY created_at DESC, id DESC LIMIT $4`,
     [owner.tenantId, owner.userId, query.unread, query.limit],
   );
-  return rows.map(toNotification);
+  return rows.map((row) => toNotification(row, locale));
 }
 
 /** False when the id is not one of the caller's in-app notifications. */
@@ -64,6 +68,7 @@ export async function streamNotifications(
   owner: Owner,
 ) {
   const sent = new Set<string>();
+  const locale = await userLocale(pool, request.access as Access);
   let since = new Date(Date.now() - 1_000);
   await openEventStream(
     pool,
@@ -80,7 +85,7 @@ export async function streamNotifications(
           since = row.created_at > since ? row.created_at : since;
           if (sent.has(row.id)) continue;
           sent.add(row.id);
-          send({ id: row.id, event: 'notification', data: toNotification(row) });
+          send({ id: row.id, event: 'notification', data: toNotification(row, locale) });
         }
       },
     },

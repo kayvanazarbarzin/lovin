@@ -37,7 +37,7 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 | Language | `org.locale` | settings form, read by `/me` (T-342) | ✅ | — |
 | Language | User language choice | header switcher, `PUT /me/locale`; every web text through `getT`/`useT` (T-342, T-343) | ✅ | — |
 | Language | Edit a translation (e.g. fa "خانه" → "صفحه اصلی") | `/admin/translations` (T-344; UI text only, server-generated messages use the bundle) | ✅ | — |
-| Language | Admin-defined labels (pipelines, task forms, canned replies, notification templates) | one language (`labelFa`, free text) | ❌ | T-352 |
+| Language | Admin-defined labels (pipelines, task forms, canned replies, notification templates) | `{fa, en?}` in the settings JSON (plain strings from before still load as Persian); the API answers in the user's language with Persian fallback; notification templates are bundle keys (`/admin/translations`) rendered in the reader's language | ✅ | T-352 |
 | Channels | Bale/Telegram/email accounts (create, version, test, activate, rollback) | API `/channels/accounts*` (T-202) | ❌ page | T-341 |
 | Channels | Rubika/webchat accounts | SQL (API refuses these providers) | ❌ | T-341 (owner question) |
 | Channels | Bot API base URLs `BALE_/TELEGRAM_/RUBIKA_API_URL`, webhook base `CHANNEL_PUBLIC_URL` | settings `channels.bot_api_urls`, `ops.public_base_url` (critical, SSRF-guarded test; `.env` = first-boot default) | ✅ | T-350 |

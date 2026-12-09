@@ -112,6 +112,7 @@
   "settings.field.enabled": "فعال باشد",
   "settings.field.secretName": "نام راز ذخیره‌شده",
   "settings.field.secretHint": "مقدار راز این‌جا وارد نمی‌شود؛ فقط نام رازی که قبلاً ثبت شده است.",
+  "settings.field.labelsHint": "نام‌ها و عنوان‌ها را می‌توانید به دو زبان بنویسید، مثلاً {\"fa\": \"جدید\", \"en\": \"New\"}. فارسی الزامی است؛ هر جا انگلیسی نوشته نشود، کاربر انگلیسی‌زبان همان فارسی را می‌بیند.",
   "settings.invalid.required": "مقداری وارد کنید.",
   "settings.invalid.int": "یک عدد صحیح وارد کنید.",
   "settings.invalid.json": "متن JSON معتبر نیست.",

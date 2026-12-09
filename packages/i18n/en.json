@@ -112,6 +112,7 @@
   "settings.field.enabled": "Enabled",
   "settings.field.secretName": "Stored secret name",
   "settings.field.secretHint": "Do not enter the secret here, only the name of an already stored secret.",
+  "settings.field.labelsHint": "Names and titles can be written in two languages, e.g. {\"fa\": \"...\", \"en\": \"New\"}. Persian is required; where English is missing, English users see the Persian text.",
   "settings.invalid.required": "Enter a value.",
   "settings.invalid.int": "Enter a whole number.",
   "settings.invalid.json": "The JSON text is not valid.",

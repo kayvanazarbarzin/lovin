@@ -1,7 +1,8 @@
 // T-210 in a real browser: signed in through the `lavin` realm as a support supervisor of team A,
 // the agent sees only team A's conversations (team B's is neither listed nor openable), assigns
 // one to themself, replies with a canned reply, and sees a new inbound message and a new
-// conversation arrive live over SSE. axe on the inbox page.
+// conversation arrive live over SSE. axe on the inbox page. T-352: the canned reply title is
+// written in two languages; the same user, once their language is English, sees the English one.
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -18,7 +19,14 @@ let valkey: Awaited<ReturnType<typeof startValkey>>;
 let web: ChildProcess;
 let base: string;
 const org = { teamA: randomUUID(), teamB: randomUUID(), account: randomUUID(), userId: '' };
-const CANNED = [{ key: 'greeting', title: 'خوشامد', text: 'سلام، چطور می‌توانیم کمکتان کنیم؟' }];
+const CANNED = [
+  {
+    key: 'greeting',
+    title: { fa: 'خوشامد', en: 'Welcome' },
+    text: 'سلام، چطور می‌توانیم کمکتان کنیم؟',
+  },
+];
+const cannedOption = (page: Page) => page.locator('option[value="greeting"]');
 
 test.describe.configure({ mode: 'serial' });
 
@@ -122,6 +130,7 @@ test('inbox: scoped list, assign, canned reply, live inbound', async ({ page }) 
   await expect(page.getByTestId('inbox-message')).toHaveText('مسئول گفتگو به‌روز شد.');
   await expect(page.getByTestId('conversation-owner')).toContainText('مسئول: من');
 
+  await expect(cannedOption(page)).toHaveText('خوشامد');
   await page.getByLabel('پاسخ آماده').selectOption('greeting');
   await expect(page.getByLabel('متن پاسخ یا یادداشت')).toHaveValue(CANNED[0]?.text ?? '');
   await page.getByRole('button', { name: 'ارسال پاسخ' }).click();
@@ -147,4 +156,14 @@ test('inbox: scoped list, assign, canned reply, live inbound', async ({ page }) 
     ['serious', 'critical'].includes(entry.impact ?? ''),
   );
   expect(serious.map((entry) => entry.id)).toEqual([]);
+});
+
+test('T-352: an English user sees the English canned reply title', async ({ page }) => {
+  await backend.pool.query("UPDATE orgs.user_profile SET ui_locale = 'en' WHERE id = $1", [
+    org.userId,
+  ]);
+  const conversation = await receive(org.teamA, 'Hello, one more question.');
+  await signIn(page, `${base}/inbox?c=${conversation.conversationId}`, realm);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(cannedOption(page)).toHaveText('Welcome');
 });

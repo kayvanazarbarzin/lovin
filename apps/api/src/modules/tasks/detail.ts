@@ -7,7 +7,8 @@ import { attachment, ATTACHMENT_COLUMNS } from './attachment-schema.ts';
 import { checklistItem, ITEM_COLUMNS } from './checklist.ts';
 import { comment, COMMENT_COLUMNS } from './comments.ts';
 import { cardOrDeny, type Card, type CardDeps } from './guard.ts';
-import { SCOPE_COLUMNS, TASK_SELECT, toTask, type TaskRow } from './repo.ts';
+import { userLocale } from '../orgs/index.ts';
+import { SCOPE_COLUMNS, TASK_SELECT, taskIn, toTask, type TaskRow } from './repo.ts';
 import { task, taskParams } from './schema.ts';
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
@@ -58,7 +59,8 @@ export function detailRoute(app: App, deps: CardDeps) {
       { id: request.params.id, permission: VIEW },
     );
     if (!card) return reply;
-    return { ...toTask(card.task), ...(await extras(deps, card)) };
+    const locale = await userLocale(deps.pool, card.access);
+    return { ...taskIn(toTask(card.task), locale), ...(await extras(deps, card)) };
   });
 }
 

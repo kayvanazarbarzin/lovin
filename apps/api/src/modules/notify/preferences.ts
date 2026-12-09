@@ -22,6 +22,8 @@ export interface Recipient {
   userId: string;
   email: string | null;
   baleChatId: string | null;
+  /** The user's own UI language (T-342); null = the tenant default. */
+  uiLocale: string | null;
   channels: Record<NotificationChannel, boolean>;
 }
 
@@ -77,9 +79,10 @@ export async function recipientsOf(
   const { rows } = await db.query<{
     id: string;
     email: string | null;
+    ui_locale: string | null;
     preferences: PreferenceRow[];
   }>(
-    `SELECT p.id, p.email,
+    `SELECT p.id, p.email, p.ui_locale,
             coalesce(jsonb_agg(jsonb_build_object('channel', n.channel, 'enabled', n.enabled,
               'address', n.address)) FILTER (WHERE n.channel IS NOT NULL), '[]') AS preferences
        FROM orgs.user_profile p
@@ -97,6 +100,7 @@ export async function recipientsOf(
       userId: row.id,
       email: row.email,
       baleChatId: of('bale')?.address ?? null,
+      uiLocale: row.ui_locale,
       channels: {
         in_app: !!of('in_app')?.enabled,
         email: !!of('email')?.enabled,

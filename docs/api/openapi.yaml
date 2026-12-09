@@ -178,7 +178,7 @@ paths:
   /notifications:
     get:
       tags: [notifications]
-      summary: اعلان‌های درون‌برنامه‌ای کاربر جاری، جدیدترین اول
+      summary: اعلان‌های درون‌برنامه‌ای کاربر جاری، جدیدترین اول؛ متن به زبان کاربر (T-352)
       x-permission: authenticated
       parameters:
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
@@ -465,7 +465,7 @@ paths:
     parameters: [ { name: pipelineKey, in: path, required: true, schema: { type: string, maxLength: 40 } } ]
     get:
       tags: [crm]
-      summary: کانبان Deal با ستون‌های نسخه منتشرشده و کارت‌های داخل scope — SALE-006
+      summary: کانبان Deal با ستون‌های نسخه منتشرشده و کارت‌های داخل scope — SALE-006؛ نام‌ها به زبان کاربر (ui_locale ← org.locale ← fa) و در نبود انگلیسی، فارسی (T-352)
       x-permission: crm.deal.view
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DealBoard' } } } }
@@ -499,7 +499,7 @@ paths:
   /reports/sales/funnel:
     get:
       tags: [crm]
-      summary: قیف فروش یک Pipeline (تعداد، مبلغ و مبلغ وزنی هر مرحله) فقط روی Dealهای داخل scope — SALE-009
+      summary: قیف فروش یک Pipeline (تعداد، مبلغ و مبلغ وزنی هر مرحله) فقط روی Dealهای داخل scope — SALE-009؛ نام‌ها به زبان کاربر (ui_locale ← org.locale ← fa) و در نبود انگلیسی، فارسی (T-352)
       x-permission: crm.deal.view
       parameters: [ { name: pipeline_key, in: query, required: true, schema: { type: string, maxLength: 40 } } ]
       responses:
@@ -1340,7 +1340,7 @@ paths:
   /inbox/canned-replies:
     get:
       tags: [inbox]
-      summary: پاسخ‌های آمادهٔ مستأجر (تنظیم inbox.canned_replies)
+      summary: پاسخ‌های آمادهٔ مستأجر (تنظیم inbox.canned_replies)؛ عنوان به زبان کاربر، متن همان‌طور که نوشته شده (T-352)
       x-permission: channels.message.send
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { type: object, required: [key, title, text], properties: { key: { type: string }, title: { type: string }, text: { type: string } } } } } } } } }
@@ -3613,7 +3613,7 @@ components:
         team_id: { type: [string, 'null'], format: uuid }
         related: { type: object, properties: { type: { type: string }, id: { type: string } } }
         allowed_targets: { type: array, items: { type: string, format: uuid }, description: ستون‌های مجاز برای این کاربر (راهنمای UI) }
-        form: { type: object, description: 'فرم user task (زیرمجموعه JSON Schema از تنظیم bpm.task_forms، pin‌شده هنگام ساخت تسک)؛ نبود = بدون فرم. 422 FORM_INVALID اگر form_data معتبر نباشد' }
+        form: { type: object, description: 'فرم user task (زیرمجموعه JSON Schema از تنظیم bpm.task_forms، pin‌شده هنگام ساخت تسک؛ title/description به زبان کاربر، T-352)؛ نبود = بدون فرم. 422 FORM_INVALID اگر form_data معتبر نباشد' }
         version: { type: integer }
     TaskDetail:
       allOf:

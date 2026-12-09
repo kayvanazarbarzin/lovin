@@ -4,6 +4,7 @@
 // message.send.requested.v1 (client_msg_id = notification id, so the gateway sends it once).
 // Each channel is then retried by its own gateway consumer, never by this one.
 import { createEvent, writeOutbox, type EventEnvelope, type EventHandler } from '@lavin/events';
+import { resolveLocale } from '@lavin/i18n';
 import { activeValues, NOTIFY_BALE_ACCOUNT, NOTIFY_EMAIL_ACCOUNT } from '@lavin/settings';
 import type { ClientBase } from 'pg';
 import { z } from 'zod';
@@ -35,18 +36,26 @@ interface Context {
   request: Request;
   params: Record<string, string>;
   accounts: { email: string | null; bale: string | null };
+  /** The tenant's `org.locale`, for recipients without a language of their own. */
+  tenantLocale: unknown;
 }
+
+const TENANT_LOCALE = 'org.locale';
 
 async function sendingAccounts(tx: ClientBase, tenantId: string) {
   const values = await activeValues(tx, tenantId, 'prod', [
     NOTIFY_EMAIL_ACCOUNT,
     NOTIFY_BALE_ACCOUNT,
+    TENANT_LOCALE,
   ]);
   const account = (key: string) => {
     const parsed = z.uuid().safeParse(values.get(key)?.value);
     return parsed.success ? parsed.data : null;
   };
-  return { email: account(NOTIFY_EMAIL_ACCOUNT), bale: account(NOTIFY_BALE_ACCOUNT) };
+  return {
+    accounts: { email: account(NOTIFY_EMAIL_ACCOUNT), bale: account(NOTIFY_BALE_ACCOUNT) },
+    tenantLocale: values.get(TENANT_LOCALE)?.value,
+  };
 }
 
 async function insertNotification(
@@ -103,7 +112,8 @@ async function external(context: Context, recipient: Recipient, channel: 'email'
   }
   const id = await insertNotification(context, { userId, channel, status: 'requested' });
   if (!id) return;
-  const { subject, text } = renderNotification(context.request.template, context.params);
+  const locale = resolveLocale(recipient.uiLocale, context.tenantLocale);
+  const { subject, text } = renderNotification(context.request.template, context.params, locale);
   const target =
     channel === 'email'
       ? { channel, account_id: account, to: address, subject, text, purpose: 'service' }
@@ -137,8 +147,8 @@ export function notificationFanout(): EventHandler {
     const audience = request.to_users
       ? { userIds: [...new Set(request.to_users)] }
       : { group: request.to_group ?? '' };
-    const accounts = await sendingAccounts(tx, event.tenant_id);
-    const context = { tx, event, request, params, accounts };
+    const sending = await sendingAccounts(tx, event.tenant_id);
+    const context = { tx, event, request, params, ...sending };
     for (const recipient of await recipientsOf(tx, event.tenant_id, audience))
       await notifyRecipient(context, recipient);
   };

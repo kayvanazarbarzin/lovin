@@ -6,6 +6,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
+import { userLocale } from '../orgs/index.ts';
 import type { AuditStore } from '../audit/index.ts';
 import { attachmentRoutes, type FileServices } from './attachments.ts';
 import { bulkRoute } from './bulk.ts';
@@ -14,7 +15,7 @@ import { commentRoutes } from './comments.ts';
 import { dependencyRoutes } from './dependencies.ts';
 import { detailRoute } from './detail.ts';
 import { flowReportRoute } from './flow-report.ts';
-import { boardWithTasks, listBoards } from './repo.ts';
+import { boardWithTasks, listBoards, taskIn } from './repo.ts';
 import { createTaskRoute } from './create.ts';
 import { subtaskRoutes } from './subtasks.ts';
 import * as schema from './schema.ts';
@@ -62,7 +63,13 @@ function boardRoutes(app: App, options: TasksOptions) {
     },
     async (request, reply) => {
       if (!request.access) throw new Error('permission guard did not run');
-      const board = await boardWithTasks(options.pool, request.access, request.params.boardId);
+      const locale = await userLocale(options.pool, request.access);
+      const board = await boardWithTasks(
+        options.pool,
+        request.access,
+        request.params.boardId,
+        locale,
+      );
       if (!board)
         return sendDenied(options.audit, request, reply, {
           status: 404,
@@ -81,7 +88,7 @@ function streamRoute(app: App, options: TasksOptions) {
     async (request, reply) => {
       const access = request.access;
       if (!access) throw new Error('permission guard did not run');
-      if (!(await boardWithTasks(options.pool, access, request.params.boardId))) {
+      if (!(await boardWithTasks(options.pool, access, request.params.boardId, 'fa'))) {
         return sendDenied(options.audit, request, reply, {
           status: 404,
           action: 'tasks.board.view',
@@ -118,14 +125,17 @@ function transitionRoute(app: App, options: TasksOptions) {
         ...(request.body.form_data ? { formData: request.body.form_data } : {}),
       },
     );
+    if (outcome.kind === 'done')
+      return taskIn(outcome.task, await userLocale(options.pool, access));
     return sendOutcome(options.audit, { request, reply }, outcome);
   });
 }
 
 type Exchange = { request: FastifyRequest; reply: FastifyReply };
 
-function sendOutcome(audit: AuditStore, { request, reply }: Exchange, outcome: TransitionOutcome) {
-  if (outcome.kind === 'done') return outcome.task;
+type Refused = Exclude<TransitionOutcome, { kind: 'done' }>;
+
+function sendOutcome(audit: AuditStore, { request, reply }: Exchange, outcome: Refused) {
   if (outcome.kind === 'not_found')
     return sendDenied(audit, request, reply, { status: 404, action: 'tasks.task.transition' });
   if (outcome.kind === 'invalid_form')

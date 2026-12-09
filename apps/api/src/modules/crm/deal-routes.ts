@@ -7,6 +7,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
+import { userLocale } from '../orgs/index.ts';
 import { dealBoard } from './deal-board.ts';
 import { createDeal, moveDeal } from './deal-service.ts';
 import { deal, dealCreate, toDeal } from './deals.ts';
@@ -80,6 +81,7 @@ function readRoutes(options: CrmOptions): FastifyPluginAsyncZod {
           options.pool,
           request.access as Access,
           request.params.pipelineKey,
+          await userLocale(options.pool, request.access as Access),
         );
         return found ?? sendProblem(request, reply, { status: 404, code: 'UNKNOWN_PIPELINE' });
       },

@@ -13,10 +13,13 @@ interface Props {
 }
 
 const LTR_TYPES = new Set(['url', 'duration', 'secret_ref', 'int']);
+/** Settings whose labels may be written in two languages (T-352). */
+const LABELLED_KEYS = new Set(['crm.pipelines', 'bpm.task_forms', 'inbox.canned_replies']);
 
-function JsonField({ draft, onChange, error, disabled }: Omit<Props, 'setting'>) {
+function JsonField({ setting, draft, onChange, error, disabled }: Props) {
   const t = useT();
   const id = useId();
+  const labelled = LABELLED_KEYS.has(setting.key);
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm font-medium text-ink">
@@ -30,9 +33,17 @@ function JsonField({ draft, onChange, error, disabled }: Omit<Props, 'setting'>)
         onChange={(event) => onChange(event.target.value)}
         disabled={disabled}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={
+          [labelled ? `${id}-hint` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') ||
+          undefined
+        }
         className="rounded-control border border-line bg-surface p-3 font-mono text-sm text-ink"
       />
+      {labelled ? (
+        <p id={`${id}-hint`} className="text-xs text-muted">
+          {t('settings.field.labelsHint')}
+        </p>
+      ) : null}
       {error ? (
         <p id={`${id}-error`} className="text-xs text-danger-600">
           {error}
@@ -70,7 +81,7 @@ export function ValueField({ setting, ...field }: Props) {
   const t = useT();
   const locale = useLocale();
   const type = setting.value_type;
-  if (type === 'json') return <JsonField {...field} />;
+  if (type === 'json') return <JsonField setting={setting} {...field} />;
   if (type === 'bool') return <BoolField {...field} />;
   const disabled = field.disabled ?? false;
   if (type === 'enum' || setting.choices) {

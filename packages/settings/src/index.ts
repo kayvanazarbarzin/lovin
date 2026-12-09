@@ -55,8 +55,16 @@ export {
   type PipelineStage,
 } from './pipelines.ts';
 export {
+  labelIn,
+  localizedLabel,
+  optionalLabelIn,
+  type Label,
+  type LabelLocale,
+} from './labels.ts';
+export {
   TASK_FORMS_KEY,
   formDataSchema,
+  formIn,
   taskFormKey,
   taskFormSchema,
   taskFormsSchema,

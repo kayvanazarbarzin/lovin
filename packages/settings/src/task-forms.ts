@@ -3,6 +3,7 @@
 // the RTL form in packages/ui and the server check before a Flowable task is completed. A task
 // pins the form it was created with, so publishing a new version never changes open tasks.
 import { z } from 'zod';
+import { labelIn, localizedLabel, optionalLabelIn, type LabelLocale } from './labels.ts';
 
 export const TASK_FORMS_KEY = 'bpm.task_forms';
 
@@ -12,8 +13,9 @@ const FORM_KEY = /^[A-Za-z_][\w.-]{0,63}:[A-Za-z_][\w.-]{0,63}$/;
 const field = z
   .strictObject({
     type: z.enum(['string', 'number', 'integer', 'boolean']),
-    title: z.string().trim().min(1).max(100),
-    description: z.string().max(500).optional(),
+    /** `{ fa, en? }` (T-352); a plain string from before still loads as Persian. */
+    title: localizedLabel(100),
+    description: localizedLabel(500, z.string().max(500)).optional(),
     /** string only: the allowed values (rendered as a select). */
     enum: z.array(z.string().min(1).max(100)).min(1).max(50).optional(),
     /** string only: `date` = a calendar day `YYYY-MM-DD` (Jalali in the UI). */
@@ -37,7 +39,7 @@ const field = z
 export const taskFormSchema = z
   .strictObject({
     type: z.literal('object'),
-    title: z.string().max(100).optional(),
+    title: localizedLabel(100, z.string().max(100)).optional(),
     properties: z
       .record(z.string().regex(FIELD_NAME), field)
       .refine((value) => Object.keys(value).length > 0 && Object.keys(value).length <= 30, {
@@ -86,6 +88,20 @@ export function formDataSchema(form: TaskForm) {
     }),
   );
   return z.strictObject(shape);
+}
+
+/** The form as plain JSON Schema with its titles and descriptions in `locale` (Persian fallback). */
+export function formIn(form: TaskForm, locale: LabelLocale): TaskForm {
+  const properties = Object.fromEntries(
+    Object.entries(form.properties).map(([name, spec]) => {
+      const { description, ...rest } = spec;
+      const text = optionalLabelIn(description, locale);
+      const title = labelIn(spec.title, locale);
+      return [name, { ...rest, title, ...(text === undefined ? {} : { description: text }) }];
+    }),
+  );
+  const title = optionalLabelIn(form.title, locale);
+  return { ...form, ...(title === undefined ? {} : { title }), properties };
 }
 
 /** Flowable REST variable type of each field (a `date` field is a `localDate`). */
