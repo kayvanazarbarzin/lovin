@@ -4,14 +4,13 @@
 // GET /brands/units = units in the manage scope still without a brand (T-312b). Brand Core
 // versions (T-312) live in core-routes.ts, the asset library (T-314) in
 // asset-routes.ts, briefs and ideas (T-313) in brief-routes.ts / idea-routes.ts, drafts (T-315) in
-// draft-routes.ts, templates and renders (T-317) in template-routes.ts / render-routes.ts.
+// draft-routes.ts, templates and renders (T-317) in template-routes.ts / render-routes.ts, batch
+// drafts from ideas and schedule moves (T-323) in draft-batch-routes.ts / schedule-routes.ts.
 import type { Access } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
 import type { FastifyReply } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import type { Pool } from 'pg';
 import { z } from 'zod';
-import type { AuditStore } from '../audit/index.ts';
 import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
@@ -27,23 +26,18 @@ import {
   type BrandRow,
 } from './brands.ts';
 import { assetRoutes } from './asset-routes.ts';
-import type { ContentFiles } from './asset-upload.ts';
+import type { ContentDeps } from './asset-http.ts';
 import { briefRoutes } from './brief-routes.ts';
 import { coreRoutes } from './core-routes.ts';
 import { draftRoutes } from './draft-routes.ts';
 import { ideaRoutes } from './idea-routes.ts';
 import { renderRoutes } from './render-routes.ts';
+import { scheduleRoutes } from './schedule-routes.ts';
+import { batchRoutes } from './draft-batch-routes.ts';
 import { templateRoutes } from './template-routes.ts';
-import type { Embed } from './idea-checks.ts';
 
-export interface ContentOptions {
-  pool: Pool;
-  audit: AuditStore;
-  /** Object storage + scanner for assets; without it uploads and downloads answer 503. */
-  files?: ContentFiles | null | undefined;
-  /** AI gateway embedder for idea duplicates by meaning (T-313); optional. */
-  embed?: Embed | null | undefined;
-}
+/** Object storage + scanner for assets (without it uploads and downloads answer 503), etc. */
+export type ContentOptions = ContentDeps;
 
 const name = z.string().trim().min(1).max(200).transform(normalizePersian);
 const createBody = z.strictObject({ business_unit_id: z.guid(), name });
@@ -163,6 +157,8 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(briefRoutes(options));
     await app.register(ideaRoutes(options));
     await app.register(draftRoutes(options));
+    await app.register(batchRoutes(options));
+    await app.register(scheduleRoutes(options));
     await app.register(templateRoutes(options));
     await app.register(renderRoutes(options));
   };

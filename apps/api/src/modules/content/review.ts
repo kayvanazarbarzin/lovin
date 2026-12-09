@@ -42,6 +42,8 @@ export interface ReviewRow {
   status: ReviewStatus;
   process_instance_id: string | null;
   submitted_by: string;
+  /** Publication time set by the schedule step or a calendar move (T-323). */
+  publish_at: Date | null;
   version: string;
   created_at: Date;
   updated_at: Date;
@@ -60,13 +62,22 @@ export interface StepRow {
 export const CLOSED = "('published', 'exported', 'superseded', 'withdrawn')";
 
 const COLUMNS = `r.id, r.draft_id, r.version_number, r.status, r.process_instance_id, r.submitted_by,
-  r.version, r.created_at, r.updated_at`;
+  r.publish_at, r.version, r.created_at, r.updated_at`;
 
 /** The draft's review that is not finished or superseded, locked. */
 export async function lockOpenReview(tx: ClientBase, draftId: string) {
   const { rows } = await tx.query<ReviewRow>(
     `SELECT ${COLUMNS} FROM cntn.review r
       WHERE r.draft_id = $1 AND r.status NOT IN ${CLOSED} FOR UPDATE`,
+    [draftId],
+  );
+  return rows[0];
+}
+
+/** The draft's review that is not finished or superseded, unlocked. */
+export async function findOpenReview(db: Queryable, draftId: string) {
+  const { rows } = await db.query<ReviewRow>(
+    `SELECT ${COLUMNS} FROM cntn.review r WHERE r.draft_id = $1 AND r.status NOT IN ${CLOSED}`,
     [draftId],
   );
   return rows[0];
@@ -122,27 +133,40 @@ export async function recordReview(
     version_number: review.version_number,
     status: review.status,
   };
+  const publishAt = review.publish_at?.toISOString() ?? null;
   await recordContent(tx, actor, {
     entity: 'review',
     id: review.id,
     version: Number(review.version),
     action: change.action,
-    changes: { status: review.status, version_number: review.version_number },
+    changes: {
+      status: review.status,
+      version_number: review.version_number,
+      publish_at: publishAt,
+    },
     payload,
   });
 }
 
-/** Moves a locked review to `status` (and, for a resubmission, to a newer version). */
+/**
+ * Moves a locked review to `status` (and, for a resubmission, to a newer version; for a schedule
+ * or a calendar move, to a new publication time).
+ */
 export async function setStatus(
   tx: ClientBase,
   review: ReviewRow,
-  change: { status: ReviewStatus; versionNumber?: number },
+  change: { status: ReviewStatus; versionNumber?: number; publishAt?: Date | null },
 ) {
   const { rows } = await tx.query<ReviewRow>(
-    `UPDATE cntn.review r SET status = $2, version_number = $3, version = r.version + 1,
-            updated_at = now()
+    `UPDATE cntn.review r SET status = $2, version_number = $3, publish_at = COALESCE($4, publish_at),
+            version = r.version + 1, updated_at = now()
       WHERE r.id = $1 RETURNING ${COLUMNS}`,
-    [review.id, change.status, change.versionNumber ?? review.version_number],
+    [
+      review.id,
+      change.status,
+      change.versionNumber ?? review.version_number,
+      change.publishAt ?? null,
+    ],
   );
   const row = rows[0];
   if (!row) throw new Error('review not updated');

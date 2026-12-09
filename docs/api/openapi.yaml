@@ -21,6 +21,7 @@ tags:
   - { name: cti }
   - { name: content }
   - { name: marketing }
+  - { name: calendar }
   - { name: ai }
   - { name: eval }
   - { name: admin }
@@ -1957,6 +1958,50 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: REVIEW_OPEN }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /drafts/{id}/schedule:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: زمان‌بندی یا جابه‌جایی انتشار از تقویم (T-323، MKT-004)؛ چرخه‌ی approved → گام schedule با خروجی scheduled؛ چرخه‌ی scheduled → گام publish با خروجی rescheduled، یا reapproval (بازگشت به تأیید برند/حقوقی با زمان درخواستی) وقتی زمان فعلی یا جدید در پنجره‌ی فریز content.schedule_freeze_hours است؛ هر دو انتقال BPM کارت محتوا (همان POST /tasks/{id}/transition)، هرگز نوشتن مستقیم
+      x-permission: content.draft.publish
+      x-events: [task.transitioned.v1, content.review.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [publish_at], additionalProperties: false, properties: { publish_at: { type: string, format: date-time } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ContentSchedule' } } } }
+        '403': { description: 'AUTHZ_DENIED (گام زمان‌بندی/انتشار)' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'NOT_SCHEDULABLE | CARD_NOT_READY | NO_COLUMN_FOR_OUTCOME | TRANSITION_REJECTED (detail: reapproval_required، outcome_not_allowed_by_process، …)' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: 'FORM_INVALID (publish_at باید در آینده باشد)' }
+        '503': { description: WORKFLOW_UNAVAILABLE }
+
+  /drafts/batch:
+    post:
+      tags: [content]
+      summary: تولید دسته‌ای (T-323، CNT-010)؛ از ایده‌های انتخاب‌شده برای یک کمپین پیش‌نویس می‌سازد (برند، brief و متن هر ایده؛ منشأ ایده و کمپین ثبت می‌شود)، همه در یک تراکنش
+      x-permission: content.draft.create
+      x-events: [content.draft.changed.v1]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [campaign_id, format, idea_ids], additionalProperties: false, properties: { campaign_id: { type: string, format: uuid }, format: { $ref: '#/components/schemas/DraftFormat' }, idea_ids: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Draft' } } } } } } }
+        '404': { description: 'ایده‌ای پنهان یا برندش بیرون از دامنه‌ی ایجاد؛ چیزی ساخته نمی‌شود' }
+        '422': { description: UNKNOWN_CAMPAIGN }
+        '503': { description: MARKETING_UNAVAILABLE }
+
+  /calendar/items:
+    get:
+      tags: [calendar]
+      summary: تقویم مشترک کمپین و محتوا (T-323، MKT-004/CNT-010)؛ نقاط تماس (دامنه‌ی marketing.campaign.view) و انتشارهای محتوا (دامنه‌ی content.draft.view) در بازه‌ی [from, to) حداکثر ۶۲ روز، به‌علاوه‌ی محتوای تأییدشده‌ی بی‌زمان؛ editable یعنی کاربر می‌تواند از راه مالک جابه‌جا کند (PATCH نقطه‌ی تماس یا POST /drafts/{id}/schedule)
+      x-permission: authenticated
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items, unscheduled], properties: { items: { type: array, items: { $ref: '#/components/schemas/CalendarItem' } }, unscheduled: { type: array, items: { $ref: '#/components/schemas/CalendarItem' } } } } } } }
+        '403': { description: 'نه marketing.campaign.view و نه content.draft.view' }
+        '422': { description: RANGE_INVALID }
 
   /drafts/{id}/reviews:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -3958,6 +4003,8 @@ components:
         brand_id: { type: string, format: uuid }
         business_unit_id: { type: string, format: uuid }
         brief_id: { type: [string, 'null'], format: uuid }
+        campaign_id: { type: [string, 'null'], format: uuid, description: کمپینِ پیش‌نویس ساخته‌شده در تولید دسته‌ای (T-323) }
+        idea_id: { type: [string, 'null'], format: uuid, description: ایده‌ی منشأ (T-323) }
         format: { $ref: '#/components/schemas/DraftFormat' }
         title: { type: string }
         owner_id: { type: string, format: uuid }
@@ -4024,9 +4071,32 @@ components:
         version_number: { type: integer }
         status: { type: string, enum: [in_review, in_approval, changes_requested, approved, scheduled, published, exported, superseded, withdrawn] }
         submitted_by: { type: string, format: uuid }
+        publish_at: { type: [string, 'null'], format: date-time, description: زمان انتشار تعیین‌شده در گام زمان‌بندی یا جابه‌جایی تقویم (T-323) }
         version: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    ContentSchedule:
+      type: object
+      properties:
+        review_id: { type: string, format: uuid }
+        draft_id: { type: string, format: uuid }
+        status: { type: string, enum: [approved, scheduled, in_approval] }
+        publish_at: { type: [string, 'null'], format: date-time }
+        version: { type: integer }
+    CalendarItem:
+      type: object
+      properties:
+        kind: { type: string, enum: [touchpoint, content] }
+        id: { type: string, format: uuid, description: شناسه‌ی نقطه‌ی تماس یا چرخه‌ی تأیید محتوا }
+        title: { type: string }
+        starts_at: { type: [string, 'null'], format: date-time }
+        status: { type: string }
+        version: { type: integer, description: 'If-Match جابه‌جایی (نسخه‌ی نقطه‌ی تماس یا چرخه‌ی تأیید)' }
+        editable: { type: boolean }
+        campaign: { type: [object, 'null'], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        channel: { type: [string, 'null'] }
+        format: { type: [string, 'null'] }
+        draft_id: { type: [string, 'null'], format: uuid }
     ContentReviewHistory:
       allOf:
         - { $ref: '#/components/schemas/ContentReview' }

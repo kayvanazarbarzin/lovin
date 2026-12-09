@@ -1,6 +1,6 @@
 'use server';
-// BFF actions of the idea inbox (T-313): submit, archive under optimistic lock, and "idea → task".
-// The API decides permission, unit/owner scope, duplicates and the content board.
+// BFF actions of the idea inbox (T-313): submit, archive under optimistic lock, "idea → task" and
+// batch drafts for a campaign (T-323). The API decides permission, scope, duplicates and the board.
 import {
   IDEA_FIELDS,
   ideaInput,
@@ -30,4 +30,26 @@ export async function archiveIdea(id: string, version: number): Promise<Outcome<
 export async function ideaToTask(id: string): Promise<Outcome<Idea>> {
   if (!UUID.test(id)) return invalid;
   return callApi(`/ideas/${id}/task`, post());
+}
+
+const FORMAT = /^[a-z_]{1,40}$/u;
+
+/** Batch production (T-323): one draft per chosen idea for one campaign; the API checks scope. */
+export async function draftsFromIdeas(input: {
+  campaignId: string;
+  format: string;
+  ideaIds: string[];
+}): Promise<Outcome<{ items: { id: string }[] }>> {
+  const ids = input.ideaIds;
+  const valid =
+    UUID.test(input.campaignId) &&
+    FORMAT.test(input.format) &&
+    ids.length > 0 &&
+    ids.length <= 50 &&
+    ids.every((id) => UUID.test(id));
+  if (!valid) return invalid;
+  return callApi(
+    '/drafts/batch',
+    post({ campaign_id: input.campaignId, format: input.format, idea_ids: ids }),
+  );
 }

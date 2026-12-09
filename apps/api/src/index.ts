@@ -28,7 +28,8 @@ export {
   type RenderOutcome,
   type TemplateLayout,
 } from './modules/content/index.ts';
-export { marketingRoutes } from './modules/marketing/index.ts';
+export { campaignVisible, marketingRoutes } from './modules/marketing/index.ts';
+export { calendarRoutes } from './modules/calendar/index.ts';
 export {
   gatewayEmbedder,
   ingestPendingDocuments,

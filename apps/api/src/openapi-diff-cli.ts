@@ -11,6 +11,7 @@ import { createAuditStore } from './modules/audit/index.ts';
 import { aiRoutes } from './modules/ai/index.ts';
 import { knowledgeRoutes } from './modules/knowledge/index.ts';
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
+import { calendarRoutes } from './modules/calendar/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
 import { contentRoutes } from './modules/content/index.ts';
 import { marketingRoutes, segmentContacts } from './modules/marketing/index.ts';
@@ -57,6 +58,7 @@ const app = await buildApp({
     broadcastRoutes({ pool, audit, segments: segmentContacts }),
     contentRoutes({ pool, audit }),
     marketingRoutes({ pool, audit, webUrl: 'http://localhost:3000' }),
+    calendarRoutes({ pool, audit }),
     aiRoutes({ pool, audit }),
     knowledgeRoutes({ pool, audit, files: null }),
     crmRoutes({ pool, audit, crm }),

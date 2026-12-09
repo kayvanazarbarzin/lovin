@@ -231,6 +231,15 @@ const CONTENT_EDGES: Design['edges'] = [
   { id: 'f_publish_channel', source: 'publish', target: 'channel' },
   { id: 'f_published', source: 'channel', target: 'published', condition: outcomeIs('published') },
   { id: 'f_exported', source: 'channel', target: 'exported', condition: outcomeIs('exported') },
+  // A calendar move (T-323): a new time outside the freeze window waits again for publication; a
+  // move into the window, or of a publication already inside it, goes back to approval.
+  {
+    id: 'f_rescheduled',
+    source: 'channel',
+    target: 'publish',
+    condition: outcomeIs('rescheduled'),
+  },
+  { id: 'f_reapproval', source: 'channel', target: 'approve', condition: outcomeIs('reapproval') },
   { id: 'f_revise_resubmit', source: 'revise', target: 'resubmit' },
   // The reworked version goes back to review; the writer may also withdraw the draft.
   {
@@ -245,8 +254,9 @@ const CONTENT_EDGES: Design['edges'] = [
 /**
  * BPM-CONTENT-01 (MKT-005, AT-06, AT-16): review → brand/legal approval → schedule → publish or
  * manual export. Review, approval or scheduling may send the draft back to its writer for rework,
- * which returns to review or is withdrawn. Card columns carry the outcomes; the content module
- * guards who may decide.
+ * which returns to review or is withdrawn. A scheduled publication may be moved (T-323): to the
+ * publish step again, or back to approval when the freeze window applies. Card columns carry the
+ * outcomes; the content module guards who may decide.
  */
 export const contentApproval: Design = {
   key: 'BPM-CONTENT-01',

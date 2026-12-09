@@ -1,6 +1,7 @@
 'use client';
 // Idea inbox (T-313): new-idea form for holders of `content.draft.create`, a status filter (plain GET
-// form, shareable URL) and the list with "idea → task" and archive. The API decides each step.
+// form, shareable URL) and the list with "idea → task" and archive; ticked ideas become drafts for a
+// campaign (batch production, T-323). The API decides each step.
 import { formatDate } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
@@ -11,6 +12,7 @@ import { SelectField } from '../shell/SelectField.tsx';
 import { assetProblemText } from './asset-problems.ts';
 import type { Asset } from './asset-model.ts';
 import type { Brand } from './brand-model.ts';
+import { IdeaBatch, type Campaign } from './IdeaBatch.tsx';
 import { IdeaForm } from './IdeaForm.tsx';
 import { IDEA_STATUSES, scorePercent, type Brief, type Idea } from './idea-model.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
@@ -22,6 +24,7 @@ export interface IdeasViewProps {
   briefs: Brief[];
   assets: Asset[];
   boardHref: string | null;
+  campaigns: Campaign[];
   can: { create: boolean; edit: boolean; task: boolean };
 }
 
@@ -53,6 +56,24 @@ interface RowProps {
   props: IdeasViewProps;
   onTask: (idea: Idea) => void;
   onArchive: (idea: Idea) => void;
+  /** Ticked ideas for batch production; absent when the caller may not create drafts. */
+  selection?: { ids: string[]; toggle: (id: string) => void } | undefined;
+}
+
+function SelectCell({ idea, selection }: Pick<RowProps, 'idea' | 'selection'>) {
+  const t = useT();
+  if (!selection) return null;
+  const text = [...idea.body].slice(0, 40).join('');
+  return (
+    <td className="p-2">
+      <input
+        type="checkbox"
+        checked={selection.ids.includes(idea.id)}
+        onChange={() => selection.toggle(idea.id)}
+        aria-label={t('idea.batch.selectIdea', { text })}
+      />
+    </td>
+  );
 }
 
 function Actions({ idea, busy, props, onTask, onArchive }: RowProps) {
@@ -84,6 +105,7 @@ function IdeaRow(row: RowProps) {
   const { idea } = row;
   return (
     <tr data-testid="idea-row" className="border-t border-line align-top">
+      <SelectCell idea={idea} selection={row.selection} />
       <td className="p-2" dir="auto">
         {idea.body}
         {idea.duplicate_of_id && idea.duplicate_score !== null ? (
@@ -143,6 +165,11 @@ function IdeaTable(row: Omit<RowProps, 'idea'>) {
       <caption className="sr-only">{t('idea.title')}</caption>
       <thead>
         <tr>
+          {row.selection ? (
+            <th scope="col" className="p-2 text-start font-semibold">
+              {t('idea.batch.select')}
+            </th>
+          ) : null}
           {HEADINGS.map((key) => (
             <th key={key} scope="col" className="p-2 text-start font-semibold">
               {t(key)}
@@ -159,8 +186,23 @@ function IdeaTable(row: Omit<RowProps, 'idea'>) {
   );
 }
 
+function useSelection() {
+  const [ids, setIds] = useState<string[]>([]);
+  const toggle = (id: string) =>
+    setIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    );
+  return { ids, toggle, clear: () => setIds([]) };
+}
+
 export function IdeasView(props: IdeasViewProps) {
   const { router, busy, notice, toTask, archive } = useIdeaActions();
+  const selection = useSelection();
+  const batch = props.can.create ? selection : undefined;
+  const done = () => {
+    selection.clear();
+    router.refresh();
+  };
   return (
     <div className="flex flex-col gap-4">
       {props.can.create && props.brands.length > 0 ? (
@@ -170,7 +212,16 @@ export function IdeasView(props: IdeasViewProps) {
       <p role="status" aria-live="polite">
         {notice}
       </p>
-      <IdeaTable busy={busy} props={props} onTask={toTask} onArchive={archive} />
+      <IdeaTable
+        busy={busy}
+        props={props}
+        onTask={toTask}
+        onArchive={archive}
+        {...(batch ? { selection: batch } : {})}
+      />
+      {batch && props.ideas.length > 0 ? (
+        <IdeaBatch selected={batch.ids} campaigns={props.campaigns} onDone={done} />
+      ) : null}
     </div>
   );
 }

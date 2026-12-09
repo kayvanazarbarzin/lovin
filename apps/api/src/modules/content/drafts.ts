@@ -17,6 +17,9 @@ export interface DraftRow {
   brand_id: string;
   business_unit_id: string;
   brief_id: string | null;
+  /** Campaign and idea of a draft made in batch from ideas (T-323). */
+  campaign_id: string | null;
+  idea_id: string | null;
   format: string;
   title: string;
   owner_id: string;
@@ -34,8 +37,8 @@ export interface VersionMeta {
 }
 export type VersionRow = VersionMeta & { body: DraftBody };
 
-const COLUMNS = `x.id, x.brand_id, x.business_unit_id, x.brief_id, x.format, x.title, x.owner_id,
-  x.current_version, x.version, x.created_at, x.updated_at`;
+const COLUMNS = `x.id, x.brand_id, x.business_unit_id, x.brief_id, x.campaign_id, x.idea_id, x.format,
+  x.title, x.owner_id, x.current_version, x.version, x.created_at, x.updated_at`;
 const META = 'number, restored_from, created_by, created_at';
 
 export interface DraftFilter {
@@ -134,14 +137,15 @@ export interface NewDraft {
   format: string;
   title: string;
   body: DraftBody;
+  origin?: { campaignId: string; ideaId: string };
 }
 
 /** The brand must already be in the caller's create scope (checked by the route). */
 export async function createDraft(tx: ClientBase, actor: Actor, input: NewDraft) {
   const { rows } = await tx.query<DraftRow>(
     `INSERT INTO cntn.draft AS x
-       (tenant_id, business_unit_id, brand_id, brief_id, format, title, owner_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${COLUMNS}`,
+       (tenant_id, business_unit_id, brand_id, brief_id, format, title, owner_id, campaign_id, idea_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${COLUMNS}`,
     [
       actor.access.tenantId,
       input.brand.business_unit_id,
@@ -150,6 +154,8 @@ export async function createDraft(tx: ClientBase, actor: Actor, input: NewDraft)
       input.format,
       input.title,
       actor.actorId,
+      input.origin?.campaignId ?? null,
+      input.origin?.ideaId ?? null,
     ],
   );
   const draft = rows[0];

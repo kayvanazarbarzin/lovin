@@ -2,6 +2,7 @@
 // conf.value). Every value is parsed here before a version is stored.
 import { z } from 'zod';
 import type { SettingDefinition } from './definition.ts';
+import { SCHEDULE_FREEZE_DEFINITION, scheduleFreezeSchema } from './content-schedule.ts';
 import { SHORT_LINK_BASE_DEFINITION } from './marketing.ts';
 import { OPS_SETTING_DEFINITIONS } from './ops.ts';
 import {
@@ -250,6 +251,7 @@ export const CATALOG: readonly SettingDefinition[] = [
   },
   ...AI_SETTING_DEFINITIONS,
   SHORT_LINK_BASE_DEFINITION,
+  SCHEDULE_FREEZE_DEFINITION,
   ...OPS_SETTING_DEFINITIONS,
 ];
 
@@ -264,6 +266,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [CHANNEL_RATE_LIMITS_KEY]: channelRateLimitsSchema,
   [BROADCAST_CAP_KEY]: broadcastCapSchema,
   [CHANNEL_FORMATS_KEY]: channelFormatsSchema,
+  [SCHEDULE_FREEZE_DEFINITION.key]: scheduleFreezeSchema,
   [CANNED_REPLIES_KEY]: cannedRepliesSchema,
   [CALL_FOLLOW_UP_KEY]: callFollowUpSchema,
   [RECORDING_RETENTION_KEY]: recordingRetentionSchema,

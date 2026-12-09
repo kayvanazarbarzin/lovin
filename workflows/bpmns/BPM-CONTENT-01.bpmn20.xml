@@ -44,6 +44,12 @@
     <bpmn:sequenceFlow id="f_exported" sourceRef="channel" targetRef="exported">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'exported'}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_rescheduled" sourceRef="channel" targetRef="publish">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'rescheduled'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_reapproval" sourceRef="channel" targetRef="approve">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'reapproval'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="f_revise_resubmit" sourceRef="revise" targetRef="resubmit" />
     <bpmn:sequenceFlow id="f_resubmitted" sourceRef="resubmit" targetRef="review">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'resubmitted'}</bpmn:conditionExpression>
@@ -147,6 +153,14 @@
       <bpmndi:BPMNEdge id="f_exported_di" bpmnElement="f_exported">
         <di:waypoint x="985" y="140" />
         <di:waypoint x="1078" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_rescheduled_di" bpmnElement="f_rescheduled">
+        <di:waypoint x="985" y="140" />
+        <di:waypoint x="870" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_reapproval_di" bpmnElement="f_reapproval">
+        <di:waypoint x="985" y="140" />
+        <di:waypoint x="410" y="140" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f_revise_resubmit_di" bpmnElement="f_revise_resubmit">
         <di:waypoint x="410" y="280" />

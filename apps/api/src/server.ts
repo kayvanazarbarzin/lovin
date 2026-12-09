@@ -21,7 +21,8 @@ import { localeRoutes, loginAuthorizer, userLocale } from './modules/orgs/index.
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
 import { contentRoutes, REVIEW_CARD, reviewHook } from './modules/content/index.ts';
-import { marketingRoutes, segmentContacts } from './modules/marketing/index.ts';
+import { campaignVisible, marketingRoutes, segmentContacts } from './modules/marketing/index.ts';
+import { calendarRoutes } from './modules/calendar/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import {
@@ -118,9 +119,12 @@ const app = await buildApp({
       pool,
       audit,
       files,
+      engine: flowable,
+      campaigns: campaignVisible,
       ...(aiGateway ? { embed: gatewayEmbedder(aiGateway) } : {}),
     }),
     marketingRoutes({ pool, audit, crm, webUrl: config.webUrl }),
+    calendarRoutes({ pool, audit }),
     aiRoutes({ pool, audit, gateway: aiGateway, crm }),
     knowledgeRoutes({
       pool,

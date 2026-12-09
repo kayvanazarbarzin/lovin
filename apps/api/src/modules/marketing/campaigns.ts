@@ -50,7 +50,7 @@ const COLUMNS = `c.id, c.workspace_id, c.business_unit_id, c.team_id, c.owner_id
   c.created_at, c.updated_at`;
 const RETURNING = COLUMNS.replaceAll('c.', 'x.');
 
-const campaignScope = (access: Access, permission: string, firstParameter: number) =>
+export const campaignScope = (access: Access, permission: string, firstParameter: number) =>
   scopeFilter(access, permission, {
     columns: {
       tenant: 'c.tenant_id',

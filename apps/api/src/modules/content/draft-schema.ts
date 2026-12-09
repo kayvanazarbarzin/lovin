@@ -37,6 +37,8 @@ export const draftView = z.object({
   brand_id: z.guid(),
   business_unit_id: z.guid(),
   brief_id: z.guid().nullable(),
+  campaign_id: z.guid().nullable(),
+  idea_id: z.guid().nullable(),
   format: z.enum(FORMATS),
   title: z.string(),
   owner_id: z.guid(),

@@ -1,7 +1,8 @@
 // Test stack of the content approval integration test (T-316): a migrated DB with the real matrix,
 // Flowable 7.2 + Lavin's listener with BPM-CONTENT-01 deployed, a tenant with units A and B, a
-// brand in A, the content board (owner team = brand team), people with matrix roles, the content
-// and tasks APIs (with the content hook) and an event pump running the projector and the starter.
+// brand in A, the content board (owner team = brand team), people with matrix roles, the content,
+// tasks, marketing and calendar APIs (content with the hook, the engine and marketing's campaign
+// check) and an event pump running the projector and the starter.
 import { randomUUID } from 'node:crypto';
 import { loadAccess } from '@lavin/authz';
 import { contentApproval, toBpmnXml } from '@lavin/bpmn';
@@ -11,12 +12,14 @@ import { Network } from 'testcontainers';
 import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
+import { calendarRoutes } from '../modules/calendar/index.ts';
 import {
   contentRoutes,
   REVIEW_CARD,
   reviewHook,
   startContentReview,
 } from '../modules/content/index.ts';
+import { campaignVisible, marketingRoutes } from '../modules/marketing/index.ts';
 import { taskProjector, tasksRoutes } from '../modules/tasks/index.ts';
 import { startMigratedDatabase } from './database.ts';
 import { eventPump, startEngine } from './slice.ts';
@@ -31,6 +34,8 @@ const COLUMNS: [key: string, name: string, outcome: string | null, terminal: boo
   ['changes', 'نیاز به اصلاح', 'changes_requested', false],
   ['resubmitted', 'ارسال دوباره', 'resubmitted', false],
   ['scheduled', 'زمان‌بندی شد', 'scheduled', false],
+  ['rescheduled', 'جابه‌جا شد', 'rescheduled', false],
+  ['reapproval', 'تأیید دوباره', 'reapproval', false],
   ['published', 'منتشر شد', 'published', true],
   ['exported', 'خروجی دستی', 'exported', true],
 ];
@@ -86,7 +91,12 @@ async function seed(pool: pg.Pool, issuer: Issuer, tenant: string) {
     agentA: await person('support_agent', unitA),
     managerB: await person('marketing_manager', unitB),
   };
-  return { brand, board: await seedBoard(pool, tenant, team), people };
+  return {
+    brand,
+    units: { a: unitA, b: unitB },
+    board: await seedBoard(pool, tenant, team),
+    people,
+  };
 }
 
 export async function startReviewStack() {
@@ -112,8 +122,10 @@ export async function startReviewStack() {
     readiness: {},
     issuer: issuer.issuer,
     modules: [
-      contentRoutes({ pool, audit }),
+      contentRoutes({ pool, audit, engine: bpm.flowable, campaigns: campaignVisible }),
       tasksRoutes({ pool, audit, engine: bpm.flowable, hooks: { [REVIEW_CARD]: reviewHook } }),
+      marketingRoutes({ pool, audit, webUrl: 'http://localhost:3000' }),
+      calendarRoutes({ pool, audit }),
     ],
   });
   const stop = async () => {

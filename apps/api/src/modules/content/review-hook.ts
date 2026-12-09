@@ -2,8 +2,10 @@
 // transaction (hook for `related_type = content_draft`). Before the engine is asked: the card must
 // belong to the draft's open review, the caller needs the step's permission on the draft (review,
 // approve, publish, or edit for rework), an approver may not be the draft's owner or the author of
-// the version under review (409 `approver_is_author`), and a rework request needs a reason (422).
-// After the engine accepted: the review moves to the next stage and the decision becomes a step.
+// the version under review (409 `approver_is_author`), a rework request needs a reason (422), and a
+// schedule or calendar move needs a future `publish_at` (422); a move inside the freeze window must
+// go back to approval (409 `reapproval_required`, T-323). After the engine accepted: the review
+// moves to the next stage (with its new publication time) and the decision becomes a step.
 import { normalizePersian } from '@lavin/i18n';
 import type { ClientBase } from 'pg';
 import type { CardMove, HookRefusal, TransitionHook } from '../tasks/index.ts';
@@ -17,6 +19,7 @@ import {
   type ReviewStatus,
   type ReviewStep,
 } from './review.ts';
+import { DATED_OUTCOMES, insideFreeze, publishAtOf } from './schedule-rule.ts';
 
 const PUBLISH = 'content.draft.publish';
 const STEPS: Record<string, { step: ReviewStep; permission: string }> = {
@@ -38,6 +41,8 @@ const NEXT: Record<string, ReviewStatus> = {
   'revise:withdrawn': 'withdrawn',
   'publish:published': 'published',
   'publish:exported': 'exported',
+  'publish:rescheduled': 'scheduled',
+  'publish:reapproval': 'in_approval',
 };
 const REWORK = 'changes_requested';
 const REASON_MAX = 2000;
@@ -48,7 +53,8 @@ type Context = ReviewRow & { owner_id: string; author_id: string; current_versio
 async function reviewOf(tx: ClientBase, move: CardMove) {
   const { rows } = await tx.query<Context>(
     `SELECT r.id, r.draft_id, r.version_number, r.status, r.process_instance_id, r.submitted_by,
-            r.version, r.created_at, r.updated_at, d.owner_id, v.created_by AS author_id,
+            r.publish_at, r.version, r.created_at, r.updated_at, d.owner_id,
+            v.created_by AS author_id,
             d.current_version
        FROM cntn.review r
        JOIN cntn.draft d ON d.id = r.draft_id
@@ -67,6 +73,29 @@ function reasonOf(formData: Record<string, unknown>) {
   return text.length > 0 && text.length <= REASON_MAX ? text : null;
 }
 
+function formRefusal(move: CardMove): HookRefusal | null {
+  if (move.outcome === REWORK && !reasonOf(move.formData))
+    return {
+      kind: 'invalid_form',
+      errors: [{ path: 'form_data.reason', message: `required, 1–${REASON_MAX} characters` }],
+    };
+  const publishAt = publishAtOf(move.formData);
+  if (DATED_OUTCOMES.has(move.outcome) && !(publishAt && publishAt > new Date()))
+    return {
+      kind: 'invalid_form',
+      errors: [{ path: 'form_data.publish_at', message: 'required, a future ISO instant' }],
+    };
+  return null;
+}
+
+/** A plain move is refused when the current or the new time is inside the freeze window. */
+async function freezeRefusal(tx: ClientBase, move: CardMove, review: Context) {
+  if (move.outcome !== 'rescheduled') return null;
+  const times = [review.publish_at, publishAtOf(move.formData)];
+  if (!(await insideFreeze(tx, move.caller.access.tenantId, times))) return null;
+  return { kind: 'rejected', reason: 'reapproval_required' } as const;
+}
+
 async function check(tx: ClientBase, move: CardMove): Promise<HookRefusal | null> {
   const step = STEPS[move.task.task_key ?? ''];
   const review = step ? await reviewOf(tx, move) : undefined;
@@ -77,12 +106,7 @@ async function check(tx: ClientBase, move: CardMove): Promise<HookRefusal | null
   const author = actorId === review.owner_id || actorId === review.author_id;
   if (step.step === 'approve' && move.outcome === 'approved' && author)
     return { kind: 'rejected', reason: 'approver_is_author' };
-  if (move.outcome === REWORK && !reasonOf(move.formData))
-    return {
-      kind: 'invalid_form',
-      errors: [{ path: 'form_data.reason', message: `required, 1–${REASON_MAX} characters` }],
-    };
-  return null;
+  return formRefusal(move) ?? (await freezeRefusal(tx, move, review));
 }
 
 async function accepted(tx: ClientBase, move: CardMove) {
@@ -96,8 +120,9 @@ async function accepted(tx: ClientBase, move: CardMove) {
   const versionNumber = status === 'in_review' ? review.current_version : review.version_number;
   const decided = { review, step: step.step, outcome: move.outcome };
   const reason = move.outcome === REWORK ? reasonOf(move.formData) : null;
+  const publishAt = DATED_OUTCOMES.has(move.outcome) ? publishAtOf(move.formData) : null;
   await addStep(tx, actor, { ...decided, reason });
-  const moved = await setStatus(tx, review, { status, versionNumber });
+  const moved = await setStatus(tx, review, { status, versionNumber, publishAt });
   await recordReview(tx, actor, { review: moved, action: step.permission });
 }
 

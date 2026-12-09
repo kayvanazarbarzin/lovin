@@ -130,6 +130,12 @@ export {
 } from './channel-formats.ts';
 export { readChannelFormats } from './channel-formats-read.ts';
 export {
+  SCHEDULE_FREEZE_DEFAULT,
+  SCHEDULE_FREEZE_KEY,
+  scheduleFreezeSchema,
+} from './content-schedule.ts';
+export { readScheduleFreezeHours } from './content-schedule-read.ts';
+export {
   AI_FIRST_RESPONDER_DEFAULT,
   AI_FIRST_RESPONDER_KEY,
   aiFirstResponderSchema,

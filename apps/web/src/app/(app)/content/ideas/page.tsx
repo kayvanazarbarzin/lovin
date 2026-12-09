@@ -1,9 +1,11 @@
 // Idea inbox (T-313): ideas in the caller's brand-view scope, filterable by status; new ideas for
 // brands in the draft scope, with briefs and library assets to link; "idea → task" opens a card on
-// the content board (key `content`), which the page links to.
+// the content board (key `content`), which the page links to; ticked ideas become drafts for one of
+// the campaigns the caller can see (batch production, T-323).
 import type { Asset } from '../../../../features/content/asset-model.ts';
 import type { Brand } from '../../../../features/content/brand-model.ts';
 import type { Brief, Idea } from '../../../../features/content/idea-model.ts';
+import type { Campaign } from '../../../../features/content/IdeaBatch.tsx';
 import { IdeasView } from '../../../../features/content/IdeasView.tsx';
 import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
 import { loadMe } from '../../../../lib/me.ts';
@@ -37,10 +39,11 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   if (list.status === 403) return <Forbidden title="idea.title" />;
   if (!list.ok) throw new Error(`ideas: ${list.status}`);
   const ideas = ((await list.json()) as { items: Idea[] }).items;
-  const [brands, briefs, assets, boardHref, me] = await Promise.all([
+  const [brands, briefs, assets, campaigns, boardHref, me] = await Promise.all([
     items<Brand>(session, '/brands'),
     items<Brief>(session, '/briefs'),
     items<Asset>(session, '/assets'),
+    items<Campaign>(session, '/campaigns'),
     contentBoard(session),
     loadMe(),
   ]);
@@ -53,7 +56,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   return (
     <main className="flex flex-col gap-4 p-6">
       <h1 className="text-xl font-semibold">{t('idea.title')}</h1>
-      <IdeasView {...{ ideas, status, brands, briefs, assets, boardHref, can }} />
+      <IdeasView {...{ ideas, status, brands, briefs, assets, campaigns, boardHref, can }} />
     </main>
   );
 }
