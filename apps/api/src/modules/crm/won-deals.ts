@@ -2,14 +2,11 @@
 // names its lead by `lead_id` (given when it was created); a deal without one is matched through
 // its contact: the earliest live lead with the contact's phone or e-mail (both normalized at
 // intake). Which link was used goes back with the deal, so the report can show it as provenance.
-// Won = the deal's stage has outcome `won` in the pipeline version the deal pinned, else in the
-// published one (as on the funnel report).
+// Won = the deal's stage has outcome `won` (deal-stages.ts).
 import { scopeFilter, type Access } from '@lavin/authz';
 import { recordIdOf } from '@lavin/crm-adapter';
-import type { Pipeline } from '@lavin/settings';
 import type { Pool } from 'pg';
-import { pinnedPipelines } from './deal-board.ts';
-import { pipelinesAt } from './deals.ts';
+import { dealStageResolver } from './deal-stages.ts';
 
 export type DealLeadLink = 'lead_id' | 'contact_match';
 
@@ -56,27 +53,6 @@ async function dealRows(pool: Pool, access: Access, permission: string) {
   return rows;
 }
 
-/** `won(row)`: the stage's outcome in the pinned version, else in the published pipeline. */
-async function wonCheck(pool: Pool, tenantId: string, rows: Row[]) {
-  const published = new Map(
-    ((await pipelinesAt(pool, tenantId))?.pipelines ?? []).map((item) => [item.key, item]),
-  );
-  const pinned = new Map<string, Map<number, Pipeline>>();
-  for (const key of new Set(rows.map((row) => row.pipeline_key))) {
-    const versions = rows
-      .filter((row) => row.pipeline_key === key)
-      .map((row) => row.pipeline_version);
-    pinned.set(key, await pinnedPipelines(pool, tenantId, key, versions));
-  }
-  const stageIn = (row: Row, pipeline?: Pipeline) =>
-    pipeline?.stages.find((stage) => stage.id === row.stage);
-  return (row: Row) =>
-    (
-      stageIn(row, pinned.get(row.pipeline_key)?.get(row.pipeline_version)) ??
-      stageIn(row, published.get(row.pipeline_key))
-    )?.outcome === 'won';
-}
-
 /** Contact record id → the earliest live lead sharing its phone or e-mail. */
 async function leadsOfContacts(pool: Pool, tenantId: string, contactIds: string[]) {
   const { rows } = await pool.query<{ record_id: string; lead_record_id: string | null }>(
@@ -100,7 +76,8 @@ async function leadsOfContacts(pool: Pool, tenantId: string, contactIds: string[
 /** Every won deal of the tenant with its lead link; `inScope` follows `permission`. */
 export async function wonDeals(pool: Pool, access: Access, permission: string) {
   const all = await dealRows(pool, access, permission);
-  const won = await wonCheck(pool, access.tenantId, all);
+  const stageOf = await dealStageResolver(pool, access.tenantId, all);
+  const won = (row: Row) => stageOf(row)?.outcome === 'won';
   const decode = (entity: string, id: string | null) =>
     id ? recordIdOf(access.tenantId, entity, id) : null;
   const deals = all.filter(won).map((row) => ({

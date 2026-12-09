@@ -36,6 +36,7 @@ import {
   segmentContacts,
 } from './modules/marketing/index.ts';
 import { calendarRoutes } from './modules/calendar/index.ts';
+import { analyticsRoutes } from './modules/analytics/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import {
@@ -175,6 +176,7 @@ const app = await buildApp({
       ...(aiGateway ? { embed: gatewayEmbedder(aiGateway), gateway: aiGateway } : {}),
     }),
     marketingRoutes({ pool, audit, crm, webUrl: config.webUrl }),
+    analyticsRoutes({ pool, audit }),
     calendarRoutes({ pool, audit }),
     aiRoutes({ pool, audit, gateway: aiGateway, crm }),
     knowledgeRoutes({

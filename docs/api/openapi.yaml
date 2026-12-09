@@ -21,6 +21,7 @@ tags:
   - { name: cti }
   - { name: content }
   - { name: marketing }
+  - { name: analytics }
   - { name: calendar }
   - { name: ai }
   - { name: eval }
@@ -2587,6 +2588,59 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignRoiReport' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /reports/dashboard:
+    get:
+      tags: [analytics]
+      summary: داشبورد فروش و بازاریابی (T-330، E10.F1) — KPIها، قیف لید، منابع، کمپین‌ها، سرعت مراحل، برد/باخت و جدول کارشناسان فقط روی داده‌های داخل scope
+      description: >-
+        بخش‌های لید از sale.lead_daily (روز ایجاد به منطقهٔ زمانی سازمان) و فیلترهای کانال، کمپین و تیم؛ بخش‌های Deal بر پایهٔ زمان ایجاد Deal و تیم؛
+        سرعت مراحل از تاریخچهٔ انتقال‌ها برای ماندن‌هایی که در [from, to) تمام شده‌اند؛ overdue_tasks تصویر لحظهٔ اکنون است.
+        مبلغ برد فقط با analytics.financial.view و مبلغ قابل‌دید؛ علت‌های باخت مثل گزارش برد/باخت فقط طبق سیاست فیلد. پیش‌فرض: ۳۰ روز گذشته تا اکنون.
+      x-permission: analytics.dashboard.view
+      parameters:
+        - { $ref: '#/components/parameters/DashboardFrom' }
+        - { $ref: '#/components/parameters/DashboardTo' }
+        - { $ref: '#/components/parameters/DashboardChannel' }
+        - { $ref: '#/components/parameters/DashboardCampaign' }
+        - { $ref: '#/components/parameters/DashboardTeam' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AnalyticsDashboard' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /reports/dashboard/leads:
+    get:
+      tags: [analytics]
+      summary: ریز لیدهای پشت یک عدد داشبورد (حداکثر ۲۰۰، جدیدترین اول، truncated) — نام، تلفن، ایمیل و شرکت فقط با crm.lead.export روی همان لید
+      x-permission: analytics.dashboard.view
+      parameters:
+        - { $ref: '#/components/parameters/DashboardFrom' }
+        - { $ref: '#/components/parameters/DashboardTo' }
+        - { $ref: '#/components/parameters/DashboardChannel' }
+        - { $ref: '#/components/parameters/DashboardCampaign' }
+        - { $ref: '#/components/parameters/DashboardTeam' }
+        - { name: status, in: query, schema: { type: string, maxLength: 40 } }
+        - { name: owner_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DashboardLeadList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /reports/dashboard/deals:
+    get:
+      tags: [analytics]
+      summary: ریز Dealهای پشت یک عدد داشبورد (حداکثر ۲۰۰، truncated) — مبلغ فقط در دامنهٔ مالی و علت باخت طبق سیاست فیلد
+      x-permission: analytics.dashboard.view
+      parameters:
+        - { $ref: '#/components/parameters/DashboardFrom' }
+        - { $ref: '#/components/parameters/DashboardTo' }
+        - { $ref: '#/components/parameters/DashboardChannel' }
+        - { $ref: '#/components/parameters/DashboardCampaign' }
+        - { $ref: '#/components/parameters/DashboardTeam' }
+        - { name: outcome, in: query, schema: { type: string, enum: [open, won, lost] } }
+        - { name: owner_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DashboardDealList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /ai/reply:
     post:
       tags: [ai]
@@ -3175,6 +3229,11 @@ components:
       openIdConnectUrl: https://sso.example.internal/realms/lavin/.well-known/openid-configuration
 
   parameters:
+    DashboardFrom: { name: from, in: query, schema: { type: string, format: date-time }, description: آغاز بازه (شامل) }
+    DashboardTo: { name: to, in: query, schema: { type: string, format: date-time }, description: پایان بازه (ناشامل)، بزرگ‌تر از from }
+    DashboardChannel: { name: channel, in: query, schema: { type: string, maxLength: 100 }, description: کانال لید (utm_source یا source) }
+    DashboardCampaign: { name: campaign_id, in: query, schema: { type: string, format: uuid } }
+    DashboardTeam: { name: team_id, in: query, schema: { type: string, format: uuid } }
     Id: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
     Cursor: { name: cursor, in: query, schema: { type: string } }
     Limit: { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
@@ -4970,6 +5029,131 @@ components:
             leads: { $ref: '#/components/schemas/RoiCount' }
             converted: { $ref: '#/components/schemas/RoiCount' }
             revenue: { $ref: '#/components/schemas/RoiRevenue' }
+    AnalyticsDashboard:
+      type: object
+      required: [filters, kpis, funnel, sources, campaigns, stage_velocity, win_loss, agents, options]
+      properties:
+        filters:
+          type: object
+          required: [from, to, channel, campaign_id, team_id]
+          properties:
+            from: { type: string, format: date-time }
+            to: { type: string, format: date-time }
+            channel: { type: [string, 'null'] }
+            campaign_id: { type: [string, 'null'], format: uuid }
+            team_id: { type: [string, 'null'], format: uuid }
+        kpis:
+          type: object
+          required: [leads, converted, conversion_rate, open_deals, won_deals, lost_deals, win_rate, overdue_tasks]
+          properties:
+            leads: { type: integer }
+            converted: { type: integer }
+            conversion_rate: { type: [number, 'null'] }
+            open_deals: { type: integer }
+            won_deals: { type: integer }
+            lost_deals: { type: integer }
+            win_rate: { type: [number, 'null'] }
+            won_amount: { type: number, description: فقط با analytics.financial.view و مبلغ قابل‌دید }
+            overdue_tasks: { type: integer }
+        funnel: { type: array, items: { type: object, required: [status, leads], properties: { status: { type: string }, leads: { type: integer } } } }
+        sources:
+          type: array
+          items: { type: object, required: [channel, leads, converted], properties: { channel: { type: string }, leads: { type: integer }, converted: { type: integer } } }
+        campaigns:
+          type: array
+          items:
+            type: object
+            required: [campaign_id, name, leads, converted]
+            properties:
+              campaign_id: { type: string }
+              name: { type: [string, 'null'], description: null وقتی کمپین در دید کاربر نیست }
+              leads: { type: integer }
+              converted: { type: integer }
+        stage_velocity:
+          type: array
+          items:
+            type: object
+            required: [pipeline_key, stage, name, stays, average_days]
+            properties:
+              pipeline_key: { type: string }
+              stage: { type: string }
+              name: { type: string }
+              stays: { type: integer }
+              average_days: { type: number }
+        win_loss:
+          type: object
+          required: [won, lost, win_rate]
+          properties:
+            won: { type: integer }
+            lost: { type: integer }
+            win_rate: { type: [number, 'null'] }
+            reasons:
+              type: array
+              items: { type: object, required: [reason, deals], properties: { reason: { type: [string, 'null'] }, deals: { type: integer } } }
+        agents:
+          type: array
+          items:
+            type: object
+            required: [user_id, name, leads, converted, open_deals, won_deals, overdue_tasks]
+            properties:
+              user_id: { type: string, format: uuid }
+              name: { type: [string, 'null'] }
+              leads: { type: integer }
+              converted: { type: integer }
+              open_deals: { type: integer }
+              won_deals: { type: integer }
+              overdue_tasks: { type: integer }
+        options:
+          type: object
+          required: [channels, campaigns, teams]
+          properties:
+            channels: { type: array, items: { type: string } }
+            campaigns: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } }
+            teams: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } }
+    DashboardLeadList:
+      type: object
+      required: [items, truncated]
+      properties:
+        truncated: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, status, source, channel, campaign_id, team_id, owner_id, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              status: { type: string }
+              source: { type: [string, 'null'] }
+              channel: { type: string }
+              campaign_id: { type: [string, 'null'] }
+              team_id: { type: [string, 'null'], format: uuid }
+              owner_id: { type: [string, 'null'], format: uuid }
+              created_at: { type: string, format: date-time }
+              full_name: { type: string }
+              phone: { type: string }
+              email: { type: string }
+              company_name: { type: string }
+    DashboardDealList:
+      type: object
+      required: [items, truncated]
+      properties:
+        truncated: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, title, pipeline_key, stage_id, outcome, team_id, owner_id, created_at]
+            properties:
+              id: { type: string, format: uuid }
+              title: { type: [string, 'null'] }
+              pipeline_key: { type: string }
+              stage_id: { type: string }
+              outcome: { type: string, enum: [open, won, lost] }
+              team_id: { type: [string, 'null'], format: uuid }
+              owner_id: { type: [string, 'null'], format: uuid }
+              created_at: { type: string, format: date-time }
+              amount: { type: [number, 'null'] }
+              lost_reason: { type: string }
     EvalRun:
       type: object
       properties:

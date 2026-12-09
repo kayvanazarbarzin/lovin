@@ -8,3 +8,4 @@ export { refreshSalesAnalytics } from './analytics.ts';
 export { campaignLeadCounts, type CampaignLeadCounts } from './campaign-leads.ts';
 export { wonDeals, type WonDeal, type DealLeadLink } from './won-deals.ts';
 export { visibleFields as dealFieldsVisible } from './deal-report.ts';
+export { dealStageResolver, type DealStageRef } from './deal-stages.ts';
