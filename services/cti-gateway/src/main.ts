@@ -1,8 +1,8 @@
 // Entry point. From repo root: `pnpm cti:dev` (reads .env). The gateway is the only process on the
 // phone network (ADR-005 §CTI 7); it reads PBX connections from the DB and needs no restart when
 // an admin adds, edits or disables one. Errors go to stderr as JSON lines without credentials.
-import { loadFileConfig, objectStore } from '@lavin/files';
-import { loadKek } from '@lavin/settings';
+import { liveFileServices, loadFileConfig } from '@lavin/files';
+import { loadKek, readFileEndpoints, type Kek } from '@lavin/settings';
 import pg from 'pg';
 import { startCtiRuntime } from './runtime.ts';
 
@@ -20,20 +20,25 @@ const pool = new pg.Pool({
   database: 'lavin',
   max: 5,
 });
-/** T-218: copies recordings only with the PBX recording folder mounted and an object store. */
-async function recordings() {
+/** T-218: copies recordings only with the PBX recording folder mounted and an object store (the
+ * installation tenant's `files.storage` setting, else S3_* from `.env`; T-349). */
+async function recordings(kek: Kek) {
   const directory = process.env['CTI_RECORDINGS_DIR'];
-  const files = loadFileConfig(process.env);
-  if (!directory || !files) return undefined;
-  const store = objectStore(files.store);
-  await store.ensureBucket();
-  return { directory, store };
+  if (!directory) return undefined;
+  const tenantId = process.env['LAVIN_TENANT_ID'];
+  const read = tenantId ? () => readFileEndpoints(pool, kek, tenantId) : undefined;
+  const boot = loadFileConfig(process.env);
+  const files = await liveFileServices({ boot, ...(read ? { read } : {}) });
+  if (!files) return undefined;
+  await files.store.ensureBucket();
+  return { directory, store: files.store };
 }
 
+const kek = await loadKek(required('LAVIN_KEK_FILE'));
 const runtime = startCtiRuntime({
   pool,
-  recordings: await recordings(),
-  kek: await loadKek(required('LAVIN_KEK_FILE')),
+  recordings: await recordings(kek),
+  kek,
   pollMs: Number(process.env['CTI_POLL_MS'] ?? 5_000),
   onError: (error, connectionId) =>
     console.error(

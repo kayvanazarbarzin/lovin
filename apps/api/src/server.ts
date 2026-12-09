@@ -8,8 +8,8 @@ import {
   cortezaCrm,
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
-import { loadFileConfig, objectStore } from '@lavin/files';
-import { CATALOG, loadKek, readSecret, syncDefinitions } from '@lavin/settings';
+import { liveFileServices, loadFileConfig } from '@lavin/files';
+import { CATALOG, loadKek, readFileEndpoints, readSecret, syncDefinitions } from '@lavin/settings';
 import { Redis } from 'ioredis';
 import pg from 'pg';
 import { buildApp } from './app.ts';
@@ -188,11 +188,15 @@ function crmRepository(settings: NonNullable<typeof config.corteza>) {
   return cortezaCrm(client, { namespace: settings.namespace, lock: advisoryLock(pool) });
 }
 
-/** Attachment storage (S3_*, T-117); null when not configured (upload/download answer 503). */
+/** Attachment storage (T-117): the admin's `files.*` settings, else S3_* and CLAMAV_* from `.env`
+ * (T-349); null when neither names a store (upload/download answer 503). */
 async function fileServices() {
-  const settings = loadFileConfig(process.env);
-  if (!settings) return null;
-  const store = objectStore(settings.store);
-  await store.ensureBucket();
-  return { store, clamd: settings.clamd };
+  const { tenantId } = config;
+  const read = tenantId ? () => readFileEndpoints(pool, kek, tenantId) : undefined;
+  const files = await liveFileServices({
+    boot: loadFileConfig(process.env),
+    ...(read ? { read } : {}),
+  });
+  await files?.store.ensureBucket();
+  return files;
 }

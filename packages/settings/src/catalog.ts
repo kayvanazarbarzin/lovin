@@ -5,6 +5,7 @@ import type { SettingDefinition } from './definition.ts';
 import { SCHEDULE_FREEZE_DEFINITION, scheduleFreezeSchema } from './content-schedule.ts';
 import { SHORT_LINK_BASE_DEFINITION } from './marketing.ts';
 import { OPS_SETTING_DEFINITIONS } from './ops.ts';
+import { FILE_ENDPOINT_DEFINITIONS, FILE_ENDPOINT_SCHEMAS } from './file-endpoints.ts';
 import {
   AI_FIRST_RESPONDER_KEY,
   aiFirstResponderSchema,
@@ -253,6 +254,7 @@ export const CATALOG: readonly SettingDefinition[] = [
   SHORT_LINK_BASE_DEFINITION,
   SCHEDULE_FREEZE_DEFINITION,
   ...OPS_SETTING_DEFINITIONS,
+  ...FILE_ENDPOINT_DEFINITIONS,
 ];
 
 /** Per-key value schemas for `json` and `int` settings that need more than the base type. */
@@ -274,6 +276,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [AI_REMOTE_PROVIDER_KEY]: aiRemoteProviderSchema,
   [AI_REFUSAL_TOPICS_KEY]: aiRefusalTopicsSchema,
   [AI_FIRST_RESPONDER_KEY]: aiFirstResponderSchema,
+  ...FILE_ENDPOINT_SCHEMAS,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {

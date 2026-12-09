@@ -118,8 +118,10 @@ export async function startBoardApi() {
     people,
     issuer,
     board,
+    seaweed,
     store,
     files,
+    clamd,
     ...helpers,
     /** Points the API at the clamd stand-in (`up`) or at a closed port. */
     scanner(up: boolean) {

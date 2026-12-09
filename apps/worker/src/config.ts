@@ -162,8 +162,10 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     serviceTasks: serviceTasks(e),
     channels: channels(e),
     knowledge: knowledge(e),
-    // Antivirus re-scan of attachments (T-117): on with S3_* and CLAMAV_HOST.
+    // Antivirus re-scan of attachments (T-117): on with S3_* and CLAMAV_HOST; the admin's
+    // `files.*` settings win when LAVIN_KEK_FILE is set (T-349).
     files: loadFileConfig(env),
+    kekFile: e.LAVIN_KEK_FILE ?? null,
     health: { host: e.WORKER_HEALTH_HOST, port: e.WORKER_HEALTH_PORT },
     pollMs: e.WORKER_POLL_MS,
   };

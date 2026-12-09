@@ -13,6 +13,7 @@ import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import * as schema from './schema.ts';
 import { authorize, type Module, type SettingsOptions } from './authorize.ts';
+import { fileEndpointTests } from './file-tests.ts';
 import { historyRoute, testRoute } from './history.ts';
 import { secretRoute } from './secrets.ts';
 import {
@@ -33,7 +34,11 @@ export function settingsRoutes(options: SettingsOptions): FastifyPluginAsyncZod 
   const module = {
     options: {
       ...options,
-      testActions: { ...options.testActions, [LEAD_SCORING_TEST]: checkLeadScoring },
+      testActions: {
+        ...options.testActions,
+        [LEAD_SCORING_TEST]: checkLeadScoring,
+        ...fileEndpointTests(options),
+      },
     },
     definitions: new Map(options.definitions.map((d) => [d.key, d])),
   };

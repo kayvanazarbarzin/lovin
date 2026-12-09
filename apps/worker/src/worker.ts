@@ -10,8 +10,8 @@ import {
 import { campaignStageHandlers, gatewayEmbedder, serviceToken, slaDueHandler } from '@lavin/api';
 import { channelThrottle } from '@lavin/channel-gateway';
 import { connectEventBus } from '@lavin/events';
-import { objectStore } from '@lavin/files';
-import { loadKek, readSecret } from '@lavin/settings';
+import { liveFileServices, type FileServices } from '@lavin/files';
+import { loadKek, readFileEndpoints, readSecret } from '@lavin/settings';
 import { externalWorkerClient, flowableClient } from '@lavin/workflow-facade';
 import { Redis } from 'ioredis';
 import { hostname } from 'node:os';
@@ -28,10 +28,12 @@ export type Log = (job: string, error: unknown) => void;
 const defaultLog: Log = (job, error) =>
   console.error(`[worker] ${job} failed:`, error instanceof Error ? error.message : String(error));
 
+type Files = FileServices | null;
+
 /** Jobs that use the AI gateway: knowledge ingestion (T-304) and the first responder (T-309). */
-function aiJobs(config: WorkerConfig, lavin: pg.Pool) {
+function aiJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
   return {
-    knowledgeIngestion: knowledgeIngestion(config, lavin),
+    knowledgeIngestion: knowledgeIngestion(config, lavin, files),
     aiResponder: aiResponder(config, lavin),
   };
 }
@@ -83,16 +85,21 @@ function valkeyClient(config: WorkerConfig, log: Log) {
 }
 
 /** Email and Bot API senders read their account secrets with the KEK (T-122). */
-async function channelSenders(config: WorkerConfig, lavin: pg.Pool, valkey: Redis | null) {
+async function channelSenders(
+  config: WorkerConfig,
+  lavin: pg.Pool,
+  valkey: Redis | null,
+  files: Files,
+) {
   if (!config.channels) return null;
   const { kekFile, publicUrl, baseUrls, imapPollMs } = config.channels;
   const kek = await loadKek(kekFile);
-  const store = config.files ? objectStore(config.files.store) : null;
+  const store = files?.store ?? null;
   const throttle = valkey ? { throttle: channelThrottle({ valkey }) } : {};
   return {
     email: { pool: lavin, kek, publicUrl, ...throttle },
     bot: { pool: lavin, kek, baseUrls, ...throttle, ...(store ? { store } : {}) },
-    media: store ? { pool: lavin, kek, baseUrls, store, clamd: config.files?.clamd ?? null } : null,
+    media: store ? { pool: lavin, kek, baseUrls, store, clamd: files?.clamd ?? null } : null,
     imapPollMs,
   };
 }
@@ -129,6 +136,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
   });
   const health = createHealth(log);
   const valkey = valkeyClient(config, log);
+  const files = await workerFiles(config, lavin);
   const resources = {
     tenantId: config.tenantId,
     lavin,
@@ -137,9 +145,9 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     flowable: config.flowable ? flowableClient(config.flowable) : null,
     crm: await crmConnector(config, lavin),
     external: externalWorker(config, lavin),
-    channels: await channelSenders(config, lavin, valkey),
-    ...fileJobs(config, lavin),
-    ...aiJobs(config, lavin),
+    channels: await channelSenders(config, lavin, valkey, files),
+    ...fileJobs(config, lavin, files),
+    ...aiJobs(config, lavin, files),
     pollMs: config.pollMs,
   };
   const jobs = await startJobs(resources, health);
@@ -161,39 +169,35 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
 
 export type Worker = Awaited<ReturnType<typeof startWorker>>;
 
-function recordingRetention(config: WorkerConfig, lavin: pg.Pool) {
-  return config.files ? { pool: lavin, store: objectStore(config.files.store) } : null;
+/** Object storage and clamd: the admin's `files.*` settings, else `.env` (T-349). */
+async function workerFiles(config: WorkerConfig, lavin: pg.Pool) {
+  const kekFile = config.kekFile;
+  if (!kekFile) return liveFileServices({ boot: config.files });
+  const kek = await loadKek(kekFile);
+  const read = () => readFileEndpoints(lavin, kek, config.tenantId);
+  return liveFileServices({ boot: config.files, read });
 }
 
-/** Jobs on stored files: antivirus scan, recording retention, template renders. */
-function fileJobs(config: WorkerConfig, lavin: pg.Pool) {
+/** Jobs on stored files: antivirus scan, recording retention, template renders (T-317). */
+function fileJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
+  if (!files) return { attachmentScan: null, recordingRetention: null, contentRender: null };
+  const { store, clamd } = files;
   return {
-    attachmentScan: attachmentScanner(config, lavin),
-    recordingRetention: recordingRetention(config, lavin),
-    contentRender: contentRender(config, lavin),
+    attachmentScan: clamd ? { pool: lavin, store, clamd } : null,
+    recordingRetention: { pool: lavin, store },
+    contentRender: { pool: lavin, tenantId: config.tenantId, store },
   };
 }
 
-/** Template renders (T-317): need object storage for the files. */
-function contentRender(config: WorkerConfig, lavin: pg.Pool) {
-  if (!config.files) return null;
-  return { pool: lavin, tenantId: config.tenantId, store: objectStore(config.files.store) };
-}
-
-function attachmentScanner(config: WorkerConfig, lavin: pg.Pool) {
-  if (!config.files?.clamd) return null;
-  return { pool: lavin, store: objectStore(config.files.store), clamd: config.files.clamd };
-}
-
 /** Knowledge ingestion (T-304): needs object storage and the AI gateway. */
-function knowledgeIngestion(config: WorkerConfig, lavin: pg.Pool) {
+function knowledgeIngestion(config: WorkerConfig, lavin: pg.Pool, files: Files) {
   const knowledge = config.knowledge;
-  if (!knowledge || !config.files) return null;
+  if (!knowledge || !files) return null;
   const token = serviceToken(knowledge);
   return {
     pool: lavin,
     tenantId: config.tenantId,
-    store: objectStore(config.files.store),
+    store: files.store,
     embed: gatewayEmbedder({ url: knowledge.gatewayUrl, token }),
   };
 }

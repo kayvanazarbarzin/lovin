@@ -77,6 +77,22 @@ export {
 } from './files.ts';
 export { readFilePolicy } from './file-policy.ts';
 export {
+  antivirusEndpointSchema,
+  FILES_ANTIVIRUS_ENDPOINT,
+  FILES_ANTIVIRUS_TEST,
+  FILES_STORAGE,
+  FILES_STORAGE_TEST,
+  fileStorageSchema,
+  type AntivirusEndpointSetting,
+  type FileStorageSetting,
+} from './file-endpoints.ts';
+export {
+  readFileEndpoints,
+  storeEndpoint,
+  type FileEndpoints,
+  type StoreEndpoint,
+} from './file-endpoints-read.ts';
+export {
   CHANNEL_PROXY_KEY,
   channelProxySchema,
   PROXY_PROVIDERS,

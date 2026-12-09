@@ -122,6 +122,8 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     nats: { servers: `${e.NATS_HOST}:${e.NATS_PORT}`, user: 'lavin', pass: e.NATS_PASSWORD },
     valkey: { host: e.VALKEY_HOST, port: e.VALKEY_PORT, password: e.VALKEY_PASSWORD },
     kekFile: e.LAVIN_KEK_FILE,
+    // The installation's tenant: its admin settings name the file store (T-349).
+    tenantId: e.LAVIN_TENANT_ID ?? null,
     flowable: flowable(e),
     corteza: corteza(e),
     channels: channels(e),

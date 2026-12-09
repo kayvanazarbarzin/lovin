@@ -836,11 +836,11 @@ Done when: SLA due time changes after a calendar edit (integration); member chan
 Evidence:
 
 ### T-349 · Object storage and antivirus endpoints in settings
-Status: todo · Size: S · Mode: single · Depends: T-117
+Status: done · Size: S · Mode: single · Depends: T-117
 Read: `packages/files/src/config.ts`; `packages/settings/src/files.ts`
 Do: settings `files.storage` (endpoint, public URL, bucket; secret key as secret_ref) and `files.antivirus_endpoint` (host, port), permission `admin.integrations.manage`, test actions (bucket write/read/delete; clamd PING); readers use the setting and fall back to `.env` only when unset.
 Done when: integration: change endpoint → test fails on a wrong one and the old one stays active; upload works after switching to a second SeaweedFS.
-Evidence:
+Evidence: `apps/api` `file-endpoints.integration.test.ts` 4/4 (25 s, two real SeaweedFS + clamd stand-in): wrong endpoint → 422 SETTING_TEST_FAILED (`bucket_unreachable`), missing secret → `secret_missing`, upload still lands in the `.env` store; `support_supervisor` → 403; second store tested ok → 202 pending → security_admin approves → next upload is in the second SeaweedFS, not the first (no restart); clamd closed port → `clamd_unreachable`, stub PONG ok; antivirus on with unreachable `.env` clamd → `pending`, after the approved setting → `clean`. Unit: `@lavin/files` 14 (live switching, bucket ensured once per endpoint, failed read not cached), `@lavin/settings` 29 (schemas: no URL credentials, no inline secret, critical/global/`admin.integrations.manage`), api 353, worker 15. Regression serial: api attachment/admin-settings/settings/asset 20/20, worker.integration 4/4, files store.integration 1/1. typecheck + eslint + prettier clean.
 
 ### T-350 · Channel, AI and meeting endpoints in settings
 Status: todo · Size: M · Mode: single · Depends: T-203, T-205, T-302, T-124

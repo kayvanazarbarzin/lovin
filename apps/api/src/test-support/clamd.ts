@@ -1,5 +1,5 @@
 // clamd stand-in for upload tests: speaks the real INSTREAM protocol and reports any body
-// containing EICAR as infected.
+// containing EICAR as infected; answers PING with PONG (settings test, T-349).
 import { createServer, type Server } from 'node:net';
 
 const COMMAND = 'zINSTREAM\0'.length;
@@ -18,12 +18,13 @@ function streamedFile(received: Buffer): Buffer | null {
   return null;
 }
 
-/** clamd stand-in: answers per INSTREAM; `EICAR` anywhere in the body = infected. */
+/** clamd stand-in: answers PING and INSTREAM; `EICAR` anywhere in the body = infected. */
 export async function startClamdStub(): Promise<Server> {
   const server = createServer((socket) => {
     let received = Buffer.alloc(0);
     socket.on('data', (chunk) => {
       received = Buffer.concat([received, chunk]);
+      if (received.toString('latin1').startsWith('zPING\0')) return void socket.end('PONG\0');
       const file = streamedFile(received);
       if (!file) return;
       const infected = file.includes(Buffer.from('EICAR'));

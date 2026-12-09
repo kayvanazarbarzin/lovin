@@ -1,5 +1,12 @@
 export { MAX_URL_SECONDS, objectStore, type ObjectStore, type ObjectStoreConfig } from './store.ts';
-export { parseReply, scanBuffer, type ClamdConfig, type ScanResult } from './scan.ts';
+export {
+  parseReply,
+  pingClamd,
+  scanBuffer,
+  type ClamdAddress,
+  type ClamdConfig,
+  type ScanResult,
+} from './scan.ts';
 export {
   detectFileType,
   FILE_MEDIA_TYPES,
@@ -9,4 +16,11 @@ export {
 } from './types.ts';
 export { pixelSize, type PixelSize } from './media.ts';
 export { loadFileConfig, type FileConfig } from './config.ts';
+export {
+  liveFileServices,
+  liveObjectStore,
+  type FileEndpointsReading,
+  type FileServices,
+  type LiveFileInput,
+} from './live.ts';
 export { openFile, sealFile, type SealedFile, type WrappingKey } from './sealed.ts';

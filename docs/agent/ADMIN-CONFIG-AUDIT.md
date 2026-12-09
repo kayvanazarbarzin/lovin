@@ -48,7 +48,7 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 | AI | Models, remote provider, refusal topics, first responder, prompts | settings, `/admin/ai/*` | ✅ | — |
 | AI | `AI_GATEWAY_URL`, `OLLAMA_URL`, `VLLM_URL` | `.env` | ❌ | T-350 |
 | Files | Upload size/types, antivirus mode | settings | ✅ | — |
-| Files | Object storage `S3_*`, ClamAV host/port | `.env` | ❌ | T-349 |
+| Files | Object storage `S3_*`, ClamAV host/port | settings `files.storage`, `files.antivirus_endpoint` (critical, tested; `.env` only while unset) | ✅ | T-349 |
 | Meetings | `JITSI_PUBLIC_URL`, `JITSI_APP_ID`; app secret | `.env`; secret via `PUT /admin/secrets/meet.jitsi_app_secret` (API only) | ❌ | T-350 |
 | Secrets | Named secrets not tied to a setting (`meet.jitsi_app_secret`, `crm.corteza.client_secret`) | API only | ⚠️ | T-351 |
 | Operations | `ops.public_base_url`, `ops.log_level` | settings form | 💤 | T-351 |
