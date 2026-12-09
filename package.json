@@ -16,6 +16,7 @@
     "audit:licenses": "node tools/license-gate/src/cli.ts",
     "audit:security": "pnpm audit --audit-level=high",
     "openapi:diff": "pnpm --filter @lavin/api openapi:diff",
+    "setup:env": "node tools/setup-env/src/cli.ts",
     "stack:up": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core up -d --wait && docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core wait keycloak-config",
     "stack:up:ad": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile test-ad up -d --wait --build && docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core wait keycloak-config",
     "stack:down": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile test-ad down",

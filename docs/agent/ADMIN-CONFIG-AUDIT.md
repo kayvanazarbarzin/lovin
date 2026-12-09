@@ -68,6 +68,8 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 `WORKER_HEALTH_PORT`, `S3_PORT`), Jitsi container passwords and `JITSI_JVB_ADVERTISE_IPS`,
 `CTI_RECORDINGS_DIR` (host path), poll intervals (`CTI_POLL_MS`, `CHANNEL_IMAP_POLL_MS`).
 
+✅ T-353: `pnpm setup:env --host <name>` (`tools/setup-env`) writes `.env` once from `env.example` (random value for every empty password/secret/key/token, new `LAVIN_TENANT_ID`, host in `LAVIN_WEB_URL`, `S3_PUBLIC_URL`, `JITSI_PUBLIC_URL`, `OIDC_ISSUER`) and the KEK file; refuses when either exists; prints names only. Not generated: test fixtures (`*_TEST_*`, `SAMBA_*`), `CORTEZA_ADMIN_TOKEN`/`CORTEZA_CLIENT_ID` (from Corteza after its first start, `pnpm crm:setup`), `JITSI_JVB_ADVERTISE_IPS` (the server's public IP). Install guide: `docs/ops/INSTALL.md`.
+
 ## Order (agent decision)
 
 - Wave 1, after T-313 and before T-315: T-341 (channel accounts page), T-342 → T-343 → T-344 (languages).

@@ -650,6 +650,8 @@ importers:
 
   tools/license-gate: {}
 
+  tools/setup-env: {}
+
 packages:
 
   '@alloc/quick-lru@5.3.0':
