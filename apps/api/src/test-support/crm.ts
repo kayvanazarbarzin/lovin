@@ -96,7 +96,7 @@ async function migratedDatabase() {
   return database;
 }
 
-/** `call(who, "METHOD /path", body?, headers?)` through `app.inject`. */
+/** `call(who, "METHOD /path", body?, headers?)` through `app.inject`; `headers` win. */
 function caller(app: Awaited<ReturnType<typeof buildApp>>) {
   return async (who: TestPerson, request: string, body?: Json, headers = {}) => {
     const [method = 'GET', path = ''] = request.split(' ');
@@ -104,7 +104,7 @@ function caller(app: Awaited<ReturnType<typeof buildApp>>) {
     const response = await app.inject({
       method: method as 'GET',
       url: '/api/v1' + path,
-      headers: { ...who.headers, ...headers, ...(body ? { 'content-type': type } : {}) },
+      headers: { ...who.headers, ...(body ? { 'content-type': type } : {}), ...headers },
       ...(body ? { payload: JSON.stringify(body) } : {}),
     });
     const etag = response.headers.etag;

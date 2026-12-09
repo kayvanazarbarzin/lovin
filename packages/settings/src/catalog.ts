@@ -2,6 +2,8 @@
 // conf.value). Every value is parsed here before a version is stored.
 import { z } from 'zod';
 import type { SettingDefinition } from './definition.ts';
+import { SHORT_LINK_BASE_DEFINITION } from './marketing.ts';
+import { OPS_SETTING_DEFINITIONS } from './ops.ts';
 import {
   AI_FIRST_RESPONDER_KEY,
   aiFirstResponderSchema,
@@ -247,26 +249,8 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'محل اجرای آزمون اتصال PBX',
   },
   ...AI_SETTING_DEFINITIONS,
-  {
-    key: 'ops.log_level',
-    valueType: 'enum',
-    options: ['error', 'warn', 'info', 'debug'],
-    scope: 'global',
-    sensitivity: 'sensitive',
-    requiresRestart: true,
-    requiredPermission: 'admin.deploy.request',
-    defaultValue: 'info',
-    labelFa: 'سطح ثبت رویدادها',
-  },
-  {
-    key: 'ops.public_base_url',
-    valueType: 'url',
-    scope: 'global',
-    sensitivity: 'critical',
-    requiresRestart: true,
-    requiredPermission: 'admin.deploy.request',
-    labelFa: 'نشانی عمومی سامانه',
-  },
+  SHORT_LINK_BASE_DEFINITION,
+  ...OPS_SETTING_DEFINITIONS,
 ];
 
 /** Per-key value schemas for `json` and `int` settings that need more than the base type. */

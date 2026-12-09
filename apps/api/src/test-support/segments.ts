@@ -145,7 +145,7 @@ export async function startSegmentStack(): Promise<SegmentStack> {
     readiness: {},
     issuer: issuer.issuer,
     modules: [
-      marketingRoutes({ pool, audit }),
+      marketingRoutes({ pool, audit, webUrl: 'http://localhost:3000' }),
       broadcastRoutes({ pool, audit, segments: segmentContacts }),
     ],
   });

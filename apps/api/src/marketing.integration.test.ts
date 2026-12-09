@@ -72,7 +72,7 @@ beforeAll(async () => {
     audit,
     readiness: {},
     issuer: issuer.issuer,
-    modules: [marketingRoutes({ pool, audit })],
+    modules: [marketingRoutes({ pool, audit, webUrl: 'http://localhost:3000' })],
   });
   close = async () => {
     await app.close();

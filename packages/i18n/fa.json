@@ -866,5 +866,17 @@
   "render.problem.NOTHING_TO_RENDER": "پیش‌نویس متنی برای رندر ندارد.",
   "render.problem.TEXT_TOO_LONG": "متن از سقف نویسهٔ این کانال بیشتر است.",
   "render.problem.TOO_MANY_SLIDES": "تعداد اسلایدها (هر تیتر یک اسلاید) از سقف کاروسل بیشتر است.",
-  "render.problem.STORAGE_NOT_CONFIGURED": "ذخیره‌ساز فایل پیکربندی نشده است."
+  "render.problem.STORAGE_NOT_CONFIGURED": "ذخیره‌ساز فایل پیکربندی نشده است.",
+  "leadForm.field.full_name": "نام و نام خانوادگی",
+  "leadForm.field.phone": "شمارهٔ تلفن",
+  "leadForm.field.email": "ایمیل",
+  "leadForm.field.company_name": "نام شرکت",
+  "leadForm.optional": "(اختیاری)",
+  "leadForm.submit": "ارسال",
+  "leadForm.sending": "در حال ارسال…",
+  "leadForm.thanks": "اطلاعات شما رسید. به‌زودی با شما تماس می‌گیریم.",
+  "leadForm.error.FIELD_REQUIRED": "لطفاً فیلدهای الزامی را پر کنید.",
+  "leadForm.error.RATE_LIMITED": "درخواست‌ها زیاد بود. کمی بعد دوباره تلاش کنید.",
+  "leadForm.error.NOT_FOUND": "این فرم دیگر فعال نیست.",
+  "leadForm.error.generic": "ارسال انجام نشد. دوباره تلاش کنید."
 }

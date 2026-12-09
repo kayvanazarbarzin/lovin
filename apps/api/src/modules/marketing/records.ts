@@ -16,7 +16,8 @@ export interface Actor {
   correlationId: string;
 }
 
-export type Entity = 'workspace' | 'campaign' | 'touchpoint' | 'segment';
+export type Entity =
+  'workspace' | 'campaign' | 'touchpoint' | 'segment' | 'short_link' | 'lead_form';
 
 export type UpdateResult<Row> =
   | { kind: 'updated'; row: Row }

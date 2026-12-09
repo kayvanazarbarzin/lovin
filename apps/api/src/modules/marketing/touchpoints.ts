@@ -61,9 +61,13 @@ export async function listTouchpoints(db: Queryable, campaignId: string) {
   return rows;
 }
 
-async function findTouchpoint(tx: ClientBase, input: { campaignId: string; id: string }) {
-  const { rows } = await tx.query<TouchpointRow>(
-    `SELECT ${COLUMNS} FROM mktg.touchpoint x WHERE x.id = $1 AND x.campaign_id = $2 FOR UPDATE`,
+export async function findTouchpoint(
+  db: Queryable,
+  input: { campaignId: string; id: string; lock?: boolean },
+) {
+  const { rows } = await db.query<TouchpointRow>(
+    `SELECT ${COLUMNS} FROM mktg.touchpoint x WHERE x.id = $1 AND x.campaign_id = $2
+      ${input.lock ? 'FOR UPDATE' : ''}`,
     [input.id, input.campaignId],
   );
   return rows[0];
@@ -156,7 +160,11 @@ export async function updateTouchpoint(
   actor: Actor,
   input: { campaignId: string; id: string; version: number; fields: Patch<TouchpointFields> },
 ): Promise<UpdateResult<TouchpointRow>> {
-  const current = await findTouchpoint(tx, { campaignId: input.campaignId, id: input.id });
+  const current = await findTouchpoint(tx, {
+    campaignId: input.campaignId,
+    id: input.id,
+    lock: true,
+  });
   if (!current) return { kind: 'missing' };
   if (Number(current.version) !== input.version) return { kind: 'stale' };
   const refusal = await referencesFit(tx, actor.access, merge(current, input.fields));

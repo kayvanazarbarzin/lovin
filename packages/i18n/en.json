@@ -866,5 +866,17 @@
   "render.problem.NOTHING_TO_RENDER": "The draft has no text to render.",
   "render.problem.TEXT_TOO_LONG": "The text is longer than this channel allows.",
   "render.problem.TOO_MANY_SLIDES": "More slides (one per heading) than the carousel allows.",
-  "render.problem.STORAGE_NOT_CONFIGURED": "File storage is not configured."
+  "render.problem.STORAGE_NOT_CONFIGURED": "File storage is not configured.",
+  "leadForm.field.full_name": "Full name",
+  "leadForm.field.phone": "Phone number",
+  "leadForm.field.email": "Email",
+  "leadForm.field.company_name": "Company name",
+  "leadForm.optional": "(optional)",
+  "leadForm.submit": "Send",
+  "leadForm.sending": "Sending…",
+  "leadForm.thanks": "We have received your details and will contact you soon.",
+  "leadForm.error.FIELD_REQUIRED": "Please fill in the required fields.",
+  "leadForm.error.RATE_LIMITED": "Too many requests. Please try again in a moment.",
+  "leadForm.error.NOT_FOUND": "This form is no longer open.",
+  "leadForm.error.generic": "Sending failed. Please try again."
 }

@@ -4,6 +4,7 @@ import { normalizePersian } from '@lavin/i18n';
 import { z } from 'zod';
 import type { CampaignRow } from './campaigns.ts';
 import { CHANNELS, type TouchpointRow } from './touchpoints.ts';
+import { normalizeUtm, UTM_PARTS } from './utm.ts';
 import type { WorkspaceRow } from './workspaces.ts';
 
 const name = z.string().trim().min(1).max(200).transform(normalizePersian);
@@ -19,10 +20,9 @@ const kpis = z
   .array(z.strictObject({ key: z.string().trim().min(1).max(100), target: z.number() }))
   .max(20);
 const personas = z.array(z.strictObject({ name, description: text })).max(20);
-const utm = z.partialRecord(
-  z.enum(['source', 'medium', 'campaign', 'term', 'content']),
-  z.string().trim().min(1).max(200),
-);
+export const utm = z
+  .partialRecord(z.enum(UTM_PARTS), z.string().trim().min(1).max(200))
+  .transform(normalizeUtm);
 const nonEmpty = (value: object) => Object.keys(value).length > 0;
 const periodOk = (value: { starts_at?: Date | undefined; ends_at?: Date | undefined }) =>
   !value.starts_at || !value.ends_at || value.ends_at > value.starts_at;

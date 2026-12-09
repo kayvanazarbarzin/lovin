@@ -43,6 +43,12 @@ const envSchema = z.object({
   AI_GATEWAY_URL: z.url().optional(),
   API_SERVICE_CLIENT_ID: z.string().min(1).default('lavin-api-service'),
   KEYCLOAK_API_SERVICE_CLIENT_SECRET: z.string().min(1).optional(),
+  // Public web origin (T-321): short links are printed as `<base>/l/<code>` with this base unless
+  // the tenant setting marketing.short_link_base_url says otherwise.
+  LAVIN_WEB_URL: z.url().default('http://localhost:3000'),
+  // Proxies whose X-Forwarded-For is believed (the web BFF relays public routes such as /l/<code>
+  // with the visitor's address): comma-separated addresses or CIDRs.
+  API_TRUSTED_PROXIES: z.string().default('127.0.0.1,::1'),
 });
 
 function corteza(e: z.infer<typeof envSchema>) {
@@ -97,6 +103,10 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   const issuer = e.OIDC_ISSUER ?? `http://localhost:${e.KEYCLOAK_PORT}/realms/lavin`;
   return {
     listen: { host: e.API_HOST, port: e.API_PORT },
+    trustedProxies: e.API_TRUSTED_PROXIES.split(',')
+      .map((item) => item.trim())
+      .filter(Boolean),
+    webUrl: e.LAVIN_WEB_URL,
     oidc: {
       issuer,
       audience: 'lavin-api',

@@ -95,6 +95,7 @@ const app = await buildApp({
   issuer: config.oidc.issuer,
   logger: true,
   resolveLocale: (access) => userLocale(pool, access),
+  trustedProxies: config.trustedProxies,
   modules: [
     localeRoutes({ pool, audit }),
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
@@ -119,7 +120,7 @@ const app = await buildApp({
       files,
       ...(aiGateway ? { embed: gatewayEmbedder(aiGateway) } : {}),
     }),
-    marketingRoutes({ pool, audit }),
+    marketingRoutes({ pool, audit, crm, webUrl: config.webUrl }),
     aiRoutes({ pool, audit, gateway: aiGateway, crm }),
     knowledgeRoutes({
       pool,

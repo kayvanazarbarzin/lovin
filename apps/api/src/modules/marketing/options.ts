@@ -1,4 +1,5 @@
 import type { Access } from '@lavin/authz';
+import type { CrmRepository } from '@lavin/crm-adapter';
 import type { FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import type { AuditStore } from '../audit/index.ts';
@@ -6,6 +7,10 @@ import type { AuditStore } from '../audit/index.ts';
 export interface MarketingOptions {
   pool: Pool;
   audit: AuditStore;
+  /** Public web origin: short links use it unless the tenant sets marketing.short_link_base_url. */
+  webUrl: string;
+  /** CRM for lead form submissions; without it public forms show but do not accept submissions. */
+  crm?: CrmRepository | null;
 }
 
 /** The acting user, or null for a principal without a profile (refused by the caller). */

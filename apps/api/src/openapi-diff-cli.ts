@@ -56,7 +56,7 @@ const app = await buildApp({
     inboxRoutes({ pool, audit }),
     broadcastRoutes({ pool, audit, segments: segmentContacts }),
     contentRoutes({ pool, audit }),
-    marketingRoutes({ pool, audit }),
+    marketingRoutes({ pool, audit, webUrl: 'http://localhost:3000' }),
     aiRoutes({ pool, audit }),
     knowledgeRoutes({ pool, audit, files: null }),
     crmRoutes({ pool, audit, crm }),

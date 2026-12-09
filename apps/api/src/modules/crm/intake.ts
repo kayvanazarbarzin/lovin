@@ -34,32 +34,38 @@ export async function businessUnitOf(pool: Pool, access: Access, teamId: string 
   return rows[0]?.business_unit_id ?? null;
 }
 
+/** Who created a lead: a user, or the system for a public lead form (T-321). */
+export interface CreationContext {
+  tenantId: string;
+  actor: { type: 'user' | 'system'; id: string };
+  correlationId: string;
+}
+
 /** Audit row and `lead.created.v1` in one transaction (PII stays out of both). */
-async function recordCreation(pool: Pool, request: FastifyRequest, created: Lead) {
-  const access = request.access as Access;
-  const actor = { type: 'user' as const, id: access.userId ?? '' };
+export async function recordCreation(pool: Pool, context: CreationContext, created: Lead) {
+  const { tenantId, actor, correlationId } = context;
   await transaction(pool, async (tx) => {
     await writeAudit(tx, {
-      tenant_id: access.tenantId,
-      actor_type: 'user',
+      tenant_id: tenantId,
+      actor_type: actor.type,
       actor_id: actor.id,
       action: 'crm.lead.create',
       entity_type: 'lead',
       entity_id: created.id,
       changes: { source: created.source, team_id: created.team_id },
       outcome: 'success',
-      correlation_id: request.id,
+      correlation_id: correlationId,
     });
     await writeOutbox(
       tx,
       createEvent({
-        tenant_id: access.tenantId,
+        tenant_id: tenantId,
         event_type: 'lead.created.v1',
         schema_version: 1,
         aggregate_type: 'lead',
         aggregate_id: created.id,
         aggregate_version: created.version,
-        correlation_id: request.id,
+        correlation_id: correlationId,
         actor,
         payload: {
           lead_id: created.id,
@@ -146,6 +152,11 @@ export async function createLead(options: CrmOptions, intake: Intake) {
   const created = toLead(access, record);
   created.duplicate_candidates = await duplicateCandidates(options.crm, access, record);
   if (scope) await completeKey(options.pool, scope, { lead_id: created.id });
-  await recordCreation(options.pool, request, created);
+  const actor = { type: 'user' as const, id: access.userId ?? '' };
+  await recordCreation(
+    options.pool,
+    { tenantId: access.tenantId, actor, correlationId: request.id },
+    created,
+  );
   return reply.code(201).header('etag', `"${record.revision}"`).send(created);
 }

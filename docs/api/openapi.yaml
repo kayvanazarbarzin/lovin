@@ -2162,6 +2162,107 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT | UNKNOWN_SEGMENT_VERSION | SEGMENT_CHANNEL_MISMATCH' }
 
+  /campaigns/{id}/touchpoints/{touchpointId}/short-links:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: touchpointId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [marketing]
+      summary: لینک‌های کوتاه یک touchpoint با شمار کلیک (کلیک ربات جدا) — T-321، MKT-002
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ShortLink' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [marketing]
+      summary: ساخت لینک کوتاه؛ مقصد با UTM نرمال‌شدهٔ touchpoint (پیش‌فرض source = کانال، campaign = نام کمپین)؛ نشانی = تنظیم marketing.short_link_base_url یا نشانی وب + /l/{code}
+      x-permission: marketing.campaign.edit
+      x-events: [marketing.short_link.created.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ShortLinkCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ShortLink' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /campaigns/{id}/lead-forms:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [marketing]
+      summary: فرم‌های جذب سرنخ یک کمپین — T-321
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/LeadForm' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [marketing]
+      summary: ساخت فرم (فیلدها، متن رضایت، پیش‌نویس landing واحد کمپین)؛ کد عمومی ۱۰ نویسه
+      x-permission: marketing.campaign.edit
+      x-events: [marketing.lead_form.created.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LeadFormCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/LeadForm' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: UNKNOWN_LANDING_DRAFT }
+
+  /campaigns/{id}/lead-forms/{formId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: formId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [marketing]
+      x-permission: marketing.campaign.edit
+      x-events: [marketing.lead_form.updated.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LeadFormPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LeadForm' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: UNKNOWN_LANDING_DRAFT }
+
+  /public/marketing/links/{code}:
+    parameters: [ { name: code, in: path, required: true, schema: { type: string, maxLength: 64 } } ]
+    get:
+      tags: [marketing]
+      summary: هدایت لینک کوتاه (وب /l/{code} را به اینجا می‌فرستد)؛ یک ردیف کلیک بدون IP و user agent، فقط پرچم ربات
+      x-permission: public
+      security: []
+      responses:
+        '302': { description: Redirect to the target (Location) }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { description: Rate limited }
+
+  /public/marketing/forms/{code}:
+    parameters: [ { name: code, in: path, required: true, schema: { type: string, maxLength: 64 } } ]
+    get:
+      tags: [marketing]
+      summary: فرم فعال یک کمپین در جریان با متن نسخهٔ تأییدشدهٔ صفحهٔ فرود (بدون تصویر)
+      x-permission: public
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicLeadForm' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { description: Rate limited }
+
+  /public/marketing/forms/{code}/submissions:
+    parameters: [ { name: code, in: path, required: true, schema: { type: string, maxLength: 64 } } ]
+    post:
+      tags: [marketing]
+      summary: ارسال فرم → سرنخ (source form، کمپین، UTM، رضایت برای هر نشانی با متن رضایت)؛ پاسخ دادهٔ شخصی ندارد
+      x-permission: public
+      x-events: [lead.created.v1]
+      security: []
+      parameters:
+        - { name: Idempotency-Key, in: header, required: false, schema: { type: string, minLength: 8, maxLength: 128 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LeadFormSubmission' } } } }
+      responses:
+        '201': { description: Lead created, content: { application/json: { schema: { $ref: '#/components/schemas/SubmissionReceipt' } } } }
+        '200': { description: Replay of the same Idempotency-Key, content: { application/json: { schema: { $ref: '#/components/schemas/SubmissionReceipt' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'IDEMPOTENCY_KEY_REUSED | IDEMPOTENCY_IN_PROGRESS' }
+        '422': { description: 'FIELD_REQUIRED | FIELD_NOT_IN_FORM' }
+        '429': { description: Rate limited }
+        '503': { description: CRM_UNAVAILABLE }
+
   /marketing/segments:
     get:
       tags: [marketing]
@@ -4075,6 +4176,86 @@ components:
             version: { type: integer }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
+    ShortLinkCreate:
+      type: object
+      required: [target_url]
+      additionalProperties: false
+      properties:
+        target_url: { type: string, format: uri, maxLength: 2000, description: http/https }
+    ShortLink:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        campaign_id: { type: string, format: uuid }
+        touchpoint_id: { type: string, format: uuid }
+        code: { type: string, pattern: '^[0-9A-Za-z]{8}$' }
+        url: { type: string, description: '<base>/l/<code>' }
+        target_url: { type: string, description: مقصد با پارامترهای utm_* }
+        utm: { $ref: '#/components/schemas/Utm' }
+        clicks: { type: integer, description: کلیک‌های غیرربات }
+        bot_clicks: { type: integer }
+        created_at: { type: string, format: date-time }
+    LeadFormField:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, enum: [full_name, phone, email, company_name] }
+        required: { type: boolean, default: false }
+    LeadFormCreate:
+      type: object
+      required: [title, fields, consent_text]
+      additionalProperties: false
+      properties:
+        title: { type: string, maxLength: 200 }
+        fields: { type: array, minItems: 1, maxItems: 4, items: { $ref: '#/components/schemas/LeadFormField' } }
+        consent_text: { type: string, maxLength: 2000 }
+        landing_draft_id: { type: [string, 'null'], format: uuid, description: پیش‌نویس با قالب landing از واحد کمپین }
+    LeadFormPatch:
+      description: هر زیرمجموعه‌ی غیرخالی از فیلدهای LeadFormCreate و status (active | closed)
+      type: object
+      minProperties: 1
+    LeadForm:
+      allOf:
+        - { $ref: '#/components/schemas/LeadFormCreate' }
+        - type: object
+          properties:
+            id: { type: string, format: uuid }
+            campaign_id: { type: string, format: uuid }
+            code: { type: string, pattern: '^[0-9A-Za-z]{10}$', description: 'صفحهٔ عمومی: /f/<code>' }
+            status: { type: string, enum: [active, closed] }
+            version: { type: integer }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    PublicLeadForm:
+      type: object
+      properties:
+        title: { type: string }
+        fields: { type: array, items: { $ref: '#/components/schemas/LeadFormField' } }
+        consent_text: { type: string }
+        landing:
+          type: [object, 'null']
+          properties:
+            title: { type: string }
+            blocks: { type: array, items: { type: object, properties: { type: { type: string }, dir: { type: string }, text: { type: string } } } }
+    LeadFormSubmission:
+      type: object
+      required: [values, consent]
+      additionalProperties: false
+      properties:
+        values:
+          type: object
+          additionalProperties: false
+          properties:
+            full_name: { type: string, maxLength: 200 }
+            phone: { type: string, maxLength: 32 }
+            email: { type: string, format: email, maxLength: 200 }
+            company_name: { type: string, maxLength: 200 }
+        consent: { type: boolean, description: تیک رضایت؛ در هر حال یک رکورد رضایت ثبت می‌شود }
+        utm: { $ref: '#/components/schemas/Utm' }
+    SubmissionReceipt:
+      type: object
+      properties:
+        status: { type: string, enum: [received] }
     SegmentDefinition:
       type: object
       additionalProperties: false

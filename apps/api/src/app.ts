@@ -51,6 +51,8 @@ export interface AppOptions {
   modules?: FastifyPluginAsyncZod[];
   /** UI language returned by GET /me (T-342: user choice → tenant `org.locale` → fa). */
   resolveLocale?: ResolveLocale;
+  /** Proxy addresses/CIDRs whose X-Forwarded-For sets `request.ip`; default none. */
+  trustedProxies?: string[];
 }
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
@@ -58,6 +60,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     logger: options.logger ? loggerOptions(options.logger) : false,
     // SSE connections never go idle; close them on shutdown instead of hanging (SIGTERM).
     forceCloseConnections: true,
+    trustProxy: options.trustedProxies ?? false,
     // request.id is the correlation id (logged as reqId); taken from a valid X-Correlation-ID.
     requestIdHeader: false,
     genReqId: (request) => {

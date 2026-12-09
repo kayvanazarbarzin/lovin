@@ -24,7 +24,8 @@
     "next.config.ts",
     "playwright.config.ts",
     "src",
-    ".next-e2e-brand/types/**/*.ts"
+    ".next-e2e-brand/types/**/*.ts",
+    ".next-e2e-landing/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

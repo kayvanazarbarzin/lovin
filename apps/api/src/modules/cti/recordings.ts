@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
+import { clientRateLimit } from '../../rate-limit.ts';
 import { writeAudit, type AuditStore } from '../audit/index.ts';
 
 export interface RecordingDeps {
@@ -160,25 +161,8 @@ async function useLink(tx: PoolClient, deps: RecordingDeps, input: { token: stri
   return { audio, grant };
 }
 
-/** Per-process limit of public link requests per client address (60 a minute). */
-function rateLimiter() {
-  const counts = new Map<string, number>();
-  let minute = 0;
-  return (address: string) => {
-    const now = Math.floor(Date.now() / 60_000);
-    if (now !== minute) {
-      minute = now;
-      counts.clear();
-    }
-    const requests = (counts.get(address) ?? 0) + 1;
-    if (requests > 60 || (!counts.has(address) && counts.size >= 10_000)) return false;
-    counts.set(address, requests);
-    return true;
-  };
-}
-
 function downloadRoute(app: Parameters<FastifyPluginAsyncZod>[0], deps: RecordingDeps) {
-  const admit = rateLimiter();
+  const admit = clientRateLimit({ perMinute: 60 });
   const schema = { tags: ['cti'], security: [], params: z.object({ token: z.string().max(128) }) };
   const config = { permission: 'public' as const };
   app.get(`${PUBLIC_PATH}:token`, { config, schema }, async (request, reply) => {
