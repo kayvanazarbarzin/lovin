@@ -2050,6 +2050,16 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ContentReviewHistory' } } } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /drafts/{id}/brandguard:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: نتیجه‌ی برندگارد هر نسخه‌ی رفته به بازبینی (T-319، CNT-006؛ جدیدترین اول، حداکثر ۵۰) با وضعیت و دلایل هر بررسی؛ تأیید نسخه‌ی fail یا بررسی‌نشده رد می‌شود (409 TRANSITION_REJECTED با detail brandguard_failed | brandguard_pending)
+      x-permission: content.draft.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/BrandguardCheck' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /drafts/{id}/renders:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -3040,7 +3050,7 @@ components:
     Forbidden: { description: مجوز کافی نیست, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     NotFound: { description: یافت نشد یا خارج از scope, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     Conflict: { description: تعارض/تکراری, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
-    TransitionRejected: { description: 'انتقال توسط guard/BPM رد شد (code=TRANSITION_REJECTED)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    TransitionRejected: { description: 'انتقال توسط guard/BPM رد شد (code=TRANSITION_REJECTED؛ تأیید BPM-CONTENT-01: detail brandguard_failed | brandguard_pending، T-319)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     PreconditionFailed: { description: نسخه قدیمی است, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
     Validation: { description: داده نامعتبر, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
@@ -4310,6 +4320,26 @@ components:
         channel: { type: [string, 'null'] }
         format: { type: [string, 'null'] }
         draft_id: { type: [string, 'null'], format: uuid }
+    BrandguardCheck:
+      type: object
+      required: [version_number, status, checks, brand_core_version_id, rubric, checked_at]
+      properties:
+        version_number: { type: integer }
+        status: { type: string, enum: [pass, warn, fail], description: بدترین وضعیت بررسی‌ها؛ فقط fail تأیید را می‌بندد }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [key, status, reasons]
+            properties:
+              key: { type: string, examples: [forbidden_words, red_lines, legal_text, cta, claims, asset_rights, tone, brand_core] }
+              status: { type: string, enum: [pass, warn, fail] }
+              reasons:
+                type: array
+                items: { type: object, required: [code], properties: { code: { type: string, examples: [forbidden_word, red_line, legal_text_missing, no_brand_cta, uncited_claim, asset_licence_expired, tone, tone_check_unavailable, no_approved_brand_core] }, detail: { type: string } } }
+        brand_core_version_id: { type: [string, 'null'], format: uuid, description: Brand Core تأییدشده‌ای که مبنای بررسی بود؛ null یعنی برند Core تأییدشده نداشت (warn) }
+        rubric: { type: [object, 'null'], description: 'روبریک لحن: prompt_key، prompt_version، model_version، trace_id؛ null وقتی مدل در دسترس نبود. رأی fail مدل محلی فقط warn ثبت می‌شود' }
+        checked_at: { type: string, format: date-time }
     ContentReviewHistory:
       allOf:
         - { $ref: '#/components/schemas/ContentReview' }

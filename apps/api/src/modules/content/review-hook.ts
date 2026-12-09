@@ -12,6 +12,7 @@
 import { normalizePersian } from '@lavin/i18n';
 import type { ClientBase } from 'pg';
 import type { CardMove, HookRefusal, TransitionHook } from '../tasks/index.ts';
+import { brandguardBlock } from './brandguard.ts';
 import { findDraft } from './drafts.ts';
 import { lockPublicationsStarted, publicationOutcome } from './publications.ts';
 import {
@@ -117,6 +118,13 @@ async function freezeRefusal(tx: ClientBase, move: CardMove, review: Context) {
   return { kind: 'rejected', reason: 'reapproval_required' } as const;
 }
 
+/** T-319: a version is approved only after its brandguard check ran and did not fail. */
+async function brandguardRefusal(tx: ClientBase, move: CardMove, review: Context) {
+  if (move.task.task_key !== 'approve' || move.outcome !== 'approved') return null;
+  const reason = await brandguardBlock(tx, review.draft_id, review.version_number);
+  return reason ? ({ kind: 'rejected', reason } as const) : null;
+}
+
 async function check(tx: ClientBase, move: CardMove): Promise<HookRefusal | null> {
   const step = STEPS[move.task.task_key ?? ''];
   const review = step ? await reviewOf(tx, move) : undefined;
@@ -129,6 +137,7 @@ async function check(tx: ClientBase, move: CardMove): Promise<HookRefusal | null
     return { kind: 'rejected', reason: 'approver_is_author' };
   return (
     formRefusal(move) ??
+    (await brandguardRefusal(tx, move, review)) ??
     (await freezeRefusal(tx, move, review)) ??
     (await publicationRefusal(tx, move, review))
   );

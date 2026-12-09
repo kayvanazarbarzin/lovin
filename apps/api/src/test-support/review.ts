@@ -4,7 +4,8 @@
 // tasks, marketing and calendar APIs (content with the hook, the engine and marketing's campaign
 // check) and an event pump running the projector, the starter and any extra consumers (T-324: the
 // Bale sender). T-325: BPM-CAMPAIGN-01 is deployed too, with its starter, its card hook and the
-// `marketing` board.
+// `marketing` board. T-319: the pump runs the brandguard (no AI gateway: tone = warn) unless the
+// caller brings its own `content-brandguard` consumer.
 import { randomUUID } from 'node:crypto';
 import { loadAccess } from '@lavin/authz';
 import { campaignApproval, contentApproval, toBpmnXml } from '@lavin/bpmn';
@@ -17,6 +18,7 @@ import { createTokenVerifier } from '../auth.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
 import { calendarRoutes } from '../modules/calendar/index.ts';
 import {
+  brandguardOnReview,
   contentRoutes,
   REVIEW_CARD,
   reviewHook,
@@ -183,6 +185,9 @@ export async function startReviewStack(consumers: [string, EventHandler][] = [])
     ['task-projector', taskProjector(boards)],
     ['content-review-starter', startContentReview(bpm.flowable)],
     ['campaign-review-starter', startCampaignReview(bpm.flowable)],
+    ...(consumers.some(([name]) => name === 'content-brandguard')
+      ? []
+      : ([['content-brandguard', brandguardOnReview(null)]] as [string, EventHandler][])),
     ...consumers,
   ]);
   const app = await stackApp(pool, issuer, bpm.flowable);

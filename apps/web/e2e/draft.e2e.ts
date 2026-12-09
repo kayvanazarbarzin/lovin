@@ -1,7 +1,9 @@
 // T-315 in a real browser against real Keycloak and the content API: a draft is created, a mixed
 // Persian/English block and a left-to-right block render in the right visual order in the channel
 // preview (AT-11 pattern), an over-long text shows the Bale limit warning, a second version is
-// compared and rolled back, a comment is posted, and axe finds nothing.
+// compared and rolled back, a comment is posted, and axe finds nothing. T-319: the brandguard
+// results of reviewed versions (stored rows; the checks themselves run in the API integration
+// test) show each check's reasons on the draft page.
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -184,5 +186,44 @@ test('mixed text order in the preview, limit warning, diff, rollback, comment; a
   await comment.getByLabel('متن نظر').fill('لطفاً CTA را کوتاه کنید');
   await comment.getByRole('button', { name: 'ثبت نظر' }).click();
   await expect(page.getByTestId('draft-comment')).toContainText('لطفاً CTA را کوتاه کنید');
+  await expectNoAxeViolations(page);
+});
+
+/** Brandguard rows as the worker stores them: v4 failed (forbidden word), v2 passed with a note. */
+async function seedBrandguard(draftId: string, tenant: string) {
+  const insert = `INSERT INTO cntn.brandguard_check (tenant_id, draft_id, version_number, status, checks)
+    VALUES ($1, $2, $3, $4, $5)`;
+  const fail = [
+    { key: 'tone', status: 'warn', reasons: [{ code: 'tone', detail: 'لحن بیش از حد رسمی است' }] },
+    {
+      key: 'forbidden_words',
+      status: 'fail',
+      reasons: [{ code: 'forbidden_word', detail: 'ارزان' }],
+    },
+    { key: 'claims', status: 'pass', reasons: [] },
+  ];
+  const pass = [{ key: 'forbidden_words', status: 'pass', reasons: [] }];
+  await pool.query(insert, [tenant, draftId, 4, 'fail', JSON.stringify(fail)]);
+  await pool.query(insert, [tenant, draftId, 2, 'pass', JSON.stringify(pass)]);
+}
+
+test('brandguard reasons of each reviewed version on the draft page; axe 0', async ({ page }) => {
+  test.setTimeout(300_000);
+  const { rows } = await pool.query<{ id: string }>(
+    "SELECT id FROM cntn.draft WHERE title = 'کپشن نوروز'",
+  );
+  const draftId = String(rows[0]?.id);
+  await seedBrandguard(draftId, realm.secrets.tenantId);
+  await signIn(page, `${base}/content/drafts/${draftId}`, realm);
+  await hydrated(page);
+  const panel = page.getByRole('region', { name: 'برندگارد' });
+  const versions = panel.getByTestId('brandguard-version');
+  const [failed, passed] = [versions.nth(0), versions.nth(1)];
+  await expect(failed).toContainText('نسخهٔ ۴ · رد');
+  await expect(failed).toContainText('تا رفع موارد ردشده، این نسخه تأیید نمی‌شود.');
+  await expect(failed.getByRole('listitem').first()).toContainText('واژه‌های ممنوع · رد');
+  await expect(failed).toContainText('واژهٔ ممنوع: ارزان');
+  await expect(failed).toContainText('نظر مدل: لحن بیش از حد رسمی است');
+  await expect(passed).toContainText('نسخهٔ ۲ · قبول');
   await expectNoAxeViolations(page);
 });

@@ -1,14 +1,17 @@
 // One content draft (T-315): editor, channel preview, versions with diff/rollback and comments;
-// renders with the brand's templates (T-317).
+// renders with the brand's templates (T-317); the brandguard result of each reviewed version
+// (T-319), shown first so an approver reads it before deciding.
 // A draft outside the caller's scope is "not found", like the API answers.
 import { notFound } from 'next/navigation';
 import type { Asset } from '../../../../../features/content/asset-model.ts';
+import type { BrandguardCheck } from '../../../../../features/content/brandguard-model.ts';
 import {
   canEditDraft,
   type DraftComment,
   type DraftDetail,
   type VersionMeta,
 } from '../../../../../features/content/draft-model.ts';
+import { DraftBrandguard } from '../../../../../features/content/DraftBrandguard.tsx';
 import { DraftRenders } from '../../../../../features/content/DraftRenders.tsx';
 import { DraftView } from '../../../../../features/content/DraftView.tsx';
 import type { Render, Template } from '../../../../../features/content/template-model.ts';
@@ -33,7 +36,7 @@ async function loadParts(
   permissions: Record<string, unknown>,
 ) {
   const id = draft.id;
-  const [versions, comments, assets, renders, templates] = await Promise.all([
+  const [versions, comments, assets, renders, templates, guard] = await Promise.all([
     items<VersionMeta>(session, `/drafts/${id}/versions`),
     items<DraftComment>(session, `/drafts/${id}/comments`),
     permissions['content.asset.view']
@@ -43,8 +46,9 @@ async function loadParts(
     permissions['content.brand.view']
       ? items<Template>(session, `/templates?brand_id=${draft.brand_id}`)
       : [],
+    items<BrandguardCheck>(session, `/drafts/${id}/brandguard`),
   ]);
-  return { versions, comments, assets, renders, templates };
+  return { versions, comments, assets, renders, templates, guard };
 }
 
 export default async function DraftPage({ params }: { params: Promise<{ id: string }> }) {
@@ -58,7 +62,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   const draft = (await response.json()) as DraftDetail;
   const me = await loadMe();
   const permissions = me?.permissions ?? {};
-  const { versions, comments, assets, renders, templates } = await loadParts(
+  const { versions, comments, assets, renders, templates, guard } = await loadParts(
     session,
     draft,
     permissions,
@@ -73,6 +77,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
       <h1 className="text-xl font-semibold" dir="auto">
         {draft.title}
       </h1>
+      <DraftBrandguard checks={guard} />
       <DraftView {...{ draft, versions, comments, images, can }} userId={me?.id} />
       <DraftRenders
         draftId={draft.id}

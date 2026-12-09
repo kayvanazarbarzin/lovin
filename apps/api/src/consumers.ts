@@ -12,7 +12,7 @@ import {
 } from './modules/support/index.ts';
 import { firstResponder, type AssistDeps } from './modules/ai/index.ts';
 import { BROADCAST_APPROVED, broadcastFanout } from './modules/broadcasts/index.ts';
-import { REVIEW_CHANGED, startContentReview } from './modules/content/index.ts';
+import { brandguardOnReview, REVIEW_CHANGED, startContentReview } from './modules/content/index.ts';
 import { CAMPAIGN_UPDATED, startCampaignReview } from './modules/marketing/index.ts';
 import { callFollowUp } from './modules/cti/index.ts';
 import { CONVERSATION_UPDATED, identityResolver, inboxRouter } from './modules/inbox/index.ts';
@@ -89,6 +89,12 @@ export function backgroundConsumers(
     },
     { consumer: 'support-csat', eventTypes: ['case.closed.v1'], handler: requestCsat() },
     { consumer: 'cti-follow-up', eventTypes: ['call.ended.v1'], handler: callFollowUp() },
+    // T-319: tone check only with the AI gateway; the deterministic checks always run
+    {
+      consumer: 'content-brandguard',
+      eventTypes: [REVIEW_CHANGED],
+      handler: brandguardOnReview(ai?.gateway ?? null),
+    },
     ...INBOX_CONSUMERS,
     {
       consumer: 'support-csat-reply',

@@ -55,6 +55,12 @@ function backed(sentence: string, cited: number[], sourceNumbers: Set<string>[])
   return cited.some((n) => [...numbers].every((value) => sourceNumbers[n - 1]?.has(value)));
 }
 
+/** Sentences of a person's text that state a fact claim without citing a source (brandguard). */
+export const uncitedClaims = (text: string) =>
+  (text.match(SENTENCE) ?? [])
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence && isClaim(sentence) && citedIn(sentence, 99).length === 0);
+
 export function checkCopy(text: string, policy: CopyPolicy): CheckedCopy {
   const sourceNumbers = policy.sources.map(numbersOf);
   const forbidden = policy.forbidden.map(plain).filter(Boolean);
