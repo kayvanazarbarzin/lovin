@@ -7,3 +7,8 @@ export {
   visibleCampaignNames,
   type TouchpointItemRow,
 } from './calendar.ts';
+export { CAMPAIGN_CARD, CAMPAIGN_UPDATED } from './campaign-review.ts';
+export { campaignHook } from './campaign-hook.ts';
+export { startCampaignReview } from './campaign-starter.ts';
+export { campaignStageHandlers } from './campaign-stage.ts';
+export { runDueTouchpoints, type CampaignRunDeps } from './campaign-run.ts';

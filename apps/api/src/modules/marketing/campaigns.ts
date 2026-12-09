@@ -1,6 +1,8 @@
 // Campaigns (ADR-008 §2, PRD MKT-002, T-320): belong to a workspace and inherit its business unit;
-// scope columns are business unit, team and owner. Status moves (approval, run) come with T-325,
-// so edits here change only the plan fields. Hidden rows are "not found".
+// scope columns are business unit, team and owner. Edits change only the plan fields, and only
+// before approval (draft, rework, rejected; in rework not the period or team, which the run's
+// timers and cards hold); stage moves are BPM-CAMPAIGN-01's (T-325, campaign-review.ts). Hidden
+// rows are "not found".
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { Queryable } from '@lavin/events';
 import type { ClientBase } from 'pg';
@@ -38,6 +40,8 @@ export interface CampaignRow extends Omit<CampaignFields, 'budget'> {
   business_unit_id: string;
   owner_id: string;
   status: string;
+  submitted_by: string | null;
+  approved_by: string | null;
   budget_amount: string | null;
   currency: string;
   version: string;
@@ -46,9 +50,29 @@ export interface CampaignRow extends Omit<CampaignFields, 'budget'> {
 }
 
 const COLUMNS = `c.id, c.workspace_id, c.business_unit_id, c.team_id, c.owner_id, c.name,
-  c.objective, c.status, c.budget_amount, c.currency, c.kpis, c.starts_at, c.ends_at, c.version,
-  c.created_at, c.updated_at`;
-const RETURNING = COLUMNS.replaceAll('c.', 'x.');
+  c.objective, c.status, c.submitted_by, c.approved_by, c.budget_amount, c.currency, c.kpis,
+  c.starts_at, c.ends_at, c.version, c.created_at, c.updated_at`;
+/** The columns of a row in `RETURNING` of a statement on `mktg.campaign AS x`. */
+export const RETURNING = COLUMNS.replaceAll('c.', 'x.');
+/** Stages in which the plan (campaign and touchpoints) may change; later ones are as approved. */
+export const EDITABLE: ReadonlySet<string> = new Set(['draft', 'changes_requested', 'rejected']);
+/** Fields the engine run holds (timers, card team): fixed during rework, free after withdrawal. */
+const RUN_FIELDS = ['starts_at', 'ends_at', 'team_id'] as const;
+
+const comparable = (value: unknown) => (value instanceof Date ? value.getTime() : value);
+const changesRun = (current: CampaignRow, fields: Patch<CampaignFields>) =>
+  RUN_FIELDS.some(
+    (key) => fields[key] !== undefined && comparable(fields[key]) !== comparable(current[key]),
+  );
+
+/** Marks someone who changed or sent the plan; no author may approve it (campaign-hook.ts). */
+export async function addAuthor(tx: ClientBase, campaignId: string, actorId: string) {
+  await tx.query(
+    `UPDATE mktg.campaign SET author_ids = array_append(author_ids, $2::uuid)
+      WHERE id = $1 AND NOT ($2::uuid = ANY (author_ids))`,
+    [campaignId, actorId],
+  );
+}
 
 export const campaignScope = (access: Access, permission: string, firstParameter: number) =>
   scopeFilter(access, permission, {
@@ -103,7 +127,7 @@ function columnsOf(fields: Patch<CampaignFields>) {
   return columns;
 }
 
-const eventPayload = (row: CampaignRow) => ({
+export const eventPayload = (row: CampaignRow) => ({
   campaign_id: row.id,
   workspace_id: row.workspace_id,
   business_unit_id: row.business_unit_id,
@@ -167,7 +191,7 @@ export async function updateCampaign(
   tx: ClientBase,
   actor: Actor,
   input: { id: string; version: number; fields: Patch<CampaignFields> },
-): Promise<UpdateResult<CampaignRow>> {
+): Promise<UpdateResult<CampaignRow> | { kind: 'locked' } | { kind: 'run_locked' }> {
   const current = await findCampaign(tx, actor.access, {
     id: input.id,
     permission: EDIT,
@@ -175,6 +199,9 @@ export async function updateCampaign(
   });
   if (!current) return { kind: 'missing' };
   if (Number(current.version) !== input.version) return { kind: 'stale' };
+  if (!EDITABLE.has(current.status)) return { kind: 'locked' };
+  if (current.status === 'changes_requested' && changesRun(current, input.fields))
+    return { kind: 'run_locked' };
   const refusal = await checkEdit(tx, actor, merge(current, input.fields));
   if (refusal) return refusal;
   const row = await updateColumns<CampaignRow>(
@@ -182,6 +209,7 @@ export async function updateCampaign(
     { table: 'mktg.campaign', id: input.id, returning: RETURNING },
     columnsOf(input.fields),
   );
+  await addAuthor(tx, row.id, actor.actorId);
   await recordChange(tx, actor, {
     entity: 'campaign',
     kind: 'updated',

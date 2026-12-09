@@ -7,7 +7,7 @@ import {
   cortezaCrm,
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
-import { gatewayEmbedder, serviceToken, slaDueHandler } from '@lavin/api';
+import { campaignStageHandlers, gatewayEmbedder, serviceToken, slaDueHandler } from '@lavin/api';
 import { channelThrottle } from '@lavin/channel-gateway';
 import { connectEventBus } from '@lavin/events';
 import { objectStore } from '@lavin/files';
@@ -97,7 +97,8 @@ async function channelSenders(config: WorkerConfig, lavin: pg.Pool, valkey: Redi
   };
 }
 
-/** BPM service tasks: Flowable external worker. `sla.due` (T-121) always runs with Flowable. */
+/** BPM service tasks: Flowable external worker. `sla.due` (T-121) and the campaign start/finish
+ * (T-325) always run with Flowable. */
 function externalWorker(config: WorkerConfig, lavin: pg.Pool): ExternalWorker | null {
   if (!config.flowable) return null;
   return {
@@ -106,6 +107,7 @@ function externalWorker(config: WorkerConfig, lavin: pg.Pool): ExternalWorker | 
     handlers: {
       ...coreApiHandlers(config),
       'sla.due': slaDueHandler({ db: lavin, tenantId: config.tenantId }),
+      ...campaignStageHandlers({ db: lavin, tenantId: config.tenantId }),
     },
     pollMs: config.pollMs,
   };

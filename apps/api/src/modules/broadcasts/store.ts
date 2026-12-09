@@ -60,7 +60,7 @@ export type CreateRefusal =
   | 'SEGMENT_EMPTY'
   | 'SEGMENT_TOO_LARGE';
 
-async function usableAccount(tx: ClientBase, tenantId: string, accountId: string) {
+export async function usableAccount(tx: ClientBase, tenantId: string, accountId: string) {
   const { rows } = await tx.query<{ provider: string; business_unit_id: string | null }>(
     `SELECT provider, business_unit_id FROM chnl.account
       WHERE id = $1 AND tenant_id = $2 AND status = 'active' AND provider = ANY($3)`,

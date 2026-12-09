@@ -21,7 +21,13 @@ import { localeRoutes, loginAuthorizer, userLocale } from './modules/orgs/index.
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
 import { contentRoutes, REVIEW_CARD, reviewHook } from './modules/content/index.ts';
-import { campaignVisible, marketingRoutes, segmentContacts } from './modules/marketing/index.ts';
+import {
+  CAMPAIGN_CARD,
+  campaignHook,
+  campaignVisible,
+  marketingRoutes,
+  segmentContacts,
+} from './modules/marketing/index.ts';
 import { calendarRoutes } from './modules/calendar/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
@@ -101,7 +107,13 @@ const app = await buildApp({
     localeRoutes({ pool, audit }),
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
     translationRoutes({ pool, audit, cache: translations }),
-    tasksRoutes({ pool, audit, engine, files, hooks: { [REVIEW_CARD]: reviewHook } }),
+    tasksRoutes({
+      pool,
+      audit,
+      engine,
+      files,
+      hooks: { [REVIEW_CARD]: reviewHook, [CAMPAIGN_CARD]: campaignHook },
+    }),
     workflowRoutes({ pool, audit, engine: flowable }),
     supportRoutes({ pool, audit }),
     ctiRoutes({

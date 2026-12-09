@@ -30,7 +30,13 @@ export {
   type RenderOutcome,
   type TemplateLayout,
 } from './modules/content/index.ts';
-export { campaignVisible, marketingRoutes } from './modules/marketing/index.ts';
+export {
+  campaignStageHandlers,
+  campaignVisible,
+  marketingRoutes,
+  runDueTouchpoints,
+  type CampaignRunDeps,
+} from './modules/marketing/index.ts';
 export { calendarRoutes } from './modules/calendar/index.ts';
 export {
   gatewayEmbedder,

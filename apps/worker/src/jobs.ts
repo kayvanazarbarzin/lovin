@@ -49,6 +49,7 @@ import {
 import { relayEngineEvents, type FlowableClient } from '@lavin/workflow-facade';
 import type pg from 'pg';
 import { startExternalJobs, type ExternalWorker } from './external-jobs.ts';
+import { campaignRun } from './campaign-run.ts';
 import { contentPublishing } from './content-publish.ts';
 import { contentRenders } from './content-render.ts';
 import { salesDocumentPdf } from './sales-document-pdf.ts';
@@ -320,6 +321,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     knowledgeIngestion(resources, health),
     contentRenders(resources.contentRender, health),
     contentPublishing(resources, health),
+    campaignRun(resources, health),
     channelHealth(resources, health),
     inboxSla(resources, health),
     ...channelMaintenance(resources, health),

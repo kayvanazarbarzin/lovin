@@ -13,6 +13,7 @@ import {
 import { firstResponder, type AssistDeps } from './modules/ai/index.ts';
 import { BROADCAST_APPROVED, broadcastFanout } from './modules/broadcasts/index.ts';
 import { REVIEW_CHANGED, startContentReview } from './modules/content/index.ts';
+import { CAMPAIGN_UPDATED, startCampaignReview } from './modules/marketing/index.ts';
 import { callFollowUp } from './modules/cti/index.ts';
 import { CONVERSATION_UPDATED, identityResolver, inboxRouter } from './modules/inbox/index.ts';
 import { NOTIFICATION_REQUESTED, notificationFanout } from './modules/notify/index.ts';
@@ -29,6 +30,7 @@ export interface ConsumerDefinition {
 export const PROCESS_BOARDS: Record<string, string> = {
   'BPM-COMPLAINT-01': 'support',
   'BPM-CONTENT-01': 'content',
+  'BPM-CAMPAIGN-01': 'marketing',
 };
 
 /** Inbound conversations (T-206 routing, T-207 identity resolution) and broadcasts (T-211). */
@@ -50,7 +52,8 @@ const aiResponder = (ai: AssistDeps): ConsumerDefinition => ({
 
 type Engine = ProcessStarter & ProcessCloser;
 
-/** Consumers that start, complete or cancel engine instances (complaints, content approval). */
+/** Consumers that start, complete or cancel engine instances (complaints, content and campaign
+ * approval). */
 const engineConsumers = (engine: Engine): ConsumerDefinition[] => [
   { consumer: 'support-starter', eventTypes: ['case.created.v1'], handler: startComplaint(engine) },
   { consumer: 'support-closer', eventTypes: ['case.closed.v1'], handler: finishComplaint(engine) },
@@ -58,6 +61,11 @@ const engineConsumers = (engine: Engine): ConsumerDefinition[] => [
     consumer: 'content-review-starter',
     eventTypes: [REVIEW_CHANGED],
     handler: startContentReview(engine),
+  },
+  {
+    consumer: 'campaign-review-starter',
+    eventTypes: [CAMPAIGN_UPDATED],
+    handler: startCampaignReview(engine),
   },
 ];
 

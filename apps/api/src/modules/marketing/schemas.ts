@@ -1,5 +1,6 @@
 // Zod request/response shapes of the marketing API (T-320). Text is Persian-normalized at the
 // edge; instants are ISO-8601 with offset and stored as UTC; money is a decimal string.
+import { botSendSchema } from '@lavin/channel-gateway';
 import { normalizePersian } from '@lavin/i18n';
 import { z } from 'zod';
 import type { CampaignRow } from './campaigns.ts';
@@ -86,6 +87,8 @@ const touchpointFields = {
   channel_account_id: z.guid().nullable(),
   content_draft_id: z.guid().nullable(),
   segment_version_id: z.guid().nullable(),
+  // a channel post's target, as in the channel gateway's send request
+  chat_id: botSendSchema.shape.chat_id.nullable(),
   scheduled_at: instant.nullable(),
   utm,
 };
@@ -94,6 +97,7 @@ export const touchpointCreate = z.strictObject({
   channel_account_id: touchpointFields.channel_account_id.default(null),
   content_draft_id: touchpointFields.content_draft_id.default(null),
   segment_version_id: touchpointFields.segment_version_id.default(null),
+  chat_id: touchpointFields.chat_id.default(null),
   scheduled_at: touchpointFields.scheduled_at.default(null),
   utm: utm.default({}),
 });
@@ -103,6 +107,7 @@ export const touchpointPatch = z
     channel_account_id: touchpointFields.channel_account_id.optional(),
     content_draft_id: touchpointFields.content_draft_id.optional(),
     segment_version_id: touchpointFields.segment_version_id.optional(),
+    chat_id: touchpointFields.chat_id.optional(),
     scheduled_at: touchpointFields.scheduled_at.optional(),
     utm: utm.optional(),
   })
@@ -138,6 +143,8 @@ export const campaignView = z.object({
   name: z.string(),
   objective: z.string(),
   status: z.string(),
+  submitted_by: z.guid().nullable(),
+  approved_by: z.guid().nullable(),
   budget: budgetView,
   kpis: kpiView,
   starts_at: iso,
@@ -150,8 +157,11 @@ export const touchpointView = z.object({
   channel_account_id: z.guid().nullable(),
   content_draft_id: z.guid().nullable(),
   segment_version_id: z.guid().nullable(),
+  chat_id: z.string().nullable(),
   scheduled_at: iso.nullable(),
   status: z.string(),
+  started_at: iso.nullable(),
+  error: z.string().nullable(),
   utm: z.record(z.string(), z.string()),
 });
 
@@ -181,4 +191,5 @@ export const toTouchpointView = (row: TouchpointRow) => ({
   ...row,
   ...stamps(row),
   scheduled_at: row.scheduled_at?.toISOString() ?? null,
+  started_at: row.started_at?.toISOString() ?? null,
 });

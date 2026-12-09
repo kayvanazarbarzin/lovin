@@ -2205,8 +2205,33 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Campaign' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'CAMPAIGN_LOCKED — کمپین برای تأیید فرستاده یا تأیید شده است؛ REWORK_FIELD_LOCKED — در اصلاح، بازه و تیم ثابت است (برای تغییر، کمپین را به پیش‌نویس برگردانید) (T-325)' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { description: 'INVALID_PERIOD | UNKNOWN_TEAM' }
+
+  /campaigns/{id}/submit:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [marketing]
+      summary: ارسال کمپین پیش‌نویس یا ردشده به فرایند BPM-CAMPAIGN-01 (بازبینی → تأیید برند/حقوقی → زمان‌بندی → اجرا → پایان؛ T-325، MKT-005)؛ تصمیم‌ها جابه‌جایی کارت روی برد marketing است (بازبینی و تأیید = marketing.campaign.approve و تأییدکننده نه مالک و نه ارسال‌کننده؛ اصلاح = marketing.campaign.edit؛ شروع/پایان/لغو = marketing.campaign.publish؛ دلیل برای changes_requested/rejected/cancelled الزامی)
+      x-permission: marketing.campaign.edit
+      x-events: [marketing.campaign.updated.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      responses:
+        '202': { description: 'Accepted — status in_review؛ نمونه‌ی موتور به‌صورت ناهمگام شروع می‌شود', content: { application/json: { schema: { $ref: '#/components/schemas/Campaign' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'CAMPAIGN_NOT_DRAFT' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /campaigns/{id}/steps:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [marketing]
+      summary: تاریخچه‌ی append-only تأیید و اجرای کمپین با کنشگر (null = تایمر فرایند) و دلیل (T-325)
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CampaignStep' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /campaigns/{id}/touchpoints:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -2226,7 +2251,8 @@ paths:
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Touchpoint' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT | UNKNOWN_SEGMENT_VERSION | SEGMENT_CHANNEL_MISMATCH' }
+        '409': { description: 'CAMPAIGN_LOCKED (T-325)' }
+        '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT | UNKNOWN_CONTENT_DRAFT | UNKNOWN_SEGMENT_VERSION | SEGMENT_CHANNEL_MISMATCH' }
 
   /campaigns/{id}/touchpoints/{touchpointId}:
     parameters:
@@ -2241,8 +2267,9 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Touchpoint' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'CAMPAIGN_LOCKED (T-325)' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT | UNKNOWN_SEGMENT_VERSION | SEGMENT_CHANNEL_MISMATCH' }
+        '422': { description: 'UNKNOWN_CHANNEL_ACCOUNT | UNKNOWN_CONTENT_DRAFT | UNKNOWN_SEGMENT_VERSION | SEGMENT_CHANNEL_MISMATCH' }
 
   /campaigns/{id}/touchpoints/{touchpointId}/short-links:
     parameters:
@@ -4277,10 +4304,20 @@ components:
             id: { type: string, format: uuid }
             business_unit_id: { type: string, format: uuid }
             owner_id: { type: string, format: uuid }
-            status: { type: string, enum: [draft, approved, running, paused, completed, cancelled] }
+            status: { type: string, enum: [draft, in_review, in_approval, changes_requested, scheduled, running, paused, completed, cancelled, rejected] }
+            submitted_by: { type: [string, 'null'], format: uuid }
+            approved_by: { type: [string, 'null'], format: uuid }
             version: { type: integer }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
+    CampaignStep:
+      type: object
+      properties:
+        step: { type: string, enum: [submit, review, approve, revise, scheduled, running, start, finish] }
+        outcome: { type: string }
+        reason: { type: [string, 'null'] }
+        actor_id: { type: [string, 'null'], format: uuid, description: null = تایمر یا تسک سرویس فرایند }
+        created_at: { type: string, format: date-time }
     TouchpointCreate:
       type: object
       required: [channel]
@@ -4289,6 +4326,7 @@ components:
         channel_account_id: { type: [string, 'null'], format: uuid }
         content_draft_id: { type: [string, 'null'], format: uuid }
         segment_version_id: { type: [string, 'null'], format: uuid, description: نسخهٔ سگمنتی که کاربر می‌بیند و کانالش همین کانال است }
+        chat_id: { type: [string, 'null'], description: 'مقصد پست کانالی (شناسه‌ی چت Bot API یا @channel)؛ بدون سگمنت، اجرای touchpoint یک انتشار محتوا (T-324) به این مقصد است (T-325)' }
         scheduled_at: { type: [string, 'null'], format: date-time }
         utm: { $ref: '#/components/schemas/Utm' }
     TouchpointPatch:
@@ -4302,7 +4340,9 @@ components:
           properties:
             id: { type: string, format: uuid }
             campaign_id: { type: string, format: uuid }
-            status: { type: string, enum: [planned, scheduled, running, done, cancelled] }
+            status: { type: string, enum: [planned, scheduled, running, done, failed, cancelled], description: 'done = در زمان خود به broadcast سگمنت یا انتشار محتوا سپرده شد (T-325)؛ failed با error' }
+            started_at: { type: [string, 'null'], format: date-time }
+            error: { type: [string, 'null'], description: 'OWNER_UNAVAILABLE | UNKNOWN_SEGMENT_VERSION | ACCOUNT_NOT_USABLE | SEGMENT_EMPTY | SEGMENT_TOO_LARGE | DUPLICATE_BROADCAST | CHANNEL_POST_UNSUPPORTED | UNKNOWN_ACCOUNT | DUPLICATE_PUBLICATION' }
             version: { type: integer }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }

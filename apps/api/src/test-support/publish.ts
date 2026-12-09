@@ -5,7 +5,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { botSendHandler } from '@lavin/channel-gateway';
+import { botSendHandler, SEND_REQUESTED_EVENT } from '@lavin/channel-gateway';
 import type { EventHandler } from '@lavin/events';
 import { kekFromBytes, storeSecret, type Kek } from '@lavin/settings';
 import type { TestPerson } from '@lavin/test-kit';
@@ -31,7 +31,12 @@ export interface Publication {
   evidence: { url: string | null; by: string } | null;
   error: string | null;
 }
-type Request = { method: 'GET' | 'POST'; url: string; payload?: object; ifMatch?: string };
+type Request = {
+  method: 'GET' | 'POST' | 'PATCH';
+  url: string;
+  payload?: object;
+  ifMatch?: string;
+};
 const DAY = 86_400_000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 
@@ -178,19 +183,22 @@ function publicationHelpers(stack: Stack, board: Board) {
   return { target, publications, evidence, timeHasCome, review, job };
 }
 
-export async function startPublishStack() {
+/** `consumers`: more consumers on the stack's event pump (T-325: the broadcast fan-out). */
+export async function startPublishStack(consumers: [string, EventHandler][] = []) {
   const token = `${randomBytes(4).readUInt32BE()}:${randomBytes(20).toString('hex')}`;
   const kekBytes = randomBytes(32);
   const kek = kekFromBytes(kekBytes);
   const bale = await startBale(token);
   const holder: { stack?: Stack } = {};
-  // The worker's Bale sender; the stack's pool exists only once the stack is up.
-  const sender: EventHandler = (event, tx) => {
+  // The worker's Bale sender (subscribed to send requests only); the stack's pool exists only once
+  // the stack is up.
+  const sender: EventHandler = async (event, tx) => {
+    if (event.event_type !== SEND_REQUESTED_EVENT) return;
     const pool = holder.stack?.pool;
     if (!pool) throw new Error('stack not started');
     return botSendHandler({ pool, kek, baseUrls: { bale: bale.url } }, 'bale')(event, tx);
   };
-  const stack = await startReviewStack([['bale-send', sender]]);
+  const stack = await startReviewStack([['bale-send', sender], ...consumers]);
   holder.stack = stack;
   const accounts = await seedAccounts(stack, kek, token);
   const board = boardHelpers(stack);

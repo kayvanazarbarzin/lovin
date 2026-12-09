@@ -6,6 +6,8 @@
 // publish" card) → published with a person's evidence, which also settles a failed one;
 // scheduled → cancelled when a new version supersedes the review. Every change writes an audit
 // row and `content.publication.changed.v1`: as the user, or as the system for the publish job.
+// A campaign touchpoint's publication (T-325) is due as soon as it exists and is not part of the
+// review's publish step.
 import { randomUUID } from 'node:crypto';
 import { createEvent, writeOutbox, type Queryable } from '@lavin/events';
 import type { ClientBase } from 'pg';
@@ -49,6 +51,7 @@ export interface PublicationRow {
   evidence_at: Date | null;
   error: string | null;
   requested_by: string;
+  touchpoint_id: string | null;
   version: string;
   created_at: Date;
   updated_at: Date;
@@ -57,8 +60,8 @@ export interface PublicationRow {
 const COLUMNS = `p.id, p.tenant_id, p.business_unit_id, p.review_id, p.draft_id, p.version_number,
   p.account_id, (SELECT a.provider FROM chnl.account a WHERE a.id = p.account_id) AS provider,
   p.chat_id, p.render_id, p.status, p.method, p.provider_ref, p.bundle, p.task_id, p.evidence_url,
-  p.evidence_attachment_id, p.evidence_by, p.evidence_at, p.error, p.requested_by, p.version,
-  p.created_at, p.updated_at`;
+  p.evidence_attachment_id, p.evidence_by, p.evidence_at, p.error, p.requested_by, p.touchpoint_id,
+  p.version, p.created_at, p.updated_at`;
 
 export interface NewPublication {
   review: { id: string; draft_id: string; version_number: number };
@@ -66,16 +69,19 @@ export interface NewPublication {
   target: { accountId: string; chatId: string; renderId: string | null };
 }
 
-/** The new row, or undefined when the review already has this target. */
-export async function insertPublication(tx: ClientBase, actor: Actor, input: NewPublication) {
+/** Inserts a row; undefined when the review already has this target (or the touchpoint a row). */
+async function insertRow(
+  tx: ClientBase,
+  input: NewPublication & { tenantId: string; requestedBy: string; touchpointId: string | null },
+) {
   const { review, target } = input;
   const { rows } = await tx.query<PublicationRow>(
     `INSERT INTO cntn.publication AS p (tenant_id, business_unit_id, review_id, draft_id,
-       version_number, account_id, chat_id, render_id, requested_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     ON CONFLICT (review_id, account_id, chat_id) DO NOTHING RETURNING ${COLUMNS}`,
+       version_number, account_id, chat_id, render_id, requested_by, touchpoint_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     ON CONFLICT DO NOTHING RETURNING ${COLUMNS}`,
     [
-      actor.access.tenantId,
+      input.tenantId,
       input.businessUnitId,
       review.id,
       review.draft_id,
@@ -83,11 +89,28 @@ export async function insertPublication(tx: ClientBase, actor: Actor, input: New
       target.accountId,
       target.chatId,
       target.renderId,
-      actor.actorId,
+      input.requestedBy,
+      input.touchpointId,
     ],
   );
-  const row = rows[0];
+  return rows[0];
+}
+
+/** The new row, or undefined when the review already has this target. */
+export async function insertPublication(tx: ClientBase, actor: Actor, input: NewPublication) {
+  const by = { tenantId: actor.access.tenantId, requestedBy: actor.actorId, touchpointId: null };
+  const row = await insertRow(tx, { ...input, ...by });
   if (row) await recordPublication(tx, row, { action: PUBLISH, actor });
+  return row;
+}
+
+/** A campaign touchpoint's publication, written by the campaign run (system actor). */
+export async function insertTouchpointPublication(
+  tx: ClientBase,
+  input: NewPublication & { tenantId: string; requestedBy: string; touchpointId: string },
+) {
+  const row = await insertRow(tx, input);
+  if (row) await recordPublication(tx, row, { action: PUBLISH, actor: null });
   return row;
 }
 
@@ -193,12 +216,13 @@ export async function recordPublication(
   );
 }
 
-/** A superseded review's publications that have not started are cancelled. */
+/** A superseded review's publications that have not started are cancelled (not a campaign's). */
 export async function cancelPublications(tx: ClientBase, actor: Actor, reviewId: string) {
   const { rows } = await tx.query<PublicationRow>(
     `UPDATE cntn.publication AS p SET status = 'cancelled', version = p.version + 1,
             updated_at = now()
-      WHERE p.review_id = $1 AND p.status = 'scheduled' RETURNING ${COLUMNS}`,
+      WHERE p.review_id = $1 AND p.status = 'scheduled' AND p.touchpoint_id IS NULL
+      RETURNING ${COLUMNS}`,
     [reviewId],
   );
   for (const row of rows) await recordPublication(tx, row, { action: 'content.draft.edit', actor });
@@ -207,14 +231,15 @@ export async function cancelPublications(tx: ClientBase, actor: Actor, reviewId:
 /**
  * The publish step's outcome once every publication of the review has a receipt or evidence:
  * `published` when all went out natively, `exported` when one needed a manual post; null while
- * any is not done (or there is none).
+ * any is not done (or there is none). Campaign touchpoints' publications do not count.
  */
 export async function publicationOutcome(db: Queryable, reviewId: string) {
   const { rows } = await db.query<{ total: number; done: number; manual: number }>(
     `SELECT count(*)::int AS total,
             count(*) FILTER (WHERE status = 'published')::int AS done,
             count(*) FILTER (WHERE method = 'manual')::int AS manual
-       FROM cntn.publication WHERE review_id = $1 AND status <> 'cancelled'`,
+       FROM cntn.publication
+      WHERE review_id = $1 AND status <> 'cancelled' AND touchpoint_id IS NULL`,
     [reviewId],
   );
   const counts = rows[0];

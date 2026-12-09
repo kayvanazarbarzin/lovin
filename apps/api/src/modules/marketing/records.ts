@@ -1,6 +1,7 @@
 // Shared by workspaces, campaigns, touchpoints (ADR-008 §2, T-320) and segments (T-322): permission
 // keys, the "would this new row be in my scope" check, optimistic-lock updates and the audit +
 // outbox pair every change writes in its own transaction.
+import { randomUUID } from 'node:crypto';
 import { scopeFilter, type Access } from '@lavin/authz';
 import { createEvent, writeOutbox, type Queryable } from '@lavin/events';
 import type { ClientBase } from 'pg';
@@ -124,6 +125,39 @@ export async function recordChange(tx: ClientBase, actor: Actor, change: Change)
       aggregate_version: change.version,
       correlation_id: actor.correlationId,
       actor: { type: 'user', id: actor.actorId },
+      payload: change.payload,
+    }),
+  );
+}
+
+/** The same audit row + event for a change the system made (campaign process, campaign run). */
+export async function recordSystemChange(
+  tx: ClientBase,
+  change: Change & { tenantId: string; actorId: string; action: string },
+) {
+  const correlationId = randomUUID();
+  await writeAudit(tx, {
+    tenant_id: change.tenantId,
+    actor_type: 'system',
+    actor_id: change.actorId,
+    action: change.action,
+    entity_type: `marketing.${change.entity}`,
+    entity_id: change.id,
+    changes: change.changes,
+    outcome: 'success',
+    correlation_id: correlationId,
+  });
+  await writeOutbox(
+    tx,
+    createEvent({
+      tenant_id: change.tenantId,
+      event_type: `marketing.${change.entity}.${change.kind}.v1`,
+      schema_version: 1,
+      aggregate_type: change.entity,
+      aggregate_id: change.id,
+      aggregate_version: change.version,
+      correlation_id: correlationId,
+      actor: { type: 'service', id: change.actorId },
       payload: change.payload,
     }),
   );

@@ -5,6 +5,12 @@ export { reviewHook } from './review-hook.ts';
 export { startContentReview, type ReviewEngine } from './review-starter.ts';
 export { renderPendingContent, type RenderJobDeps } from './render-job.ts';
 export { publishDueContent, type PublishJobDeps } from './publish-job.ts';
+export {
+  approvedContents,
+  draftVisible,
+  publishForTouchpoint,
+  type ApprovedContent,
+} from './touchpoint-content.ts';
 export { isPageJob } from './render-pages.ts';
 export type {
   ContentRenderer,

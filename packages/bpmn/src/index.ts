@@ -5,6 +5,7 @@ export {
   type DesignNode,
   type NodeKind,
 } from './design.ts';
+export { campaignApproval } from './campaign.ts';
 export { complaintReview, contentApproval, supportComplaint } from './samples.ts';
 export { aiChangeRelease, leadToMeeting, P0_PROCESSES, quoteApproval } from './processes.ts';
 export { toBpmnXml } from './xml.ts';

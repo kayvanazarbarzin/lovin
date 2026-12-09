@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:flowable="http://flowable.org/bpmn" id="BPM-CAMPAIGN-01_definitions" targetNamespace="https://lavin.local/bpmn">
+  <bpmn:process id="BPM-CAMPAIGN-01" name="تأیید و اجرای کمپین" isExecutable="true">
+    <bpmn:startEvent id="submitted" name="ارسال برای تأیید" />
+    <bpmn:userTask id="review" name="بازبینی کمپین" flowable:candidateGroups="lavin-marketing" />
+    <bpmn:exclusiveGateway id="reviewed" name="نتیجه بازبینی" />
+    <bpmn:userTask id="approve" name="تأیید برند و حقوقی کمپین" flowable:candidateGroups="lavin-marketing" />
+    <bpmn:exclusiveGateway id="decision" name="تصمیم" />
+    <bpmn:userTask id="scheduled" name="در انتظار شروع کمپین" flowable:candidateGroups="lavin-marketing" />
+    <bpmn:exclusiveGateway id="launch" name="شروع یا لغو" />
+    <bpmn:serviceTask id="start" name="شروع کمپین" flowable:type="external-worker" flowable:topic="campaign.start" />
+    <bpmn:userTask id="running" name="کمپین در حال اجرا" flowable:candidateGroups="lavin-marketing" />
+    <bpmn:exclusiveGateway id="close" name="پایان یا لغو" />
+    <bpmn:serviceTask id="finish" name="پایان کمپین" flowable:type="external-worker" flowable:topic="campaign.finish" />
+    <bpmn:endEvent id="done" name="انجام شد" />
+    <bpmn:endEvent id="cancelled" name="لغو شد" />
+    <bpmn:endEvent id="rejected" name="رد شد" />
+    <bpmn:userTask id="revise" name="اصلاح کمپین" flowable:assignee="${lavinOwnerId}" flowable:candidateGroups="lavin-marketing" />
+    <bpmn:exclusiveGateway id="resubmit" name="ارسال دوباره؟" />
+    <bpmn:endEvent id="withdrawn" name="پس گرفته شد" />
+    <bpmn:boundaryEvent id="start_due" name="زمان شروع" attachedToRef="scheduled">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">${startsAt}</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="end_due" name="زمان پایان" attachedToRef="running">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">${endsAt}</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f_submitted_review" sourceRef="submitted" targetRef="review" />
+    <bpmn:sequenceFlow id="f_review_reviewed" sourceRef="review" targetRef="reviewed" />
+    <bpmn:sequenceFlow id="f_reviewed" sourceRef="reviewed" targetRef="approve">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'reviewed'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_review_changes" sourceRef="reviewed" targetRef="revise">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'changes_requested'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_approve_decision" sourceRef="approve" targetRef="decision" />
+    <bpmn:sequenceFlow id="f_approved" sourceRef="decision" targetRef="scheduled">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'approved'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_approve_changes" sourceRef="decision" targetRef="revise">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'changes_requested'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_rejected" sourceRef="decision" targetRef="rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'rejected'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_scheduled_launch" sourceRef="scheduled" targetRef="launch" />
+    <bpmn:sequenceFlow id="f_started" sourceRef="launch" targetRef="start">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'started'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_launch_cancelled" sourceRef="launch" targetRef="cancelled">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'cancelled'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_start_due" sourceRef="start_due" targetRef="start" />
+    <bpmn:sequenceFlow id="f_start_running" sourceRef="start" targetRef="running" />
+    <bpmn:sequenceFlow id="f_running_close" sourceRef="running" targetRef="close" />
+    <bpmn:sequenceFlow id="f_completed" sourceRef="close" targetRef="finish">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'completed'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_close_cancelled" sourceRef="close" targetRef="cancelled">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'cancelled'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_end_due" sourceRef="end_due" targetRef="finish" />
+    <bpmn:sequenceFlow id="f_finish_done" sourceRef="finish" targetRef="done" />
+    <bpmn:sequenceFlow id="f_revise_resubmit" sourceRef="revise" targetRef="resubmit" />
+    <bpmn:sequenceFlow id="f_resubmitted" sourceRef="resubmit" targetRef="review">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'resubmitted'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_withdrawn" sourceRef="resubmit" targetRef="withdrawn">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'withdrawn'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPM-CAMPAIGN-01_diagram">
+    <bpmndi:BPMNPlane id="BPM-CAMPAIGN-01_plane" bpmnElement="BPM-CAMPAIGN-01">
+      <bpmndi:BPMNShape id="submitted_di" bpmnElement="submitted">
+        <dc:Bounds x="40" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="review_di" bpmnElement="review">
+        <dc:Bounds x="120" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reviewed_di" bpmnElement="reviewed">
+        <dc:Bounds x="270" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approve_di" bpmnElement="approve">
+        <dc:Bounds x="350" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decision_di" bpmnElement="decision">
+        <dc:Bounds x="500" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="scheduled_di" bpmnElement="scheduled">
+        <dc:Bounds x="580" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_due_di" bpmnElement="start_due">
+        <dc:Bounds x="622" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="launch_di" bpmnElement="launch">
+        <dc:Bounds x="730" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="810" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="running_di" bpmnElement="running">
+        <dc:Bounds x="960" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_due_di" bpmnElement="end_due">
+        <dc:Bounds x="1002" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="close_di" bpmnElement="close">
+        <dc:Bounds x="1110" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="finish_di" bpmnElement="finish">
+        <dc:Bounds x="1190" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="done_di" bpmnElement="done">
+        <dc:Bounds x="1340" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="cancelled_di" bpmnElement="cancelled">
+        <dc:Bounds x="1110" y="262" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected">
+        <dc:Bounds x="500" y="20" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="revise_di" bpmnElement="revise">
+        <dc:Bounds x="350" y="240" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="resubmit_di" bpmnElement="resubmit">
+        <dc:Bounds x="200" y="255" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="withdrawn_di" bpmnElement="withdrawn">
+        <dc:Bounds x="60" y="262" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f_submitted_review_di" bpmnElement="f_submitted_review">
+        <di:waypoint x="58" y="140" />
+        <di:waypoint x="180" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_review_reviewed_di" bpmnElement="f_review_reviewed">
+        <di:waypoint x="180" y="140" />
+        <di:waypoint x="295" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_reviewed_di" bpmnElement="f_reviewed">
+        <di:waypoint x="295" y="140" />
+        <di:waypoint x="410" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_review_changes_di" bpmnElement="f_review_changes">
+        <di:waypoint x="295" y="140" />
+        <di:waypoint x="410" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_approve_decision_di" bpmnElement="f_approve_decision">
+        <di:waypoint x="410" y="140" />
+        <di:waypoint x="525" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_approved_di" bpmnElement="f_approved">
+        <di:waypoint x="525" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_approve_changes_di" bpmnElement="f_approve_changes">
+        <di:waypoint x="525" y="140" />
+        <di:waypoint x="410" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_rejected_di" bpmnElement="f_rejected">
+        <di:waypoint x="525" y="140" />
+        <di:waypoint x="518" y="38" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_scheduled_launch_di" bpmnElement="f_scheduled_launch">
+        <di:waypoint x="640" y="140" />
+        <di:waypoint x="755" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_started_di" bpmnElement="f_started">
+        <di:waypoint x="755" y="140" />
+        <di:waypoint x="870" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_launch_cancelled_di" bpmnElement="f_launch_cancelled">
+        <di:waypoint x="755" y="140" />
+        <di:waypoint x="1128" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_start_due_di" bpmnElement="f_start_due">
+        <di:waypoint x="640" y="180" />
+        <di:waypoint x="870" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_start_running_di" bpmnElement="f_start_running">
+        <di:waypoint x="870" y="140" />
+        <di:waypoint x="1020" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_running_close_di" bpmnElement="f_running_close">
+        <di:waypoint x="1020" y="140" />
+        <di:waypoint x="1135" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_completed_di" bpmnElement="f_completed">
+        <di:waypoint x="1135" y="140" />
+        <di:waypoint x="1250" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_close_cancelled_di" bpmnElement="f_close_cancelled">
+        <di:waypoint x="1135" y="140" />
+        <di:waypoint x="1128" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_end_due_di" bpmnElement="f_end_due">
+        <di:waypoint x="1020" y="180" />
+        <di:waypoint x="1250" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_finish_done_di" bpmnElement="f_finish_done">
+        <di:waypoint x="1250" y="140" />
+        <di:waypoint x="1358" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_revise_resubmit_di" bpmnElement="f_revise_resubmit">
+        <di:waypoint x="410" y="280" />
+        <di:waypoint x="225" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_resubmitted_di" bpmnElement="f_resubmitted">
+        <di:waypoint x="225" y="280" />
+        <di:waypoint x="180" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_withdrawn_di" bpmnElement="f_withdrawn">
+        <di:waypoint x="225" y="280" />
+        <di:waypoint x="78" y="280" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

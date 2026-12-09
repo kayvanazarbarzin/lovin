@@ -10,7 +10,8 @@
 // as when the capability was missing at publication time. A handoff stores the
 // export bundle and opens a "manual publish" card for the requester on the content board; only
 // evidence ends it (publication-routes.ts). When the last publication of a review is published,
-// the review's publish card is closed (publication-close.ts).
+// the review's publish card is closed (publication-close.ts). A campaign touchpoint's publication
+// (T-325) is due at once and never closes the review's publish card.
 import { randomUUID } from 'node:crypto';
 import {
   SEND_REQUESTED_EVENT,
@@ -57,9 +58,9 @@ async function claimDue(tx: ClientBase, tenantId: string) {
     `SELECT p.id, a.status, a.capabilities FROM cntn.publication p
        JOIN cntn.review r ON r.id = p.review_id
        JOIN chnl.account a ON a.id = p.account_id
-      WHERE p.tenant_id = $1 AND p.status = 'scheduled' AND r.status = 'scheduled'
-        AND r.publish_at <= now()
-      ORDER BY r.publish_at, p.created_at LIMIT 1 FOR UPDATE OF p SKIP LOCKED`,
+      WHERE p.tenant_id = $1 AND p.status = 'scheduled'
+        AND (p.touchpoint_id IS NOT NULL OR (r.status = 'scheduled' AND r.publish_at <= now()))
+      ORDER BY p.created_at LIMIT 1 FOR UPDATE OF p SKIP LOCKED`,
     [tenantId],
   );
   const due = rows[0];
@@ -187,7 +188,8 @@ async function closeFor(
 /** Receipts of native posts in flight. */
 async function settleSends(deps: PublishJobDeps) {
   const { rows } = await deps.pool.query<PublicationRow>(
-    `SELECT p.id, p.account_id, p.chat_id, p.review_id, p.requested_by FROM cntn.publication p
+    `SELECT p.id, p.account_id, p.chat_id, p.review_id, p.requested_by, p.touchpoint_id
+       FROM cntn.publication p
       WHERE p.tenant_id = $1 AND p.status = 'publishing'
       ORDER BY p.updated_at LIMIT $2`,
     [deps.tenantId, SETTLE_BATCH],
@@ -202,7 +204,7 @@ async function settleSends(deps: PublishJobDeps) {
     });
     if (!receipt || receipt.status === 'queued') continue;
     const settled = await transaction(deps.pool, (tx) => applyReceipt(tx, row.id, receipt));
-    if (settled === 'published') await closeFor(deps, row);
+    if (settled === 'published' && !row.touchpoint_id) await closeFor(deps, row);
     changed ||= settled !== 'unchanged';
   }
   return changed;

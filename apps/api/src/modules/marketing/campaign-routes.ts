@@ -1,6 +1,8 @@
 // /campaigns and /campaigns/{id}/touchpoints (T-320). A campaign outside the caller's scope (or a
 // workspace outside view scope when creating) = 404 + audit; a new campaign outside the create
-// scope = 403 + audit; PATCH needs `If-Match` (stale = 412); unknown team/account = 422.
+// scope = 403 + audit; PATCH needs `If-Match` (stale = 412); unknown team/account = 422; a
+// campaign sent for approval or approved = 409 CAMPAIGN_LOCKED, its period or team during rework
+// = 409 REWORK_FIELD_LOCKED (withdraw it to draft to change them; T-325).
 import type { Access } from '@lavin/authz';
 import type { FastifyReply } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -25,6 +27,7 @@ import {
   toCampaignView,
   versionOf,
 } from './schemas.ts';
+import { campaignReviewRoutes } from './campaign-review-routes.ts';
 import { touchpointRoutes } from './touchpoint-routes.ts';
 import { findWorkspace } from './workspaces.ts';
 
@@ -115,6 +118,10 @@ function patchRoute(options: MarketingOptions): FastifyPluginAsyncZod {
         return sendProblem(request, reply, { status: 412, code: 'VERSION_CONFLICT' });
       if (result.kind === 'invalid')
         return sendProblem(request, reply, { status: 422, code: result.code });
+      if (result.kind === 'locked')
+        return sendProblem(request, reply, { status: 409, code: 'CAMPAIGN_LOCKED' });
+      if (result.kind === 'run_locked')
+        return sendProblem(request, reply, { status: 409, code: 'REWORK_FIELD_LOCKED' });
       return send(reply, result.row);
     });
   };
@@ -126,5 +133,6 @@ export function campaignRoutes(options: MarketingOptions): FastifyPluginAsyncZod
     await app.register(createRoute(options));
     await app.register(patchRoute(options));
     await app.register(touchpointRoutes(options));
+    await app.register(campaignReviewRoutes(options));
   };
 }

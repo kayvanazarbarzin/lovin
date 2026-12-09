@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { workflowFiles } from './export.ts';
 import {
   aiChangeRelease,
+  campaignApproval,
   contentApproval,
   fromWorkflowXml,
   leadToMeeting,
@@ -28,6 +29,7 @@ describe('P0 processes (T-118)', () => {
       aiChangeRelease,
       supportComplaint,
       contentApproval,
+      campaignApproval,
     ]) {
       expect(validateDesign(design)).toEqual([]);
       expect((await fromWorkflowXml(await toBpmnXml(design), design.key)).nodes).toHaveLength(
@@ -52,11 +54,19 @@ describe('P0 processes (T-118)', () => {
     await expect(endOf(contentApproval, { outcome: 'published' })).rejects.toThrow(
       'NO_SIMULATION_PATH',
     );
+    await expect(endOf(campaignApproval, { outcome: 'approved' })).rejects.toThrow(
+      'NO_SIMULATION_PATH',
+    );
   });
 
   it('service tasks are external-worker topics; files in workflows/ match the models', async () => {
     const xml = await toBpmnXml(leadToMeeting);
     expect(xml).toContain('flowable:type="external-worker" flowable:topic="lead.assign"');
+    const campaign = await toBpmnXml(campaignApproval);
+    for (const topic of ['campaign.start', 'campaign.finish'])
+      expect(campaign).toContain(`flowable:type="external-worker" flowable:topic="${topic}"`);
+    expect(campaign).toContain('${startsAt}');
+    expect(campaign).toContain('${endsAt}');
     for (const [path, content] of await workflowFiles())
       expect(
         await readFile(resolve(ROOT, path), 'utf8'),

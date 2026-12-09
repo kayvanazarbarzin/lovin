@@ -1,11 +1,12 @@
 // Touchpoints (ADR-008 §2, PRD MKT-002, T-320): one channel step of a campaign, scoped through its
 // campaign (view to list, edit to add or change). A channel account, when given, must be the
 // tenant's account of that channel; a segment version (T-322), when given, must be one the caller
-// can see, of the same channel. Running a touchpoint (status moves) comes with T-324/T-325.
+// can see, of the same channel; a content draft, one the caller can see (T-325). A channel post's target is `chat_id` (a Bot API chat id or
+// @channel). Running a touchpoint is the campaign run's (campaign-run.ts, T-325).
 import type { Access } from '@lavin/authz';
 import type { Queryable } from '@lavin/events';
 import type { ClientBase } from 'pg';
-import type { CampaignRow } from './campaigns.ts';
+import { addAuthor, type CampaignRow } from './campaigns.ts';
 import {
   insertRow,
   json,
@@ -16,6 +17,7 @@ import {
   type Patch,
   type UpdateResult,
 } from './records.ts';
+import { draftVisible } from '../content/index.ts';
 import { findVersion } from './segments.ts';
 
 export const CHANNELS = [
@@ -34,6 +36,7 @@ export interface TouchpointFields {
   channel_account_id: string | null;
   content_draft_id: string | null;
   segment_version_id: string | null;
+  chat_id: string | null;
   scheduled_at: Date | null;
   utm: Record<string, string>;
 }
@@ -43,14 +46,16 @@ export interface TouchpointRow extends TouchpointFields {
   campaign_id: string;
   business_unit_id: string;
   status: string;
+  started_at: Date | null;
+  error: string | null;
   version: string;
   created_at: Date;
   updated_at: Date;
 }
 
 const COLUMNS = `x.id, x.campaign_id, x.business_unit_id, x.channel, x.channel_account_id,
-  x.content_draft_id, x.segment_version_id, x.scheduled_at, x.status, x.utm, x.version,
-  x.created_at, x.updated_at`;
+  x.content_draft_id, x.segment_version_id, x.chat_id, x.scheduled_at, x.status, x.started_at,
+  x.error, x.utm, x.version, x.created_at, x.updated_at`;
 
 export async function listTouchpoints(db: Queryable, campaignId: string) {
   const { rows } = await db.query<TouchpointRow>(
@@ -86,15 +91,19 @@ async function accountFits(
   return rows.length === 1;
 }
 
-/** Refusal code for the row's channel account and segment version, or null when both fit. */
+type References = 'channel' | 'channel_account_id' | 'segment_version_id' | 'content_draft_id';
+
+/** Refusal code for the row's channel account, content draft and segment version, or null. */
 async function referencesFit(
   db: Queryable,
   access: Access,
-  row: Pick<TouchpointFields, 'channel' | 'channel_account_id' | 'segment_version_id'>,
+  row: Pick<TouchpointFields, References>,
 ) {
   const account = { accountId: row.channel_account_id, channel: row.channel };
   if (!(await accountFits(db, { tenantId: access.tenantId, ...account })))
     return 'UNKNOWN_CHANNEL_ACCOUNT';
+  const draft = row.content_draft_id;
+  if (draft !== null && !(await draftVisible(db, access, draft))) return 'UNKNOWN_CONTENT_DRAFT';
   if (row.segment_version_id === null) return null;
   const version = await findVersion(db, access, { versionId: row.segment_version_id });
   if (!version) return 'UNKNOWN_SEGMENT_VERSION';
@@ -108,6 +117,7 @@ function columnsOf(fields: Patch<TouchpointFields>) {
     'channel_account_id',
     'content_draft_id',
     'segment_version_id',
+    'chat_id',
     'scheduled_at',
   ] as const) {
     if (fields[key] !== undefined) columns[key] = fields[key];
@@ -116,7 +126,7 @@ function columnsOf(fields: Patch<TouchpointFields>) {
   return columns;
 }
 
-const eventPayload = (row: TouchpointRow) => ({
+export const eventPayload = (row: TouchpointRow) => ({
   touchpoint_id: row.id,
   campaign_id: row.campaign_id,
   business_unit_id: row.business_unit_id,
@@ -152,6 +162,7 @@ export async function createTouchpoint(
     payload: eventPayload(row),
     changes: { created: true, channel: row.channel },
   });
+  await addAuthor(tx, input.campaign.id, actor.actorId);
   return { kind: 'created', row };
 }
 
@@ -182,5 +193,22 @@ export async function updateTouchpoint(
     payload: eventPayload(row),
     changes: { fields: Object.keys(input.fields) },
   });
+  await addAuthor(tx, input.campaignId, actor.actorId);
   return { kind: 'updated', row };
+}
+
+/** Ends a locked planned touchpoint's run: handed over (`done`) or `failed` with its reason. */
+export async function setRunOutcome(
+  tx: ClientBase,
+  input: { id: string; error: string | null; startedAt: Date },
+) {
+  const { rows } = await tx.query<TouchpointRow>(
+    `UPDATE mktg.touchpoint AS x SET status = $2, error = $3, started_at = $4,
+            version = x.version + 1, updated_at = now()
+      WHERE x.id = $1 RETURNING ${COLUMNS}`,
+    [input.id, input.error ? 'failed' : 'done', input.error, input.startedAt],
+  );
+  const row = rows[0];
+  if (!row) throw new Error('touchpoint not updated');
+  return row;
 }
