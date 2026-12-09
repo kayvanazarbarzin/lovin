@@ -6,6 +6,7 @@ export { startContentReview, type ReviewEngine } from './review-starter.ts';
 export { renderPendingContent, type RenderJobDeps } from './render-job.ts';
 export { retryPublishCloses } from './publication-close.ts';
 export { publishDueContent, type PublishJobDeps } from './publish-job.ts';
+export { publishedTargets, type PublishedTarget } from './published.ts';
 export {
   approvedContents,
   draftVisible,

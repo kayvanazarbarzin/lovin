@@ -239,6 +239,7 @@ describe('worker crash and restart (T-101)', () => {
         'broadcast-fanout',
         'campaign-review-starter',
         'campaign-run',
+        'content-metrics',
         'content-publish',
         'content-publish-close',
         'content-review-starter',

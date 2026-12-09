@@ -2451,6 +2451,25 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentPreview' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /marketing/content-metrics:
+    get:
+      tags: [marketing]
+      summary: کارایی هر مقصد منتشرشدهٔ یک پیش‌نویس (T-327، CNT-013) با منشأ — هر عدد با source و fetched_at، یا unknown با دلیل (هرگز ۰ به‌جای نامعلوم)؛ مقصدهای بیرون از دامنهٔ واحد کاربر حذف می‌شوند
+      x-permission: marketing.analytics.view
+      parameters:
+        - { name: draft_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ContentTargetMetrics' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /ai/reply:
     post:
       tags: [ai]
@@ -4553,6 +4572,39 @@ components:
               name: { type: string }
               phone: { type: string, description: فقط با crm.contact.export در دامنهٔ مخاطب }
               email: { type: string, description: فقط با crm.contact.export در دامنهٔ مخاطب }
+    ContentMetric:
+      description: یا مقدار اندازه‌گیری‌شده با منشأ، یا نامعلوم با دلیل
+      oneOf:
+        - type: object
+          required: [status, value, source, fetched_at]
+          properties:
+            status: { type: string, enum: [known] }
+            value: { type: integer, minimum: 0 }
+            source: { type: string, enum: [channel_api, short_link, crm] }
+            fetched_at: { type: string, format: date-time }
+        - type: object
+          required: [status, reason, checked_at]
+          properties:
+            status: { type: string, enum: [unknown] }
+            reason: { type: string, description: 'channel_statistics_unavailable | no_short_link | no_campaign' }
+            checked_at: { type: string, format: date-time }
+    ContentTargetMetrics:
+      type: object
+      required: [publication_id, draft_id, account_id, chat_id, published_at, metrics]
+      properties:
+        publication_id: { type: string, format: uuid }
+        draft_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        chat_id: { type: string }
+        published_at: { type: string, format: date-time }
+        metrics:
+          type: object
+          required: [impressions, clicks, leads, conversions]
+          properties:
+            impressions: { $ref: '#/components/schemas/ContentMetric' }
+            clicks: { $ref: '#/components/schemas/ContentMetric' }
+            leads: { $ref: '#/components/schemas/ContentMetric' }
+            conversions: { $ref: '#/components/schemas/ContentMetric' }
     EvalRun:
       type: object
       properties:

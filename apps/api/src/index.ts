@@ -36,6 +36,7 @@ export {
   campaignHook,
   campaignStageHandlers,
   campaignVisible,
+  collectContentMetrics,
   marketingRoutes,
   runDueTouchpoints,
   type CampaignRunDeps,
