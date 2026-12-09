@@ -6,13 +6,14 @@
 // schedule or calendar move needs a future `publish_at` (422); a move inside the freeze window must
 // go back to approval (409 `reapproval_required`, T-323); the publish step ends as `published` or
 // `exported` only when every publication has a receipt or evidence, with the matching outcome (409
-// `publication_pending`, T-324). After the engine accepted: the review moves to the next stage
+// `publication_pending`, T-324), and its time no longer moves once one has started (409
+// `publication_started`, T-324b). After the engine accepted: the review moves to the next stage
 // (with its new publication time) and the decision becomes a step.
 import { normalizePersian } from '@lavin/i18n';
 import type { ClientBase } from 'pg';
 import type { CardMove, HookRefusal, TransitionHook } from '../tasks/index.ts';
 import { findDraft } from './drafts.ts';
-import { publicationOutcome } from './publications.ts';
+import { lockPublicationsStarted, publicationOutcome } from './publications.ts';
 import {
   addStep,
   CLOSED,
@@ -92,11 +93,18 @@ function formRefusal(move: CardMove): HookRefusal | null {
 }
 
 const ENDINGS: ReadonlySet<string> = new Set(['published', 'exported']);
+const TIME_MOVES: ReadonlySet<string> = new Set(['rescheduled', 'reapproval']);
 
-/** The publish step never ends in success without receipts or evidence (T-324); other steps have
- * no path to these outcomes, which the engine refuses (AT-06). */
+/** The publish step never ends in success without receipts or evidence (T-324), and a post under
+ * way keeps its time (T-324b); other steps have no path to these outcomes, which the engine
+ * refuses (AT-06). */
 async function publicationRefusal(tx: ClientBase, move: CardMove, review: Context) {
-  if (move.task.task_key !== 'publish' || !ENDINGS.has(move.outcome)) return null;
+  if (move.task.task_key !== 'publish') return null;
+  if (TIME_MOVES.has(move.outcome))
+    return (await lockPublicationsStarted(tx, review.id))
+      ? ({ kind: 'rejected', reason: 'publication_started' } as const)
+      : null;
+  if (!ENDINGS.has(move.outcome)) return null;
   if ((await publicationOutcome(tx, review.id)) === move.outcome) return null;
   return { kind: 'rejected', reason: 'publication_pending' } as const;
 }

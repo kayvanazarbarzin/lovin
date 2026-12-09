@@ -163,8 +163,9 @@ async function recordEvidence(tx: ClientBase, actor: Actor, input: { id: string;
   return row;
 }
 
-/** The manual card and, when nothing else is open, the review's publish step; failures leave the
- * cards for people (the evidence is already stored). */
+/** The manual card and, when nothing else is open, the review's publish step; a failure leaves the
+ * manual card for people (the evidence is already stored) and the publish step to the worker's
+ * retry (publication-close.ts). */
 async function closeAfterEvidence(
   deps: { pool: ContentDeps['pool']; engine: BpmEngine; log: FastifyBaseLogger },
   actor: Actor,

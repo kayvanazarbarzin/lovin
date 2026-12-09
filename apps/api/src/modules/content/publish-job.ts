@@ -5,20 +5,23 @@
 // crashes or redeliveries happen (its claim keeps a crashed send `queued`, later `stuck`, never
 // resending it). The job then reads the gateway's receipt: `sent` → published with the provider
 // reference; `failed` → still publishing, with the error shown (the gateway retries it, also hours
-// later behind an open circuit breaker); `stuck` → failed, final (the provider may or may not have
-// it; only a person settles it, with evidence); `manual_handoff`/`unsupported` → manual handoff,
+// later behind an open circuit breaker); a send the gateway's consumer gave up on (dead letter) →
+// still publishing, with the dead letter's error shown (a replay of it may still post, T-324b);
+// `stuck` → failed, final (the provider may or may not have it; only a person settles it, with
+// evidence); `manual_handoff`/`unsupported` → manual handoff,
 // as when the capability was missing at publication time. A handoff stores the
 // export bundle and opens a "manual publish" card for the requester on the content board; only
 // evidence ends it (publication-routes.ts). When the last publication of a review is published,
-// the review's publish card is closed (publication-close.ts). A campaign touchpoint's publication
-// (T-325) is due at once and never closes the review's publish card.
+// the review's publish card is closed (publication-close.ts; a failed close is retried there). A
+// campaign touchpoint's publication (T-325) is due at once and never closes the review's publish
+// card.
 import { randomUUID } from 'node:crypto';
 import {
   SEND_REQUESTED_EVENT,
   outboundReceipt,
   type OutboundReceipt,
 } from '@lavin/channel-gateway';
-import { createEvent, writeOutbox } from '@lavin/events';
+import { createEvent, deadLetterError, writeOutbox } from '@lavin/events';
 import { t } from '@lavin/i18n';
 import type { ClientBase, Pool } from 'pg';
 import { transaction } from '../../db.ts';
@@ -51,6 +54,11 @@ const SUCCESS = new Set(['sent', 'delivered', 'read']);
 const HANDOFF = new Set(['manual_handoff', 'unsupported']);
 /** Sends the gateway will never retry. */
 const FINAL = new Set(['stuck', 'suppressed']);
+/** Sends that may still go out (a retry, a replay of the dead letter): only the error is shown. */
+const ERROR_ONLY: Partial<Record<string, string>> = {
+  failed: 'content.publication.retrying',
+  dead_lettered: 'content.publication.dead_lettered',
+};
 
 /** The oldest due scheduled publication of the tenant, locked, with its account. */
 async function claimDue(tx: ClientBase, tenantId: string) {
@@ -165,13 +173,13 @@ async function applyReceipt(
   }
   const error = `${receipt.status}: ${receipt.error ?? 'no provider answer'}`.slice(0, 500);
   const final = FINAL.has(receipt.status);
-  if ((!final && receipt.status !== 'failed') || publication.error === error) return 'unchanged';
+  const action = final ? 'content.publication.failed' : ERROR_ONLY[receipt.status];
+  if (!action || publication.error === error) return 'unchanged';
   const row = await changePublication(
     tx,
     publication,
     final ? { status: 'failed', error } : { error },
   );
-  const action = final ? 'content.publication.failed' : 'content.publication.retrying';
   await recordPublication(tx, row, { action, actor: null });
   return 'changed';
 }
@@ -185,6 +193,25 @@ async function closeFor(
   if (caller) await closePublishStep(deps, caller, publication.review_id);
 }
 
+/** The gateway's receipt of a native post, or its dead letter when the gateway gave up before
+ * sending or after failed attempts; null while in flight. */
+async function receiptOf(deps: PublishJobDeps, row: PublicationRow) {
+  const receipt = await outboundReceipt(deps.pool, {
+    tenantId: deps.tenantId,
+    accountId: row.account_id,
+    chatId: row.chat_id,
+    clientMsgId: row.id,
+  });
+  if (receipt && receipt.status !== 'failed') return receipt.status === 'queued' ? null : receipt;
+  const error = await deadLetterError(deps.pool, {
+    tenantId: deps.tenantId,
+    eventType: SEND_REQUESTED_EVENT,
+    aggregateType: 'publication',
+    aggregateId: row.id,
+  });
+  return error ? { status: 'dead_lettered', providerRef: null, error } : receipt;
+}
+
 /** Receipts of native posts in flight. */
 async function settleSends(deps: PublishJobDeps) {
   const { rows } = await deps.pool.query<PublicationRow>(
@@ -196,13 +223,8 @@ async function settleSends(deps: PublishJobDeps) {
   );
   let changed = false;
   for (const row of rows) {
-    const receipt = await outboundReceipt(deps.pool, {
-      tenantId: deps.tenantId,
-      accountId: row.account_id,
-      chatId: row.chat_id,
-      clientMsgId: row.id,
-    });
-    if (!receipt || receipt.status === 'queued') continue;
+    const receipt = await receiptOf(deps, row);
+    if (!receipt) continue;
     const settled = await transaction(deps.pool, (tx) => applyReceipt(tx, row.id, receipt));
     if (settled === 'published' && !row.touchpoint_id) await closeFor(deps, row);
     changed ||= settled !== 'unchanged';

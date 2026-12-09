@@ -1,6 +1,7 @@
 // Test stack of the publish integration test (T-324): the content approval stack (T-316) with the
 // worker's Bale sender on its event pump, a Bot API stand-in for Bale that counts channel posts
-// (and can hold them unanswered, for the AT-13 crash), a Bale account with verified `text` +
+// (and can hold them unanswered, for the AT-13 crash, or refuse one chat, for a dead letter of
+// T-324b), a Bale account with verified `text` +
 // `channel_post` and a Rubika account with `text` only, plus the HTTP helpers of the test.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -10,7 +11,7 @@ import type { EventHandler } from '@lavin/events';
 import { kekFromBytes, storeSecret, type Kek } from '@lavin/settings';
 import type { TestPerson } from '@lavin/test-kit';
 import { expect } from 'vitest';
-import { publishDueContent } from '../modules/content/index.ts';
+import { publishDueContent, retryPublishCloses } from '../modules/content/index.ts';
 import { startReviewStack } from './review.ts';
 
 type Stack = Awaited<ReturnType<typeof startReviewStack>>;
@@ -40,18 +41,24 @@ type Request = {
 const DAY = 86_400_000;
 const inDays = (days: number) => new Date(Date.now() + days * DAY).toISOString();
 
-/** Bot API stand-in: counts `sendMessage` calls; while `holding`, leaves them unanswered. */
+/** Bot API stand-in: counts `sendMessage` calls; while `holding`, leaves them unanswered; refuses
+ * the `refusing` chat. */
 async function startBale(token: string) {
   const posts: { chat_id: string; text: string }[] = [];
   const held: ServerResponse[] = [];
-  const state = { holding: false };
+  const state: { holding: boolean; refusing: string | null } = { holding: false, refusing: null };
   const server = createServer((request: IncomingMessage, response: ServerResponse) => {
     let raw = '';
     request.on('data', (chunk: Buffer) => (raw += chunk.toString()));
     request.on('end', () => {
       if (request.url !== `/bot${token}/sendMessage`)
         return response.writeHead(404).end(JSON.stringify({ ok: false, error_code: 404 }));
-      posts.push(JSON.parse(raw) as { chat_id: string; text: string });
+      const post = JSON.parse(raw) as { chat_id: string; text: string };
+      if (post.chat_id === state.refusing) {
+        const refusal = { ok: false, error_code: 400, description: 'Bad Request: chat not found' };
+        return response.writeHead(400).end(JSON.stringify(refusal));
+      }
+      posts.push(post);
       if (state.holding) return held.push(response);
       const result = { message_id: 7000 + posts.length, date: 1, chat: { id: -100 } };
       response.writeHead(200, { 'content-type': 'application/json' });
@@ -178,9 +185,29 @@ function publicationHelpers(stack: Stack, board: Board) {
     }[];
     return items[0];
   };
-  const job = () =>
-    publishDueContent({ pool: stack.pool, tenantId: stack.tenant, engine: stack.bpm.flowable });
-  return { target, publications, evidence, timeHasCome, review, job };
+  return { target, publications, evidence, timeHasCome, review };
+}
+
+/** The worker's publish loops, a clock that moves on, and a consumer that gives up (T-324b). */
+function jobHelpers(stack: Stack) {
+  const deps = { pool: stack.pool, tenantId: stack.tenant, engine: stack.bpm.flowable };
+  const job = () => publishDueContent(deps);
+  const closes = () => retryPublishCloses(deps);
+  /** Fake clock: the draft's publications last changed two minutes ago. */
+  const minutesPass = (draftId: string) =>
+    stack.pool.query(
+      `UPDATE cntn.publication SET updated_at = now() - interval '2 minutes' WHERE draft_id = $1`,
+      [draftId],
+    );
+  /** The gateway's consumer gave the publication's send up after its attempts (as on NATS). */
+  const deadLetter = (publicationId: string, error: string) =>
+    stack.pool.query(
+      `INSERT INTO evnt.dead_letter (consumer, event_id, envelope, error)
+       SELECT 'bale-send', o.id, to_jsonb(o) || jsonb_build_object('event_id', o.id), $2
+         FROM evnt.outbox o WHERE o.aggregate_id = $1 AND o.event_type = $3`,
+      [publicationId, error, SEND_REQUESTED_EVENT],
+    );
+  return { job, closes, minutesPass, deadLetter };
 }
 
 /** `consumers`: more consumers on the stack's event pump (T-325: the broadcast fan-out). */
@@ -216,6 +243,7 @@ export async function startPublishStack(consumers: [string, EventHandler][] = []
     draft,
     ...board,
     ...publicationHelpers(stack, board),
+    ...jobHelpers(stack),
     stop,
   };
 }

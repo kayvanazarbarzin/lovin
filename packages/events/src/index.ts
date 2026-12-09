@@ -23,5 +23,5 @@ export {
   type RelayOptions,
   type Running,
 } from './relay.ts';
-export { replayDeadLetters, replayOutbox } from './replay.ts';
+export { deadLetterError, replayDeadLetters, replayOutbox } from './replay.ts';
 export { connectEventBus, STREAM_NAME, type EventBus, type NatsSettings } from './stream.ts';

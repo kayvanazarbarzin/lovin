@@ -20,6 +20,7 @@ export {
   isPageJob,
   publishDueContent,
   renderPendingContent,
+  retryPublishCloses,
   type ContentRenderer,
   type ImageCanvas,
   type PublishJobDeps,

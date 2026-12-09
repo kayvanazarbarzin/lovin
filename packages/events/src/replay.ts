@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { eventEnvelopeSchema, subjectFor } from './envelope.ts';
+import type { Queryable } from './outbox.ts';
 import type { Publish } from './relay.ts';
 
 /**
@@ -44,4 +45,22 @@ export async function replayOutbox(
     [since, until],
   );
   return result.rowCount ?? 0;
+}
+
+/**
+ * The error of an aggregate's event that a consumer gave up on (dead letter not replayed yet), so
+ * the producer can show it; null when there is none.
+ */
+export async function deadLetterError(
+  db: Queryable,
+  input: { tenantId: string; eventType: string; aggregateType: string; aggregateId: string },
+): Promise<string | null> {
+  const { rows } = await db.query<{ error: string }>(
+    `SELECT error FROM evnt.dead_letter
+      WHERE replayed_at IS NULL AND envelope->>'tenant_id' = $1 AND envelope->>'event_type' = $2
+        AND envelope->>'aggregate_type' = $3 AND envelope->>'aggregate_id' = $4
+      ORDER BY id DESC LIMIT 1`,
+    [input.tenantId, input.eventType, input.aggregateType, input.aggregateId],
+  );
+  return rows[0]?.error ?? null;
 }

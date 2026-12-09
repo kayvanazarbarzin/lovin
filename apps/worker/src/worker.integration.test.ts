@@ -237,10 +237,15 @@ describe('worker crash and restart (T-101)', () => {
     expect(Object.keys(body.jobs).sort()).toEqual(
       [
         'broadcast-fanout',
+        'campaign-review-starter',
+        'campaign-run',
         'content-publish',
+        'content-publish-close',
         'content-review-starter',
         'cti-follow-up',
         'engine-relay',
+        'external:campaign.finish',
+        'external:campaign.start',
         'external:sla.due',
         'identity-resolver',
         'inbox-router',

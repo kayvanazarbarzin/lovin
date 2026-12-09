@@ -1972,7 +1972,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ContentSchedule' } } } }
         '403': { description: 'AUTHZ_DENIED (گام زمان‌بندی/انتشار)' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: 'NOT_SCHEDULABLE | CARD_NOT_READY | NO_COLUMN_FOR_OUTCOME | TRANSITION_REJECTED (detail: reapproval_required، outcome_not_allowed_by_process، …)' }
+        '409': { description: 'NOT_SCHEDULABLE | CARD_NOT_READY | NO_COLUMN_FOR_OUTCOME | TRANSITION_REJECTED (detail: reapproval_required، publication_started، outcome_not_allowed_by_process، …)' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { description: 'FORM_INVALID (publish_at باید در آینده باشد)' }
         '503': { description: WORKFLOW_UNAVAILABLE }

@@ -246,3 +246,16 @@ export async function publicationOutcome(db: Queryable, reviewId: string) {
   if (!counts || counts.total === 0 || counts.done < counts.total) return null;
   return counts.manual > 0 ? 'exported' : 'published';
 }
+
+/**
+ * Locks the review's own publications (the publish job skips locked rows, and a post it is
+ * starting is waited for) and tells whether one has started (T-324b).
+ */
+export async function lockPublicationsStarted(tx: ClientBase, reviewId: string) {
+  const { rows } = await tx.query<{ status: PublicationStatus }>(
+    `SELECT status FROM cntn.publication
+      WHERE review_id = $1 AND touchpoint_id IS NULL FOR UPDATE`,
+    [reviewId],
+  );
+  return rows.some((row) => row.status !== 'scheduled' && row.status !== 'cancelled');
+}

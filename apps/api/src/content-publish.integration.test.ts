@@ -6,7 +6,9 @@
 // it gets an export bundle and a "manual publish" card and stays `awaiting_manual` until a person
 // gives evidence; a sender killed mid-post never posts twice (its send ends `stuck` → failed, and
 // evidence settles it); the publish card cannot be dragged to success before; users without
-// content.draft.publish get 403.
+// content.draft.publish get 403. T-324b: a failed close of the publish step is retried after a
+// minute; a send the gateway gave up on shows its dead letter and stays unpublished; a post under
+// way keeps its time (calendar moves refused).
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +18,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startPublishStack } from './test-support/publish.ts';
 
 disableRyukOnWindows();
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 let t: Awaited<ReturnType<typeof startPublishStack>>;
 let people: (typeof t)['stack']['people'];
 
@@ -201,4 +204,87 @@ describe('T-324 publication targets need content.draft.publish', () => {
     const list = { method: 'GET', url: `/drafts/${id}/publications` } as const;
     expect((await t.call(people.agentA, list)).statusCode).toBe(403);
   }, 300_000);
+});
+
+describe('T-324b publication follow-ups', () => {
+  it('retries a publish step close that failed, as the requester, after a minute', async () => {
+    const id = await t.draft('مهر لاوین', 'بازگشایی مدارس');
+    await t.target(people.managerA, id, { account_id: t.accounts.bale, chat_id: '@lavin_retry' });
+    await t.timeHasCome(id);
+    expect(await t.job()).toBe(true);
+    await t.stack.settle();
+    const status = 'UPDATE orgs.user_profile SET status = $2 WHERE id = $1';
+    await t.stack.pool.query(status, [people.managerA.id, 'disabled']);
+    expect(await t.job()).toBe(true); // published; the close as the disabled requester is refused
+    await t.stack.pool.query(status, [people.managerA.id, 'active']);
+    expect((await t.publications(id))[0]?.status).toBe('published');
+    expect((await t.review(id))?.status).toBe('scheduled');
+
+    expect(await t.closes()).toBe(false); // within the minute it is left to the first close
+    expect((await t.review(id))?.status).toBe('scheduled');
+    await t.minutesPass(id);
+    await t.closes();
+    const ended = await t.review(id);
+    expect(ended?.status).toBe('published');
+    expect(ended?.steps.at(-1)).toMatchObject({
+      step: 'publish',
+      outcome: 'published',
+      actor_id: people.managerA.id,
+    });
+  }, 600_000);
+
+  it('shows a send the gateway gave up on and never marks it published', async () => {
+    const id = await t.draft('آبان لاوین', 'باران پاییزی');
+    await t.target(people.managerA, id, { account_id: t.accounts.bale, chat_id: '@lavin_gone' });
+    await t.timeHasCome(id);
+    t.bale.state.refusing = '@lavin_gone';
+    expect(await t.job()).toBe(true);
+    await expect(t.stack.settle()).rejects.toThrow(/chat not found/); // the sender's attempt
+    expect(await t.job()).toBe(true);
+    const [retrying] = await t.publications(id);
+    expect(retrying).toMatchObject({ status: 'publishing', method: 'native' });
+    expect(retrying?.error).toMatch(/^failed: .*chat not found/);
+
+    await t.deadLetter(retrying?.id ?? '', 'BotApiError: sendMessage failed: chat not found');
+    expect(await t.job()).toBe(true);
+    const [dead] = await t.publications(id);
+    expect(dead).toMatchObject({ status: 'publishing', provider_ref: null, evidence: null });
+    expect(dead?.error).toBe('dead_lettered: BotApiError: sendMessage failed: chat not found');
+    expect(await t.job()).toBe(false);
+    expect((await t.review(id))?.status).toBe('scheduled');
+    t.bale.state.refusing = null;
+  }, 600_000);
+
+  it('keeps the time of a post under way: calendar moves are refused once it started', async () => {
+    const id = await t.draft('آذر لاوین', 'یلدا نزدیک است');
+    await t.target(people.managerA, id, { account_id: t.accounts.bale, chat_id: '@lavin_lock' });
+    const schedule = async (days: number) => {
+      const { rows } = await t.stack.pool.query<{ version: string }>(
+        "SELECT version FROM cntn.review WHERE draft_id = $1 AND status = 'scheduled'",
+        [id],
+      );
+      const url = `/drafts/${id}/schedule`;
+      const payload = { publish_at: inDays(days) };
+      return t.call(people.managerA, {
+        method: 'POST',
+        url,
+        ifMatch: `"${rows[0]?.version}"`,
+        payload,
+      });
+    };
+    expect((await schedule(12)).statusCode).toBe(200); // nothing has started yet
+    await t.stack.settle();
+    await t.timeHasCome(id);
+    expect(await t.job()).toBe(true);
+    const refused = await schedule(14);
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({
+      code: 'TRANSITION_REJECTED',
+      detail: 'publication_started',
+    });
+    await t.stack.settle();
+    expect(await t.job()).toBe(true);
+    expect((await t.review(id))?.status).toBe('published');
+    expect(t.bale.postsTo('@lavin_lock')).toHaveLength(1);
+  }, 600_000);
 });
