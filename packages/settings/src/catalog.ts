@@ -34,6 +34,11 @@ import {
 import { CONNECTION_TEST_MODE_KEY, CONNECTION_TEST_MODES } from './call-connection-test.ts';
 import { BROADCAST_CAP_DEFAULT, BROADCAST_CAP_KEY, broadcastCapSchema } from './broadcast-cap.ts';
 import { CANNED_REPLIES_KEY, cannedRepliesSchema } from './canned-replies.ts';
+import {
+  CHANNEL_FORMATS_DEFAULT,
+  CHANNEL_FORMATS_KEY,
+  channelFormatsSchema,
+} from './channel-formats.ts';
 import { CHANNEL_PROXY_KEY, channelProxySchema } from './channel-proxy.ts';
 import { CHANNEL_RATE_LIMITS_KEY, channelRateLimitsSchema } from './channel-rate-limits.ts';
 import { LEAD_SCORING_KEY, LEAD_SCORING_TEST, leadScoringSchema } from './lead-scoring.ts';
@@ -181,6 +186,16 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'سقف دفعات ارسال انبوه به هر مخاطب',
   },
   {
+    key: CHANNEL_FORMATS_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'normal',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: CHANNEL_FORMATS_DEFAULT,
+    labelFa: 'قالب خروجی هر کانال (نسبت تصویر، محدوده امن، سقف متن)',
+  },
+  {
     key: INBOX_FIRST_RESPONSE,
     valueType: 'duration',
     scope: 'tenant',
@@ -264,6 +279,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [CHANNEL_PROXY_KEY]: channelProxySchema,
   [CHANNEL_RATE_LIMITS_KEY]: channelRateLimitsSchema,
   [BROADCAST_CAP_KEY]: broadcastCapSchema,
+  [CHANNEL_FORMATS_KEY]: channelFormatsSchema,
   [CANNED_REPLIES_KEY]: cannedRepliesSchema,
   [CALL_FOLLOW_UP_KEY]: callFollowUpSchema,
   [RECORDING_RETENTION_KEY]: recordingRetentionSchema,

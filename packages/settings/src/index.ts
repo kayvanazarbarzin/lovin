@@ -121,6 +121,15 @@ export {
 } from './broadcast-cap.ts';
 export { readBroadcastCap } from './broadcast-cap-read.ts';
 export {
+  CHANNEL_FORMATS_DEFAULT,
+  CHANNEL_FORMATS_KEY,
+  channelFormatsSchema,
+  imageHeight,
+  type ChannelFormats,
+  type ImageFormat,
+} from './channel-formats.ts';
+export { readChannelFormats } from './channel-formats-read.ts';
+export {
   AI_FIRST_RESPONDER_DEFAULT,
   AI_FIRST_RESPONDER_KEY,
   aiFirstResponderSchema,

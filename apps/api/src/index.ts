@@ -15,7 +15,19 @@ export { ctiRoutes, purgeExpiredRecordings, type RetentionDeps } from './modules
 // Browser tests of apps/web (T-116) run the tasks API in-process against real Keycloak tokens.
 export { aiRoutes } from './modules/ai/index.ts';
 export { channelRoutes } from './modules/channels/index.ts';
-export { contentRoutes } from './modules/content/index.ts';
+export {
+  contentRoutes,
+  isPageJob,
+  renderPendingContent,
+  type ContentRenderer,
+  type ImageCanvas,
+  type RenderBlock,
+  type RenderedFile,
+  type RenderJob,
+  type RenderJobDeps,
+  type RenderOutcome,
+  type TemplateLayout,
+} from './modules/content/index.ts';
 export { marketingRoutes } from './modules/marketing/index.ts';
 export {
   gatewayEmbedder,

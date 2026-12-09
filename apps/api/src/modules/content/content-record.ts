@@ -1,6 +1,6 @@
-// Audit row + `content.<entity>.changed.v1` for briefs, ideas (T-313), drafts (T-315) and reviews
-// (T-316), in the caller's transaction, plus the owner/unit scope and the optimistic-lock update
-// they share.
+// Audit row + `content.<entity>.changed.v1` for briefs, ideas (T-313), drafts (T-315), reviews
+// (T-316), templates and renders (T-317), in the caller's transaction, plus the owner/unit scope
+// and the optimistic-lock update they share.
 import { scopeFilter, type Access } from '@lavin/authz';
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { ClientBase } from 'pg';
@@ -19,7 +19,7 @@ export const ownedScope = (access: Access, permission: string, firstParameter: n
   });
 
 export interface ContentChange {
-  entity: 'brief' | 'idea' | 'draft' | 'review';
+  entity: 'brief' | 'idea' | 'draft' | 'review' | 'template' | 'render';
   id: string;
   version: number;
   action: string;
@@ -58,7 +58,11 @@ export async function recordContent(tx: ClientBase, actor: Actor, change: Conten
 /** `UPDATE … SET <columns>, version + 1` of one row; column names come from code, never input. */
 export async function updateRow<Row extends object>(
   tx: ClientBase,
-  target: { table: 'cntn.brief' | 'cntn.idea' | 'cntn.draft'; id: string; returning: string },
+  target: {
+    table: 'cntn.brief' | 'cntn.idea' | 'cntn.draft' | 'cntn.template';
+    id: string;
+    returning: string;
+  },
   columns: Record<string, unknown>,
 ) {
   const names = Object.keys(columns);

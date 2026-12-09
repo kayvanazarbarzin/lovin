@@ -1968,6 +1968,82 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ContentReviewHistory' } } } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /drafts/{id}/renders:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: صف رندر نسخه‌ی جاری با قالب برند (T-317، CNT-009)؛ فقط ثبت کار (۲۰۲ + شناسه‌ی کار)، رندر در worker (PRD §7.2)؛ متنِ بیرون از محدوده‌ی امن را worker با خطای TEXT_OUTSIDE_SAFE_AREA رد می‌کند
+      x-permission: content.draft.edit
+      x-events: [content.render.changed.v1]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [template_id], additionalProperties: false, properties: { template_id: { type: string, format: uuid } } } } } }
+      responses:
+        '202': { description: Accepted, content: { application/json: { schema: { $ref: '#/components/schemas/ContentRender' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'UNKNOWN_TEMPLATE | NOTHING_TO_RENDER | TEXT_TOO_LONG | TOO_MANY_SLIDES (قالب خروجی کانال، تنظیم content.channel_formats)' }
+    get:
+      tags: [content]
+      summary: رندرهای پیش‌نویس (جدیدترین اول) با وضعیت و فایل‌ها
+      x-permission: content.draft.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ContentRender' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /renders/{id}/files/{number}/url:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      tags: [content]
+      summary: لینک امضاشده‌ی دانلود یک فایل رندر (۳۰۰ ثانیه، ممیزی‌شده)؛ دسترسی از راه پیش‌نویس
+      x-permission: content.draft.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [url, expires_at], properties: { url: { type: string, format: uri }, expires_at: { type: string } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: STORAGE_NOT_CONFIGURED }
+
+  /templates:
+    get:
+      tags: [content]
+      summary: قالب‌های استودیو (story، carousel، post، email، landing) در scope واحد (T-317)
+      x-permission: content.brand.view
+      parameters:
+        - { name: brand_id, in: query, schema: { type: string, format: uuid } }
+        - { name: kind, in: query, schema: { type: string, enum: [story, carousel, post, email, landing] } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ContentTemplate' } } } } } } }
+    post:
+      tags: [content]
+      summary: ساخت قالب برای برند؛ نسخه‌ی ۱ چیدمان؛ ETag = version
+      x-permission: content.template.manage
+      x-events: [content.template.changed.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ContentTemplateCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ContentTemplate' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /templates/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: یک قالب با چیدمان نسخه‌ی جاری
+      x-permission: content.brand.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ContentTemplate' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [content]
+      summary: تغییر نام و/یا چیدمان؛ چیدمان تازه = نسخه‌ی تازه‌ی قالب (رندرهای قبلی نسخه‌ی خود را نگه می‌دارند)
+      x-permission: content.template.manage
+      x-events: [content.template.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, properties: { name: { type: string, maxLength: 200 }, layout: { $ref: '#/components/schemas/ContentTemplateLayout' } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ContentTemplate' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
   /marketing/workspaces:
     get:
       tags: [marketing]
@@ -3866,6 +3942,64 @@ components:
                   version_number: { type: integer }
                   actor_id: { type: string, format: uuid }
                   created_at: { type: string, format: date-time }
+    ContentTemplateLayout:
+      type: object
+      description: ظاهر خروجی‌ها؛ اندازه، محدوده‌ی امن و سقف متن از تنظیم content.channel_formats می‌آید
+      required: [background, text_color, accent, font_size, align]
+      additionalProperties: false
+      properties:
+        background: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        text_color: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        accent: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        font_size: { type: integer, minimum: 12, maximum: 160, description: پیکسل در خروجی }
+        align: { type: string, enum: [start, center] }
+    ContentTemplateCreate:
+      type: object
+      required: [brand_id, kind, name, layout]
+      additionalProperties: false
+      properties:
+        brand_id: { type: string, format: uuid }
+        kind: { type: string, enum: [story, carousel, post, email, landing] }
+        name: { type: string, maxLength: 200 }
+        layout: { $ref: '#/components/schemas/ContentTemplateLayout' }
+    ContentTemplate:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        brand_id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        kind: { type: string, enum: [story, carousel, post, email, landing] }
+        name: { type: string }
+        current_version: { type: integer }
+        layout: { $ref: '#/components/schemas/ContentTemplateLayout' }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ContentRender:
+      type: object
+      description: یک کار رندر (شناسه = شناسه‌ی کار)؛ story/post یک PNG، carousel یک PNG برای هر اسلاید (هر heading اسلاید تازه)، email/landing یک HTML
+      properties:
+        id: { type: string, format: uuid }
+        draft_id: { type: string, format: uuid }
+        version_number: { type: integer }
+        template_id: { type: string, format: uuid }
+        template_version: { type: integer }
+        kind: { type: string, enum: [story, carousel, post, email, landing] }
+        status: { type: string, enum: [queued, running, done, failed] }
+        error: { type: string, nullable: true, enum: [TEXT_OUTSIDE_SAFE_AREA, RENDER_FAILED] }
+        files:
+          type: array
+          items:
+            type: object
+            properties:
+              number: { type: integer }
+              media_type: { type: string }
+              width: { type: integer, nullable: true }
+              height: { type: integer, nullable: true }
+              size: { type: integer }
+        requested_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     MarketingWorkspaceCreate:
       type: object
       required: [business_unit_id, name, starts_at, ends_at]

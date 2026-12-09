@@ -4,7 +4,7 @@
 // GET /brands/units = units in the manage scope still without a brand (T-312b). Brand Core
 // versions (T-312) live in core-routes.ts, the asset library (T-314) in
 // asset-routes.ts, briefs and ideas (T-313) in brief-routes.ts / idea-routes.ts, drafts (T-315) in
-// draft-routes.ts.
+// draft-routes.ts, templates and renders (T-317) in template-routes.ts / render-routes.ts.
 import type { Access } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
 import type { FastifyReply } from 'fastify';
@@ -32,6 +32,8 @@ import { briefRoutes } from './brief-routes.ts';
 import { coreRoutes } from './core-routes.ts';
 import { draftRoutes } from './draft-routes.ts';
 import { ideaRoutes } from './idea-routes.ts';
+import { renderRoutes } from './render-routes.ts';
+import { templateRoutes } from './template-routes.ts';
 import type { Embed } from './idea-checks.ts';
 
 export interface ContentOptions {
@@ -161,5 +163,7 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(briefRoutes(options));
     await app.register(ideaRoutes(options));
     await app.register(draftRoutes(options));
+    await app.register(templateRoutes(options));
+    await app.register(renderRoutes(options));
   };
 }

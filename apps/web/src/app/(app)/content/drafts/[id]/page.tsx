@@ -1,4 +1,5 @@
-// One content draft (T-315): editor, channel preview, versions with diff/rollback and comments.
+// One content draft (T-315): editor, channel preview, versions with diff/rollback and comments;
+// renders with the brand's templates (T-317).
 // A draft outside the caller's scope is "not found", like the API answers.
 import { notFound } from 'next/navigation';
 import type { Asset } from '../../../../../features/content/asset-model.ts';
@@ -8,7 +9,9 @@ import {
   type DraftDetail,
   type VersionMeta,
 } from '../../../../../features/content/draft-model.ts';
+import { DraftRenders } from '../../../../../features/content/DraftRenders.tsx';
 import { DraftView } from '../../../../../features/content/DraftView.tsx';
+import type { Render, Template } from '../../../../../features/content/template-model.ts';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import type { Session } from '../../../../../lib/auth/store.ts';
 import { loadMe } from '../../../../../lib/me.ts';
@@ -22,6 +25,28 @@ async function items<T>(session: Session, path: string): Promise<T[]> {
   return response.ok ? ((await response.json()) as { items: T[] }).items : [];
 }
 
+/** Viewers may lack the asset library or brand templates; asking anyway would audit a denied
+ * call per page view. */
+async function loadParts(
+  session: Session,
+  draft: DraftDetail,
+  permissions: Record<string, unknown>,
+) {
+  const id = draft.id;
+  const [versions, comments, assets, renders, templates] = await Promise.all([
+    items<VersionMeta>(session, `/drafts/${id}/versions`),
+    items<DraftComment>(session, `/drafts/${id}/comments`),
+    permissions['content.asset.view']
+      ? items<Asset>(session, `/assets?kind=image&business_unit_id=${draft.business_unit_id}`)
+      : [],
+    items<Render>(session, `/drafts/${id}/renders`),
+    permissions['content.brand.view']
+      ? items<Template>(session, `/templates?brand_id=${draft.brand_id}`)
+      : [],
+  ]);
+  return { versions, comments, assets, renders, templates };
+}
+
 export default async function DraftPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
@@ -33,14 +58,11 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   const draft = (await response.json()) as DraftDetail;
   const me = await loadMe();
   const permissions = me?.permissions ?? {};
-  // Viewers may lack the asset library; asking anyway would audit a denied call per page view.
-  const [versions, comments, assets] = await Promise.all([
-    items<VersionMeta>(session, `/drafts/${id}/versions`),
-    items<DraftComment>(session, `/drafts/${id}/comments`),
-    permissions['content.asset.view']
-      ? items<Asset>(session, `/assets?kind=image&business_unit_id=${draft.business_unit_id}`)
-      : [],
-  ]);
+  const { versions, comments, assets, renders, templates } = await loadParts(
+    session,
+    draft,
+    permissions,
+  );
   const images = assets.filter((asset) => !asset.licence_expired);
   const can = {
     edit: canEditDraft(permissions['content.draft.edit'], draft, me?.id),
@@ -52,6 +74,12 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
         {draft.title}
       </h1>
       <DraftView {...{ draft, versions, comments, images, can }} userId={me?.id} />
+      <DraftRenders
+        draftId={draft.id}
+        templates={templates}
+        renders={renders}
+        canRender={can.edit}
+      />
     </main>
   );
 }

@@ -136,8 +136,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     crm: await crmConnector(config, lavin),
     external: externalWorker(config, lavin),
     channels: await channelSenders(config, lavin, valkey),
-    attachmentScan: attachmentScanner(config, lavin),
-    recordingRetention: recordingRetention(config, lavin),
+    ...fileJobs(config, lavin),
     ...aiJobs(config, lavin),
     pollMs: config.pollMs,
   };
@@ -162,6 +161,21 @@ export type Worker = Awaited<ReturnType<typeof startWorker>>;
 
 function recordingRetention(config: WorkerConfig, lavin: pg.Pool) {
   return config.files ? { pool: lavin, store: objectStore(config.files.store) } : null;
+}
+
+/** Jobs on stored files: antivirus scan, recording retention, template renders. */
+function fileJobs(config: WorkerConfig, lavin: pg.Pool) {
+  return {
+    attachmentScan: attachmentScanner(config, lavin),
+    recordingRetention: recordingRetention(config, lavin),
+    contentRender: contentRender(config, lavin),
+  };
+}
+
+/** Template renders (T-317): need object storage for the files. */
+function contentRender(config: WorkerConfig, lavin: pg.Pool) {
+  if (!config.files) return null;
+  return { pool: lavin, tenantId: config.tenantId, store: objectStore(config.files.store) };
 }
 
 function attachmentScanner(config: WorkerConfig, lavin: pg.Pool) {

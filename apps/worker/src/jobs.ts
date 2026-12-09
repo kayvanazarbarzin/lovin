@@ -12,6 +12,7 @@ import {
   type AssistDeps,
   type ConsumerDefinition,
   type IngestDeps,
+  type RenderJobDeps,
   type RetentionDeps,
   type ScanDeps,
 } from '@lavin/api';
@@ -48,6 +49,7 @@ import {
 import { relayEngineEvents, type FlowableClient } from '@lavin/workflow-facade';
 import type pg from 'pg';
 import { startExternalJobs, type ExternalWorker } from './external-jobs.ts';
+import { contentRenders } from './content-render.ts';
 import { salesDocumentPdf } from './sales-document-pdf.ts';
 import type { Health } from './health.ts';
 import { startLoop, type Outcome } from './loop.ts';
@@ -76,6 +78,8 @@ export interface Resources {
   recordingRetention: RetentionDeps | null;
   /** Knowledge ingestion (T-304); null without object storage and the AI gateway. */
   knowledgeIngestion: IngestDeps | null;
+  /** Template renders (T-317); null without object storage. */
+  contentRender: Omit<RenderJobDeps, 'render'> | null;
   /** AI first responder in channel conversations (T-309); null without the AI gateway. */
   aiResponder: AssistDeps | null;
   pollMs: number;
@@ -313,6 +317,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     attachmentScan(resources, health),
     recordingRetention(resources, health),
     knowledgeIngestion(resources, health),
+    contentRenders(resources.contentRender, health),
     channelHealth(resources, health),
     inboxSla(resources, health),
     ...channelMaintenance(resources, health),

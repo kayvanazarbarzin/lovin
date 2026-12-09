@@ -20,9 +20,11 @@
     "@lavin/observability": "workspace:*",
     "@lavin/settings": "workspace:*",
     "@lavin/workflow-facade": "workspace:*",
+    "@resvg/resvg-js": "2.6.2",
     "ioredis": "^6.0.0",
     "pg": "^8.23.1",
     "playwright-core": "1.65.1",
+    "satori": "0.64.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
