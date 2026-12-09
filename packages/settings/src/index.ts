@@ -78,6 +78,7 @@ export {
 export { readFilePolicy } from './file-policy.ts';
 export {
   antivirusEndpointSchema,
+  endpointUrl,
   FILES_ANTIVIRUS_ENDPOINT,
   FILES_ANTIVIRUS_TEST,
   FILES_STORAGE,
@@ -92,6 +93,23 @@ export {
   type FileEndpoints,
   type StoreEndpoint,
 } from './file-endpoints-read.ts';
+export {
+  AI_GATEWAY_URL_KEY,
+  BOT_API_URLS_KEY,
+  botApiUrlsSchema,
+  ENDPOINT_TESTS,
+  JITSI_KEY,
+  jitsiSchema,
+  OLLAMA_URL_KEY,
+  VLLM_URL_KEY,
+  type BotApiUrls,
+  type JitsiSetting,
+} from './integration-endpoints.ts';
+export {
+  PUBLIC_BASE_URL_KEY,
+  readIntegrationEndpoints,
+  type IntegrationEndpoints,
+} from './integration-endpoints-read.ts';
 export {
   CHANNEL_PROXY_KEY,
   channelProxySchema,

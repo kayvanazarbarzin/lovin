@@ -1,7 +1,7 @@
 // Shared request helpers of the channel account routes.
 import type { Access } from '@lavin/authz';
 import type { BotProvider } from '@lavin/channel-gateway';
-import type { Kek } from '@lavin/settings';
+import { readIntegrationEndpoints, type Kek } from '@lavin/settings';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import type { z } from 'zod';
@@ -12,7 +12,7 @@ import type { Actor } from './changes.ts';
 import type * as schema from './schema.ts';
 
 export interface ConnectionOptions {
-  /** Bot API base URL per provider; default the public API. */
+  /** Bot API base URL per provider from `.env`; `channels.bot_api_urls` wins (T-350). */
   baseUrls?: Partial<Record<BotProvider, string>>;
 }
 
@@ -20,9 +20,15 @@ export interface ChannelOptions {
   pool: Pool;
   audit: AuditStore;
   kek: Kek;
-  /** Public base URL of the channel ingress; shown as each webhook account's `webhook_url`. */
+  /** Public base URL of the channel ingress from `.env`; shown as each webhook account's
+   * `webhook_url` unless `ops.public_base_url` is active (T-350). */
   publicUrl?: string;
   connection?: ConnectionOptions;
+}
+
+/** Base of webhook URLs: the active `ops.public_base_url`, else `.env`. */
+export async function webhookBase(options: ChannelOptions): Promise<string | undefined> {
+  return (await readIntegrationEndpoints(options.pool)).publicBaseUrl ?? options.publicUrl;
 }
 
 export function toView(

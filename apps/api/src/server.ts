@@ -37,7 +37,7 @@ import {
   TRANSLATIONS_CHANGED_EVENT,
   translationRoutes,
 } from './modules/translations/index.ts';
-import { aiRoutes } from './modules/ai/index.ts';
+import { aiRoutes, liveGateway } from './modules/ai/index.ts';
 import { gatewayEmbedder, knowledgeRoutes } from './modules/knowledge/index.ts';
 import { serviceToken } from './service-token.ts';
 import { crmRoutes } from './modules/crm/index.ts';
@@ -90,8 +90,9 @@ const engine = flowable ?? {
 const crm = config.corteza ? crmRepository(config.corteza) : null;
 const audit = createAuditStore(pool);
 // AI gateway as client lavin-api-service (T-306); null → /ai/* and /knowledge/search answer 503.
+// The active `ai.gateway_url` wins over AI_GATEWAY_URL on every call (T-350).
 const aiGateway = config.aiGateway
-  ? { url: config.aiGateway.url, token: serviceToken(config.aiGateway) }
+  ? liveGateway(pool, { url: config.aiGateway.url, token: serviceToken(config.aiGateway) })
   : null;
 const files = await fileServices();
 const app = await buildApp({
@@ -105,7 +106,13 @@ const app = await buildApp({
   trustedProxies: config.trustedProxies,
   modules: [
     localeRoutes({ pool, audit }),
-    settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
+    settingsRoutes({
+      pool,
+      audit,
+      kek,
+      definitions: CATALOG,
+      internalHosts: config.internalHosts,
+    }),
     translationRoutes({ pool, audit, cache: translations }),
     tasksRoutes({
       pool,

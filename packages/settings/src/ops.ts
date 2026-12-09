@@ -18,7 +18,8 @@ export const OPS_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     valueType: 'url',
     scope: 'global',
     sensitivity: 'critical',
-    requiresRestart: true,
+    // Read live for webhook URLs and unsubscribe links (T-350).
+    requiresRestart: false,
     requiredPermission: 'admin.deploy.request',
     labelFa: 'نشانی عمومی سامانه',
   },

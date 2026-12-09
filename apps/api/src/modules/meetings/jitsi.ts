@@ -1,6 +1,6 @@
 // Jitsi room tokens (ADR-007 §2): HS256, claims as Prosody's token auth expects them. A token opens
 // only `room` and is valid from 15 minutes before the start until 30 minutes after the end.
-import { readSecret, type Kek } from '@lavin/settings';
+import { readIntegrationEndpoints, readSecret, type Kek } from '@lavin/settings';
 import { SignJWT } from 'jose';
 import type { Pool } from 'pg';
 import { z } from 'zod';
@@ -53,13 +53,14 @@ export interface Minter {
   ): Promise<RoomToken | null>;
 }
 
+/** `config` is the `.env` default; the active `meet.jitsi` wins on every mint (T-350). */
 export function jitsiMinter(options: { pool: Pool; kek: Kek; config: JitsiConfig }): Minter {
-  const { config } = options;
   return {
     async mint(tenantId, meeting, participant) {
       const address = { tenantId, name: JITSI_SECRET };
       const secret = await readSecret(options.pool, options.kek, address);
       if (!secret) return null;
+      const config = (await readIntegrationEndpoints(options.pool)).jitsi ?? options.config;
       const { notBefore, expiresAt } = tokenWindow(meeting);
       const { email, ...user } = participant;
       const token = await new SignJWT({

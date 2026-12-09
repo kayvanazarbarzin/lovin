@@ -14,7 +14,14 @@ import {
   listAccounts,
   VIEW,
 } from './accounts.ts';
-import { actorOf, credentialText, lockedAccount, toView, type ChannelOptions } from './http.ts';
+import {
+  actorOf,
+  credentialText,
+  lockedAccount,
+  toView,
+  webhookBase,
+  type ChannelOptions,
+} from './http.ts';
 import * as schema from './schema.ts';
 import { testRoute } from './test-route.ts';
 import { rollback } from './versions.ts';
@@ -25,10 +32,11 @@ function readRoutes(options: ChannelOptions): FastifyPluginAsyncZod {
     app.get(
       '/channels/accounts',
       { config: { permission: VIEW }, schema: routeSchema },
-      (request) =>
-        listAccounts(options.pool, request.access as Access).then((rows) =>
-          rows.map((row) => toView(row, options.publicUrl)),
-        ),
+      async (request) => {
+        const base = await webhookBase(options);
+        const rows = await listAccounts(options.pool, request.access as Access);
+        return rows.map((row) => toView(row, base));
+      },
     );
   };
 }
@@ -53,7 +61,7 @@ function createRoute(options: ChannelOptions): FastifyPluginAsyncZod {
         return findAccount(tx, { access: actor.access, id, permission: CONFIGURE });
       });
       if (!account) throw new Error('created channel account not readable');
-      return reply.code(201).send(toView(account, options.publicUrl));
+      return reply.code(201).send(toView(account, await webhookBase(options)));
     });
   };
 }
@@ -84,7 +92,7 @@ function updateRoute(options: ChannelOptions): FastifyPluginAsyncZod {
         };
         await addVersion(tx, { actor, kek: options.kek, account }, input);
         const updated = await findAccount(tx, { ...actor, id: account.id, permission: CONFIGURE });
-        return toView(updated ?? account, options.publicUrl);
+        return toView(updated ?? account, await webhookBase(options));
       });
     });
   };
@@ -110,7 +118,7 @@ function rollbackRoute(options: ChannelOptions): FastifyPluginAsyncZod {
         if (!(await rollback(tx, { actor, account }, request.body.version)))
           return sendProblem(request, reply, { status: 409, code: 'VERSION_NOT_RESTORABLE' });
         const updated = await findAccount(tx, { ...actor, id: account.id, permission: CONFIGURE });
-        return toView(updated ?? account, options.publicUrl);
+        return toView(updated ?? account, await webhookBase(options));
       });
     });
   };

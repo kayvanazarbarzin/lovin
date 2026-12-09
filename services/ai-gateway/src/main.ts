@@ -1,6 +1,7 @@
 // Entry point. From repo root: `pnpm ai:dev` (reads .env; Ollama from `pnpm stack:up:ai`).
 // Env: OIDC_ISSUER (or KEYCLOAK_PORT), OIDC_JWKS_URL, LAVIN_APP_DB_PASSWORD, OLLAMA_URL,
-// optional VLLM_URL, LAVIN_KEK_FILE (remote API key), AI_GATEWAY_PORT. Logs are JSON lines
+// optional VLLM_URL, LAVIN_KEK_FILE (remote API key), AI_GATEWAY_PORT. The active `ai.ollama_url` /
+// `ai.vllm_url` settings win over OLLAMA_URL / VLLM_URL per call (T-350). Logs are JSON lines
 // without request bodies.
 import { loadKek } from '@lavin/settings';
 import pg from 'pg';

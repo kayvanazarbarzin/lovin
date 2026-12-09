@@ -49,6 +49,9 @@ const envSchema = z.object({
   // Proxies whose X-Forwarded-For is believed (the web BFF relays public routes such as /l/<code>
   // with the visitor's address): comma-separated addresses or CIDRs.
   API_TRUSTED_PROXIES: z.string().default('127.0.0.1,::1'),
+  // Internal services (`host:port`, comma-separated) that admin-entered endpoints may point at;
+  // every other private address is refused by the SSRF guard of the settings tests (T-350).
+  LAVIN_INTERNAL_HOSTS: z.string().default(''),
 });
 
 function corteza(e: z.infer<typeof envSchema>) {
@@ -93,6 +96,12 @@ function aiGateway(e: z.infer<typeof envSchema>, issuer: string) {
   };
 }
 
+const commaList = (value: string) =>
+  value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
@@ -103,9 +112,8 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   const issuer = e.OIDC_ISSUER ?? `http://localhost:${e.KEYCLOAK_PORT}/realms/lavin`;
   return {
     listen: { host: e.API_HOST, port: e.API_PORT },
-    trustedProxies: e.API_TRUSTED_PROXIES.split(',')
-      .map((item) => item.trim())
-      .filter(Boolean),
+    trustedProxies: commaList(e.API_TRUSTED_PROXIES),
+    internalHosts: commaList(e.LAVIN_INTERNAL_HOSTS),
     webUrl: e.LAVIN_WEB_URL,
     oidc: {
       issuer,

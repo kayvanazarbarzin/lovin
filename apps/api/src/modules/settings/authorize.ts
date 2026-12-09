@@ -14,6 +14,8 @@ export interface SettingsOptions {
   definitions: readonly SettingDefinition[];
   testActions?: Record<string, TestAction>;
   testTimeoutMs?: number;
+  /** `host:port` of internal services an endpoint test may reach (LAVIN_INTERNAL_HOSTS, T-350). */
+  internalHosts?: readonly string[];
 }
 
 export interface Module {

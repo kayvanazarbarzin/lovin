@@ -9,6 +9,6 @@ export {
   type CopySource,
   type GeneratedCopy,
 } from './copy.ts';
-export { GatewayError, type AiGateway } from './gateway-chat.ts';
+export { GatewayError, liveGateway, type AiGateway } from './gateway-chat.ts';
 export { judgeTone, TONE_PROMPT, type ToneVerdict } from './tone.ts';
 export { uncitedClaims } from './guard/claims.ts';

@@ -5,7 +5,7 @@
 // carries a signed unsubscribe link (body + RFC 8058 List-Unsubscribe) and is otherwise `suppressed`.
 import type { EventHandler } from '@lavin/events';
 import { t } from '@lavin/i18n';
-import type { Kek } from '@lavin/settings';
+import { readIntegrationEndpoints, type Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import {
@@ -37,7 +37,8 @@ export type EmailSend = z.infer<typeof emailSendSchema>;
 export interface EmailSendDeps {
   pool: Pool;
   kek: Kek;
-  /** Public base URL of the channel ingress, used in unsubscribe links. */
+  /** Public base URL of the channel ingress, used in unsubscribe links; the active
+   * `ops.public_base_url` wins (T-350). */
   publicUrl: string;
   sender?: MailSender;
   /** Valkey rate limit + circuit breaker (T-212); without it sends are not throttled. */
@@ -80,7 +81,8 @@ async function sendClaimed(
     return 'suppressed';
   }
   try {
-    const { providerRef } = await connector.sendText(compose(account, request, deps.publicUrl));
+    const base = (await readIntegrationEndpoints(deps.pool)).publicBaseUrl ?? deps.publicUrl;
+    const { providerRef } = await connector.sendText(compose(account, request, base));
     await receipt(deps.pool, messageId, { status: 'sent', providerRef });
     await permit.succeeded();
     return 'sent';

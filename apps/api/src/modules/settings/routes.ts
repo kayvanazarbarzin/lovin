@@ -13,6 +13,7 @@ import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import * as schema from './schema.ts';
 import { authorize, type Module, type SettingsOptions } from './authorize.ts';
+import { endpointTests } from './endpoint-tests.ts';
 import { fileEndpointTests } from './file-tests.ts';
 import { historyRoute, testRoute } from './history.ts';
 import { secretRoute } from './secrets.ts';
@@ -38,6 +39,7 @@ export function settingsRoutes(options: SettingsOptions): FastifyPluginAsyncZod 
         ...options.testActions,
         [LEAD_SCORING_TEST]: checkLeadScoring,
         ...fileEndpointTests(options),
+        ...endpointTests(options.internalHosts ?? []),
       },
     },
     definitions: new Map(options.definitions.map((d) => [d.key, d])),

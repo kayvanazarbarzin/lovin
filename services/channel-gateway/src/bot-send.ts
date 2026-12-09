@@ -6,7 +6,7 @@
 // admin picked this provider (`channels.proxy`). With a throttle, each send takes a token of the
 // account's bucket and passes the channel's circuit breaker first (T-212).
 import type { EventHandler } from '@lavin/events';
-import { readSecret, type Kek } from '@lavin/settings';
+import { readIntegrationEndpoints, readSecret, type Kek } from '@lavin/settings';
 import type { ObjectStore } from '@lavin/files';
 import type { Pool } from 'pg';
 import { z } from 'zod';
@@ -49,7 +49,8 @@ export interface BotSendDeps {
   kek: Kek;
   /** File store for outbound attachments; without it media sends are `unsupported`. */
   store?: ObjectStore;
-  /** Bot API base URL per provider; default the public API. */
+  /** Bot API base URL per provider from `.env`; the active `channels.bot_api_urls` wins (T-350);
+   * neither = the public API. */
   baseUrls?: Partial<Record<SendProvider, string>>;
   /** Valkey rate limit + circuit breaker (T-212); without it sends are not throttled. */
   throttle?: ChannelThrottle;
@@ -86,9 +87,10 @@ export async function loadBotAccount(
   const tenantId = row.tenant_id;
   const token = await readSecret(deps.pool, deps.kek, { tenantId, name: row.name });
   if (!token) throw new BotAccountError(`${input.provider} account secret missing`);
+  const active = (await readIntegrationEndpoints(deps.pool)).botApiUrls[input.provider];
   const options = {
     token,
-    baseUrl: deps.baseUrls?.[input.provider],
+    baseUrl: active ?? deps.baseUrls?.[input.provider],
     dispatcher: await proxyDispatcher(deps, tenantId, input.provider),
   };
   const connector =

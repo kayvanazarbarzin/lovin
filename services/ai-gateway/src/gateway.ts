@@ -3,21 +3,44 @@
 import {
   readAiModels,
   readAiRemoteProvider,
+  readIntegrationEndpoints,
   readSecret,
   type AiPurpose,
   type Kek,
 } from '@lavin/settings';
 import type pg from 'pg';
+import { ollamaDriver } from './ollama-driver.ts';
 import { openAiCompatibleDriver } from './openai-driver.ts';
 import type { Provider, Usage } from './provider.ts';
 
 export interface GatewayDeps {
   pool: pg.Pool;
+  /** From OLLAMA_URL; the active `ai.ollama_url` wins (T-350). */
   ollama: Provider;
-  /** Present when VLLM_URL is configured. */
+  /** Present when VLLM_URL is configured; the active `ai.vllm_url` wins (T-350). */
   vllm?: Provider;
   /** Needed only to read the remote provider's API key. */
   kek?: Kek;
+}
+
+// One driver per address an admin set (the Ollama driver keeps its model digests).
+const drivers = new Map<string, Provider>();
+
+/** The local engine at its active address, else the one from `.env`; null when neither is set. */
+async function localProvider(deps: GatewayDeps, engine: 'ollama' | 'vllm') {
+  const endpoints = await readIntegrationEndpoints(deps.pool);
+  const url = engine === 'ollama' ? endpoints.ollamaUrl : endpoints.vllmUrl;
+  if (!url) return (engine === 'ollama' ? deps.ollama : deps.vllm) ?? null;
+  const id = `${engine} ${url}`;
+  let driver = drivers.get(id);
+  if (!driver) {
+    driver =
+      engine === 'ollama'
+        ? ollamaDriver({ baseUrl: url })
+        : openAiCompatibleDriver({ baseUrl: url, label: 'vllm' });
+    drivers.set(id, driver);
+  }
+  return driver;
 }
 
 export type Resolution =
@@ -30,10 +53,10 @@ export async function resolveModel(
   purpose: AiPurpose,
 ): Promise<Resolution> {
   const choice = (await readAiModels(deps.pool, tenantId))[purpose];
-  if (choice.provider === 'ollama') return { ok: true, provider: deps.ollama, model: choice.model };
-  if (choice.provider === 'vllm') {
-    if (!deps.vllm) return { ok: false, status: 503, code: 'PROVIDER_NOT_CONFIGURED' };
-    return { ok: true, provider: deps.vllm, model: choice.model };
+  if (choice.provider === 'ollama' || choice.provider === 'vllm') {
+    const provider = await localProvider(deps, choice.provider);
+    if (!provider) return { ok: false, status: 503, code: 'PROVIDER_NOT_CONFIGURED' };
+    return { ok: true, provider, model: choice.model };
   }
   const remote = await readAiRemoteProvider(deps.pool, tenantId);
   if (!remote.usable) {

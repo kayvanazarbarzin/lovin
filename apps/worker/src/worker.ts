@@ -7,7 +7,13 @@ import {
   cortezaCrm,
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
-import { campaignStageHandlers, gatewayEmbedder, serviceToken, slaDueHandler } from '@lavin/api';
+import {
+  campaignStageHandlers,
+  gatewayEmbedder,
+  liveGateway,
+  serviceToken,
+  slaDueHandler,
+} from '@lavin/api';
 import { channelThrottle } from '@lavin/channel-gateway';
 import { connectEventBus } from '@lavin/events';
 import { liveFileServices, type FileServices } from '@lavin/files';
@@ -38,11 +44,16 @@ function aiJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
   };
 }
 
+/** The AI gateway as WORKER_CLIENT_ID; the active `ai.gateway_url` wins on every call (T-350). */
+function aiGateway(knowledge: NonNullable<WorkerConfig['knowledge']>, lavin: pg.Pool) {
+  return liveGateway(lavin, { url: knowledge.gatewayUrl, token: serviceToken(knowledge) });
+}
+
 /** AI first responder (T-309): needs the AI gateway only. */
 function aiResponder(config: WorkerConfig, lavin: pg.Pool) {
   const knowledge = config.knowledge;
   if (!knowledge) return null;
-  const gateway = { url: knowledge.gatewayUrl, token: serviceToken(knowledge) };
+  const gateway = aiGateway(knowledge, lavin);
   return { pool: lavin, gateway, embed: gatewayEmbedder(gateway) };
 }
 
@@ -193,11 +204,10 @@ function fileJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
 function knowledgeIngestion(config: WorkerConfig, lavin: pg.Pool, files: Files) {
   const knowledge = config.knowledge;
   if (!knowledge || !files) return null;
-  const token = serviceToken(knowledge);
   return {
     pool: lavin,
     tenantId: config.tenantId,
     store: files.store,
-    embed: gatewayEmbedder({ url: knowledge.gatewayUrl, token }),
+    embed: gatewayEmbedder(aiGateway(knowledge, lavin)),
   };
 }

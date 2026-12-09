@@ -5,7 +5,7 @@ import type { SettingDefinition } from './definition.ts';
 import { SCHEDULE_FREEZE_DEFINITION, scheduleFreezeSchema } from './content-schedule.ts';
 import { SHORT_LINK_BASE_DEFINITION } from './marketing.ts';
 import { OPS_SETTING_DEFINITIONS } from './ops.ts';
-import { FILE_ENDPOINT_DEFINITIONS, FILE_ENDPOINT_SCHEMAS } from './file-endpoints.ts';
+import { ENDPOINT_DEFINITIONS, ENDPOINT_SCHEMAS } from './integration-endpoints.ts';
 import {
   AI_FIRST_RESPONDER_KEY,
   aiFirstResponderSchema,
@@ -254,10 +254,10 @@ export const CATALOG: readonly SettingDefinition[] = [
   SHORT_LINK_BASE_DEFINITION,
   SCHEDULE_FREEZE_DEFINITION,
   ...OPS_SETTING_DEFINITIONS,
-  ...FILE_ENDPOINT_DEFINITIONS,
+  ...ENDPOINT_DEFINITIONS,
 ];
 
-/** Per-key value schemas for `json` and `int` settings that need more than the base type. */
+/** Per-key value schemas for `json`, `int` and `url` settings that need more than the base type. */
 const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [FILES_MAX_UPLOAD_MB]: maxUploadSchema,
   [FILES_ALLOWED_TYPES]: allowedTypesSchema,
@@ -276,7 +276,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [AI_REMOTE_PROVIDER_KEY]: aiRemoteProviderSchema,
   [AI_REFUSAL_TOPICS_KEY]: aiRefusalTopicsSchema,
   [AI_FIRST_RESPONDER_KEY]: aiFirstResponderSchema,
-  ...FILE_ENDPOINT_SCHEMAS,
+  ...ENDPOINT_SCHEMAS,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {
@@ -292,7 +292,7 @@ export function valueSchema(definition: SettingDefinition): z.ZodType {
     case 'duration':
       return z.string().regex(DURATION, 'ISO 8601 duration expected');
     case 'url':
-      return z.url({ protocol: /^(https?|ldaps?)$/ }).max(2000);
+      return KEY_SCHEMAS[definition.key] ?? z.url({ protocol: /^(https?|ldaps?)$/ }).max(2000);
     case 'secret_ref':
       return z.string().max(128).regex(SETTING_KEY, 'secret name expected');
     case 'enum':

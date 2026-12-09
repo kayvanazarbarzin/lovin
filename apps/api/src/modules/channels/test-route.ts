@@ -9,7 +9,7 @@ import {
   type TestableProvider,
 } from '@lavin/channel-gateway';
 import type { Access } from '@lavin/authz';
-import { readSecret } from '@lavin/settings';
+import { readIntegrationEndpoints, readSecret } from '@lavin/settings';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { transaction } from '../../db.ts';
@@ -17,7 +17,7 @@ import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { CONFIGURE, findAccount, type AccountRow } from './accounts.ts';
 import type { Actor } from './changes.ts';
-import { actorOf, lockedAccount, toView, type ChannelOptions } from './http.ts';
+import { actorOf, lockedAccount, toView, webhookBase, type ChannelOptions } from './http.ts';
 import * as schema from './schema.ts';
 import { applyTest, pendingVersion, type PendingVersion } from './versions.ts';
 
@@ -40,7 +40,8 @@ async function runTest(
   if (!credential) throw new Error('channel account credential missing');
   if (provider === 'email')
     return testConnection({ provider, credential, ...(recipient ? { recipient } : {}) });
-  const baseUrl = options.connection?.baseUrls?.[provider];
+  const active = (await readIntegrationEndpoints(options.pool)).botApiUrls[provider];
+  const baseUrl = active ?? options.connection?.baseUrls?.[provider];
   const dispatcher = await proxyDispatcher(options, account.tenant_id, provider);
   return testConnection({
     provider,
@@ -75,7 +76,7 @@ function applyResult(
     const updated = await findAccount(tx, { access: actor.access, id, permission: CONFIGURE });
     const { ok, latency_ms, checks } = result;
     const state = ok ? ('active' as const) : ('failed' as const);
-    const view = toView(updated ?? locked, options.publicUrl);
+    const view = toView(updated ?? locked, await webhookBase(options));
     return { ok, latency_ms, checks, version, state, account: view };
   });
 }

@@ -72,6 +72,9 @@ importers:
       '@lavin/files':
         specifier: workspace:*
         version: link:../../packages/files
+      '@lavin/http':
+        specifier: workspace:*
+        version: link:../../packages/http
       '@lavin/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n

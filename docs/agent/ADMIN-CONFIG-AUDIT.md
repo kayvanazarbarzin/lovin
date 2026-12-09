@@ -40,16 +40,16 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 | Language | Admin-defined labels (pipelines, task forms, canned replies, notification templates) | one language (`labelFa`, free text) | ❌ | T-352 |
 | Channels | Bale/Telegram/email accounts (create, version, test, activate, rollback) | API `/channels/accounts*` (T-202) | ❌ page | T-341 |
 | Channels | Rubika/webchat accounts | SQL (API refuses these providers) | ❌ | T-341 (owner question) |
-| Channels | Bot API base URLs `BALE_/TELEGRAM_/RUBIKA_API_URL`, webhook base `CHANNEL_PUBLIC_URL` | `.env` (api, worker) | ❌ | T-350 |
+| Channels | Bot API base URLs `BALE_/TELEGRAM_/RUBIKA_API_URL`, webhook base `CHANNEL_PUBLIC_URL` | settings `channels.bot_api_urls`, `ops.public_base_url` (critical, SSRF-guarded test; `.env` = first-boot default) | ✅ | T-350 |
 | Channels | Proxy, rate limits, broadcast cap, canned replies, first-response SLA | settings | ✅ | — |
 | Channels | `notify.email_account` / `notify.bale_account` | settings, raw uuid typed by hand | ⚠️ | T-341 (account picker) |
 | CTI | PBX connections, test mode, follow-up, recording retention | `/admin/cti`, settings | ✅ | — |
 | CTI | Extension → user mapping | `/admin/cti`, raw user ids | ⚠️ | T-346 (user picker) |
 | AI | Models, remote provider, refusal topics, first responder, prompts | settings, `/admin/ai/*` | ✅ | — |
-| AI | `AI_GATEWAY_URL`, `OLLAMA_URL`, `VLLM_URL` | `.env` | ❌ | T-350 |
+| AI | `AI_GATEWAY_URL`, `OLLAMA_URL`, `VLLM_URL` | settings `ai.gateway_url`, `ai.ollama_url`, `ai.vllm_url` (read per call) | ✅ | T-350 |
 | Files | Upload size/types, antivirus mode | settings | ✅ | — |
 | Files | Object storage `S3_*`, ClamAV host/port | settings `files.storage`, `files.antivirus_endpoint` (critical, tested; `.env` only while unset) | ✅ | T-349 |
-| Meetings | `JITSI_PUBLIC_URL`, `JITSI_APP_ID`; app secret | `.env`; secret via `PUT /admin/secrets/meet.jitsi_app_secret` (API only) | ❌ | T-350 |
+| Meetings | `JITSI_PUBLIC_URL`, `JITSI_APP_ID`; app secret | setting `meet.jitsi` (URL, app id, domain; read per link); secret `meet.jitsi_app_secret` | ✅ (secrets page: T-351) | T-350 |
 | Secrets | Named secrets not tied to a setting (`meet.jitsi_app_secret`, `crm.corteza.client_secret`) | API only | ⚠️ | T-351 |
 | Operations | `ops.public_base_url`, `ops.log_level` | settings form | 💤 | T-351 |
 | Operations | Telemetry `OTEL_EXPORTER_OTLP_ENDPOINT` | `.env` | ❌ | T-351 |

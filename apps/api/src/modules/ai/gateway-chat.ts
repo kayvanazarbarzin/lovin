@@ -1,9 +1,24 @@
 // Client of the AI gateway's `POST /v1/chat` (T-302) for the chat core (T-306). The gateway
 // streams SSE (`delta`*, then `done` or `error`) and writes the trace row itself; this client sends
 // the API's correlation id and what was fed to the model (retrieval ids, citations, safety flags).
+import { readIntegrationEndpoints } from '@lavin/settings';
+
 export interface AiGateway {
   url: string;
   token: () => Promise<string>;
+  /** Address read before each call (T-350: the active `ai.gateway_url`); `url` otherwise. */
+  current?: () => Promise<string>;
+}
+
+type Database = Parameters<typeof readIntegrationEndpoints>[0];
+
+/** `gateway` whose address follows the active `ai.gateway_url` (T-350); `gateway.url` while unset. */
+export function liveGateway(
+  db: Database,
+  gateway: { url: string; token: () => Promise<string> },
+): AiGateway {
+  const current = async () => (await readIntegrationEndpoints(db)).aiGatewayUrl ?? gateway.url;
+  return { ...gateway, current };
 }
 
 export interface Citation {
@@ -61,7 +76,8 @@ function parseEvent(block: string): ChatEvent | undefined {
 
 /** The model's answer as it is generated; ends with one `done` event. */
 export async function* chatStream(gateway: AiGateway, request: ChatRequest) {
-  const response = await fetch(new URL('/v1/chat', gateway.url), {
+  const base = gateway.current ? await gateway.current() : gateway.url;
+  const response = await fetch(new URL('/v1/chat', base), {
     method: 'POST',
     headers: {
       authorization: `Bearer ${await gateway.token()}`,

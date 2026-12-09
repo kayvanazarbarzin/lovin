@@ -132,9 +132,14 @@ export async function ingestPendingDocuments(deps: IngestDeps, batch = 5): Promi
 }
 
 /** Embeds through the AI gateway's `/v1/embed` with the caller's service token. */
-export function gatewayEmbedder(gateway: { url: string; token: () => Promise<string> }): Embed {
+export function gatewayEmbedder(gateway: {
+  url: string;
+  token: () => Promise<string>;
+  current?: () => Promise<string>;
+}): Embed {
   return async (texts) => {
-    const response = await fetch(new URL('/v1/embed', gateway.url), {
+    const base = gateway.current ? await gateway.current() : gateway.url;
+    const response = await fetch(new URL('/v1/embed', base), {
       method: 'POST',
       headers: {
         authorization: `Bearer ${await gateway.token()}`,

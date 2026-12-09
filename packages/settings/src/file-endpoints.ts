@@ -12,18 +12,19 @@ export const FILES_ANTIVIRUS_ENDPOINT = 'files.antivirus_endpoint';
 export const FILES_STORAGE_TEST = 'files.storage_test';
 export const FILES_ANTIVIRUS_TEST = 'files.antivirus_test';
 
-const endpoint = z
+/** An http(s) service address; credentials never ride in the URL (they are named secrets). */
+export const endpointUrl = z
   .url({ protocol: /^https?$/ })
   .max(500)
   .refine((value) => {
     const url = new URL(value);
     return !url.username && !url.password;
-  }, 'credentials belong in access_key and secret_key_secret, not in the URL');
+  }, 'credentials belong in a named secret, not in the URL');
 
 export const fileStorageSchema = z.strictObject({
-  endpoint,
+  endpoint: endpointUrl,
   /** Browser-facing address of the same store (download links are signed for it). */
-  public_url: endpoint.nullable().default(null),
+  public_url: endpointUrl.nullable().default(null),
   bucket: z.string().regex(/^[a-z0-9][a-z0-9.-]{2,62}$/),
   access_key: z.string().trim().min(1).max(200),
   secret_key_secret: z
