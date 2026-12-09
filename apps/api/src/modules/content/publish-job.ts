@@ -1,6 +1,6 @@
-// The publish job the worker runs (T-324, PRD MKT-007/CNT-014, AT-04, AT-13). At the review's
-// publication time each scheduled publication either becomes a native channel post or a manual
-// handoff, in one transaction with its outbox event. A native post is a `message.send.requested.v1`
+// The publish job the worker runs (T-324, PRD MKT-007/CNT-014, AT-04, AT-13). At its publication
+// time (the review's, or the later of that and its own, T-324c) each scheduled publication either
+// becomes a native channel post or a manual handoff, in one transaction with its outbox event. A native post is a `message.send.requested.v1`
 // with client_msg_id = the publication id, so the channel gateway sends it at most once whatever
 // crashes or redeliveries happen (its claim keeps a crashed send `queued`, later `stuck`, never
 // resending it). The job then reads the gateway's receipt: `sent` → published with the provider
@@ -60,14 +60,16 @@ const ERROR_ONLY: Partial<Record<string, string>> = {
   dead_lettered: 'content.publication.dead_lettered',
 };
 
-/** The oldest due scheduled publication of the tenant, locked, with its account. */
+/** The oldest due scheduled publication of the tenant, locked, with its account: a campaign's at
+ * once, a review's at the later of the review's time and its own (T-324c). */
 async function claimDue(tx: ClientBase, tenantId: string) {
   const { rows } = await tx.query<{ id: string } & Account>(
     `SELECT p.id, a.status, a.capabilities FROM cntn.publication p
        JOIN cntn.review r ON r.id = p.review_id
        JOIN chnl.account a ON a.id = p.account_id
       WHERE p.tenant_id = $1 AND p.status = 'scheduled'
-        AND (p.touchpoint_id IS NOT NULL OR (r.status = 'scheduled' AND r.publish_at <= now()))
+        AND (p.touchpoint_id IS NOT NULL OR (r.status = 'scheduled' AND r.publish_at <= now()
+          AND (p.publish_at IS NULL OR p.publish_at <= now())))
       ORDER BY p.created_at LIMIT 1 FOR UPDATE OF p SKIP LOCKED`,
     [tenantId],
   );

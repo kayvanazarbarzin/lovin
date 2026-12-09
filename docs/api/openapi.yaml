@@ -2053,13 +2053,13 @@ paths:
       summary: مقصد انتشار برای بازبینی باز پیش‌نویس (T-324، MKT-007، CNT-014)؛ حساب بله/تلگرام/روبیکای tenant (سراسری یا واحد پیش‌نویس) + شناسه یا @نام کانال، و در صورت نیاز رندر تصویری تمام‌شده‌ی همان نسخه؛ worker در زمان انتشار با channel_post تأییدشده پست native می‌فرستد (رسید واقعی)، وگرنه بسته‌ی خروجی + کارت «انتشار دستی» می‌سازد
       x-permission: content.draft.publish
       x-events: [content.publication.changed.v1]
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [account_id, chat_id], additionalProperties: false, properties: { account_id: { type: string, format: uuid }, chat_id: { type: string, maxLength: 64 }, render_id: { type: string, format: uuid } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [account_id, chat_id], additionalProperties: false, properties: { account_id: { type: string, format: uuid }, chat_id: { type: string, maxLength: 64 }, render_id: { type: string, format: uuid }, publish_at: { type: string, format: date-time, description: 'زمان جداگانه‌ی این مقصد (T-324c)؛ در آینده و نه زودتر از زمان بازبینی؛ بدون آن = زمان بازبینی' } } } } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ContentPublication' } } } }
         '403': { description: AUTHZ_DENIED }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 'NO_OPEN_REVIEW | DUPLICATE_PUBLICATION' }
-        '422': { description: 'UNKNOWN_ACCOUNT | UNKNOWN_RENDER' }
+        '422': { description: 'UNKNOWN_ACCOUNT | UNKNOWN_RENDER | PUBLISH_TIME_TOO_EARLY' }
     get:
       tags: [content]
       summary: وضعیت انتشارهای پیش‌نویس (scheduled، publishing، published، awaiting_manual، failed، cancelled) با مرجع رسید، بسته‌ی خروجی، کارت دستی، مدرک و دلیل خطا
@@ -2067,6 +2067,23 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ContentPublication' } } } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /publications/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [content]
+      summary: تغییر یا حذف زمان جداگانه‌ی یک مقصد انتشار (T-324c) تا وقتی scheduled است؛ مقصد در دیرترینِ زمان خودش و زمان بازبینی منتشر می‌شود؛ null = زمان بازبینی
+      x-permission: content.draft.publish
+      x-events: [content.publication.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [publish_at], additionalProperties: false, properties: { publish_at: { type: [string, 'null'], format: date-time } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ContentPublication' } } } }
+        '403': { description: AUTHZ_DENIED }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'NOT_RESCHEDULABLE (شروع یا تمام شده، یا انتشار نقطه‌ی تماس کمپین)' }
+        '412': { description: VERSION_CONFLICT }
+        '422': { description: PUBLISH_TIME_TOO_EARLY }
 
   /publications/{id}/evidence:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -4159,6 +4176,7 @@ components:
         provider: { type: string }
         chat_id: { type: string }
         render_id: { type: [string, 'null'], format: uuid }
+        publish_at: { type: [string, 'null'], format: date-time, description: 'زمان جداگانه (T-324c)؛ null = زمان بازبینی؛ انتشار در دیرترینِ هر دو' }
         status: { type: string, enum: [scheduled, publishing, published, awaiting_manual, failed, cancelled] }
         method: { type: [string, 'null'], enum: [native, manual, null] }
         provider_ref: { type: [string, 'null'] }

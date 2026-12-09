@@ -31,6 +31,8 @@ export interface Publication {
   task_id: string | null;
   evidence: { url: string | null; by: string } | null;
   error: string | null;
+  publish_at: string | null;
+  version: number;
 }
 type Request = {
   method: 'GET' | 'POST' | 'PATCH';

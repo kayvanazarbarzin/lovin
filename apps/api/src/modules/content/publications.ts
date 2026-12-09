@@ -7,7 +7,8 @@
 // scheduled → cancelled when a new version supersedes the review. Every change writes an audit
 // row and `content.publication.changed.v1`: as the user, or as the system for the publish job.
 // A campaign touchpoint's publication (T-325) is due as soon as it exists and is not part of the
-// review's publish step.
+// review's publish step. A publication may have its own time (T-324c): it goes out at the later of
+// that and the review's time; NULL = the review's.
 import { randomUUID } from 'node:crypto';
 import { createEvent, writeOutbox, type Queryable } from '@lavin/events';
 import type { ClientBase } from 'pg';
@@ -52,6 +53,7 @@ export interface PublicationRow {
   error: string | null;
   requested_by: string;
   touchpoint_id: string | null;
+  publish_at: Date | null;
   version: string;
   created_at: Date;
   updated_at: Date;
@@ -61,12 +63,12 @@ const COLUMNS = `p.id, p.tenant_id, p.business_unit_id, p.review_id, p.draft_id,
   p.account_id, (SELECT a.provider FROM chnl.account a WHERE a.id = p.account_id) AS provider,
   p.chat_id, p.render_id, p.status, p.method, p.provider_ref, p.bundle, p.task_id, p.evidence_url,
   p.evidence_attachment_id, p.evidence_by, p.evidence_at, p.error, p.requested_by, p.touchpoint_id,
-  p.version, p.created_at, p.updated_at`;
+  p.publish_at, p.version, p.created_at, p.updated_at`;
 
 export interface NewPublication {
   review: { id: string; draft_id: string; version_number: number };
   businessUnitId: string;
-  target: { accountId: string; chatId: string; renderId: string | null };
+  target: { accountId: string; chatId: string; renderId: string | null; publishAt?: Date | null };
 }
 
 /** Inserts a row; undefined when the review already has this target (or the touchpoint a row). */
@@ -77,8 +79,8 @@ async function insertRow(
   const { review, target } = input;
   const { rows } = await tx.query<PublicationRow>(
     `INSERT INTO cntn.publication AS p (tenant_id, business_unit_id, review_id, draft_id,
-       version_number, account_id, chat_id, render_id, requested_by, touchpoint_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       version_number, account_id, chat_id, render_id, requested_by, touchpoint_id, publish_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
      ON CONFLICT DO NOTHING RETURNING ${COLUMNS}`,
     [
       input.tenantId,
@@ -91,6 +93,7 @@ async function insertRow(
       target.renderId,
       input.requestedBy,
       input.touchpointId,
+      target.publishAt ?? null,
     ],
   );
   return rows[0];
@@ -145,6 +148,7 @@ type Change = Partial<
     | 'evidence_by'
     | 'evidence_at'
     | 'error'
+    | 'publish_at'
   >
 >;
 
@@ -173,6 +177,7 @@ const payloadOf = (row: PublicationRow) => ({
   account_id: row.account_id,
   status: row.status,
   method: row.method,
+  publish_at: row.publish_at?.toISOString() ?? null,
 });
 
 /** Audit + event; `actor` null = the publish job. */
@@ -181,7 +186,8 @@ export async function recordPublication(
   row: PublicationRow,
   change: { action: string; actor: Actor | null },
 ) {
-  const changes = { status: row.status, method: row.method, error: row.error };
+  const own = row.publish_at ? { publish_at: row.publish_at.toISOString() } : {};
+  const changes = { status: row.status, method: row.method, error: row.error, ...own };
   const entry = { id: row.id, version: Number(row.version), action: change.action };
   if (change.actor) {
     const payload = payloadOf(row);

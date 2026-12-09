@@ -6,6 +6,8 @@ import { z } from 'zod';
 import type { PublicationRow } from './publications.ts';
 
 const iso = z.iso.datetime();
+/** A target's own publication time (T-324c). */
+export const publishAtInput = z.iso.datetime({ offset: true });
 const STATUSES = [
   'scheduled',
   'publishing',
@@ -19,6 +21,7 @@ export const publicationCreate = z.strictObject({
   account_id: z.guid(),
   chat_id: botSendSchema.shape.chat_id,
   render_id: z.guid().optional(),
+  publish_at: publishAtInput.optional(),
 });
 export const evidenceBody = z
   .strictObject({
@@ -42,6 +45,8 @@ export const publicationView = z.object({
   provider: z.string(),
   chat_id: z.string(),
   render_id: z.guid().nullable(),
+  /** Own time; null = the review's. It goes out at the later of both. */
+  publish_at: iso.nullable(),
   status: z.enum(STATUSES),
   method: z.enum(['native', 'manual']).nullable(),
   provider_ref: z.string().nullable(),
@@ -73,6 +78,7 @@ export const toPublicationView = (row: PublicationRow): z.infer<typeof publicati
   ...{ id: row.id, review_id: row.review_id, draft_id: row.draft_id },
   ...{ version_number: row.version_number, account_id: row.account_id, provider: row.provider },
   ...{ chat_id: row.chat_id, render_id: row.render_id, status: row.status, method: row.method },
+  publish_at: row.publish_at?.toISOString() ?? null,
   ...{ provider_ref: row.provider_ref, bundle: row.bundle, task_id: row.task_id },
   evidence:
     row.evidence_at && row.evidence_by

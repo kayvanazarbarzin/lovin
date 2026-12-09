@@ -1,14 +1,15 @@
 // Publications over HTTP (T-324, PRD MKT-007/CNT-014). `POST /drafts/{id}/publications`
 // (content.draft.publish on the draft) adds a target to the draft's open review: a Bale, Telegram
 // or Rubika account of the tenant (tenant-wide or of the draft's unit) and the channel's chat id,
-// optionally a finished image render of the reviewed version; the worker publishes it at the
-// review's publication time. `GET /drafts/{id}/publications` (content.draft.view) shows each
+// optionally a finished image render of the reviewed version, optionally its own later time
+// (publication-time.ts); the worker publishes it at the review's publication time or its own. `GET /drafts/{id}/publications` (content.draft.view) shows each
 // target's state, receipt reference, export bundle, manual card and failure reason.
 // `POST /publications/{id}/evidence` (content.draft.publish) ends a manual handoff, or settles a
 // failed native post, with an https link and/or a file attached to the manual card; the card is
 // closed and, when it was the last open publication, the review's publish step too (as the
 // caller). 404 = draft not in scope (audited); 409 NO_OPEN_REVIEW, DUPLICATE_PUBLICATION,
-// NOT_AWAITING_EVIDENCE; 422 UNKNOWN_ACCOUNT, UNKNOWN_RENDER, UNKNOWN_ATTACHMENT.
+// NOT_AWAITING_EVIDENCE; 422 UNKNOWN_ACCOUNT, UNKNOWN_RENDER, UNKNOWN_ATTACHMENT,
+// PUBLISH_TIME_TOO_EARLY.
 import type { FastifyBaseLogger } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { ClientBase } from 'pg';
@@ -23,6 +24,7 @@ import { visibleDraft } from './draft-http.ts';
 import { draftParams } from './draft-schema.ts';
 import { DRAFT_VIEW, findDraft } from './drafts.ts';
 import { closePublishStep } from './publication-close.ts';
+import { timeProblem, timeRoute } from './publication-time.ts';
 import {
   evidenceBody,
   publicationCreate,
@@ -82,10 +84,14 @@ async function create(tx: ClientBase, actor: Actor, input: { draftId: string; bo
     return { status: 422, code: 'UNKNOWN_ACCOUNT' } as const;
   if (!(await renderUsable(tx, body.render_id, review)))
     return { status: 422, code: 'UNKNOWN_RENDER' } as const;
+  const publishAt = body.publish_at ? new Date(body.publish_at) : null;
+  const problem = timeProblem(publishAt, review);
+  if (problem) return problem;
   const target = {
     accountId: body.account_id,
     chatId: body.chat_id,
     renderId: body.render_id ?? null,
+    publishAt,
   };
   const row = await insertPublication(tx, actor, {
     review,
@@ -210,5 +216,6 @@ export function publicationRoutes(deps: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     createRoutes(app, deps);
     evidenceRoute(app, deps);
+    timeRoute(app, deps);
   };
 }
