@@ -32,6 +32,8 @@ export {
   type TemplateLayout,
 } from './modules/content/index.ts';
 export {
+  CAMPAIGN_CARD,
+  campaignHook,
   campaignStageHandlers,
   campaignVisible,
   marketingRoutes,
