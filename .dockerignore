@@ -1,0 +1,27 @@
+# Build context of infra/compose/lavin/Dockerfile (T-333): sources only — no installed modules,
+# secrets, git history, caches or agent/editor state.
+**/node_modules
+**/.next
+**/.next-e2e-*
+**/.turbo
+**/test-results
+**/playwright-report
+**/coverage
+**/*.tsbuildinfo
+.git
+.env
+.env.*
+.secrets
+*.pem
+*.key
+output
+tmp
+.claude
+.claude-flow
+.ruv-swarm
+.agents
+.vscode
+.github
+docs
+# The RBAC seed (`authz:seed`) reads the permission matrix.
+!docs/security/permission-matrix.csv

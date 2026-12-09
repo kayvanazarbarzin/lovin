@@ -620,6 +620,25 @@ importers:
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
 
+  tools/acceptance:
+    dependencies:
+      '@lavin/channel-gateway':
+        specifier: workspace:*
+        version: link:../../services/channel-gateway
+      '@lavin/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@lavin/workflow-facade':
+        specifier: workspace:*
+        version: link:../../services/workflow-facade
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+
   tools/db-migrate:
     dependencies:
       pg:
