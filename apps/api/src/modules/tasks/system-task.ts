@@ -1,9 +1,10 @@
-// Cards other modules open (T-217: callback task for a missed call; T-313: content idea → task).
+// Cards other modules open (T-217: callback task for a missed call; T-313: content idea → task;
+// T-324: manual publish card, whose attachments may serve as publication evidence).
 // The card goes to the first column of the board with that key and belongs to the board's owner
 // team; with `user` it is opened by, assigned to and owned by that user in their business unit
 // (the user is the audit/event actor). Row, audit entry and `task.created.v1` are written in the
 // caller's transaction.
-import { createEvent, writeOutbox } from '@lavin/events';
+import { createEvent, writeOutbox, type Queryable } from '@lavin/events';
 import type { ClientBase } from 'pg';
 import { writeAudit } from '../audit/index.ts';
 
@@ -83,4 +84,16 @@ export async function openSystemTask(tx: ClientBase, input: SystemTask): Promise
     }),
   );
   return created.id;
+}
+
+/** True when the file is an attachment of that card (of the tenant). */
+export async function isCardAttachment(
+  db: Queryable,
+  input: { tenantId: string; taskId: string; attachmentId: string },
+) {
+  const { rows } = await db.query(
+    'SELECT 1 FROM task.attachment WHERE id = $1 AND task_id = $2 AND tenant_id = $3',
+    [input.attachmentId, input.taskId, input.tenantId],
+  );
+  return rows.length === 1;
 }

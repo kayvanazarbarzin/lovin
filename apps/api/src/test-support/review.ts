@@ -2,11 +2,13 @@
 // Flowable 7.2 + Lavin's listener with BPM-CONTENT-01 deployed, a tenant with units A and B, a
 // brand in A, the content board (owner team = brand team), people with matrix roles, the content,
 // tasks, marketing and calendar APIs (content with the hook, the engine and marketing's campaign
-// check) and an event pump running the projector and the starter.
+// check) and an event pump running the projector, the starter and any extra consumers (T-324: the
+// Bale sender).
 import { randomUUID } from 'node:crypto';
 import { loadAccess } from '@lavin/authz';
 import { contentApproval, toBpmnXml } from '@lavin/bpmn';
 import { createPerson, createTestIssuer, type TestPerson } from '@lavin/test-kit';
+import type { EventHandler } from '@lavin/events';
 import type pg from 'pg';
 import { Network } from 'testcontainers';
 import { buildApp } from '../app.ts';
@@ -99,7 +101,7 @@ async function seed(pool: pg.Pool, issuer: Issuer, tenant: string) {
   };
 }
 
-export async function startReviewStack() {
+export async function startReviewStack(consumers: [string, EventHandler][] = []) {
   const network = await new Network().start();
   const [started, bpm] = await Promise.all([startMigratedDatabase(8), startEngine(network)]);
   const pool = started.pool;
@@ -110,6 +112,7 @@ export async function startReviewStack() {
   const settle = eventPump({ lavin: pool, bpm }, tenant, [
     ['task-projector', taskProjector({ [contentApproval.key]: 'content' })],
     ['content-review-starter', startContentReview(bpm.flowable)],
+    ...consumers,
   ]);
   const audit = createAuditStore(pool);
   const app = await buildApp({
@@ -135,5 +138,6 @@ export async function startReviewStack() {
     await bpm.database.stop();
     await network.stop();
   };
-  return { pool, app, bpm, settle, ...seeded, stop };
+  const database = started.database.app;
+  return { pool, app, bpm, settle, tenant, database, ...seeded, stop };
 }

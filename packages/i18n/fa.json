@@ -293,6 +293,7 @@
   "cti.followUp.callbackTitle": "تماس بی‌پاسخ: با {caller} تماس بگیرید",
   "cti.followUp.complaintTitle": "شکایت تلفنی از {caller}",
   "cti.followUp.unknownCaller": "شمارهٔ ناشناس",
+  "content.publication.manualTitle": "انتشار دستی: {title} در {channel}",
   "nav.pbx": "اتصال‌های تلفنی (PBX)",
   "cti.admin.title": "اتصال‌های PBX",
   "cti.admin.intro": "هر تغییر ابتدا نسخهٔ در انتظار می‌سازد و فقط پس از قبول شدن آزمون اتصال فعال می‌شود.",

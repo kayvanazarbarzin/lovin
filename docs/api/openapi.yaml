@@ -2046,6 +2046,43 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '503': { description: STORAGE_NOT_CONFIGURED }
 
+  /drafts/{id}/publications:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: مقصد انتشار برای بازبینی باز پیش‌نویس (T-324، MKT-007، CNT-014)؛ حساب بله/تلگرام/روبیکای tenant (سراسری یا واحد پیش‌نویس) + شناسه یا @نام کانال، و در صورت نیاز رندر تصویری تمام‌شده‌ی همان نسخه؛ worker در زمان انتشار با channel_post تأییدشده پست native می‌فرستد (رسید واقعی)، وگرنه بسته‌ی خروجی + کارت «انتشار دستی» می‌سازد
+      x-permission: content.draft.publish
+      x-events: [content.publication.changed.v1]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [account_id, chat_id], additionalProperties: false, properties: { account_id: { type: string, format: uuid }, chat_id: { type: string, maxLength: 64 }, render_id: { type: string, format: uuid } } } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ContentPublication' } } } }
+        '403': { description: AUTHZ_DENIED }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'NO_OPEN_REVIEW | DUPLICATE_PUBLICATION' }
+        '422': { description: 'UNKNOWN_ACCOUNT | UNKNOWN_RENDER' }
+    get:
+      tags: [content]
+      summary: وضعیت انتشارهای پیش‌نویس (scheduled، publishing، published، awaiting_manual، failed، cancelled) با مرجع رسید، بسته‌ی خروجی، کارت دستی، مدرک و دلیل خطا
+      x-permission: content.draft.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ContentPublication' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /publications/{id}/evidence:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: مدرک انتشار دستی (T-324)؛ لینک https و/یا پیوست کارت «انتشار دستی»؛ برای awaiting_manual یا انتشار native ناموفق (failed)؛ کارت دستی بسته می‌شود و اگر آخرین انتشار باز بود گام publish با خروجی published/exported (از مسیر BPM، به نام فراخواننده)
+      x-permission: content.draft.publish
+      x-events: [content.publication.changed.v1, task.transitioned.v1, content.review.changed.v1]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, properties: { url: { type: string, format: uri, maxLength: 2000 }, attachment_id: { type: string, format: uuid } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ContentPublication' } } } }
+        '403': { description: AUTHZ_DENIED }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: NOT_AWAITING_EVIDENCE }
+        '422': { description: UNKNOWN_ATTACHMENT }
+
   /templates:
     get:
       tags: [content]
@@ -4083,6 +4120,29 @@ components:
         status: { type: string, enum: [approved, scheduled, in_approval] }
         publish_at: { type: [string, 'null'], format: date-time }
         version: { type: integer }
+    ContentPublication:
+      type: object
+      description: یک مقصد انتشار (T-324)؛ published فقط با رسید ارائه‌دهنده (native) یا مدرک (manual)
+      properties:
+        id: { type: string, format: uuid, description: همان client_msg_id ارسال کانال }
+        review_id: { type: string, format: uuid }
+        draft_id: { type: string, format: uuid }
+        version_number: { type: integer }
+        account_id: { type: string, format: uuid }
+        provider: { type: string }
+        chat_id: { type: string }
+        render_id: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [scheduled, publishing, published, awaiting_manual, failed, cancelled] }
+        method: { type: [string, 'null'], enum: [native, manual, null] }
+        provider_ref: { type: [string, 'null'] }
+        bundle: { type: [object, 'null'], properties: { text: { type: string }, render_id: { type: [string, 'null'] }, files: { type: array, items: { type: object, properties: { number: { type: integer }, media_type: { type: string } } } } } }
+        task_id: { type: [string, 'null'], format: uuid }
+        evidence: { type: [object, 'null'], properties: { url: { type: [string, 'null'] }, attachment_id: { type: [string, 'null'] }, by: { type: string, format: uuid }, at: { type: string, format: date-time } } }
+        error: { type: [string, 'null'] }
+        requested_by: { type: string, format: uuid }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     CalendarItem:
       type: object
       properties:

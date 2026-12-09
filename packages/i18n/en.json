@@ -293,6 +293,7 @@
   "cti.followUp.callbackTitle": "Missed call: call {caller} back",
   "cti.followUp.complaintTitle": "Phone complaint from {caller}",
   "cti.followUp.unknownCaller": "unknown number",
+  "content.publication.manualTitle": "Manual publish: {title} on {channel}",
   "nav.pbx": "PBX connections",
   "cti.admin.title": "PBX connections",
   "cti.admin.intro": "Every change creates a pending version that becomes active only after its connection test passes.",

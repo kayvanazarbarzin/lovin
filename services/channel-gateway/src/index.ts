@@ -34,6 +34,7 @@ export {
   type BotConnectorOptions,
 } from './bot-connector.ts';
 export { proxyDispatcher } from './proxy.ts';
+export { outboundReceipt, type OutboundReceipt } from './claim.ts';
 export {
   CAPABILITIES,
   capabilityRefusal,

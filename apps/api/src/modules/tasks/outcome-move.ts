@@ -1,7 +1,9 @@
 // Moving a process's open card by outcome (T-323) for modules that decide a step from their own
-// screens (the content calendar schedules and moves publications). It is the same RequestTransition
-// as a drag on the board: the card's board column carrying the outcome is the target, so the
-// caller's task scope, the owning module's hook, the engine and the audit all apply.
+// screens (the content calendar schedules and moves publications), and closing a card a module
+// opened (T-324: the manual publish card once evidence is in). It is the same RequestTransition as
+// a drag on the board: the card's board column carrying the outcome (or the board's first terminal
+// column) is the target, so the caller's task scope, the owning module's hook, the engine and the
+// audit all apply.
 import type { Queryable } from '@lavin/events';
 import {
   transitionTask,
@@ -47,5 +49,29 @@ export async function moveOpenCard(
     targetColumnId: card.target,
     expectedVersion: card.version,
     formData: move.formData,
+  });
+}
+
+/** Moves an open card into the first terminal column of its board. */
+export async function closeCard(
+  deps: TransitionDeps,
+  caller: Caller,
+  taskId: string,
+): Promise<OutcomeMoveResult> {
+  const { rows } = await deps.pool.query<{ version: number; target: string | null }>(
+    `SELECT t.version::int AS version,
+            (SELECT c.id FROM task.board_column c WHERE c.board_id = t.board_id AND c.is_terminal
+              ORDER BY c.position LIMIT 1) AS target
+       FROM task.task t JOIN task.board_column here ON here.id = t.column_id
+      WHERE t.tenant_id = $1 AND t.id = $2 AND NOT here.is_terminal`,
+    [caller.access.tenantId, taskId],
+  );
+  const card = rows[0];
+  if (!card) return { kind: 'no_card' };
+  if (!card.target) return { kind: 'no_column' };
+  return transitionTask(deps, caller, {
+    id: taskId,
+    targetColumnId: card.target,
+    expectedVersion: card.version,
   });
 }

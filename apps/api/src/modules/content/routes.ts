@@ -32,6 +32,7 @@ import { coreRoutes } from './core-routes.ts';
 import { draftRoutes } from './draft-routes.ts';
 import { ideaRoutes } from './idea-routes.ts';
 import { renderRoutes } from './render-routes.ts';
+import { publicationRoutes } from './publication-routes.ts';
 import { scheduleRoutes } from './schedule-routes.ts';
 import { batchRoutes } from './draft-batch-routes.ts';
 import { templateRoutes } from './template-routes.ts';
@@ -161,5 +162,6 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(scheduleRoutes(options));
     await app.register(templateRoutes(options));
     await app.register(renderRoutes(options));
+    await app.register(publicationRoutes(options));
   };
 }

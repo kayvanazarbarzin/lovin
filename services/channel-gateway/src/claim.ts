@@ -87,3 +87,31 @@ export async function receipt(
     [messageId, entry.status, entry.providerRef ?? null, entry.error?.slice(0, 500) ?? null],
   );
 }
+
+export interface OutboundReceipt {
+  status: string;
+  providerRef: string | null;
+  error: string | null;
+}
+
+/** Newest receipt of the outbound message an account sent to `chatId` under `clientMsgId` (with the
+ * provider reference of its send, also once delivered/read), or null when no such message exists
+ * yet: how a caller that only wrote the send request learns its fate. */
+export async function outboundReceipt(
+  db: Pick<Pool, 'query'>,
+  input: { tenantId: string; accountId: string; chatId: string; clientMsgId: string },
+): Promise<OutboundReceipt | null> {
+  const { rows } = await db.query<OutboundReceipt>(
+    `SELECT r.status, r.error,
+            (SELECT y.provider_ref FROM chnl.delivery_receipt y
+              WHERE y.message_id = m.id AND y.provider_ref IS NOT NULL
+              ORDER BY y.at DESC, y.id DESC LIMIT 1) AS "providerRef"
+       FROM chnl.conversation c
+       JOIN chnl.message m ON m.conversation_id = c.id AND m.client_msg_id = $4
+       JOIN LATERAL (SELECT status, error FROM chnl.delivery_receipt x
+                      WHERE x.message_id = m.id ORDER BY x.at DESC, x.id DESC LIMIT 1) r ON true
+      WHERE c.tenant_id = $1 AND c.account_id = $2 AND c.external_chat_id = $3`,
+    [input.tenantId, input.accountId, input.chatId, input.clientMsgId],
+  );
+  return rows[0] ?? null;
+}

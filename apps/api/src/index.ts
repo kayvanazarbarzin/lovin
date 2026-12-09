@@ -18,9 +18,11 @@ export { channelRoutes } from './modules/channels/index.ts';
 export {
   contentRoutes,
   isPageJob,
+  publishDueContent,
   renderPendingContent,
   type ContentRenderer,
   type ImageCanvas,
+  type PublishJobDeps,
   type RenderBlock,
   type RenderedFile,
   type RenderJob,

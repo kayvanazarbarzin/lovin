@@ -4,6 +4,7 @@ export { REVIEW_CARD, REVIEW_CHANGED } from './review.ts';
 export { reviewHook } from './review-hook.ts';
 export { startContentReview, type ReviewEngine } from './review-starter.ts';
 export { renderPendingContent, type RenderJobDeps } from './render-job.ts';
+export { publishDueContent, type PublishJobDeps } from './publish-job.ts';
 export { isPageJob } from './render-pages.ts';
 export type {
   ContentRenderer,

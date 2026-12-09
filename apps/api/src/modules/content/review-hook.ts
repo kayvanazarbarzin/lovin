@@ -4,12 +4,15 @@
 // approve, publish, or edit for rework), an approver may not be the draft's owner or the author of
 // the version under review (409 `approver_is_author`), a rework request needs a reason (422), and a
 // schedule or calendar move needs a future `publish_at` (422); a move inside the freeze window must
-// go back to approval (409 `reapproval_required`, T-323). After the engine accepted: the review
-// moves to the next stage (with its new publication time) and the decision becomes a step.
+// go back to approval (409 `reapproval_required`, T-323); the publish step ends as `published` or
+// `exported` only when every publication has a receipt or evidence, with the matching outcome (409
+// `publication_pending`, T-324). After the engine accepted: the review moves to the next stage
+// (with its new publication time) and the decision becomes a step.
 import { normalizePersian } from '@lavin/i18n';
 import type { ClientBase } from 'pg';
 import type { CardMove, HookRefusal, TransitionHook } from '../tasks/index.ts';
 import { findDraft } from './drafts.ts';
+import { publicationOutcome } from './publications.ts';
 import {
   addStep,
   CLOSED,
@@ -88,6 +91,16 @@ function formRefusal(move: CardMove): HookRefusal | null {
   return null;
 }
 
+const ENDINGS: ReadonlySet<string> = new Set(['published', 'exported']);
+
+/** The publish step never ends in success without receipts or evidence (T-324); other steps have
+ * no path to these outcomes, which the engine refuses (AT-06). */
+async function publicationRefusal(tx: ClientBase, move: CardMove, review: Context) {
+  if (move.task.task_key !== 'publish' || !ENDINGS.has(move.outcome)) return null;
+  if ((await publicationOutcome(tx, review.id)) === move.outcome) return null;
+  return { kind: 'rejected', reason: 'publication_pending' } as const;
+}
+
 /** A plain move is refused when the current or the new time is inside the freeze window. */
 async function freezeRefusal(tx: ClientBase, move: CardMove, review: Context) {
   if (move.outcome !== 'rescheduled') return null;
@@ -106,7 +119,11 @@ async function check(tx: ClientBase, move: CardMove): Promise<HookRefusal | null
   const author = actorId === review.owner_id || actorId === review.author_id;
   if (step.step === 'approve' && move.outcome === 'approved' && author)
     return { kind: 'rejected', reason: 'approver_is_author' };
-  return formRefusal(move) ?? (await freezeRefusal(tx, move, review));
+  return (
+    formRefusal(move) ??
+    (await freezeRefusal(tx, move, review)) ??
+    (await publicationRefusal(tx, move, review))
+  );
 }
 
 async function accepted(tx: ClientBase, move: CardMove) {

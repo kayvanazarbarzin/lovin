@@ -8,6 +8,7 @@ import type { ClientBase } from 'pg';
 import type { Actor } from './assets.ts';
 import { recordContent } from './content-record.ts';
 import type { DraftRow } from './drafts.ts';
+import { cancelPublications } from './publications.ts';
 
 export const REVIEW_CHANGED = 'content.review.changed.v1';
 export const CONTENT_PROCESS = 'BPM-CONTENT-01';
@@ -195,8 +196,9 @@ export async function submitDraft(tx: ClientBase, actor: Actor, draft: DraftRow)
 
 /**
  * A new version was saved (`draft` is the updated row): an open review in review, approval,
- * approved or scheduled is superseded and the new version goes back to review. Rework
- * (`changes_requested`) keeps its review: the writer resubmits through the rework task.
+ * approved or scheduled is superseded (its publications not yet started are cancelled, T-324) and
+ * the new version goes back to review. Rework (`changes_requested`) keeps its review: the writer
+ * resubmits through the rework task.
  */
 export async function reviewNewVersion(tx: ClientBase, actor: Actor, draft: DraftRow) {
   const open = await lockOpenReview(tx, draft.id);
@@ -204,6 +206,7 @@ export async function reviewNewVersion(tx: ClientBase, actor: Actor, draft: Draf
   const superseded = await setStatus(tx, open, { status: 'superseded' });
   await addStep(tx, actor, { review: superseded, step: 'supersede', outcome: 'new_version' });
   await recordReview(tx, actor, { review: superseded, action: 'content.draft.edit' });
+  await cancelPublications(tx, actor, superseded.id);
   const review = await insertReview(tx, actor, draft);
   await addStep(tx, actor, { review, step: 'submit', outcome: 'new_version' });
   await recordReview(tx, actor, { review, action: 'content.draft.edit' });
