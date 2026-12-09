@@ -20,7 +20,7 @@ import { createAuditStore, startAuditVerification } from './modules/audit/index.
 import { localeRoutes, loginAuthorizer, userLocale } from './modules/orgs/index.ts';
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
-import { contentRoutes } from './modules/content/index.ts';
+import { contentRoutes, REVIEW_CARD, reviewHook } from './modules/content/index.ts';
 import { marketingRoutes, segmentContacts } from './modules/marketing/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
@@ -99,7 +99,7 @@ const app = await buildApp({
     localeRoutes({ pool, audit }),
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
     translationRoutes({ pool, audit, cache: translations }),
-    tasksRoutes({ pool, audit, engine, files }),
+    tasksRoutes({ pool, audit, engine, files, hooks: { [REVIEW_CARD]: reviewHook } }),
     workflowRoutes({ pool, audit, engine: flowable }),
     supportRoutes({ pool, audit }),
     ctiRoutes({

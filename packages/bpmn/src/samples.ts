@@ -143,59 +143,114 @@ export const supportComplaint: Design = {
   edges: COMPLAINT_EDGES,
 };
 
+const CONTENT_NODES: Design['nodes'] = [
+  { id: 'submitted', kind: 'start', name: 'ارسال برای بازبینی', x: 40, y: 122 },
+  {
+    id: 'review',
+    kind: 'userTask',
+    name: 'بازبینی محتوا',
+    x: 120,
+    y: 100,
+    candidateGroups: ['lavin-content'],
+  },
+  { id: 'reviewed', kind: 'exclusiveGateway', name: 'نتیجه بازبینی', x: 270, y: 115 },
+  {
+    id: 'approve',
+    kind: 'userTask',
+    name: 'تأیید برند و حقوقی',
+    x: 350,
+    y: 100,
+    candidateGroups: ['lavin-brand'],
+  },
+  { id: 'decision', kind: 'exclusiveGateway', name: 'تصمیم', x: 500, y: 115 },
+  {
+    id: 'schedule',
+    kind: 'userTask',
+    name: 'زمان‌بندی انتشار',
+    x: 580,
+    y: 100,
+    candidateGroups: ['lavin-content'],
+  },
+  { id: 'timed', kind: 'exclusiveGateway', name: 'زمان‌بندی شد؟', x: 730, y: 115 },
+  {
+    id: 'publish',
+    kind: 'userTask',
+    name: 'انتشار',
+    x: 810,
+    y: 100,
+    candidateGroups: ['lavin-content'],
+  },
+  { id: 'channel', kind: 'exclusiveGateway', name: 'روش انتشار', x: 960, y: 115 },
+  { id: 'published', kind: 'end', name: 'منتشر شد', x: 1060, y: 62 },
+  { id: 'exported', kind: 'end', name: 'خروجی دستی', x: 1060, y: 182 },
+  { id: 'withdrawn', kind: 'end', name: 'کنار گذاشته شد', x: 60, y: 262 },
+  // The rework task goes to the draft's writer (variable set when the process starts).
+  {
+    id: 'revise',
+    kind: 'userTask',
+    name: 'اصلاح محتوا',
+    x: 350,
+    y: 240,
+    assignee: '${lavinWriterId}',
+    candidateGroups: ['lavin-content'],
+  },
+  { id: 'resubmit', kind: 'exclusiveGateway', name: 'ارسال دوباره؟', x: 200, y: 255 },
+];
+
+const outcomeIs = (value: string) => `\${outcome == '${value}'}`;
+
+// Every user task leaves through a gateway with at least two branches (Flowable refuses a condition
+// on a single one), so a card dropped on a column whose outcome the step does not allow is refused
+// by the engine (AT-06).
+const CONTENT_EDGES: Design['edges'] = [
+  { id: 'f_submitted_review', source: 'submitted', target: 'review' },
+  { id: 'f_review_reviewed', source: 'review', target: 'reviewed' },
+  { id: 'f_reviewed', source: 'reviewed', target: 'approve', condition: outcomeIs('reviewed') },
+  {
+    id: 'f_review_changes',
+    source: 'reviewed',
+    target: 'revise',
+    condition: outcomeIs('changes_requested'),
+  },
+  { id: 'f_approve_decision', source: 'approve', target: 'decision' },
+  { id: 'f_approved', source: 'decision', target: 'schedule', condition: outcomeIs('approved') },
+  {
+    id: 'f_approve_changes',
+    source: 'decision',
+    target: 'revise',
+    condition: outcomeIs('changes_requested'),
+  },
+  { id: 'f_schedule_timed', source: 'schedule', target: 'timed' },
+  { id: 'f_scheduled', source: 'timed', target: 'publish', condition: outcomeIs('scheduled') },
+  {
+    id: 'f_schedule_changes',
+    source: 'timed',
+    target: 'revise',
+    condition: outcomeIs('changes_requested'),
+  },
+  { id: 'f_publish_channel', source: 'publish', target: 'channel' },
+  { id: 'f_published', source: 'channel', target: 'published', condition: outcomeIs('published') },
+  { id: 'f_exported', source: 'channel', target: 'exported', condition: outcomeIs('exported') },
+  { id: 'f_revise_resubmit', source: 'revise', target: 'resubmit' },
+  // The reworked version goes back to review; the writer may also withdraw the draft.
+  {
+    id: 'f_resubmitted',
+    source: 'resubmit',
+    target: 'review',
+    condition: outcomeIs('resubmitted'),
+  },
+  { id: 'f_withdrawn', source: 'resubmit', target: 'withdrawn', condition: outcomeIs('withdrawn') },
+];
+
 /**
- * BPM-CONTENT-01 (AT-06): from "awaiting approval" only approve or request changes is possible;
- * a revision returns to approval.
+ * BPM-CONTENT-01 (MKT-005, AT-06, AT-16): review → brand/legal approval → schedule → publish or
+ * manual export. Review, approval or scheduling may send the draft back to its writer for rework,
+ * which returns to review or is withdrawn. Card columns carry the outcomes; the content module
+ * guards who may decide.
  */
 export const contentApproval: Design = {
   key: 'BPM-CONTENT-01',
   name: 'تأیید محتوا',
-  nodes: [
-    { id: 'submitted', kind: 'start', name: 'ارسال برای تأیید', x: 40, y: 122 },
-    {
-      id: 'approve',
-      kind: 'userTask',
-      name: 'تأیید محتوا',
-      x: 140,
-      y: 100,
-      candidateGroups: ['lavin-brand'],
-    },
-    { id: 'decision', kind: 'exclusiveGateway', name: 'تصمیم', x: 320, y: 115 },
-    {
-      id: 'publish',
-      kind: 'userTask',
-      name: 'انتشار',
-      x: 420,
-      y: 40,
-      candidateGroups: ['lavin-content'],
-    },
-    {
-      id: 'revise',
-      kind: 'userTask',
-      name: 'اصلاح',
-      x: 420,
-      y: 180,
-      candidateGroups: ['lavin-content'],
-    },
-    { id: 'published', kind: 'end', name: 'منتشر شد', x: 600, y: 62 },
-  ],
-  edges: [
-    { id: 'f_submitted_approve', source: 'submitted', target: 'approve' },
-    { id: 'f_approve_decision', source: 'approve', target: 'decision' },
-    {
-      id: 'f_approved',
-      source: 'decision',
-      target: 'publish',
-      condition: "${outcome == 'approved'}",
-    },
-    {
-      id: 'f_changes',
-      source: 'decision',
-      target: 'revise',
-      condition: "${outcome == 'changes_requested'}",
-    },
-    { id: 'f_publish_end', source: 'publish', target: 'published' },
-    // The revised content goes back for approval instead of ending the process.
-    { id: 'f_revise_approve', source: 'revise', target: 'approve' },
-  ],
+  nodes: CONTENT_NODES,
+  edges: CONTENT_EDGES,
 };

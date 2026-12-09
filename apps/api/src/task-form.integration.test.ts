@@ -1,5 +1,5 @@
 // @integration — T-115 user-task forms on real engines: migrated Lavin DB, Flowable 7.2 + listener,
-// the API over HTTP. The content approval task pins the form from `bpm.task_forms`; invalid
+// the API over HTTP. The content review task pins the form from `bpm.task_forms`; invalid
 // `form_data` → 422 and the Flowable task stays open; valid data completes it with typed variables.
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -41,7 +41,7 @@ let settle: () => Promise<void>;
 
 const forms: TaskForms = {
   forms: {
-    'BPM-CONTENT-01:approve': {
+    'BPM-CONTENT-01:review': {
       type: 'object',
       properties: {
         channel: { type: 'string', title: 'کانال انتشار', enum: ['site', 'bale'] },
@@ -108,13 +108,13 @@ interface Card {
   form?: { properties: Record<string, unknown> };
 }
 
-async function approvalCard(): Promise<Card> {
+async function reviewCard(): Promise<Card> {
   const response = await fetch(`${base}/tasks/boards/${org.content.id}`, {
     headers: org.people.brand.headers,
   });
   const board = (await response.json()) as { columns: { tasks: (Card & { title: string })[] }[] };
   const card = board.columns.flatMap((column) => column.tasks).find((task) => !!task.form);
-  if (!card) throw new Error('no approval card with a form');
+  if (!card) throw new Error('no review card with a form');
   return card;
 }
 
@@ -123,7 +123,7 @@ const drag = (card: Card, formData: Record<string, unknown>) =>
     method: 'POST',
     headers: { ...org.people.brand.headers, 'content-type': 'application/json' },
     body: JSON.stringify({
-      target_column_id: org.content.columns['approved'],
+      target_column_id: org.content.columns['reviewed'],
       expected_version: card.version,
       form_data: formData,
     }),
@@ -147,7 +147,7 @@ describe('T-115: user-task form gates completion', () => {
     const context = { lavinTeamId: org.teams.brand, lavinRelatedType: 'content' };
     const instance = await bpm.flowable.start(contentApproval.key, context, 'post-9');
     await settle();
-    const card = await approvalCard();
+    const card = await reviewCard();
     expect(Object.keys(card.form?.properties ?? {})).toContain('publishOn');
 
     const invalid = await drag(card, { channel: 'tv', budget: 1.5, extra: 'x' });
@@ -163,8 +163,8 @@ describe('T-115: user-task form gates completion', () => {
       ]),
     );
     const open = await bpm.flowable.tasks(instance.id);
-    expect(open.map((task) => task.taskDefinitionKey)).toEqual(['approve']);
-    expect((await approvalCard()).version).toBe(card.version);
+    expect(open.map((task) => task.taskDefinitionKey)).toEqual(['review']);
+    expect((await reviewCard()).version).toBe(card.version);
 
     const valid = await drag(card, {
       channel: 'bale',
@@ -175,7 +175,7 @@ describe('T-115: user-task form gates completion', () => {
     });
     expect(valid.status).toBe(200);
     expect((await bpm.flowable.tasks(instance.id)).map((task) => task.taskDefinitionKey)).toEqual([
-      'publish',
+      'approve',
     ]);
     const variables = await engineVariables(instance.id);
     expect(variables['channel']).toMatchObject({ type: 'string', value: 'bale' });
@@ -183,7 +183,7 @@ describe('T-115: user-task form gates completion', () => {
     expect(variables['budget']).toMatchObject({ type: 'long', value: 1200 });
     expect(variables['rating']).toMatchObject({ type: 'double', value: 4.5 });
     expect(variables['urgent']).toMatchObject({ type: 'boolean', value: true });
-    expect(variables['outcome']).toMatchObject({ value: 'approved' });
+    expect(variables['outcome']).toMatchObject({ value: 'reviewed' });
 
     const attempts = await pool.query<{ result: string; reason: string | null }>(
       'SELECT result, reason FROM task.transition WHERE task_id = $1 ORDER BY id',

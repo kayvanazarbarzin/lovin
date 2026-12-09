@@ -1,7 +1,8 @@
 // Starting a draft, saving a version or rolling back to an older one (T-315), each in one
 // transaction: a saved draft is locked in the caller's edit scope, the If-Match version must be
 // current, the brief must belong to the brand, and every image asset must still be usable
-// (expired licence → 409 ASSET_LICENCE_EXPIRED, T-314).
+// (expired licence → 409 ASSET_LICENCE_EXPIRED, T-314). A version saved while the draft is in
+// review, approval, approved or scheduled sends the new version back to review (T-316).
 import type { ClientBase } from 'pg';
 import type { Actor } from './assets.ts';
 import { EDIT } from './content-record.ts';
@@ -15,6 +16,7 @@ import {
   type NewDraft,
   type VersionRow,
 } from './drafts.ts';
+import { reviewNewVersion } from './review.ts';
 
 export type SaveResult =
   | { kind: 'saved'; draft: DraftRow; saved: VersionRow }
@@ -70,5 +72,7 @@ export async function saveVersion(
   });
   if (refused) return { kind: 'refused', ...refused };
   const restoredFrom = source ? source.number : null;
-  return { kind: 'saved', ...(await addVersion(tx, actor, { draft, body, restoredFrom })) };
+  const saved = await addVersion(tx, actor, { draft, body, restoredFrom });
+  await reviewNewVersion(tx, actor, saved.draft);
+  return { kind: 'saved', ...saved };
 }

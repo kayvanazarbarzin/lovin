@@ -59,8 +59,8 @@ async function seedBoard(tenant: string) {
     [board.id, tenant, board.team],
   );
   const columns = [
-    ['awaiting', 'در انتظار تأیید', null],
-    ['approved', 'تأیید شد', 'approved'],
+    ['awaiting', 'در انتظار', null],
+    ['reviewed', 'بازبینی شد', 'reviewed'],
     ['published', 'منتشر شد', 'published'],
   ] as const;
   for (const [position, [key, name, outcome]] of columns.entries()) {
@@ -123,7 +123,7 @@ test('AT-06: illegal drag rolls back with the reason; legal drag stays; SSE adds
   await backend.flowable.start('BPM-CONTENT-01', { lavinTeamId: board.team }, 'post-e2e');
   await backend.pump(tenant);
   await openBoard(page);
-  const card = cell(page, 'awaiting').getByTestId('task-card').filter({ hasText: 'تأیید محتوا' });
+  const card = cell(page, 'awaiting').getByTestId('task-card').filter({ hasText: 'بازبینی محتوا' });
   await expect(card).toBeVisible();
 
   await drag(page, card.locator('[role="button"]'), cell(page, 'published'));
@@ -133,11 +133,13 @@ test('AT-06: illegal drag rolls back with the reason; legal drag stays; SSE adds
   await expect(card).toBeVisible();
   await expect(cell(page, 'published').getByTestId('task-card')).toHaveCount(0);
 
-  await drag(page, card.locator('[role="button"]'), cell(page, 'approved'));
+  await drag(page, card.locator('[role="button"]'), cell(page, 'reviewed'));
   await expect(page.getByTestId('board-message')).toContainText('منتقل شد');
-  await expect(cell(page, 'approved').getByTestId('task-card')).toHaveCount(1);
+  await expect(cell(page, 'reviewed').getByTestId('task-card')).toHaveCount(1);
   await backend.pump(tenant);
-  await expect(cell(page, 'awaiting').getByText('انتشار')).toBeVisible({ timeout: 20_000 });
+  await expect(cell(page, 'awaiting').getByText('تأیید برند و حقوقی')).toBeVisible({
+    timeout: 20_000,
+  });
 
   const results = await new AxeBuilder({ page }).analyze();
   const serious = results.violations.filter((item) =>

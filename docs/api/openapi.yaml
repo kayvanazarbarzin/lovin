@@ -621,9 +621,10 @@ paths:
                 target_column_id: { type: string, format: uuid }
                 expected_version: { type: integer }
                 position: { type: number }
-                form_data: { type: object, description: 'داده فرم user task؛ سرور آن را با فرم pin‌شده تسک (Task.form) اعتبارسنجی می‌کند (T-115)' }
+                form_data: { type: object, description: 'داده فرم user task؛ سرور آن را با فرم pin‌شده تسک (Task.form) اعتبارسنجی می‌کند (T-115). کارت‌های BPM-CONTENT-01: changes_requested به form_data.reason نیاز دارد (T-316)' }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Task' } } } }
+        '403': { description: 'AUTHZ_DENIED — کارت BPM-CONTENT-01 بدون مجوز گام روی پیش‌نویس (content.draft.review|approve|publish|edit)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '409': { $ref: '#/components/responses/TransitionRejected' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Validation' }
@@ -1943,20 +1944,29 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { description: 'UNKNOWN_MENTION | VERSION_NOT_FOUND' }
 
-  /content/{id}/submit-for-review:
+  /drafts/{id}/submit:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
       tags: [content]
-      summary: ارسال نسخه به بازبینی — اجرای برندگارد/EVAL و BPM-CONTENT-01
+      summary: ارسال نسخه‌ی جاری به بازبینی (T-316، MKT-005)؛ یک چرخه‌ی باز در هر پیش‌نویس؛ worker فرایند BPM-CONTENT-01 را شروع می‌کند و هر گام بعدی (بازبینی، تأیید برند/حقوقی، زمان‌بندی، انتشار یا خروجی دستی، اصلاح) فقط با POST /tasks/{id}/transition
       x-permission: content.draft.edit
-      x-events: [content.submitted.v1]
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/CorrelationId' } ]
-      requestBody:
-        content:
-          application/json:
-            schema: { type: object, properties: { version_id: { type: string, format: uuid }, note: { type: string } } }
+      x-events: [content.review.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
       responses:
-        '202': { description: Submitted }
+        '202': { description: Accepted, content: { application/json: { schema: { $ref: '#/components/schemas/ContentReview' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: REVIEW_OPEN }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /drafts/{id}/reviews:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: چرخه‌های تأیید پیش‌نویس (جدیدترین اول) با همه‌ی تصمیم‌ها، کاربر و علت اصلاح (AT-16)
+      x-permission: content.draft.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ContentReviewHistory' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /marketing/workspaces:
     get:
@@ -3828,6 +3838,34 @@ components:
         body: { type: string }
         mentions: { type: array, items: { type: string, format: uuid } }
         created_at: { type: string, format: date-time }
+    ContentReview:
+      type: object
+      description: یک اجرای BPM-CONTENT-01 برای یک پیش‌نویس؛ نسخه‌ی تازه در in_review/in_approval/approved/scheduled آن را superseded می‌کند و دوباره به بازبینی می‌رود (نسخه‌ی تأییدشده منجمد است)
+      properties:
+        id: { type: string, format: uuid }
+        draft_id: { type: string, format: uuid }
+        version_number: { type: integer }
+        status: { type: string, enum: [in_review, in_approval, changes_requested, approved, scheduled, published, exported, superseded, withdrawn] }
+        submitted_by: { type: string, format: uuid }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    ContentReviewHistory:
+      allOf:
+        - { $ref: '#/components/schemas/ContentReview' }
+        - type: object
+          properties:
+            steps:
+              type: array
+              items:
+                type: object
+                properties:
+                  step: { type: string, enum: [submit, review, approve, revise, schedule, publish, supersede] }
+                  outcome: { type: string }
+                  reason: { type: string, nullable: true, description: علت درخواست اصلاح (اجباری برای changes_requested) }
+                  version_number: { type: integer }
+                  actor_id: { type: string, format: uuid }
+                  created_at: { type: string, format: date-time }
     MarketingWorkspaceCreate:
       type: object
       required: [business_unit_id, name, starts_at, ends_at]

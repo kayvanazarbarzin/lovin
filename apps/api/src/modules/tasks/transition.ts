@@ -3,7 +3,9 @@
 // path for that outcome the engine refuses, nothing changes and the answer is 409. Accepted and
 // rejected attempts are both recorded (task.transition + audit). A task with a user-task form
 // (T-115) moves only with `form_data` its pinned form accepts: else 422 and Flowable is not called.
-// A card with an unfinished dependency cannot enter a terminal column (T-117).
+// A card with an unfinished dependency cannot enter a terminal column (T-117). The module that owns
+// a BPM card's related record may add its own rules (T-316 content approval) through a hook keyed by
+// `related_type`, wired by the composition root: checked before the engine is asked, told after.
 import type { Access } from '@lavin/authz';
 import { createEvent, writeOutbox } from '@lavin/events';
 import { formDataSchema, variableTypes } from '@lavin/settings';
@@ -37,8 +39,33 @@ export type TransitionOutcome =
   | { kind: 'done'; task: Task }
   | { kind: 'not_found' }
   | { kind: 'precondition' }
+  | { kind: 'forbidden'; permission: string }
   | { kind: 'rejected'; reason: string }
   | { kind: 'invalid_form'; errors: { path: string; message: string }[] };
+
+/** A BPM card moving to a column with an outcome. */
+export interface CardMove {
+  task: Pick<TaskRow, 'id' | 'related_id' | 'task_key' | 'process_instance_id'>;
+  outcome: string;
+  formData: Record<string, unknown>;
+  caller: Caller;
+}
+export type HookRefusal = Exclude<
+  TransitionOutcome,
+  { kind: 'done' | 'not_found' | 'precondition' }
+>;
+export interface TransitionHook {
+  /** Why the move is refused before the engine is asked, or null. */
+  check(tx: PoolClient, move: CardMove): Promise<HookRefusal | null>;
+  /** The engine accepted the move; same transaction. */
+  accepted(tx: PoolClient, move: CardMove): Promise<void>;
+}
+export interface TransitionDeps {
+  pool: Pool;
+  engine: BpmEngine;
+  /** By the card's `related_type`. */
+  hooks?: Record<string, TransitionHook>;
+}
 
 async function record(
   tx: PoolClient,
@@ -144,9 +171,21 @@ async function accept(
   return toTask(moved);
 }
 
-type Refusal = Exclude<TransitionOutcome, { kind: 'done' | 'not_found' | 'precondition' }>;
+type Refusal = HookRefusal;
 type Column = NonNullable<Awaited<ReturnType<typeof lockColumn>>>;
 const refused = (reason: string): Refusal => ({ kind: 'rejected', reason });
+type Allowed = { kind: 'allowed'; move: CardMove | null; hook: TransitionHook | null };
+interface Attempt {
+  deps: TransitionDeps;
+  caller: Caller;
+  task: TaskRow;
+  input: TransitionInput;
+}
+
+function hookOf(deps: TransitionDeps, task: TaskRow) {
+  const type = task.kind === 'bpm' ? task.related_type : null;
+  return (type && deps.hooks?.[type]) || null;
+}
 
 /** WIP limits are checked on every column, counting all tasks there, not only visible ones. */
 async function wipReached(tx: PoolClient, column: Column, task: TaskRow) {
@@ -158,26 +197,35 @@ async function wipReached(tx: PoolClient, column: Column, task: TaskRow) {
   return (rows[0]?.count ?? 0) >= column.wip_limit;
 }
 
-/** Why the move is refused, or null when the engine (for BPM tasks) accepted it. */
-async function refusal(
-  tx: PoolClient,
-  engine: BpmEngine,
-  task: TaskRow,
-  input: TransitionInput,
-): Promise<Refusal | null> {
+/** Why the move is refused, or `allowed` when the hook and the engine (for BPM tasks) accepted it. */
+async function verdict(tx: PoolClient, attempt: Attempt): Promise<Refusal | Allowed> {
+  const { deps, task, input } = attempt;
   const column = await lockColumn(tx, input.targetColumnId);
   if (column?.board_id !== task.board_id) return refused('column_not_on_board');
   if (await wipReached(tx, column, task)) return refused('wip_limit_reached');
   if (column.is_terminal && (await hasOpenDependency(tx, task.id)))
     return refused('blocked_by_dependency');
-  const errors = column.bpm_outcome ? checkForm(task, input.formData ?? {}) : [];
+  const formData = input.formData ?? {};
+  const errors = column.bpm_outcome ? checkForm(task, formData) : [];
   if (errors.length) return { kind: 'invalid_form', errors };
-  const reason = await engineVerdict(engine, task, column.bpm_outcome, input.formData ?? {});
-  return reason ? refused(reason) : null;
+  const hook = column.bpm_outcome ? hookOf(deps, task) : null;
+  const move = column.bpm_outcome
+    ? { task, outcome: column.bpm_outcome, formData, caller: attempt.caller }
+    : null;
+  const hookRefusal = hook && move ? await hook.check(tx, move) : null;
+  if (hookRefusal) return hookRefusal;
+  const reason = await engineVerdict(deps.engine, task, column.bpm_outcome, formData);
+  return reason ? refused(reason) : { kind: 'allowed', move, hook };
+}
+
+function reasonOf(refusal: Refusal) {
+  if (refusal.kind === 'invalid_form') return 'form_invalid';
+  if (refusal.kind === 'forbidden') return `not_permitted:${refusal.permission}`;
+  return refusal.reason;
 }
 
 export async function transitionTask(
-  deps: { pool: Pool; engine: BpmEngine },
+  deps: TransitionDeps,
   caller: Caller,
   input: TransitionInput,
 ): Promise<TransitionOutcome> {
@@ -185,12 +233,14 @@ export async function transitionTask(
     const task = await lockTask(tx, caller.access, input.id);
     if (!task) return { kind: 'not_found' };
     if (task.version !== input.expectedVersion) return { kind: 'precondition' };
-    const refusedBy = await refusal(tx, deps.engine, task, input);
-    if (refusedBy) {
-      const reason = refusedBy.kind === 'invalid_form' ? 'form_invalid' : refusedBy.reason;
+    const result = await verdict(tx, { deps, caller, task, input });
+    if (result.kind !== 'allowed') {
+      const reason = reasonOf(result);
       await record(tx, caller, task, { column: input.targetColumnId, result: 'rejected', reason });
-      return refusedBy;
+      return result;
     }
-    return { kind: 'done', task: await accept(tx, caller, task, input.targetColumnId) };
+    const moved = await accept(tx, caller, task, input.targetColumnId);
+    if (result.hook && result.move) await result.hook.accepted(tx, result.move);
+    return { kind: 'done', task: moved };
   });
 }

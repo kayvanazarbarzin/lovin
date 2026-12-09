@@ -237,6 +237,7 @@ describe('worker crash and restart (T-101)', () => {
     expect(Object.keys(body.jobs).sort()).toEqual(
       [
         'broadcast-fanout',
+        'content-review-starter',
         'cti-follow-up',
         'engine-relay',
         'external:sla.due',

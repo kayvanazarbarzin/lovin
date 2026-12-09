@@ -22,7 +22,7 @@ public class LavinOutboxAutoConfiguration {
                     Statement statement = connection.createStatement()) {
                 statement.execute(OutboxEventListener.TABLE_DDL);
                 // Columns added after the first release; existing tables get them too.
-                for (String column : new String[] {"team_id", "related_type", "related_id"}) {
+                for (String column : new String[] {"team_id", "related_type", "related_id", "business_unit_id", "assignee"}) {
                     statement.execute("ALTER TABLE lavin_outbox ADD COLUMN IF NOT EXISTS " + column + " text");
                 }
             } catch (SQLException error) {

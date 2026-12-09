@@ -245,7 +245,7 @@ describe('E2E-02: call → case → BPM → board → escalation', () => {
 });
 
 describe('AT-06: the BPM engine refuses an illegal drag; nothing moves', () => {
-  it('awaiting approval → published is refused (409), → approved is accepted', async () => {
+  it('in review → published is refused (409), → reviewed is accepted', async () => {
     const context = {
       lavinTeamId: org.teams.brand,
       lavinRelatedType: 'content',
@@ -254,7 +254,7 @@ describe('AT-06: the BPM engine refuses an illegal drag; nothing moves', () => {
     await bpm.flowable.start(contentApproval.key, context, 'post-7');
     await settle();
     const [card] = await boardTasks(org.people.brand, org.content.id);
-    expect(card).toMatchObject({ title: 'تأیید محتوا', column: org.content.columns['awaiting'] });
+    expect(card).toMatchObject({ title: 'بازبینی محتوا', column: org.content.columns['awaiting'] });
     const drag = (target: string, version: number) =>
       post(org.people.brand, `/tasks/${card?.id}/transition`, {
         target_column_id: org.content.columns[target],
@@ -270,13 +270,13 @@ describe('AT-06: the BPM engine refuses an illegal drag; nothing moves', () => {
       column: org.content.columns['awaiting'],
       version: card?.version,
     });
-    expect((await drag('approved', (card?.version ?? 0) + 5)).status).toBe(412);
-    expect((await drag('approved', card?.version ?? 0)).status).toBe(200);
+    expect((await drag('reviewed', (card?.version ?? 0) + 5)).status).toBe(412);
+    expect((await drag('reviewed', card?.version ?? 0)).status).toBe(200);
     await settle();
     const titles = (await boardTasks(org.people.brand, org.content.id))
       .map((task) => task.title)
       .sort();
-    expect(titles).toEqual(['انتشار', 'تأیید محتوا']);
+    expect(titles).toEqual(['بازبینی محتوا', 'تأیید برند و حقوقی']);
     const attempts = await pool.query(
       'SELECT result, reason FROM task.transition WHERE task_id = $1 ORDER BY id',
       [card?.id],

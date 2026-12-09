@@ -1,7 +1,9 @@
 // Projects Flowable user tasks onto kanban boards (ADR-002 §3, kind = 'bpm'). Runs as an
 // inbox-deduplicated consumer (`handleOnce`/`consume`), so a redelivered engine event inserts
-// nothing; `flowable_task_id` is unique as a second guard. Team and related record come from the
-// process variables the listener copied into the event (lavinTeamId/RelatedType/RelatedId).
+// nothing; `flowable_task_id` is unique as a second guard. Team, business unit and related record
+// come from the process variables the listener copied into the event (lavinTeamId/BusinessUnitId/
+// RelatedType/RelatedId); without a team the card belongs to the board's owner team, like system
+// cards. A user task assigned to a Lavin user id (e.g. the content rework task) keeps that assignee.
 // The task pins its user-task form (T-115) from the active `bpm.task_forms` version.
 import { createEvent, writeOutbox, type EventEnvelope, type EventHandler } from '@lavin/events';
 import { activeVersion, TASK_FORMS_KEY, taskFormKey, taskFormsSchema } from '@lavin/settings';
@@ -9,10 +11,18 @@ import type { ClientBase } from 'pg';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (value: unknown) => (typeof value === 'string' && value ? value : null);
+const uuid = (value: unknown) => {
+  const found = text(value);
+  return found && UUID.test(found) ? found : null;
+};
 
 async function firstColumn(tx: ClientBase, tenantId: string, boardKey: string) {
-  const { rows } = await tx.query<{ board_id: string; column_id: string }>(
-    `SELECT b.id AS board_id, c.id AS column_id FROM task.board b
+  const { rows } = await tx.query<{
+    board_id: string;
+    column_id: string;
+    owner_team: string | null;
+  }>(
+    `SELECT b.id AS board_id, c.id AS column_id, b.owner_team FROM task.board b
        JOIN task.board_column c ON c.board_id = b.id
       WHERE b.tenant_id = $1 AND b.key = $2 ORDER BY c.position LIMIT 1`,
     [tenantId, boardKey],
@@ -40,16 +50,17 @@ async function formOf(
 async function insertTask(
   tx: ClientBase,
   event: EventEnvelope,
-  place: { board_id: string; column_id: string; processKey: string },
+  place: { board_id: string; column_id: string; owner_team: string | null; processKey: string },
 ) {
   const payload = event.payload;
-  const team = text(payload['team_id']);
   const taskKey = text(payload['task_key']);
   const form = await formOf(tx, event.tenant_id, place.processKey, taskKey);
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO task.task (tenant_id, board_id, column_id, kind, flowable_task_id, process_instance_id, title,
-       team_id, related_type, related_id, task_key, form_schema)
-     VALUES ($1, $2, $3, 'bpm', $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (flowable_task_id) DO NOTHING RETURNING id`,
+       team_id, related_type, related_id, task_key, form_schema, business_unit_id, assignee_id)
+     VALUES ($1, $2, $3, 'bpm', $4, $5, $6, $7, $8, $9, $10, $11,
+       (SELECT id FROM orgs.business_unit WHERE id = $12 AND tenant_id = $1),
+       (SELECT id FROM orgs.user_profile WHERE id = $13 AND tenant_id = $1)) ON CONFLICT (flowable_task_id) DO NOTHING RETURNING id`,
     [
       event.tenant_id,
       place.board_id,
@@ -57,11 +68,13 @@ async function insertTask(
       text(payload['task_id']),
       text(payload['process_instance_id']),
       text(payload['task_name']) ?? 'Task',
-      team && UUID.test(team) ? team : null,
+      uuid(payload['team_id']) ?? place.owner_team,
       text(payload['related_type']),
       text(payload['related_id']),
       taskKey,
       form ? JSON.stringify(form) : null,
+      uuid(payload['business_unit_id']),
+      uuid(payload['assignee_id']),
     ],
   );
   return rows[0]?.id;

@@ -47,7 +47,11 @@ describe('P0 processes (T-118)', () => {
     expect(await endOf(aiChangeRelease, { eval_passed: false })).toBe('rejected');
     expect(await endOf(supportComplaint, { outcome: 'resolved', confirmed: true })).toBe('closed');
     expect(await endOf(supportComplaint, { outcome: 'rejected' })).toBe('rejected');
-    expect(await endOf(contentApproval, { outcome: 'approved' })).toBe('published');
+    // Each content step has its own outcome, so one sample cannot walk the whole path; dropping the
+    // first card straight on "published" finds no way out of review (AT-06).
+    await expect(endOf(contentApproval, { outcome: 'published' })).rejects.toThrow(
+      'NO_SIMULATION_PATH',
+    );
   });
 
   it('service tasks are external-worker topics; files in workflows/ match the models', async () => {

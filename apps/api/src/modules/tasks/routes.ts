@@ -20,12 +20,19 @@ import { subtaskRoutes } from './subtasks.ts';
 import * as schema from './schema.ts';
 import { streamBoard } from './stream.ts';
 import { viewRoutes } from './views.ts';
-import { transitionTask, type BpmEngine, type TransitionOutcome } from './transition.ts';
+import {
+  transitionTask,
+  type BpmEngine,
+  type TransitionHook,
+  type TransitionOutcome,
+} from './transition.ts';
 
 export interface TasksOptions {
   pool: Pool;
   audit: AuditStore;
   engine: BpmEngine;
+  /** Rules of other modules for BPM cards of their records, by `related_type` (T-316). */
+  hooks?: Record<string, TransitionHook>;
   /** Object storage (+ optional clamd) for attachments; null → upload/download answer 503. */
   files?: FileServices | null;
 }
@@ -129,6 +136,9 @@ function sendOutcome(audit: AuditStore, { request, reply }: Exchange, outcome: T
     });
   if (outcome.kind === 'precondition')
     return sendProblem(request, reply, { status: 412, code: 'VERSION_CONFLICT' });
+  // The refused attempt is already audited (task.transition row + audit entry).
+  if (outcome.kind === 'forbidden')
+    return sendProblem(request, reply, { status: 403, code: 'AUTHZ_DENIED' });
   return sendProblem(request, reply, {
     status: 409,
     code: 'TRANSITION_REJECTED',

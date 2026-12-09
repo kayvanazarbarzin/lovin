@@ -31,6 +31,7 @@ import {
 } from './draft-schema.ts';
 import { startDraft } from './draft-service.ts';
 import { versionRoutes } from './draft-version-routes.ts';
+import { reviewRoutes } from './review-routes.ts';
 import { DRAFT_VIEW, findVersion, listDrafts, listVersions } from './drafts.ts';
 
 const tags = ['content'];
@@ -126,5 +127,6 @@ export function draftRoutes(options: ContentDeps): FastifyPluginAsyncZod {
     await app.register(createRoute(options));
     await app.register(versionRoutes(options));
     await app.register(commentRoutes(options));
+    await app.register(reviewRoutes(options));
   };
 }

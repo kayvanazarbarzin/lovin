@@ -12,6 +12,7 @@ import {
 } from './modules/support/index.ts';
 import { firstResponder, type AssistDeps } from './modules/ai/index.ts';
 import { BROADCAST_APPROVED, broadcastFanout } from './modules/broadcasts/index.ts';
+import { REVIEW_CHANGED, startContentReview } from './modules/content/index.ts';
 import { callFollowUp } from './modules/cti/index.ts';
 import { CONVERSATION_UPDATED, identityResolver, inboxRouter } from './modules/inbox/index.ts';
 import { NOTIFICATION_REQUESTED, notificationFanout } from './modules/notify/index.ts';
@@ -47,10 +48,23 @@ const aiResponder = (ai: AssistDeps): ConsumerDefinition => ({
   handler: firstResponder(ai),
 });
 
-/** Without a BPM engine the starter is left out; the projector and SLA consumers still run. Without
+type Engine = ProcessStarter & ProcessCloser;
+
+/** Consumers that start, complete or cancel engine instances (complaints, content approval). */
+const engineConsumers = (engine: Engine): ConsumerDefinition[] => [
+  { consumer: 'support-starter', eventTypes: ['case.created.v1'], handler: startComplaint(engine) },
+  { consumer: 'support-closer', eventTypes: ['case.closed.v1'], handler: finishComplaint(engine) },
+  {
+    consumer: 'content-review-starter',
+    eventTypes: [REVIEW_CHANGED],
+    handler: startContentReview(engine),
+  },
+];
+
+/** Without a BPM engine the starters are left out; the projector and SLA consumers still run. Without
  * the AI gateway (`ai` null) the AI first responder (T-309) is off. */
 export function backgroundConsumers(
-  engine: (ProcessStarter & ProcessCloser) | null,
+  engine: Engine | null,
   ai: AssistDeps | null = null,
 ): ConsumerDefinition[] {
   const definitions: ConsumerDefinition[] = [
@@ -75,17 +89,6 @@ export function backgroundConsumers(
     },
   ];
   if (ai) definitions.push(aiResponder(ai));
-  if (engine) {
-    definitions.push({
-      consumer: 'support-starter',
-      eventTypes: ['case.created.v1'],
-      handler: startComplaint(engine),
-    });
-    definitions.push({
-      consumer: 'support-closer',
-      eventTypes: ['case.closed.v1'],
-      handler: finishComplaint(engine),
-    });
-  }
+  if (engine) definitions.push(...engineConsumers(engine));
   return definitions;
 }

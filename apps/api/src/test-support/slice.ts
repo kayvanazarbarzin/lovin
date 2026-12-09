@@ -111,7 +111,8 @@ export async function seedOrganization(pool: pg.Pool, issuer: TestIssuer, tenant
     name: 'برد محتوا',
     team: teams.brand,
     columns: [
-      ['awaiting', 'در انتظار تأیید', null, false],
+      ['awaiting', 'در انتظار', null, false],
+      ['reviewed', 'بازبینی شد', 'reviewed', false],
       ['approved', 'تأیید شد', 'approved', false],
       ['changes', 'نیاز به اصلاح', 'changes_requested', false],
       ['published', 'منتشر شد', 'published', true],

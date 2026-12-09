@@ -6,7 +6,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import type { CardDeps } from './guard.ts';
 import { task } from './schema.ts';
-import { transitionTask, type BpmEngine, type TransitionOutcome } from './transition.ts';
+import { transitionTask, type TransitionDeps, type TransitionOutcome } from './transition.ts';
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
 const ACTION = 'tasks.task.transition';
@@ -28,10 +28,11 @@ function reasonOf(outcome: Exclude<TransitionOutcome, { kind: 'done' }>) {
   if (outcome.kind === 'not_found') return 'not_found';
   if (outcome.kind === 'precondition') return 'version_conflict';
   if (outcome.kind === 'invalid_form') return 'form_required';
+  if (outcome.kind === 'forbidden') return 'not_permitted';
   return outcome.reason;
 }
 
-export function bulkRoute(app: App, options: CardDeps & { engine: BpmEngine }) {
+export function bulkRoute(app: App, options: CardDeps & TransitionDeps) {
   const schema = { tags: ['tasks'], body, response: { 200: result } };
   app.post(
     '/tasks/bulk/transition',

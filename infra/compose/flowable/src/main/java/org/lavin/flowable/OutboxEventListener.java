@@ -37,10 +37,10 @@ public class OutboxEventListener implements FlowableEventListener {
             + " id uuid PRIMARY KEY, event_type text NOT NULL, process_instance_id text,"
             + " process_definition_id text, task_id text, task_key text, task_name text,"
             + " occurred_at timestamptz NOT NULL, relayed_at timestamptz,"
-            + " team_id text, related_type text, related_id text)";
+            + " team_id text, related_type text, related_id text, business_unit_id text, assignee text)";
 
     /** Process variables that carry Lavin routing context into every event (set at process start). */
-    static final String[] CONTEXT = {"lavinTeamId", "lavinRelatedType", "lavinRelatedId"};
+    static final String[] CONTEXT = {"lavinTeamId", "lavinRelatedType", "lavinRelatedId", "lavinBusinessUnitId"};
 
     @Override
     public void onEvent(FlowableEvent event) {
@@ -55,8 +55,8 @@ public class OutboxEventListener implements FlowableEventListener {
         Connection connection = Context.getCommandContext().getSession(DbSqlSession.class).getSqlSession().getConnection();
         try (PreparedStatement insert = connection.prepareStatement(
                 "INSERT INTO lavin_outbox (id, event_type, process_instance_id, process_definition_id, task_id,"
-                        + " task_key, task_name, occurred_at, team_id, related_type, related_id)"
-                        + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                        + " task_key, task_name, occurred_at, team_id, related_type, related_id, business_unit_id,"
+                        + " assignee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
             insert.setObject(1, UUID.randomUUID());
             insert.setString(2, TYPES.get(type));
             insert.setString(3, engineEvent.getProcessInstanceId());
@@ -68,6 +68,9 @@ public class OutboxEventListener implements FlowableEventListener {
             insert.setString(9, context[0]);
             insert.setString(10, context[1]);
             insert.setString(11, context[2]);
+            insert.setString(12, context[3]);
+            // TASK_CREATED fires after the task's assignee expression was resolved.
+            insert.setString(13, task == null ? null : task.getAssignee());
             insert.executeUpdate();
         } catch (SQLException error) {
             throw new IllegalStateException("lavin_outbox write failed", error);

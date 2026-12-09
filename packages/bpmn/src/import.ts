@@ -16,7 +16,8 @@ const object = (value: unknown): Element =>
 const elements = (value: unknown): Element[] => (Array.isArray(value) ? value.map(object) : []);
 const string = (value: unknown) => (typeof value === 'string' ? value : '');
 const reference = (element: Element, key: string) => string(object(element[key])['id']);
-const IDENTITY = /^[\w.@-]{1,100}$/;
+// A user or group id, or one process variable as an expression (e.g. `${lavinWriterId}`).
+const IDENTITY = /^(?:[\w.@-]{1,100}|\$\{[A-Za-z]\w{0,60}\})$/;
 const ELEMENT_ID = /^[A-Za-z_][\w.-]{0,119}$/;
 const DECISION_KEY = /^[A-Za-z_][\w-]{0,63}$/;
 const TOPIC = /^[a-z][a-z0-9_.-]{0,63}$/;

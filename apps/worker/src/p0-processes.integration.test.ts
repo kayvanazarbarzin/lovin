@@ -131,21 +131,26 @@ describe('P0 processes without service tasks', () => {
     ).toEqual(['rejected']);
   });
 
-  it('BPM-CONTENT-01: a revision returns to approval; publishing unapproved content is refused', async () => {
+  it('BPM-CONTENT-01: rework returns to review; publishing unreviewed content is refused', async () => {
     const steps = [
+      ['review', { outcome: 'reviewed' }],
       ['approve', { outcome: 'changes_requested' }],
-      ['revise', {}],
+      ['revise', { outcome: 'resubmitted' }],
+      ['review', { outcome: 'reviewed' }],
       ['approve', { outcome: 'approved' }],
-      ['publish', {}],
+      ['schedule', { outcome: 'scheduled' }],
+      ['publish', { outcome: 'exported' }],
     ] as const;
+    // The rework task is assigned to the writer named at start.
+    const variables = { lavinWriterId: 'writer-1' };
     expect(
-      (await runProcess(flowable, { key: 'BPM-CONTENT-01', variables: {} }, [...steps])).ended,
-    ).toEqual(['published']);
-    const instance = await flowable.start('BPM-CONTENT-01', {});
+      (await runProcess(flowable, { key: 'BPM-CONTENT-01', variables }, [...steps])).ended,
+    ).toEqual(['exported']);
+    const instance = await flowable.start('BPM-CONTENT-01', variables);
     const [task] = await flowable.tasks(instance.id);
     await expect(flowable.complete(task?.id ?? '', { outcome: 'published' })).rejects.toThrow();
     expect((await flowable.tasks(instance.id)).map((open) => open.taskDefinitionKey)).toEqual([
-      'approve',
+      'review',
     ]);
   });
 });

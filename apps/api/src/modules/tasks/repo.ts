@@ -27,12 +27,15 @@ export interface TaskRow {
   team_id: string | null;
   related_type: string | null;
   related_id: string | null;
+  task_key: string | null;
+  process_instance_id: string | null;
   form_schema: TaskForm | null;
   version: number;
 }
 
 export const TASK_SELECT = `SELECT t.id, t.board_id, t.column_id, t.kind, t.flowable_task_id, t.title, t.priority, t.due_at,
-  t.sla_due_at, t.assignee_id, t.team_id, t.related_type, t.related_id, t.form_schema, t.version::int AS version FROM task.task t`;
+  t.sla_due_at, t.assignee_id, t.team_id, t.related_type, t.related_id, t.task_key, t.process_instance_id, t.form_schema, t.version::int AS version
+  FROM task.task t`;
 
 export function toTask(row: TaskRow): Task {
   return {

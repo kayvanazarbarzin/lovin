@@ -1,0 +1,127 @@
+// Test stack of the content approval integration test (T-316): a migrated DB with the real matrix,
+// Flowable 7.2 + Lavin's listener with BPM-CONTENT-01 deployed, a tenant with units A and B, a
+// brand in A, the content board (owner team = brand team), people with matrix roles, the content
+// and tasks APIs (with the content hook) and an event pump running the projector and the starter.
+import { randomUUID } from 'node:crypto';
+import { loadAccess } from '@lavin/authz';
+import { contentApproval, toBpmnXml } from '@lavin/bpmn';
+import { createPerson, createTestIssuer, type TestPerson } from '@lavin/test-kit';
+import type pg from 'pg';
+import { Network } from 'testcontainers';
+import { buildApp } from '../app.ts';
+import { createTokenVerifier } from '../auth.ts';
+import { createAuditStore } from '../modules/audit/index.ts';
+import {
+  contentRoutes,
+  REVIEW_CARD,
+  reviewHook,
+  startContentReview,
+} from '../modules/content/index.ts';
+import { taskProjector, tasksRoutes } from '../modules/tasks/index.ts';
+import { startMigratedDatabase } from './database.ts';
+import { eventPump, startEngine } from './slice.ts';
+
+type Issuer = Awaited<ReturnType<typeof createTestIssuer>>;
+type Role = 'managerA' | 'manager2A' | 'creatorA' | 'approverA' | 'agentA' | 'managerB';
+
+const COLUMNS: [key: string, name: string, outcome: string | null, terminal: boolean][] = [
+  ['awaiting', 'در انتظار', null, false],
+  ['reviewed', 'بازبینی شد', 'reviewed', false],
+  ['approved', 'تأیید شد', 'approved', false],
+  ['changes', 'نیاز به اصلاح', 'changes_requested', false],
+  ['resubmitted', 'ارسال دوباره', 'resubmitted', false],
+  ['scheduled', 'زمان‌بندی شد', 'scheduled', false],
+  ['published', 'منتشر شد', 'published', true],
+  ['exported', 'خروجی دستی', 'exported', true],
+];
+
+async function seedBoard(pool: pg.Pool, tenant: string, team: string) {
+  const board = randomUUID();
+  await pool.query(
+    "INSERT INTO task.board (id, tenant_id, key, name, owner_team) VALUES ($1, $2, 'content', 'برد محتوا', $3)",
+    [board, tenant, team],
+  );
+  const columns: Record<string, string> = {};
+  for (const [position, [key, name, outcome, terminal]] of COLUMNS.entries()) {
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO task.board_column (board_id, key, name, position, bpm_outcome, is_terminal)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [board, key, name, position, outcome, terminal],
+    );
+    columns[key] = String(rows[0]?.id);
+  }
+  return { id: board, columns };
+}
+
+async function seed(pool: pg.Pool, issuer: Issuer, tenant: string) {
+  await pool.query("INSERT INTO orgs.tenant (id, slug, name) VALUES ($1, 'rv', 'بازبینی')", [
+    tenant,
+  ]);
+  const one = async (sql: string, values: unknown[]) =>
+    String((await pool.query<{ id: string }>(sql, values)).rows[0]?.id);
+  const unit = 'INSERT INTO orgs.business_unit (tenant_id, name) VALUES ($1, $2) RETURNING id';
+  const [unitA, unitB] = [await one(unit, [tenant, 'واحد الف']), await one(unit, [tenant, 'ب'])];
+  const team = await one(
+    "INSERT INTO orgs.team (tenant_id, business_unit_id, name) VALUES ($1, $2, 'برند') RETURNING id",
+    [tenant, unitA],
+  );
+  const brand = await one(
+    'INSERT INTO cntn.brand (tenant_id, business_unit_id, name) VALUES ($1, $2, $3) RETURNING id',
+    [tenant, unitA, 'برند الف'],
+  );
+  const person = (role: string, unitId: string, teams: string[] = []) =>
+    createPerson(pool, issuer, {
+      tenantId: tenant,
+      role,
+      teams,
+      businessUnitId: unitId,
+      scope: { type: 'business_unit', id: unitId },
+    });
+  const people: Record<Role, TestPerson> = {
+    managerA: await person('marketing_manager', unitA),
+    manager2A: await person('marketing_manager', unitA),
+    // Writers sit in the content team, so they see the board (cards: only those assigned to them).
+    creatorA: await person('content_creator', unitA, [team]),
+    approverA: await person('brand_approver', unitA, [team]),
+    agentA: await person('support_agent', unitA),
+    managerB: await person('marketing_manager', unitB),
+  };
+  return { brand, board: await seedBoard(pool, tenant, team), people };
+}
+
+export async function startReviewStack() {
+  const network = await new Network().start();
+  const [started, bpm] = await Promise.all([startMigratedDatabase(8), startEngine(network)]);
+  const pool = started.pool;
+  const issuer = await createTestIssuer();
+  const tenant = randomUUID();
+  const seeded = await seed(pool, issuer, tenant);
+  await bpm.flowable.deploy('content', await toBpmnXml(contentApproval));
+  const settle = eventPump({ lavin: pool, bpm }, tenant, [
+    ['task-projector', taskProjector({ [contentApproval.key]: 'content' })],
+    ['content-review-starter', startContentReview(bpm.flowable)],
+  ]);
+  const audit = createAuditStore(pool);
+  const app = await buildApp({
+    verifyToken: createTokenVerifier(
+      { issuer: issuer.issuer, audience: 'lavin-api', jwksUrl: issuer.issuer },
+      async () => issuer.publicKey,
+    ),
+    authorizer: { access: (principal) => loadAccess(pool, principal) },
+    audit,
+    readiness: {},
+    issuer: issuer.issuer,
+    modules: [
+      contentRoutes({ pool, audit }),
+      tasksRoutes({ pool, audit, engine: bpm.flowable, hooks: { [REVIEW_CARD]: reviewHook } }),
+    ],
+  });
+  const stop = async () => {
+    await app.close();
+    await Promise.all([pool.end(), bpm.data.end()]);
+    await Promise.all([bpm.engine.stop(), started.database.container.stop()]);
+    await bpm.database.stop();
+    await network.stop();
+  };
+  return { pool, app, bpm, settle, ...seeded, stop };
+}
