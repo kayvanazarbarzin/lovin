@@ -1,6 +1,7 @@
 // BPM-CAMPAIGN-01 (PRD MKT-005, T-325): a campaign is reviewed, then approved for brand and legal
-// fit (or sent back for rework, or rejected) — both by holders of `marketing.campaign.approve`,
-// marketing managers in the matrix — then waits for its start time and runs until its end time.
+// fit (or sent back for rework, or rejected) — both by holders of `marketing.campaign.approve`
+// (marketing managers of the unit, brand approvers of the campaign's team) — then waits for its
+// start time and runs until its end time.
 // The two timers read the campaign period from process variables set at the start; the worker's
 // `campaign.start`/`campaign.finish` topics move the campaign's stage. A person with publish rights
 // may start it early, end it early or cancel it. Card columns carry the outcomes; the marketing
@@ -26,7 +27,7 @@ const NODES: Design['nodes'] = [
     name: 'تأیید برند و حقوقی کمپین',
     x: 350,
     y: 100,
-    candidateGroups: ['lavin-marketing'],
+    candidateGroups: ['lavin-brand', 'lavin-marketing'],
   },
   { id: 'decision', kind: 'exclusiveGateway', name: 'تصمیم', x: 500, y: 115 },
   {

@@ -1,9 +1,9 @@
 // @integration — T-325 campaign approval and scheduled run (PRD MKT-005) on real engines (migrated
 // DB with the real matrix, Flowable 7.2 + listener, BPM-CAMPAIGN-01 and BPM-CONTENT-01, a Bot API
 // stand-in for Bale): a touchpoint of a campaign that is not approved never sends, whatever the
-// clock says; the campaign owner cannot approve it and a person without marketing.campaign.approve
-// cannot either; a rejection needs a reason and stays in the history. An approved campaign starts
-// on its timer, and at their time (fake clock) its touchpoints with approved content run exactly
+// clock says; the campaign owner cannot approve it and a brand approver outside its team cannot
+// either; a rejection needs a reason and stays in the history. A campaign of the brand team, approved
+// by that team's brand approver, starts on its timer, and at their time (fake clock) its touchpoints with approved content run exactly
 // once — a Bale channel post through a content publication and a Bale broadcast to its segment —
 // while one whose content is not approved waits; ending the running campaign completes it. In
 // rework the run's period is fixed, everyone who changed the plan is refused as approver, other
@@ -77,6 +77,7 @@ describe('T-325 unapproved campaigns never send', () => {
     const own = await b.move(people.managerA, approve, 'approved');
     expect(own.statusCode).toBe(409);
     expect(own.json()).toMatchObject({ detail: 'approver_is_author' });
+    // The brand approver may approve only campaigns of their team; this one has no team.
     expect((await b.move(people.approverA, approve, 'approved')).statusCode).toBe(403);
     expect((await b.move(people.manager2A, approve, 'rejected')).statusCode).toBe(422);
     const reason = 'بودجه با هدف نمی‌خواند';
@@ -122,7 +123,7 @@ describe('T-325 an approved campaign runs its touchpoints once at their time', (
         blocks: [{ type: 'paragraph', dir: 'rtl', text: 'پیش‌نویس' }],
       },
     });
-    const { id } = await c.campaign(workspaceId, 'کمپین بهار');
+    const { id } = await c.campaign(workspaceId, 'کمپین بهار', { teamId: t.stack.team });
     const common = {
       channel: 'bale',
       channel_account_id: t.accounts.bale,
@@ -142,10 +143,10 @@ describe('T-325 an approved campaign runs its touchpoints once at their time', (
     const review = await b.openCard(people.manager2A, id, 'بازبینی کمپین');
     expect((await b.move(people.manager2A, review, 'reviewed')).statusCode).toBe(200);
     const approve = await b.openCard(people.manager2A, id, 'تأیید برند و حقوقی کمپین');
-    expect((await b.move(people.manager2A, approve, 'approved')).statusCode).toBe(200);
+    expect((await b.move(people.approverA, approve, 'approved')).statusCode).toBe(200);
     expect(await c.read(id)).toMatchObject({
       status: 'scheduled',
-      approved_by: people.manager2A.id,
+      approved_by: people.approverA.id,
     });
 
     // Not due yet; the start timer (a minute ago) starts the campaign through `campaign.start`.
@@ -199,7 +200,7 @@ describe('T-325 an approved campaign runs its touchpoints once at their time', (
 
 describe('T-325 rework, authors, other units and cancellation', () => {
   it('fixes the period in rework, refuses every author and never sends when cancelled', async () => {
-    const { id } = await c.campaign(workspaceId, 'کمپین اصلاحی', at(DAY / 2));
+    const { id } = await c.campaign(workspaceId, 'کمپین اصلاحی', { startsAt: at(DAY / 2) });
     const touchpoint = await c.touchpoint(id, {
       channel: 'bale',
       channel_account_id: t.accounts.bale,

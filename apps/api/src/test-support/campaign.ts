@@ -49,12 +49,17 @@ function planHelpers(t: Publish) {
       ends_at: inDays(60),
     });
   /** A campaign ending in 30 days; by default it started a minute ago (its start timer fires). */
-  const campaign = async (workspaceId: string, name: string, startsAt = at(-60_000)) =>
+  const campaign = async (
+    workspaceId: string,
+    name: string,
+    plan: { startsAt?: Date; teamId?: string } = {},
+  ) =>
     post(managerA, '/campaigns', {
       workspace_id: workspaceId,
       name,
-      starts_at: startsAt.toISOString(),
+      starts_at: (plan.startsAt ?? at(-60_000)).toISOString(),
       ends_at: inDays(30),
+      ...(plan.teamId ? { team_id: plan.teamId } : {}),
     });
   const touchpoint = (campaignId: string, payload: object) =>
     post(managerA, `/campaigns/${campaignId}/touchpoints`, payload);

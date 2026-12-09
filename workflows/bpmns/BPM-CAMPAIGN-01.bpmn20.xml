@@ -4,7 +4,7 @@
     <bpmn:startEvent id="submitted" name="ارسال برای تأیید" />
     <bpmn:userTask id="review" name="بازبینی کمپین" flowable:candidateGroups="lavin-marketing" />
     <bpmn:exclusiveGateway id="reviewed" name="نتیجه بازبینی" />
-    <bpmn:userTask id="approve" name="تأیید برند و حقوقی کمپین" flowable:candidateGroups="lavin-marketing" />
+    <bpmn:userTask id="approve" name="تأیید برند و حقوقی کمپین" flowable:candidateGroups="lavin-brand,lavin-marketing" />
     <bpmn:exclusiveGateway id="decision" name="تصمیم" />
     <bpmn:userTask id="scheduled" name="در انتظار شروع کمپین" flowable:candidateGroups="lavin-marketing" />
     <bpmn:exclusiveGateway id="launch" name="شروع یا لغو" />
