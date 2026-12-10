@@ -6,38 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { recordAggregateId } from '@lavin/crm-adapter';
 import { rubricSchema } from '@lavin/eval-service';
 import type pg from 'pg';
+import { type Add, type Ids, inserter, type Victim } from './sweep-insert.ts';
 import { seedContent } from './sweep-seed-content.ts';
-
-export type Ids = Record<string, string>;
-type Values = Record<string, unknown>;
-type Add = ReturnType<typeof inserter>;
-
-// Child rows that take their tenant from the parent row.
-const WITHOUT_TENANT = new Set(['task.board_column', 'task.dependency']);
-
-/** Inserts one row for the tenant and returns its `id` (or the given `key` column). */
-export function inserter(db: pg.Pool, tenant: string) {
-  return async (table: string, values: Values, key = 'id'): Promise<string> => {
-    const row = WITHOUT_TENANT.has(table) ? values : { tenant_id: tenant, ...values };
-    const columns = Object.keys(row);
-    const placeholders = columns.map((_, index) => `$${index + 1}`).join(', ');
-    const { rows } = await db.query<Record<string, string>>(
-      `INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders}) RETURNING ${key}`,
-      Object.values(row),
-    );
-    const id = rows[0]?.[key];
-    if (!id) throw new Error(`${table}: no ${key}`);
-    return String(id);
-  };
-}
-
-export interface Victim {
-  tenant: string;
-  unit: string;
-  team: string;
-  owner: string;
-  member: string;
-}
 
 export async function seedVictim(db: pg.Pool, victim: Victim): Promise<Ids> {
   const add = inserter(db, victim.tenant);

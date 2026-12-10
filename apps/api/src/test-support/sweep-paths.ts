@@ -2,7 +2,7 @@
 // names inside the caller's own tenant (setting keys, locales, pipeline keys) or public tokens
 // have no foreign id to try; `fill` returns null for them.
 import { randomUUID } from 'node:crypto';
-import type { Ids } from './sweep-seed.ts';
+import type { Ids } from './sweep-insert.ts';
 
 /** Longest prefix first: `/leads/merges/{id}` before `/leads/{id}`. */
 const RESOURCES: [prefix: string, params: Record<string, string>][] = [

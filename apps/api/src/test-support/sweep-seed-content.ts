@@ -1,7 +1,6 @@
 // Security sweep (T-417): the victim tenant's content, marketing and admin rows (sweep-seed.ts).
-import type { Ids, inserter, Victim } from './sweep-seed.ts';
+import type { Add, Ids, Victim } from './sweep-insert.ts';
 
-type Add = ReturnType<typeof inserter>;
 const DAY = 86_400_000;
 
 export async function seedContent(add: Add, victim: Victim & { account: string }): Promise<Ids> {
