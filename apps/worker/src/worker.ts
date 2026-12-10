@@ -10,6 +10,7 @@ import {
 import {
   adminDirectory,
   campaignStageHandlers,
+  releaseStepHandlers,
   gatewayEmbedder,
   liveGateway,
   serviceToken,
@@ -116,8 +117,9 @@ async function channelSenders(
   };
 }
 
-/** BPM service tasks: Flowable external worker. `sla.due` (T-121) and the campaign start/finish
- * (T-325) always run with Flowable. */
+/** BPM service tasks: Flowable external worker. `sla.due` (T-121), the campaign start/finish
+ * (T-325) and the AI change release steps (T-407) always run with Flowable; the release waits for
+ * its eval run by leaving the job locked, so that topic is looked at every minute. */
 function externalWorker(config: WorkerConfig, lavin: pg.Pool): ExternalWorker | null {
   if (!config.flowable) return null;
   return {
@@ -127,8 +129,10 @@ function externalWorker(config: WorkerConfig, lavin: pg.Pool): ExternalWorker | 
       ...coreApiHandlers(config),
       'sla.due': slaDueHandler({ db: lavin, tenantId: config.tenantId }),
       ...campaignStageHandlers({ db: lavin, tenantId: config.tenantId }),
+      ...releaseStepHandlers({ db: lavin, tenantId: config.tenantId }),
     },
     pollMs: config.pollMs,
+    lockDurations: { 'ai.release.evaluate': 'PT1M' },
   };
 }
 

@@ -10,7 +10,7 @@ import {
   type ProcessCloser,
   type ProcessStarter,
 } from './modules/support/index.ts';
-import { firstResponder, type AssistDeps } from './modules/ai/index.ts';
+import { firstResponder, startReleaseProcess, type AssistDeps } from './modules/ai/index.ts';
 import { BROADCAST_APPROVED, broadcastFanout } from './modules/broadcasts/index.ts';
 import { brandguardOnReview, REVIEW_CHANGED, startContentReview } from './modules/content/index.ts';
 import { CAMPAIGN_UPDATED, startCampaignReview } from './modules/marketing/index.ts';
@@ -31,6 +31,7 @@ export const PROCESS_BOARDS: Record<string, string> = {
   'BPM-COMPLAINT-01': 'support',
   'BPM-CONTENT-01': 'content',
   'BPM-CAMPAIGN-01': 'marketing',
+  'BPM-AI-CHANGE-01': 'ai',
 };
 
 /** Inbound conversations (T-206 routing, T-207 identity resolution) and broadcasts (T-211). */
@@ -53,7 +54,7 @@ const aiResponder = (ai: AssistDeps): ConsumerDefinition => ({
 type Engine = ProcessStarter & ProcessCloser;
 
 /** Consumers that start, complete or cancel engine instances (complaints, content and campaign
- * approval). */
+ * approval, AI change releases). */
 const engineConsumers = (engine: Engine): ConsumerDefinition[] => [
   { consumer: 'support-starter', eventTypes: ['case.created.v1'], handler: startComplaint(engine) },
   { consumer: 'support-closer', eventTypes: ['case.closed.v1'], handler: finishComplaint(engine) },
@@ -66,6 +67,11 @@ const engineConsumers = (engine: Engine): ConsumerDefinition[] => [
     consumer: 'campaign-review-starter',
     eventTypes: [CAMPAIGN_UPDATED],
     handler: startCampaignReview(engine),
+  },
+  {
+    consumer: 'ai-release-starter',
+    eventTypes: ['ai.release.changed.v1'],
+    handler: startReleaseProcess(engine),
   },
 ];
 

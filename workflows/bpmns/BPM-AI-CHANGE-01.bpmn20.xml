@@ -2,121 +2,183 @@
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:flowable="http://flowable.org/bpmn" id="BPM-AI-CHANGE-01_definitions" targetNamespace="https://lavin.local/bpmn">
   <bpmn:process id="BPM-AI-CHANGE-01" name="انتشار تغییر Prompt/Model" isExecutable="true">
     <bpmn:startEvent id="proposed" name="پیشنهاد تغییر" />
-    <bpmn:userTask id="evaluate" name="ارزیابی golden set" flowable:candidateGroups="lavin-ai-admins" />
-    <bpmn:exclusiveGateway id="eval_gate" name="ارزیابی موفق؟" default="f_eval_gate_rejected" />
-    <bpmn:userTask id="owner_approval" name="تأیید مالک AI" flowable:candidateGroups="lavin-ai-owners" />
-    <bpmn:exclusiveGateway id="approval" name="تأیید شد؟" default="f_approval_rejected" />
-    <bpmn:userTask id="staged_release" name="انتشار مرحله‌ای" flowable:candidateGroups="lavin-ai-admins" />
-    <bpmn:userTask id="monitor" name="پایش پس از انتشار" flowable:candidateGroups="lavin-ai-admins" />
-    <bpmn:exclusiveGateway id="breach" name="نقض آستانه؟" default="f_breach_released" />
+    <bpmn:serviceTask id="evaluate" name="ارزیابی golden set و گیت" flowable:type="external-worker" flowable:topic="ai.release.evaluate" />
+    <bpmn:exclusiveGateway id="evaluated" name="گیت موفق؟" default="f_eval_failed" />
+    <bpmn:userTask id="approve" name="تأیید مالک AI" flowable:candidateGroups="lavin-ai-admins" />
+    <bpmn:exclusiveGateway id="decision" name="تصمیم" />
+    <bpmn:serviceTask id="stage" name="انتشار مرحلهٔ بعد" flowable:type="external-worker" flowable:topic="ai.release.stage" />
+    <bpmn:userTask id="monitor" name="پایش انتشار" flowable:candidateGroups="lavin-ai-admins" />
+    <bpmn:exclusiveGateway id="monitored" name="بررسی یا بازگردانی" />
+    <bpmn:serviceTask id="check" name="بررسی نرخ گاردریل" flowable:type="external-worker" flowable:topic="ai.release.check" />
+    <bpmn:exclusiveGateway id="checked" name="گام بعد" />
     <bpmn:endEvent id="released" name="منتشر شد" />
-    <bpmn:userTask id="rollback" name="بازگردانی" flowable:candidateGroups="lavin-ai-admins" />
+    <bpmn:serviceTask id="rollback" name="بازگردانی به نسخهٔ قبلی" flowable:type="external-worker" flowable:topic="ai.release.rollback" />
     <bpmn:endEvent id="rolled_back" name="بازگردانده شد" />
+    <bpmn:endEvent id="failed" name="رد در ارزیابی" />
     <bpmn:endEvent id="rejected" name="رد شد" />
+    <bpmn:boundaryEvent id="monitor_due" name="پایان پنجرهٔ پایش" attachedToRef="monitor">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDate xsi:type="bpmn:tFormalExpression">${monitorUntil}</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
     <bpmn:sequenceFlow id="f_proposed_evaluate" sourceRef="proposed" targetRef="evaluate" />
-    <bpmn:sequenceFlow id="f_evaluate_eval_gate" sourceRef="evaluate" targetRef="eval_gate" />
-    <bpmn:sequenceFlow id="f_eval_gate_owner_approval" name="بله" sourceRef="eval_gate" targetRef="owner_approval">
+    <bpmn:sequenceFlow id="f_evaluate_evaluated" sourceRef="evaluate" targetRef="evaluated" />
+    <bpmn:sequenceFlow id="f_eval_passed" sourceRef="evaluated" targetRef="approve">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${eval_passed}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="f_eval_gate_rejected" name="خیر" sourceRef="eval_gate" targetRef="rejected" />
-    <bpmn:sequenceFlow id="f_owner_approval_approval" sourceRef="owner_approval" targetRef="approval" />
-    <bpmn:sequenceFlow id="f_approval_staged_release" name="بله" sourceRef="approval" targetRef="staged_release">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="f_eval_failed" sourceRef="evaluated" targetRef="failed" />
+    <bpmn:sequenceFlow id="f_approve_decision" sourceRef="approve" targetRef="decision" />
+    <bpmn:sequenceFlow id="f_approved" sourceRef="decision" targetRef="stage">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'approved'}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="f_approval_rejected" name="خیر" sourceRef="approval" targetRef="rejected" />
-    <bpmn:sequenceFlow id="f_staged_release_monitor" sourceRef="staged_release" targetRef="monitor" />
-    <bpmn:sequenceFlow id="f_monitor_breach" sourceRef="monitor" targetRef="breach" />
-    <bpmn:sequenceFlow id="f_breach_rollback" name="بله" sourceRef="breach" targetRef="rollback">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${breach}</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="f_rejected" sourceRef="decision" targetRef="rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'rejected'}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="f_breach_released" name="خیر" sourceRef="breach" targetRef="released" />
-    <bpmn:sequenceFlow id="f_rollback_rolled_back" sourceRef="rollback" targetRef="rolled_back" />
+    <bpmn:sequenceFlow id="f_stage_monitor" sourceRef="stage" targetRef="monitor" />
+    <bpmn:sequenceFlow id="f_monitor_due" sourceRef="monitor_due" targetRef="check" />
+    <bpmn:sequenceFlow id="f_monitor_monitored" sourceRef="monitor" targetRef="monitored" />
+    <bpmn:sequenceFlow id="f_check_now" sourceRef="monitored" targetRef="check">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'checked'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_manual_rollback" sourceRef="monitored" targetRef="rollback">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${outcome == 'rolled_back'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_check_checked" sourceRef="check" targetRef="checked" />
+    <bpmn:sequenceFlow id="f_next_stage" sourceRef="checked" targetRef="stage">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${next == 'stage'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_watch_longer" sourceRef="checked" targetRef="monitor">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${next == 'monitor'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_release" sourceRef="checked" targetRef="released">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${next == 'release'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_breach" sourceRef="checked" targetRef="rollback">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${next == 'rollback'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_rollback_end" sourceRef="rollback" targetRef="rolled_back" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPM-AI-CHANGE-01_diagram">
     <bpmndi:BPMNPlane id="BPM-AI-CHANGE-01_plane" bpmnElement="BPM-AI-CHANGE-01">
       <bpmndi:BPMNShape id="proposed_di" bpmnElement="proposed">
-        <dc:Bounds x="40" y="100" width="36" height="36" />
+        <dc:Bounds x="40" y="122" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="evaluate_di" bpmnElement="evaluate">
-        <dc:Bounds x="190" y="100" width="120" height="80" />
+        <dc:Bounds x="120" y="100" width="120" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="eval_gate_di" bpmnElement="eval_gate">
-        <dc:Bounds x="340" y="100" width="50" height="50" />
+      <bpmndi:BPMNShape id="evaluated_di" bpmnElement="evaluated">
+        <dc:Bounds x="270" y="115" width="50" height="50" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="owner_approval_di" bpmnElement="owner_approval">
-        <dc:Bounds x="490" y="100" width="120" height="80" />
+      <bpmndi:BPMNShape id="approve_di" bpmnElement="approve">
+        <dc:Bounds x="350" y="100" width="120" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="approval_di" bpmnElement="approval">
-        <dc:Bounds x="640" y="100" width="50" height="50" />
+      <bpmndi:BPMNShape id="decision_di" bpmnElement="decision">
+        <dc:Bounds x="500" y="115" width="50" height="50" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="staged_release_di" bpmnElement="staged_release">
-        <dc:Bounds x="790" y="100" width="120" height="80" />
+      <bpmndi:BPMNShape id="stage_di" bpmnElement="stage">
+        <dc:Bounds x="580" y="100" width="120" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="monitor_di" bpmnElement="monitor">
-        <dc:Bounds x="940" y="100" width="120" height="80" />
+        <dc:Bounds x="730" y="100" width="120" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="breach_di" bpmnElement="breach">
-        <dc:Bounds x="1090" y="100" width="50" height="50" />
+      <bpmndi:BPMNShape id="monitor_due_di" bpmnElement="monitor_due">
+        <dc:Bounds x="772" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="monitored_di" bpmnElement="monitored">
+        <dc:Bounds x="880" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="check_di" bpmnElement="check">
+        <dc:Bounds x="960" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="checked_di" bpmnElement="checked">
+        <dc:Bounds x="1110" y="115" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="released_di" bpmnElement="released">
-        <dc:Bounds x="1240" y="100" width="36" height="36" />
+        <dc:Bounds x="1190" y="122" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rollback_di" bpmnElement="rollback">
-        <dc:Bounds x="1390" y="240" width="120" height="80" />
+        <dc:Bounds x="1110" y="240" width="120" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rolled_back_di" bpmnElement="rolled_back">
-        <dc:Bounds x="1390" y="240" width="36" height="36" />
+        <dc:Bounds x="1260" y="262" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="failed_di" bpmnElement="failed">
+        <dc:Bounds x="270" y="262" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected">
-        <dc:Bounds x="1390" y="240" width="36" height="36" />
+        <dc:Bounds x="500" y="262" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="f_proposed_evaluate_di" bpmnElement="f_proposed_evaluate">
-        <di:waypoint x="58" y="118" />
-        <di:waypoint x="250" y="140" />
+        <di:waypoint x="58" y="140" />
+        <di:waypoint x="180" y="140" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_evaluate_eval_gate_di" bpmnElement="f_evaluate_eval_gate">
-        <di:waypoint x="250" y="140" />
-        <di:waypoint x="365" y="125" />
+      <bpmndi:BPMNEdge id="f_evaluate_evaluated_di" bpmnElement="f_evaluate_evaluated">
+        <di:waypoint x="180" y="140" />
+        <di:waypoint x="295" y="140" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_eval_gate_owner_approval_di" bpmnElement="f_eval_gate_owner_approval">
-        <di:waypoint x="365" y="125" />
-        <di:waypoint x="550" y="140" />
+      <bpmndi:BPMNEdge id="f_eval_passed_di" bpmnElement="f_eval_passed">
+        <di:waypoint x="295" y="140" />
+        <di:waypoint x="410" y="140" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_eval_gate_rejected_di" bpmnElement="f_eval_gate_rejected">
-        <di:waypoint x="365" y="125" />
-        <di:waypoint x="1408" y="258" />
+      <bpmndi:BPMNEdge id="f_eval_failed_di" bpmnElement="f_eval_failed">
+        <di:waypoint x="295" y="140" />
+        <di:waypoint x="288" y="280" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_owner_approval_approval_di" bpmnElement="f_owner_approval_approval">
-        <di:waypoint x="550" y="140" />
-        <di:waypoint x="665" y="125" />
+      <bpmndi:BPMNEdge id="f_approve_decision_di" bpmnElement="f_approve_decision">
+        <di:waypoint x="410" y="140" />
+        <di:waypoint x="525" y="140" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_approval_staged_release_di" bpmnElement="f_approval_staged_release">
-        <di:waypoint x="665" y="125" />
-        <di:waypoint x="850" y="140" />
+      <bpmndi:BPMNEdge id="f_approved_di" bpmnElement="f_approved">
+        <di:waypoint x="525" y="140" />
+        <di:waypoint x="640" y="140" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_approval_rejected_di" bpmnElement="f_approval_rejected">
-        <di:waypoint x="665" y="125" />
-        <di:waypoint x="1408" y="258" />
+      <bpmndi:BPMNEdge id="f_rejected_di" bpmnElement="f_rejected">
+        <di:waypoint x="525" y="140" />
+        <di:waypoint x="518" y="280" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_staged_release_monitor_di" bpmnElement="f_staged_release_monitor">
-        <di:waypoint x="850" y="140" />
-        <di:waypoint x="1000" y="140" />
+      <bpmndi:BPMNEdge id="f_stage_monitor_di" bpmnElement="f_stage_monitor">
+        <di:waypoint x="640" y="140" />
+        <di:waypoint x="790" y="140" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_monitor_breach_di" bpmnElement="f_monitor_breach">
-        <di:waypoint x="1000" y="140" />
-        <di:waypoint x="1115" y="125" />
+      <bpmndi:BPMNEdge id="f_monitor_due_di" bpmnElement="f_monitor_due">
+        <di:waypoint x="790" y="180" />
+        <di:waypoint x="1020" y="140" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_breach_rollback_di" bpmnElement="f_breach_rollback">
-        <di:waypoint x="1115" y="125" />
-        <di:waypoint x="1450" y="280" />
+      <bpmndi:BPMNEdge id="f_monitor_monitored_di" bpmnElement="f_monitor_monitored">
+        <di:waypoint x="790" y="140" />
+        <di:waypoint x="905" y="140" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_breach_released_di" bpmnElement="f_breach_released">
-        <di:waypoint x="1115" y="125" />
-        <di:waypoint x="1258" y="118" />
+      <bpmndi:BPMNEdge id="f_check_now_di" bpmnElement="f_check_now">
+        <di:waypoint x="905" y="140" />
+        <di:waypoint x="1020" y="140" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f_rollback_rolled_back_di" bpmnElement="f_rollback_rolled_back">
-        <di:waypoint x="1450" y="280" />
-        <di:waypoint x="1408" y="258" />
+      <bpmndi:BPMNEdge id="f_manual_rollback_di" bpmnElement="f_manual_rollback">
+        <di:waypoint x="905" y="140" />
+        <di:waypoint x="1170" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_check_checked_di" bpmnElement="f_check_checked">
+        <di:waypoint x="1020" y="140" />
+        <di:waypoint x="1135" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_next_stage_di" bpmnElement="f_next_stage">
+        <di:waypoint x="1135" y="140" />
+        <di:waypoint x="640" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_watch_longer_di" bpmnElement="f_watch_longer">
+        <di:waypoint x="1135" y="140" />
+        <di:waypoint x="790" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_release_di" bpmnElement="f_release">
+        <di:waypoint x="1135" y="140" />
+        <di:waypoint x="1208" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_breach_di" bpmnElement="f_breach">
+        <di:waypoint x="1135" y="140" />
+        <di:waypoint x="1170" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_rollback_end_di" bpmnElement="f_rollback_end">
+        <di:waypoint x="1170" y="280" />
+        <di:waypoint x="1278" y="280" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

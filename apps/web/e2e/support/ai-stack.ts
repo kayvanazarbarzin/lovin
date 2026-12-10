@@ -3,7 +3,7 @@
 // tokens of a test issuer) and the Core API in-process (real Keycloak user tokens) with the AI,
 // knowledge, settings, tasks and inbox routes. A loop ingests pending knowledge documents as
 // apps/worker does; every API answer is recorded so the test can check what the BFF was told.
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { buildServer, ollamaDriver, serviceTokenVerifier } from '@lavin/ai-gateway';
 import {
   aiRoutes,
@@ -26,6 +26,10 @@ import { receive, type Inbound } from './inbox-stack.ts';
 const OLLAMA = process.env['OLLAMA_URL'] ?? 'http://127.0.0.1:11434';
 type Module = NonNullable<Parameters<typeof buildApp>[0]['modules']>[number];
 const noEngine = { complete: () => Promise.reject(new Error('no BPM engine in this test')) };
+// The EVAL gate (T-406) and runs are tested in the API (eval-gate, E2E-04); this UI test covers the
+// two-person rule only, so activation passes a gate stand-in and no run can be started here.
+const passingGate = async () => ({ passed: true as const, runId: randomUUID() });
+const noEvalRuns = async () => ({ status: 404, code: 'NOT_FOUND' });
 
 export interface Answer {
   method: string;
@@ -96,7 +100,13 @@ export async function startAiStack(keycloakUrl: string, tenantId: string) {
   const answers: Answer[] = [];
   const api = await startApi(pool, keycloakUrl, (audit) => [
     recorded(answers, [
-      aiRoutes({ pool, audit, gateway: client }),
+      aiRoutes({
+        pool,
+        audit,
+        gateway: client,
+        activationGate: passingGate,
+        startEvalRun: noEvalRuns,
+      }),
       knowledgeRoutes({ pool, audit, files: { store, clamd: null }, embed }),
       settingsRoutes({ pool, audit, definitions: CATALOG, kek: kekFromBytes(randomBytes(32)) }),
       tasksRoutes({ pool, audit, engine: noEngine }),

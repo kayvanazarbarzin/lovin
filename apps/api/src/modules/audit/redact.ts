@@ -39,6 +39,11 @@ const STATUSES = new Set([
   'cancelled',
   'budget_exceeded',
   'completed',
+  // AI change releases (aiml.prompt_release, T-407)
+  'evaluating',
+  'awaiting_approval',
+  'staged',
+  'released',
 ]);
 const IDENTIFIER_FIELDS = new Set([
   'role_id',
@@ -58,6 +63,9 @@ const IDENTIFIER_FIELDS = new Set([
   // EVAL gate (T-406): the run a baseline or a prompt activation rests on
   'run_id',
   'eval_run_id',
+  // AI change releases (T-407)
+  'release_id',
+  'candidate_id',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 // Admin-defined codes such as pipeline keys and stage ids (lowercase ASCII, cannot hold a name,
@@ -76,6 +84,8 @@ const CODE_FIELDS = new Set([
   'import_format',
   // EVAL run target adapter (T-405): fixture | local_chat | channel_stub
   'adapter',
+  // AI release monitoring (T-407): which rate breached (flag_rate | refusal_rate)
+  'breach',
 ]);
 // AD group names, paths and DNs of group mappings (T-347): ASCII, no address or Persian name.
 const GROUP_REF = /^[A-Za-z0-9 ._,=/-]{1,512}$/;
@@ -86,6 +96,11 @@ const INTEGER_FIELDS = new Set([
   'case_count',
   // EVAL run retry (T-405): failed items queued again
   'retried_items',
+  // AI release (T-407): served share %, monitored answers and how many were flagged or refused
+  'share',
+  'answers',
+  'flagged',
+  'refused',
 ]);
 const BOOLEAN_FIELDS = new Set(['is_lead', 'official_holidays']);
 // Work calendars (T-348): week days, wall times, holiday dates and the IANA zone hold no personal

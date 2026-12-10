@@ -2877,6 +2877,69 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /ai/releases:
+    get:
+      tags: [ai]
+      summary: فهرست انتشارهای تغییر AI (اختیاری با key)
+      x-permission: ai.prompt.view
+      parameters: [ { name: key, in: query, schema: { type: string } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AiRelease' } } } } }
+    post:
+      tags: [ai]
+      summary: پیشنهاد انتشار یک نسخهٔ candidate از prompt از راه فرایند BPM-AI-CHANGE-01
+      description: >-
+        اجرای مجموعهٔ طلایی (local_chat با همین نسخه) در صف قرار می‌گیرد و worker فرایند را آغاز می‌کند:
+        گیت EVAL، تأیید کاربر دوم (کارت BPM)، انتشار مرحله‌ای (مثلاً ۱۰٪ سپس ۱۰۰٪) با پایش نرخ دخالت guardrail و امتناع،
+        و بازگشت خودکار در صورت عبور از آستانه. تصمیم‌ها با POST /tasks/{id}/transition گرفته می‌شوند.
+      x-permission: ai.prompt.edit
+      x-events: [ai.release.changed.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [prompt_version_id, suite_id]
+              properties:
+                prompt_version_id: { type: string, format: uuid }
+                suite_id: { type: string, format: uuid }
+                suite_version: { type: integer, minimum: 1 }
+                rubric_version: { type: integer, minimum: 1 }
+                stages: { type: array, minItems: 1, maxItems: 5, items: { type: integer, minimum: 1, maximum: 100 }, default: [10, 100], description: صعودی و آخرین مرحله ۱۰۰ }
+                monitor:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    window_seconds: { type: integer, minimum: 1, maximum: 604800, default: 3600 }
+                    min_answers: { type: integer, minimum: 0, maximum: 100000, default: 20 }
+                    max_flag_rate: { type: number, minimum: 0, maximum: 1, default: 0.2 }
+                    max_refusal_rate: { type: number, minimum: 0, maximum: 1, default: 0.5 }
+                pilot_team_id: { type: string, format: uuid }
+                budget:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    tokens: { type: integer, minimum: 1 }
+                    items: { type: integer, minimum: 1, maximum: 10000 }
+                    seconds: { type: integer, minimum: 1, maximum: 604800 }
+      responses:
+        '202': { description: Accepted, content: { application/json: { schema: { $ref: '#/components/schemas/AiRelease' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: PROMPT_NOT_CANDIDATE یا RELEASE_OPEN, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '422': { description: UNKNOWN_TEAM یا مجموعه/روبریک نامعتبر, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /ai/releases/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [ai]
+      x-permission: ai.prompt.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AiRelease' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /knowledge/documents:
     get:
       tags: [knowledge]
@@ -4995,6 +5058,30 @@ components:
         created_by: { type: string, format: uuid }
         approved_by: { type: string, format: uuid, nullable: true }
         created_at: { type: string, format: date-time }
+    AiRelease:
+      type: object
+      required: [id, prompt_key, candidate_id, suite_id, eval_run_id, status, stages, stage, share, monitor, proposed_by, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        prompt_key: { type: string }
+        candidate_id: { type: string, format: uuid }
+        previous_id: { type: string, format: uuid, nullable: true, description: نسخهٔ فعال هنگام پیشنهاد؛ مقصد بازگشت }
+        suite_id: { type: string, format: uuid }
+        eval_run_id: { type: string, format: uuid }
+        status: { type: string, enum: [evaluating, awaiting_approval, approved, staged, released, rolled_back, rejected] }
+        stages: { type: array, items: { type: integer } }
+        stage: { type: integer, minimum: 0 }
+        share: { type: integer, minimum: 0, maximum: 100, description: درصد مکالمه‌هایی که نسخهٔ candidate را می‌گیرند }
+        stage_started_at: { type: string, format: date-time, nullable: true }
+        monitor: { type: object, additionalProperties: { type: number } }
+        pilot_team_id: { type: string, format: uuid, nullable: true }
+        proposed_by: { type: string, format: uuid }
+        approved_by: { type: string, format: uuid, nullable: true }
+        reason: { type: string, nullable: true }
+        last_check: { type: object, nullable: true, description: 'آخرین پایش: answers، flagged، refused، breach' }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     WorkflowDefinition:
       type: object
       required: [id, key, kind, version, status]

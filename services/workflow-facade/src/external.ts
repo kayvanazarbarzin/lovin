@@ -19,6 +19,18 @@ interface RawJob {
   variables?: { name: string; value: unknown }[];
 }
 
+/**
+ * Thrown by a handler whose job has to wait (an AI release waits for its eval run, T-407): the
+ * worker neither completes nor fails the job, so no retry is spent and Flowable offers it again once
+ * its lock runs out (the topic's lock duration is the polling interval).
+ */
+export class JobNotReady extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'JobNotReady';
+  }
+}
+
 export interface DeadLetter {
   id: string;
   elementId?: string;

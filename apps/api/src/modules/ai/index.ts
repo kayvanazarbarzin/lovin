@@ -1,4 +1,9 @@
 export { aiRoutes, type AiOptions } from './routes.ts';
+export { releaseHook } from './release-hook.ts';
+export { RELEASE_CARD, RELEASE_PROCESS } from './release-repo.ts';
+export { bucketOf, stagedVersion } from './release-routing.ts';
+export { startReleaseProcess } from './release-starter.ts';
+export { releaseStepHandlers } from './release-steps.ts';
 export type { AssistDeps } from './assist.ts';
 export { firstResponder } from './responder.ts';
 export {

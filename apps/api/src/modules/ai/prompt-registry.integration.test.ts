@@ -64,7 +64,14 @@ beforeAll(async () => {
     readiness: {},
     issuer: issuer.issuer,
     // the lifecycle only; the EVAL gate itself is covered by eval-gate.integration.test.ts
-    modules: [aiRoutes({ pool, audit, activationGate: async () => PASSED })],
+    modules: [
+      aiRoutes({
+        pool,
+        audit,
+        activationGate: async () => PASSED,
+        startEvalRun: async () => ({ status: 404, code: 'NOT_FOUND' }),
+      }),
+    ],
   });
 });
 

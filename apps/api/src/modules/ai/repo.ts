@@ -99,6 +99,15 @@ export async function setStatus(
   return rows[0] as PromptDetail;
 }
 
+/** A version by id in the tenant, without a permission scope (the release process). */
+export async function versionById(db: Database, tenantId: string, id: string) {
+  const { rows } = await db.query<PromptDetail>(
+    `SELECT ${DETAIL} FROM ${TABLE} WHERE tenant_id = $1 AND id = $2`,
+    [tenantId, id],
+  );
+  return rows[0];
+}
+
 export async function activeVersion(db: Database, tenantId: string, key: string) {
   const { rows } = await db.query<PromptDetail>(
     `SELECT ${DETAIL} FROM ${TABLE} WHERE tenant_id = $1 AND prompt_key = $2 AND status = 'active'`,

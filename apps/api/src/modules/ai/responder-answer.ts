@@ -78,6 +78,7 @@ export async function answerCustomer(
     question,
     history: input.history,
     promptVersionId: input.promptVersionId,
+    routingKey: input.conversationId,
   });
   if (prepared.kind === 'answered') return { kind: 'handoff', reason: 'not_answered' };
   const raw = await chatOnce(deps.gateway, withHandoffRule(prepared.request));

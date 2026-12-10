@@ -2,7 +2,9 @@
 // list and the injection rules check every turn the client sent; retrieved chunks that carry an
 // injection are dropped; the model classifier checks the question before the main model runs
 // (a failed classifier is flagged, not fatal: the data rule and output check still apply). Output:
-// a sentence filter (see guard/output.ts). Every refusal is traced with its flags.
+// a sentence filter (see guard/output.ts). Every refusal is traced with its flags. While an AI
+// change release is staged (T-407), the answer uses the candidate prompt version for the release's
+// share of routing keys (a user, or a channel conversation) or its pilot team.
 import type { Access } from '@lavin/authz';
 import { t } from '@lavin/i18n';
 import { readAiRefusalTopics, type PiiKind } from '@lavin/settings';
@@ -21,6 +23,7 @@ import {
 import type { ChatRequest } from './gateway-chat.ts';
 import { classifyInjection, injectionRuleHit, normalizeForCheck } from './guard/injection.ts';
 import { createOutputFilter } from './guard/output.ts';
+import { stagedVersion } from './release-routing.ts';
 
 export type OutputFilter = ReturnType<typeof createOutputFilter>;
 export type Prepared =
@@ -67,10 +70,27 @@ async function refuse(context: Context, input: { flags: string[]; retrievalIds?:
   return { kind: 'answered' as const, answer, traceId };
 }
 
-export async function prepareReply(
-  context: Context,
-  input: { question: string; history: Turn[]; promptVersionId?: string | undefined },
-): Promise<Prepared> {
+type ReplyInput = {
+  question: string;
+  history: Turn[];
+  /** EVAL runs: the version under test; otherwise a staged release may pick it. */
+  promptVersionId?: string | undefined;
+  /** Who keeps the same version across turns (default: the user, else the request). */
+  routingKey?: string | undefined;
+};
+
+async function versionFor(context: Context, input: ReplyInput) {
+  if (input.promptVersionId) return input.promptVersionId;
+  const { access } = context;
+  return stagedVersion(context.deps.pool, {
+    tenantId: access.tenantId,
+    key: PROMPTS.reply,
+    routingKey: input.routingKey ?? access.userId ?? context.correlationId,
+    teamIds: access.teamIds,
+  });
+}
+
+export async function prepareReply(context: Context, input: ReplyInput): Promise<Prepared> {
   const { deps, access, correlationId } = context;
   const refused = await readAiRefusalTopics(deps.pool, access.tenantId);
   const texts = [input.question, ...input.history.map((turn) => turn.content)];
@@ -87,9 +107,10 @@ export async function prepareReply(
     return refuse(context, { flags: [...flags, 'prompt_injection_model'], retrievalIds });
   if (verdict === 'unavailable') flags.push('injection_check_unavailable');
   const grounding = { sources, retrievalIds };
+  const promptVersionId = await versionFor(context, input);
   return {
     kind: 'model',
-    request: replyRequest(grounding, { ...input, correlationId, flags }),
+    request: replyRequest(grounding, { ...input, promptVersionId, correlationId, flags }),
     citations: citationsOf(sources),
     filter: createOutputFilter({
       mode: 'cited',

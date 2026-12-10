@@ -13,7 +13,7 @@ import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
 import { aiRoutes } from '../modules/ai/index.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
-import { evalRoutes, promptActivationGate } from '../modules/eval/index.ts';
+import { evalRoutes, promptActivationGate, startRun } from '../modules/eval/index.ts';
 import { startMigratedDatabase } from './database.ts';
 
 type Json = Record<string, unknown>;
@@ -100,7 +100,7 @@ export async function startEvalRunStack(issuer: TestIssuer) {
     issuer: issuer.issuer,
     modules: [
       evalRoutes({ pool, audit }),
-      aiRoutes({ pool, audit, activationGate: promptActivationGate }),
+      aiRoutes({ pool, audit, activationGate: promptActivationGate, startEvalRun: startRun }),
     ],
   });
   const judgeState = { broken: false };

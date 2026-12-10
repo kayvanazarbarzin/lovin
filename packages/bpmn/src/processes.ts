@@ -2,6 +2,7 @@
 // edits them; `workflows/bpmns` holds their exported XML. Service tasks are external-worker topics
 // that apps/worker handles through the Core API (ADR-002 §7). Book-meeting (Jitsi, T-124) and
 // quote documents (T-110) are human steps until those tasks land.
+import { aiChangeRelease } from './ai-change.ts';
 import type { Design, DesignEdge, DesignNode } from './design.ts';
 
 type Step = Omit<DesignNode, 'x' | 'y'>;
@@ -123,63 +124,6 @@ export const quoteApproval: Design = {
     flow('customer_answer', 'answer'),
     flow('answer', 'accepted', { name: 'بله', condition: '${accepted}' }),
     flow('answer', 'declined', { name: 'خیر', isDefault: true }),
-  ],
-};
-
-/** BPM-AI-CHANGE-01: golden-set eval → AI owner approval → staged release → monitor → rollback. */
-export const aiChangeRelease: Design = {
-  key: 'BPM-AI-CHANGE-01',
-  name: 'انتشار تغییر Prompt/Model',
-  nodes: layout(
-    [
-      { id: 'proposed', kind: 'start', name: 'پیشنهاد تغییر' },
-      {
-        id: 'evaluate',
-        kind: 'userTask',
-        name: 'ارزیابی golden set',
-        candidateGroups: ['lavin-ai-admins'],
-      },
-      { id: 'eval_gate', kind: 'exclusiveGateway', name: 'ارزیابی موفق؟' },
-      {
-        id: 'owner_approval',
-        kind: 'userTask',
-        name: 'تأیید مالک AI',
-        candidateGroups: ['lavin-ai-owners'],
-      },
-      { id: 'approval', kind: 'exclusiveGateway', name: 'تأیید شد؟' },
-      {
-        id: 'staged_release',
-        kind: 'userTask',
-        name: 'انتشار مرحله‌ای',
-        candidateGroups: ['lavin-ai-admins'],
-      },
-      {
-        id: 'monitor',
-        kind: 'userTask',
-        name: 'پایش پس از انتشار',
-        candidateGroups: ['lavin-ai-admins'],
-      },
-      { id: 'breach', kind: 'exclusiveGateway', name: 'نقض آستانه؟' },
-      { id: 'released', kind: 'end', name: 'منتشر شد' },
-      { id: 'rollback', kind: 'userTask', name: 'بازگردانی', candidateGroups: ['lavin-ai-admins'] },
-      { id: 'rolled_back', kind: 'end', name: 'بازگردانده شد' },
-      { id: 'rejected', kind: 'end', name: 'رد شد' },
-    ],
-    ['rollback', 'rolled_back', 'rejected'],
-  ),
-  edges: [
-    flow('proposed', 'evaluate'),
-    flow('evaluate', 'eval_gate'),
-    flow('eval_gate', 'owner_approval', { name: 'بله', condition: '${eval_passed}' }),
-    flow('eval_gate', 'rejected', { name: 'خیر', isDefault: true }),
-    flow('owner_approval', 'approval'),
-    flow('approval', 'staged_release', { name: 'بله', condition: '${approved}' }),
-    flow('approval', 'rejected', { name: 'خیر', isDefault: true }),
-    flow('staged_release', 'monitor'),
-    flow('monitor', 'breach'),
-    flow('breach', 'rollback', { name: 'بله', condition: '${breach}' }),
-    flow('breach', 'released', { name: 'خیر', isDefault: true }),
-    flow('rollback', 'rolled_back'),
   ],
 };
 

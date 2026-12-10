@@ -24,7 +24,7 @@ import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
 import { aiRoutes } from '../modules/ai/index.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
-import { promptActivationGate } from '../modules/eval/index.ts';
+import { promptActivationGate, startRun } from '../modules/eval/index.ts';
 import { gatewayEmbedder } from '../modules/knowledge/index.ts';
 
 const OLLAMA = process.env['OLLAMA_URL'] ?? 'http://127.0.0.1:11434';
@@ -111,6 +111,17 @@ type ExtraModules = (deps: {
   gateway: { url: string; token: () => Promise<string> };
 }) => Modules;
 
+function captureLogs() {
+  const logs: string[] = [];
+  const stream = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      logs.push(chunk.toString('utf8'));
+      done();
+    },
+  });
+  return { logs, stream };
+}
+
 export async function startAssistStack(
   issuer: TestIssuer,
   extra: ExtraModules = () => [],
@@ -119,13 +130,7 @@ export async function startAssistStack(
   const org = await prepareOrg(db, issuer);
   const { gateway, client } = await startAiGateway(org.pool, issuer, org.tenant);
   const audit = createAuditStore(org.pool);
-  const logs: string[] = [];
-  const stream = new Writable({
-    write(chunk: Buffer, _encoding, done) {
-      logs.push(chunk.toString('utf8'));
-      done();
-    },
-  });
+  const { logs, stream } = captureLogs();
   const app = await buildApp({
     verifyToken: createTokenVerifier(
       { issuer: issuer.issuer, audience: 'lavin-api', jwksUrl: issuer.issuer },
@@ -137,7 +142,13 @@ export async function startAssistStack(
     issuer: issuer.issuer,
     logger: { level: 'info', stream },
     modules: [
-      aiRoutes({ pool: org.pool, audit, gateway: client, activationGate: promptActivationGate }),
+      aiRoutes({
+        pool: org.pool,
+        audit,
+        gateway: client,
+        activationGate: promptActivationGate,
+        startEvalRun: startRun,
+      }),
       ...extra({ pool: org.pool, audit, gateway: client }),
     ],
   });

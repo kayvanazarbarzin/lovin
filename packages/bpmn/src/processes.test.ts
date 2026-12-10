@@ -43,10 +43,11 @@ describe('P0 processes (T-118)', () => {
     expect(await endOf(leadToMeeting, { qualified: false })).toBe('disqualified');
     expect(await endOf(quoteApproval, { approver: 'none', accepted: true })).toBe('accepted');
     expect(await endOf(quoteApproval, { approver: 'director', approved: false })).toBe('rejected');
-    expect(await endOf(aiChangeRelease, { eval_passed: true, approved: true, breach: false })).toBe(
-      'released',
+    // a failed gate ends before any approval; an approved change needs several card outcomes
+    expect(await endOf(aiChangeRelease, { eval_passed: false })).toBe('failed');
+    expect(await endOf(aiChangeRelease, { eval_passed: true, outcome: 'rejected' })).toBe(
+      'rejected',
     );
-    expect(await endOf(aiChangeRelease, { eval_passed: false })).toBe('rejected');
     expect(await endOf(supportComplaint, { outcome: 'resolved', confirmed: true })).toBe('closed');
     expect(await endOf(supportComplaint, { outcome: 'rejected' })).toBe('rejected');
     // Each content step has its own outcome, so one sample cannot walk the whole path; dropping the
@@ -67,6 +68,12 @@ describe('P0 processes (T-118)', () => {
       expect(campaign).toContain(`flowable:type="external-worker" flowable:topic="${topic}"`);
     expect(campaign).toContain('${startsAt}');
     expect(campaign).toContain('${endsAt}');
+    const release = await toBpmnXml(aiChangeRelease);
+    for (const topic of ['evaluate', 'stage', 'check', 'rollback'])
+      expect(release).toContain(
+        `flowable:type="external-worker" flowable:topic="ai.release.${topic}"`,
+      );
+    expect(release).toContain('${monitorUntil}');
     for (const [path, content] of await workflowFiles())
       expect(
         await readFile(resolve(ROOT, path), 'utf8'),

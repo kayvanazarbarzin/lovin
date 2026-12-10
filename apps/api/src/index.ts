@@ -31,6 +31,7 @@ export {
   type RenderOutcome,
   type TemplateLayout,
 } from './modules/content/index.ts';
+export { RELEASE_CARD, releaseHook, releaseStepHandlers } from './modules/ai/index.ts';
 export {
   CAMPAIGN_CARD,
   campaignHook,

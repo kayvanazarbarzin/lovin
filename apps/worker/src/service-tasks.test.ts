@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ExternalJob, ExternalWorkerClient } from '@lavin/workflow-facade';
+import { JobNotReady, type ExternalJob, type ExternalWorkerClient } from '@lavin/workflow-facade';
 import { describe, expect, it, vi } from 'vitest';
 import { loadConfig } from './config.ts';
 import type { CoreApi, CoreRequest } from './core-api.ts';
@@ -20,16 +20,21 @@ function fakeClient(jobs: ExternalJob[]) {
   const fail = vi.fn(async () => undefined);
   const acquire = vi.fn(async () => jobs.splice(0));
   const client = { acquire, complete, fail } as unknown as ExternalWorkerClient;
-  return { client, complete, fail };
+  return { client, acquire, complete, fail };
 }
 
-async function runOnce(jobs: ExternalJob[], handler: () => Promise<Record<string, unknown>>) {
+async function runOnce(
+  jobs: ExternalJob[],
+  handler: () => Promise<Record<string, unknown>>,
+  lockDurations?: Record<string, string>,
+) {
   const fake = fakeClient(jobs);
   const worker = {
     client: fake.client,
     workerId: 'w1',
     handlers: { topic: handler },
     pollMs: 60_000,
+    ...(lockDurations ? { lockDurations } : {}),
   };
   const [loop] = startExternalJobs(
     worker,
@@ -59,6 +64,19 @@ describe('external worker jobs', () => {
     };
     expect(fail).toHaveBeenCalledWith(first.id, { ...failure, retries: 2 });
     expect(fail).toHaveBeenCalledWith(last.id, { ...failure, retries: 0 });
+  });
+
+  it('leaves a job that is not ready locked (neither completed nor failed), with its topic lock', async () => {
+    const { acquire, complete, fail } = await runOnce(
+      [job({})],
+      async () => {
+        throw new JobNotReady('eval run is running');
+      },
+      { topic: 'PT1M' },
+    );
+    expect(acquire).toHaveBeenCalledWith(expect.objectContaining({ lockDuration: 'PT1M' }));
+    expect(complete).not.toHaveBeenCalled();
+    expect(fail).not.toHaveBeenCalled();
   });
 });
 

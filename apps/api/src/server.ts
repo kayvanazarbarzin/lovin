@@ -43,7 +43,7 @@ import {
   segmentContacts,
 } from './modules/marketing/index.ts';
 import { calendarRoutes } from './modules/calendar/index.ts';
-import { evalRoutes, promptActivationGate } from './modules/eval/index.ts';
+import { evalRoutes, promptActivationGate, startRun } from './modules/eval/index.ts';
 import { analyticsRoutes } from './modules/analytics/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { iamRoutes, identityService } from './modules/iam/index.ts';
@@ -61,7 +61,7 @@ import {
   TRANSLATIONS_CHANGED_EVENT,
   translationRoutes,
 } from './modules/translations/index.ts';
-import { aiRoutes, liveGateway } from './modules/ai/index.ts';
+import { aiRoutes, liveGateway, RELEASE_CARD, releaseHook } from './modules/ai/index.ts';
 import { gatewayEmbedder, knowledgeRoutes } from './modules/knowledge/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
 import { salesRoutes } from './modules/sales/index.ts';
@@ -168,7 +168,11 @@ const app = await buildApp({
       audit,
       engine,
       files,
-      hooks: { [REVIEW_CARD]: reviewHook, [CAMPAIGN_CARD]: campaignHook },
+      hooks: {
+        [REVIEW_CARD]: reviewHook,
+        [CAMPAIGN_CARD]: campaignHook,
+        [RELEASE_CARD]: releaseHook,
+      },
     }),
     workflowRoutes({ pool, audit, engine: flowable }),
     supportRoutes({ pool, audit }),
@@ -194,7 +198,14 @@ const app = await buildApp({
     marketingRoutes({ pool, audit, crm, webUrl: config.webUrl }),
     analyticsRoutes({ pool, audit, files }),
     calendarRoutes({ pool, audit }),
-    aiRoutes({ pool, audit, gateway: aiGateway, crm, activationGate: promptActivationGate }),
+    aiRoutes({
+      pool,
+      audit,
+      gateway: aiGateway,
+      crm,
+      activationGate: promptActivationGate,
+      startEvalRun: startRun,
+    }),
     knowledgeRoutes({
       pool,
       audit,

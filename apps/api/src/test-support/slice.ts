@@ -36,9 +36,9 @@ async function runSlaJobs(bpm: Engine, lavin: pg.Pool, tenant: string) {
   return acquired.length;
 }
 
-type Column = [key: string, name: string, outcome: string | null, terminal: boolean];
+export type Column = [key: string, name: string, outcome: string | null, terminal: boolean];
 
-async function createBoard(
+export async function createBoard(
   pool: pg.Pool,
   tenant: string,
   board: { key: string; name: string; team: string; columns: Column[] },

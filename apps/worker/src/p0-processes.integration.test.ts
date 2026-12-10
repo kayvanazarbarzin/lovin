@@ -89,25 +89,6 @@ describe('P0 processes without service tasks', () => {
     ).toEqual(['rejected']);
   });
 
-  it('BPM-AI-CHANGE-01: passed eval is released; failed eval is rejected', async () => {
-    const steps = [
-      ['evaluate', { eval_passed: true }],
-      ['owner_approval', { approved: true }],
-      ['staged_release', {}],
-      ['monitor', { breach: false }],
-    ] as const;
-    expect(
-      (await runProcess(flowable, { key: 'BPM-AI-CHANGE-01', variables: {} }, [...steps])).ended,
-    ).toEqual(['released']);
-    expect(
-      (
-        await runProcess(flowable, { key: 'BPM-AI-CHANGE-01', variables: {} }, [
-          ['evaluate', { eval_passed: false }],
-        ])
-      ).ended,
-    ).toEqual(['rejected']);
-  });
-
   it('BPM-COMPLAINT-01: not confirmed reopens the case; confirmed closes; rejected ends', async () => {
     const steps = [
       ['handle', { outcome: 'resolved' }],

@@ -7,7 +7,8 @@ export {
 } from './design.ts';
 export { campaignApproval } from './campaign.ts';
 export { complaintReview, contentApproval, supportComplaint } from './samples.ts';
-export { aiChangeRelease, leadToMeeting, P0_PROCESSES, quoteApproval } from './processes.ts';
+export { aiChangeRelease } from './ai-change.ts';
+export { leadToMeeting, P0_PROCESSES, quoteApproval } from './processes.ts';
 export { toBpmnXml } from './xml.ts';
 export { fromWorkflowXml } from './import.ts';
 export { simulateWorkflow } from './simulate.ts';

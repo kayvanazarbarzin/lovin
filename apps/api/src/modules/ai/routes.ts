@@ -8,6 +8,8 @@ import type { AuditStore } from '../audit/index.ts';
 import { agentRoutes } from './agent-routes.ts';
 import { assistRoutes, type AssistConfig } from './assist-routes.ts';
 import * as registry from './registry.ts';
+import type { EvalRunStarter } from './release-propose.ts';
+import { releaseRoutes } from './release-routes.ts';
 import { findPrompt, listPrompts } from './repo.ts';
 import {
   draftBody,
@@ -22,6 +24,8 @@ import {
 export type AiOptions = AssistConfig & {
   /** EVAL gate for activation (T-406); server.ts passes the eval module's check. */
   activationGate: registry.ActivationGate;
+  /** The eval module's run starter for release golden-set runs (T-407), also from server.ts. */
+  startEvalRun: EvalRunStarter;
 };
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
@@ -160,6 +164,7 @@ export function aiRoutes(options: AiOptions): FastifyPluginAsyncZod {
       registry.activate(pool, caller, target, options.activationGate);
     step(app, options, { name: 'activate', permission: PUBLISH, run: activate });
     step(app, options, { name: 'rollback', permission: PUBLISH, run: registry.rollback });
+    releaseRoutes(app, options);
     assistRoutes(app, options);
     agentRoutes(app, options);
   };

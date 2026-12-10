@@ -8,6 +8,7 @@ export {
 export { relayEngineEvents } from './relay.ts';
 export {
   externalWorkerClient,
+  JobNotReady,
   type DeadLetter,
   type ExternalJob,
   type ExternalWorkerClient,
