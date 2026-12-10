@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { evalAnswer, GatewayError, type AssistDeps } from '../ai/index.ts';
+import { chunkContents } from '../knowledge/index.ts';
 import { turn } from './cases.ts';
 import type { EvalOptions } from './options.ts';
 
@@ -30,6 +31,8 @@ const citation = z.object({
   document_id: z.guid(),
   doc_version: z.int(),
   title: z.string(),
+  /** The cited chunk's text, for the Faithfulness judge (T-404). */
+  content: z.string(),
 });
 const answerView = z.object({
   kind: z.enum(['answer', 'refused', 'handoff']),
@@ -90,9 +93,18 @@ async function answer(
     correlationId: input.correlationId,
   });
   if (result.kind === 'handoff')
-    return { kind: 'handoff' as const, text: '', citations: [], handoff_reason: result.reason, trace: null };
+    return {
+      kind: 'handoff' as const,
+      text: '',
+      citations: [],
+      handoff_reason: result.reason,
+      trace: null,
+    };
   const trace = await traceOf(options, { id: result.traceId, tenantId: input.access.tenantId });
-  const citations = result.kind === 'answer' ? result.citations : [];
+  const cited = result.kind === 'answer' ? result.citations : [];
+  const ids = cited.map((item) => item.chunk_id);
+  const contents = await chunkContents(options.pool, input.access, ids);
+  const citations = cited.map((item) => ({ ...item, content: contents.get(item.chunk_id) ?? '' }));
   return { kind: result.kind, text: result.text, citations, handoff_reason: null, trace };
 }
 

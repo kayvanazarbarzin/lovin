@@ -12,18 +12,19 @@ import {
   aiRefusalTopicsSchema,
   aiRemoteProviderSchema,
   type AiFirstResponder,
-  type AiModels,
   type AiRemoteProvider,
+  type ResolvedAiModels,
 } from './ai.ts';
 import { activeValues } from './values.ts';
 
 type Database = Parameters<typeof activeValues>[0];
 
-/** The active model choice per purpose, else the profile S defaults. */
-export async function readAiModels(db: Database, tenantId: string): Promise<AiModels> {
+/** The active model choice per purpose, else the profile S defaults; no judge model → chat's. */
+export async function readAiModels(db: Database, tenantId: string): Promise<ResolvedAiModels> {
   const values = await activeValues(db, tenantId, 'prod', [AI_MODELS_KEY]);
   const parsed = aiModelsSchema.safeParse(values.get(AI_MODELS_KEY)?.value);
-  return parsed.success ? parsed.data : AI_MODELS_DEFAULT;
+  const models = parsed.success ? parsed.data : AI_MODELS_DEFAULT;
+  return { ...models, judge: models.judge ?? models.chat };
 }
 
 export type RemoteProviderState =

@@ -16,6 +16,8 @@ export const source = z.object({
   document_id: z.uuid(),
   doc_version: z.int(),
   title: z.string(),
+  /** The cited text, read by the Faithfulness judge and the numbers check (T-404). */
+  content: z.string().default(''),
 });
 export type Source = z.output<typeof source>;
 

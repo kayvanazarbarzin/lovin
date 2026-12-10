@@ -19,6 +19,7 @@
     "@lavin/channel-gateway": "workspace:*",
     "@lavin/crm-adapter": "workspace:*",
     "@lavin/cti-gateway": "workspace:*",
+    "@lavin/eval-service": "workspace:*",
     "@lavin/events": "workspace:*",
     "@lavin/files": "workspace:*",
     "@lavin/http": "workspace:*",
@@ -38,7 +39,6 @@
   },
   "devDependencies": {
     "@lavin/ai-gateway": "workspace:*",
-    "@lavin/eval-service": "workspace:*",
     "@lavin/test-kit": "workspace:*",
     "@testcontainers/postgresql": "^12.2.2",
     "@types/pg": "^8.23.1",

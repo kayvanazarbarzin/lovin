@@ -424,6 +424,7 @@
   "ai.models.provider": "Provider",
   "ai.models.model": "Model",
   "ai.models.current": "Model per purpose",
+  "ai.models.judgeInherited": "Same as the chat model (until the system admin picks a judge model)",
   "ai.models.settings": "AI settings",
   "ai.assist.title": "AI assistant",
   "ai.assist.working": "The assistant is working…",

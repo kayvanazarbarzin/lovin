@@ -1,6 +1,7 @@
 // AI model settings (T-310): which model serves each purpose, and every `ai.*` setting with a link
 // to the shared setting editor (versions, second approval for critical ones, rollback). Changing
-// them needs `admin.settings.change` + `ai.model.configure`; the API checks both.
+// them needs `admin.settings.change` + `ai.model.configure`; the API checks both. The EVAL `judge`
+// purpose (T-404) uses the chat model until the system admin picks one; the row says so.
 import { formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi, Table, type Column } from '@lavin/ui';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
@@ -9,18 +10,22 @@ import { apiFetch, requireSession } from '../../../../../lib/session.ts';
 import { getLocale, getT } from '../../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
-type Choice = { purpose: string; provider: string; model: string };
+type Choice = { purpose: string; provider: string; model: string; inherited?: boolean };
 
 function choicesOf(settings: Setting[]): Choice[] {
   const value = settings.find((setting) => setting.key === 'ai.models')?.value;
   if (typeof value !== 'object' || value === null) return [];
-  return Object.entries(value as Record<string, { provider?: string; model?: string }>).map(
-    ([purpose, choice]) => ({
-      purpose,
-      provider: choice.provider ?? '',
-      model: choice.model ?? '',
-    }),
-  );
+  const choices: Choice[] = Object.entries(
+    value as Record<string, { provider?: string; model?: string }>,
+  ).map(([purpose, choice]) => ({
+    purpose,
+    provider: choice.provider ?? '',
+    model: choice.model ?? '',
+  }));
+  const chat = choices.find((choice) => choice.purpose === 'chat');
+  if (chat && !choices.some((choice) => choice.purpose === 'judge'))
+    choices.push({ ...chat, purpose: 'judge', inherited: true });
+  return choices;
 }
 
 const modelColumns = (t: Translate): Column<Choice>[] => [
@@ -34,7 +39,18 @@ const modelColumns = (t: Translate): Column<Choice>[] => [
     header: t('ai.models.provider'),
     cell: (row) => <Bidi dir="ltr">{row.provider}</Bidi>,
   },
-  { key: 'model', header: t('ai.models.model'), cell: (row) => <Bidi dir="ltr">{row.model}</Bidi> },
+  {
+    key: 'model',
+    header: t('ai.models.model'),
+    cell: (row) => (
+      <>
+        <Bidi dir="ltr">{row.model}</Bidi>
+        {row.inherited ? (
+          <span className="ms-2 text-xs text-muted">{t('ai.models.judgeInherited')}</span>
+        ) : null}
+      </>
+    ),
+  },
 ];
 
 function settingColumns(t: Translate, locale: Locale): Column<Setting>[] {

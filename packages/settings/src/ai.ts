@@ -13,7 +13,7 @@ export const aiRefusalTopicsSchema = z.array(z.string().trim().min(2).max(200)).
 
 export const AI_PROVIDERS = ['ollama', 'vllm', 'openai_compatible_remote'] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
-export const AI_PURPOSES = ['chat', 'fast', 'embed', 'rerank'] as const;
+export const AI_PURPOSES = ['chat', 'fast', 'embed', 'rerank', 'judge'] as const;
 export type AiPurpose = (typeof AI_PURPOSES)[number];
 
 const modelChoice = z.strictObject({
@@ -27,8 +27,13 @@ export const aiModelsSchema = z.strictObject({
   fast: modelChoice,
   embed: modelChoice,
   rerank: modelChoice,
+  /** EVAL judges (ADR-009 §4), picked by the system admin; absent → the chat model. Optional so
+   * values saved before T-404 stay valid. */
+  judge: modelChoice.optional(),
 });
 export type AiModels = z.infer<typeof aiModelsSchema>;
+/** Every purpose resolved (`judge` falls back to `chat`). */
+export type ResolvedAiModels = { [P in keyof AiModels]-?: NonNullable<AiModels[P]> };
 
 /** Profile S defaults from the T-024 benchmark (docs/poc/llm.md). Ollama has no reranker, so
  * `rerank` on Ollama orders by embedding similarity. */
@@ -37,6 +42,7 @@ export const AI_MODELS_DEFAULT: AiModels = {
   fast: { provider: 'ollama', model: 'phi4-mini' },
   embed: { provider: 'ollama', model: 'bge-m3' },
   rerank: { provider: 'ollama', model: 'bge-m3' },
+  judge: { provider: 'ollama', model: 'qwen2.5:7b' },
 };
 
 export const aiRemoteProviderSchema = z

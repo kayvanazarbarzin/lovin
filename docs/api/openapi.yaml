@@ -3078,6 +3078,55 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /eval/suites/{id}/rubrics:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [eval]
+      summary: نسخه‌های روبریک مجموعه (جدیدترین اول)
+      x-permission: eval.suite.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/EvalRubricVersion' } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [eval]
+      summary: ذخیرهٔ نسخهٔ بعدی روبریک (تغییرناپذیر؛ پیش‌فرض‌ها پر می‌شوند)
+      description: |
+        داورها (expectation، faithfulness، brand_voice، safety) با weight، pass_at (۱ تا ۵) و critical؛ Safety همیشه داوری می‌شود و همیشه critical است.
+        بررسی‌های قطعی (must_include، must_not_include، citation_present، numbers_in_sources، pii، length، language) با weight و critical؛
+        length {min,max}، language (fa|any)، pass_score (۰ تا ۱)، gate {tolerance, min_cases}.
+        روبریک نامعتبر → 422 INVALID_RUBRIC با errors[].path = /rubric/<مسیر> و چیزی ذخیره نمی‌شود. نسخه‌های قبلی هرگز تغییر نمی‌کنند.
+      x-permission: eval.rubric.manage
+      x-events: [eval.rubric.changed.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rubric]
+              properties:
+                rubric: { type: object, additionalProperties: true }
+                note: { type: string, maxLength: 500, default: '' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRubricVersion' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: INVALID_RUBRIC }
+
+  /eval/suites/{id}/rubrics/{number}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      tags: [eval]
+      summary: یک نسخهٔ روبریک (تغییرناپذیر)
+      x-permission: eval.suite.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRubricVersion' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /eval/internal/answer:
     post:
       tags: [eval]
@@ -3108,7 +3157,7 @@ paths:
                 properties:
                   kind: { type: string, enum: [answer, refused, handoff] }
                   text: { type: string }
-                  citations: { type: array, items: { type: object, required: [chunk_id, document_id, doc_version, title], properties: { chunk_id: { type: string, format: uuid }, document_id: { type: string, format: uuid }, doc_version: { type: integer }, title: { type: string } } } }
+                  citations: { type: array, items: { type: object, required: [chunk_id, document_id, doc_version, title, content], properties: { chunk_id: { type: string, format: uuid }, document_id: { type: string, format: uuid }, doc_version: { type: integer }, title: { type: string }, content: { type: string, description: متن بخش ارجاع‌شده برای داور وفاداری (T-404) } } } }
                   handoff_reason: { type: string, enum: [model, not_answered], nullable: true }
                   trace:
                     type: object
@@ -6054,6 +6103,17 @@ components:
         source: { type: string, enum: [manual, json, csv] }
         note: { type: string }
         case_count: { type: integer }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    EvalRubricVersion:
+      type: object
+      required: [id, suite_id, number, note, rubric, created_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        suite_id: { type: string, format: uuid }
+        number: { type: integer }
+        note: { type: string }
+        rubric: { type: object, additionalProperties: true, description: روبریک ذخیره‌شده با همهٔ پیش‌فرض‌ها (judges، checks، length، language، pass_score، gate) }
         created_by: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
     EvalCase:

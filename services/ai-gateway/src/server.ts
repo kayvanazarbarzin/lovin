@@ -36,7 +36,7 @@ const citation = z.strictObject({
 });
 const chatBody = z
   .strictObject({
-    purpose: z.enum(['chat', 'fast']).default('chat'),
+    purpose: z.enum(['chat', 'fast', 'judge']).default('chat'),
     /** A registered prompt: its active version leads the messages and picks the purpose. */
     prompt_key: z
       .string()

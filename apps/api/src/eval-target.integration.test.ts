@@ -165,6 +165,9 @@ describe('EVAL targets (EVL-002)', () => {
     expect(hours).toMatchObject({ ok: true, kind: 'answer', promptVersionId: candidate });
     if (!hours?.ok || !gold?.ok || !followUp?.ok) throw new Error('an answer failed');
     expect(hours.sources.map((item) => item.document_id)).toContain(docs.hours);
+    // The cited text comes along for the Faithfulness judge and the numbers check (T-404).
+    const cited = hours.sources.find((item) => item.document_id === docs.hours);
+    expect(cited?.content).toContain('چهارشنبه');
     expect(hours.latencyMs).toBeGreaterThan(0);
     expect(hours.traceId).not.toBeNull();
     expect(gold.sources.map((item) => item.document_id)).not.toContain(docs.secret);

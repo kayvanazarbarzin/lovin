@@ -11,6 +11,8 @@
     "test": "vitest run --exclude \"**/*.integration.test.ts\""
   },
   "dependencies": {
+    "@lavin/i18n": "workspace:*",
+    "@lavin/settings": "workspace:*",
     "zod": "^4.6.7"
   }
 }

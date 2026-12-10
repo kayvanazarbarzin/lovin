@@ -59,6 +59,17 @@ export function visibleChunks(access: Access, firstParameter: number) {
   };
 }
 
+/** Text of the given chunks the caller may see (EVAL judges read what an answer cited, T-404). */
+export async function chunkContents(pool: Pool, access: Access, chunkIds: string[]) {
+  if (chunkIds.length === 0) return new Map<string, string>();
+  const acl = visibleChunks(access, 2);
+  const { rows } = await pool.query<{ id: string; content: string }>(
+    `SELECT c.id, c.content FROM know.chunk c WHERE c.id = ANY($1::uuid[]) AND ${acl.text}`,
+    [chunkIds, ...acl.values],
+  );
+  return new Map(rows.map((row) => [row.id, row.content]));
+}
+
 function hybridSql(acl: string, mode: NonNullable<RetrieveOptions['mode']>) {
   const vector = `vector_hits AS MATERIALIZED (
       SELECT c.id, c.embedding <=> $1::vector AS distance FROM know.chunk c

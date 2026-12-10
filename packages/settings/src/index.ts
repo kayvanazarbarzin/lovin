@@ -210,6 +210,7 @@ export {
   aiRemoteProviderSchema,
   type AiModelChoice,
   type AiModels,
+  type ResolvedAiModels,
   type AiProvider,
   type AiPurpose,
   type AiRemoteProvider,

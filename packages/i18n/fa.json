@@ -424,6 +424,7 @@
   "ai.models.provider": "ارائه‌دهنده",
   "ai.models.model": "مدل",
   "ai.models.current": "مدل هر کاربرد",
+  "ai.models.judgeInherited": "همان مدل گفتگو (تا وقتی مدیر سیستم مدل داور را انتخاب نکند)",
   "ai.models.settings": "تنظیمات هوش مصنوعی",
   "ai.assist.title": "دستیار هوشمند",
   "ai.assist.working": "دستیار در حال کار است…",

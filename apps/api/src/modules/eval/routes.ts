@@ -1,8 +1,9 @@
 // EVAL API (ADR-009): golden sets and their versions (T-402), answers for the eval-service's
-// chat targets (T-403).
+// chat targets (T-403), rubric versions (T-404).
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { answerRoute } from './answer-route.ts';
 import type { EvalOptions } from './options.ts';
+import { rubricRoutes } from './rubric-routes.ts';
 import { suiteRoutes } from './suite-routes.ts';
 import { versionRoutes } from './version-routes.ts';
 
@@ -11,5 +12,6 @@ export function evalRoutes(options: EvalOptions): FastifyPluginAsyncZod {
     await app.register(suiteRoutes(options));
     await app.register(versionRoutes(options));
     await app.register(answerRoute(options));
+    await app.register(rubricRoutes(options));
   };
 }
