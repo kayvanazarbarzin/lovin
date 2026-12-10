@@ -163,6 +163,7 @@ afterAll(async () => {
   await stack?.stop();
 }, 120_000);
 
+// The 7B model on a CI runner's CPU takes more than the default minute per generation.
 describe('T-318 variants on the real local model', () => {
   it('stores a variant version with its provenance; review waits for a person to accept it', async () => {
     const id = await newDraft(stack.app, 'معرفی لاوین');
@@ -227,7 +228,7 @@ describe('T-318 variants on the real local model', () => {
     const busy = await call(stack.app, people.creator, `/drafts/${id}/variants`, { count: 1 });
     expect(busy.statusCode).toBe(409);
     expect(busy.json().code).toBe('REVIEW_OPEN');
-  });
+  }, 300_000);
 
   it('adds ideas from a brief to the inbox, marked ai', async () => {
     const reply = await call(stack.app, people.creator, `/briefs/${ids.brief}/ideas/generate`, {
@@ -252,7 +253,7 @@ describe('T-318 variants on the real local model', () => {
       });
       expect(row.body).not.toContain('ارزان');
     }
-  });
+  }, 300_000);
 });
 
 describe('T-318 fact-claim guard (stubbed model output)', () => {

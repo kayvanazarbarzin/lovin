@@ -146,7 +146,11 @@ test('ideas: near-duplicate flagged, idea → card on the content board, axe 0',
 
   const original = rows.filter({ hasNotText: 'احتمالاً تکراری' });
   await original.getByRole('button', { name: 'تبدیل به کار' }).click();
-  await expect(page.getByRole('status').last()).toHaveText('ایده به کار روی بورد محتوا تبدیل شد.');
+  // The page has two live regions (this one and the batch notice, T-323): match by the message.
+  const converted = page
+    .getByRole('status')
+    .filter({ hasText: 'ایده به کار روی بورد محتوا تبدیل شد.' });
+  await expect(converted).toBeVisible();
   await expect(original.getByTestId('idea-status')).toHaveText('تبدیل‌شده به کار');
   await original.getByRole('link', { name: 'دیدن روی بورد محتوا' }).click();
   await expect(page.getByRole('heading', { name: 'برد محتوا' })).toBeVisible();

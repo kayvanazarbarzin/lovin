@@ -28,7 +28,8 @@ export async function createTestIssuer(
         .setSubject(subject)
         .setIssuer(issuer)
         .setAudience('lavin-api')
-        .setExpirationTime('5m')
+        // Long enough for a whole file on a slow CI runner: tokens are minted once in beforeAll.
+        .setExpirationTime('2h')
         .setIssuedAt()
         .sign(keys.privateKey),
   };
