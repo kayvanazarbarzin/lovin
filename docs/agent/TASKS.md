@@ -990,14 +990,14 @@ Done when: `pnpm load:run` writes a report with read p95 < 500 ms, write p95 < 1
 Evidence: 2026-12-10 `pnpm load:run` (fresh project `lavin-load`, removed afterwards) → output/load/nfr-004-2026-12-10T09-20-25-255Z.md: PASS — 15 000 measured requests at 50.0 req/s (30 s warm-up + 300 s), 200 users, 0 skipped; read p95 50 ms, write p95 137 ms, KPI-03 p95 265 ms over 495 cards, errors 0.00 %; server i7-12700H 20 threads / 32 GiB, Docker VM 20 CPUs / 15.5 GiB, peaks api 102 % CPU / 208 MiB, postgres 151 % / 261 MiB. Run 1 the same day also PASS (read 61, write 156, KPI-03 261 ms). No miss to file. `pnpm --filter @lavin/acceptance typecheck` OK, eslint OK, `load-mix.test.ts` 5/5. Evidence docs/acceptance-evidence/NFR-004.md.
 
 ### T-416 · Web vitals budget (NFR-005)
-Status: todo · Size: S · Mode: single · Depends: T-415
+Status: done · Size: S · Mode: single · Depends: T-415
 Read: PRD NFR-005 (search); `apps/web/e2e`
 Do: Playwright run on selected pages (inbox, board, campaign, dashboard, draft) with throttled network and CPU; LCP/INP/CLS collected in the page (web-vitals library, Apache-2.0 — dependency check first); budget check script.
 Done when: report shows LCP p75 < 2.5 s, INP p75 < 200 ms, CLS p75 < 0.1 on the selected pages, or each miss is filed with a fix task.
-Evidence:
+Evidence: 2026-12-10 `pnpm --filter @lavin/web test:vitals` → 1 passed (3.9 m); test-results/web-vitals.md, p75 of 5 loads after a warm-up, production build, 10/5 Mbps 40 ms RTT CPU 4×: inbox LCP 484 ms / INP 48 ms / CLS 0.000, board 488/24/0.005, campaign 676/64/0.000, dashboard 556/168/0.003, draft 772/64/0.000 — all within budget, no miss to file; `pnpm --filter @lavin/web typecheck` + eslint on e2e clean; evidence docs/acceptance-evidence/NFR-005.md.
 
 ### T-417 · Internal pentest and CI security findings (E18.F4, NFR-008)
-Status: todo · Size: M · Mode: single · Depends: T-412
+Status: doing · Size: M · Mode: single · Depends: T-412
 Read: AGENTS §8; `docs/security/*`; STATE risks (semgrep RED, test Dockerfiles as root); `docs/api/openapi.yaml`
 Do: endpoint sweep driven by `openapi.yaml`: every operation without a token → 401, with a token lacking the permission → 403/404, with another tenant's ids → 404; OWASP ZAP baseline (Apache-2.0; container — owner) against web + API; fix the semgrep findings (GCM `authTagLength`, non-root test images) so CI security jobs pass; secret rotation drill (KEK, client secrets).
 Done when: the sweep test is green for every operation; ZAP baseline has no high finding (mediums triaged in DECISIONS); CI security jobs green; report `docs/security/pentest-2026.md`.

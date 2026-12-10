@@ -10,7 +10,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --exclude \"**/*.integration.test.ts\"",
     "test:integration": "vitest run integration --testTimeout=120000 --hookTimeout=900000",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:vitals": "playwright test -c playwright.audit.config.ts web-vitals"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -34,8 +35,8 @@
     "@lavin/authz": "workspace:*",
     "@lavin/channel-gateway": "workspace:*",
     "@lavin/cti-gateway": "workspace:*",
-    "@lavin/events": "workspace:*",
     "@lavin/eval-service": "workspace:*",
+    "@lavin/events": "workspace:*",
     "@lavin/files": "workspace:*",
     "@lavin/settings": "workspace:*",
     "@lavin/test-kit": "workspace:*",
@@ -48,6 +49,7 @@
     "@types/react-dom": "^19.3.0",
     "pg": "^8.23.1",
     "tailwindcss": "^4.3.5",
-    "testcontainers": "^12.2.2"
+    "testcontainers": "^12.2.2",
+    "web-vitals": "^6.2.3"
   }
 }

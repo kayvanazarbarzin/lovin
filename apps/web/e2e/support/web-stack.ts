@@ -1,8 +1,9 @@
 // Shared browser-test pieces around the `lavin` realm: a Valkey for BFF sessions, an own
-// `next dev` pointed at a test API, the break-glass user's Keycloak id and the login form.
-import { spawn, type ChildProcess } from 'node:child_process';
+// `next dev` (or a production build) pointed at a test API, the break-glass user's Keycloak id and
+// the login form.
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, openSync } from 'node:fs';
+import { mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { freePort } from '@lavin/test-kit';
 import { expect, type Page } from '@playwright/test';
 import { GenericContainer, Wait } from 'testcontainers';
@@ -36,30 +37,55 @@ export interface WebInput {
   name: string;
 }
 
+function webEnvironment(input: WebInput): NodeJS.ProcessEnv {
+  return {
+    ...process.env,
+    NEXT_DIST_DIR: `.next-e2e-${input.name}`,
+    LAVIN_WEB_URL: input.base,
+    OIDC_ISSUER: `${input.realm.keycloakUrl}/realms/lavin`,
+    KEYCLOAK_WEB_CLIENT_SECRET: input.realm.secrets.webClientSecret,
+    VALKEY_HOST: input.cache.host,
+    VALKEY_PORT: String(input.cache.port),
+    VALKEY_PASSWORD: input.cache.password,
+    LAVIN_API_URL: input.apiUrl,
+  };
+}
+
+const status = (url: string) =>
+  fetch(url).then(
+    (r) => r.status,
+    () => 0,
+  );
+
 export async function startWeb(input: WebInput): Promise<ChildProcess> {
   mkdirSync('test-results', { recursive: true });
   const log = openSync(`test-results/web-${input.name}.log`, 'w');
   const web = spawn(`pnpm exec next dev -H 0.0.0.0 -p ${input.port}`, {
     shell: true,
     stdio: ['ignore', log, log],
-    env: {
-      ...process.env,
-      NEXT_DIST_DIR: `.next-e2e-${input.name}`,
-      LAVIN_WEB_URL: input.base,
-      OIDC_ISSUER: `${input.realm.keycloakUrl}/realms/lavin`,
-      KEYCLOAK_WEB_CLIENT_SECRET: input.realm.secrets.webClientSecret,
-      VALKEY_HOST: input.cache.host,
-      VALKEY_PORT: String(input.cache.port),
-      VALKEY_PASSWORD: input.cache.password,
-      LAVIN_API_URL: input.apiUrl,
-    },
+    env: webEnvironment(input),
   });
-  const ready = () =>
-    fetch(`${input.base}/styleguide`).then(
-      (r) => r.status,
-      () => 0,
-    );
-  await expect.poll(ready, { timeout: 180_000 }).toBe(200);
+  await expect.poll(() => status(`${input.base}/styleguide`), { timeout: 180_000 }).toBe(200);
+  return web;
+}
+
+/** A production build (`next build`, then `next start`) instead of `next dev`, for measurements
+ * that must not include on-demand compilation (T-416). Same environment as `startWeb`. */
+export async function startWebProduction(input: WebInput): Promise<ChildProcess> {
+  mkdirSync('test-results', { recursive: true });
+  const env = webEnvironment(input);
+  const build = spawnSync('pnpm exec next build', { shell: true, env, encoding: 'utf8' });
+  const buildLog = `test-results/web-${input.name}-build.log`;
+  writeFileSync(buildLog, `${build.stdout}
+${build.stderr}`);
+  if (build.status !== 0) throw new Error(`next build failed (${buildLog})`);
+  const log = openSync(`test-results/web-${input.name}.log`, 'w');
+  const web = spawn(`pnpm exec next start -H 0.0.0.0 -p ${input.port}`, {
+    shell: true,
+    stdio: ['ignore', log, log],
+    env,
+  });
+  await expect.poll(() => status(`${input.base}/styleguide`), { timeout: 180_000 }).toBe(200);
   return web;
 }
 
