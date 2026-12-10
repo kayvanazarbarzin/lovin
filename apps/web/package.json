@@ -35,6 +35,7 @@
     "@lavin/channel-gateway": "workspace:*",
     "@lavin/cti-gateway": "workspace:*",
     "@lavin/events": "workspace:*",
+    "@lavin/eval-service": "workspace:*",
     "@lavin/files": "workspace:*",
     "@lavin/settings": "workspace:*",
     "@lavin/test-kit": "workspace:*",

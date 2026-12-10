@@ -200,6 +200,9 @@ importers:
       '@lavin/cti-gateway':
         specifier: workspace:*
         version: link:../../services/cti-gateway
+      '@lavin/eval-service':
+        specifier: workspace:*
+        version: link:../../services/eval-service
       '@lavin/events':
         specifier: workspace:*
         version: link:../../packages/events

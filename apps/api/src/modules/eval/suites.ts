@@ -90,6 +90,20 @@ export async function unitForCreate(
   return rows[0]?.allowed === true ? ('allowed' as const) : ('denied' as const);
 }
 
+/** Business units where the caller may create a suite (as its owner), for the UI's unit choice. */
+export async function unitsForCreate(db: Queryable, access: Access, ownerId: string) {
+  const scope = suiteScope(access, EDIT, 3);
+  const { rows } = await db.query<{ id: string; name: string }>(
+    `SELECT s.business_unit_id AS id, s.name
+       FROM (SELECT u.tenant_id, u.id AS business_unit_id, $2::uuid AS owner_id, u.name
+               FROM orgs.business_unit u WHERE u.tenant_id = $1) AS s
+      WHERE ${scope.text}
+      ORDER BY s.name LIMIT 500`,
+    [access.tenantId, ownerId, ...scope.values],
+  );
+  return rows;
+}
+
 /** A new suite without cases (version 0), or 'key_taken'. */
 export async function createSuite(
   tx: ClientBase,

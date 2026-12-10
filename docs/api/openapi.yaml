@@ -3282,7 +3282,43 @@ paths:
         '502': { description: AI_GATEWAY_FAILED }
         '503': { description: AI_NOT_CONFIGURED / AI_PROMPT_NOT_ACTIVE }
 
+  /eval/units:
+    get:
+      tags: [eval]
+      summary: واحدهای سازمانی که کاربر می‌تواند در آن‌ها مجموعهٔ آزمون بسازد (برای فرم UI، T-410)
+      x-permission: eval.suite.edit
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /eval/runs:
+    get:
+      tags: [eval]
+      summary: تازه‌ترین اجراهای یک مجموعه (حداکثر ۵۰، جدیدترین اول؛ T-410)
+      x-permission: eval.run.view
+      parameters:
+        - { name: suite_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/EvalRun' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [eval]
       summary: صف‌کردن اجرای async ارزیابی (202)؛ بدون credential یا بدون eval.run.start هیچ run ساخته نمی‌شود (AT-10)
@@ -3391,6 +3427,32 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: ITEM_NOT_FINISHED, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '422': { description: JUDGE_NOT_IN_RUBRIC, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /eval/runs/{id}/report:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [eval]
+      summary: گزارش اجرا — رأی دروازه (fail-closed)، میانگین هر داور در برابر خط مبنا و موردهای ناموفق (T-410)
+      description: همان گزارشی که فعال‌سازی پرامپت و `pnpm eval:gate --run` به کار می‌برند؛ تا پایان اجرا دلیل ITEMS_UNFINISHED دارد.
+      x-permission: eval.run.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRunReport' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /eval/runs/{id}/items:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [eval]
+      summary: صف برچسب‌گذاری — موردهای تمام‌شده با گفتگو، رفتار مورد انتظار، پاسخ، امتیاز داورها و تازه‌ترین برچسب هر داور (T-410)
+      description: متن پاسخ‌ها را دارد، پس فقط با مجوز برچسب‌گذاری (eval.suite.edit) در scope مجموعه داده می‌شود.
+      x-permission: eval.suite.edit
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalLabelQueue' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /eval/runs/{id}/agreement:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -6438,6 +6500,92 @@ components:
               agreement: { type: number, nullable: true, description: agreed / pairs (۴ رقم اعشار) }
               kappa: { type: number, nullable: true, description: کاپای کوهن روی pass/fail؛ null وقتی تعریف‌نشده است }
               disagreements: { type: array, items: { $ref: '#/components/schemas/EvalDisagreement' } }
+    EvalRunReport:
+      type: object
+      required: [run_id, baseline_run_id, gate, failures]
+      properties:
+        run_id: { type: string, format: uuid }
+        baseline_run_id: { type: string, format: uuid, nullable: true }
+        gate:
+          type: object
+          required: [passed, reasons, cases, min_cases, tolerance, judges]
+          properties:
+            passed: { type: boolean }
+            reasons:
+              type: array
+              items:
+                type: object
+                required: [code]
+                properties:
+                  code: { type: string, enum: [ITEMS_UNFINISHED, ITEMS_FAILED, CRITICAL_FAILURE, TOO_FEW_CASES, BASELINE_REQUIRED, JUDGE_NOT_SCORED, BASELINE_MISSING_JUDGE, JUDGE_BELOW_BASELINE] }
+                  judge: { $ref: '#/components/schemas/EvalJudge' }
+            cases:
+              type: object
+              required: [total, done, failed, unfinished, critical]
+              properties:
+                total: { type: integer }
+                done: { type: integer }
+                failed: { type: integer }
+                unfinished: { type: integer }
+                critical: { type: integer }
+            min_cases: { type: integer }
+            tolerance: { type: number }
+            judges:
+              type: array
+              items:
+                type: object
+                required: [judge, mean, count, baseline, minimum, passed]
+                properties:
+                  judge: { $ref: '#/components/schemas/EvalJudge' }
+                  mean: { type: number, nullable: true }
+                  count: { type: integer }
+                  baseline: { type: number, nullable: true }
+                  minimum: { type: number, nullable: true }
+                  passed: { type: boolean }
+        failures:
+          type: array
+          items:
+            type: object
+            required: [item_id, ordinal, case_key, status, outcome, critical, error_code, scores]
+            properties:
+              item_id: { type: string, format: uuid }
+              ordinal: { type: integer }
+              case_key: { type: string }
+              status: { type: string }
+              outcome: { type: string, nullable: true }
+              critical: { type: array, items: { type: string } }
+              error_code: { type: string, nullable: true }
+              scores: { type: object, additionalProperties: { type: integer } }
+    EvalLabelQueue:
+      type: object
+      required: [run_id, judges, items]
+      properties:
+        run_id: { type: string, format: uuid }
+        judges: { type: array, items: { $ref: '#/components/schemas/EvalJudge' } }
+        items:
+          type: array
+          items:
+            type: object
+            required: [item_id, ordinal, case_key, status, outcome, turns, expected, answer, scores, labels]
+            properties:
+              item_id: { type: string, format: uuid }
+              ordinal: { type: integer }
+              case_key: { type: string }
+              status: { type: string }
+              outcome: { type: string, nullable: true }
+              turns: { type: array, items: { type: object, required: [role, content], properties: { role: { type: string }, content: { type: string } } } }
+              expected: { type: string }
+              answer: { type: string, nullable: true }
+              scores: { type: object, additionalProperties: { type: integer } }
+              labels:
+                type: array
+                items:
+                  type: object
+                  required: [judge, verdict, score]
+                  properties:
+                    judge: { $ref: '#/components/schemas/EvalJudge' }
+                    verdict: { type: string, enum: [pass, fail] }
+                    score: { type: integer, nullable: true }
     EvalDisagreement:
       type: object
       required: [item_id, ordinal, case_key, judge_score, judge_verdict, human_verdict, human_score, note, labelled_by, labelled_at]

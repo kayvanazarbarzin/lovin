@@ -37,7 +37,7 @@ const runCreate = z.object({
   brand_id: z.guid().optional(),
 });
 
-const runView = z.object({
+export const runView = z.object({
   id: z.guid(),
   suite_id: z.guid(),
   suite_version: z.int(),

@@ -73,6 +73,22 @@ export async function findRun(
   return rows[0];
 }
 
+/** The newest runs of a suite whose scope the caller already checked. */
+export async function listRuns(db: Queryable, suiteId: string) {
+  const { rows } = await db.query<RunRow>(
+    `SELECT ${COLUMNS} FROM eval.run r
+       JOIN eval.suite_version sv ON sv.id = r.suite_version_id
+       JOIN eval.rubric_version rv ON rv.id = r.rubric_version_id
+       LEFT JOIN eval.run_item i ON i.run_id = r.id
+      WHERE r.suite_id = $1
+      GROUP BY r.id, sv.number, rv.number
+      ORDER BY r.created_at DESC
+      LIMIT 50`,
+    [suiteId],
+  );
+  return rows;
+}
+
 export const toRunView = (row: RunRow) => ({
   id: row.id,
   suite_id: row.suite_id,

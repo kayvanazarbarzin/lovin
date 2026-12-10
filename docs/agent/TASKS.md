@@ -948,11 +948,11 @@ Done when: integration: labels on a fixed 20-item fixture give the expected agre
 Evidence: 2026-12-10 — `vitest run eval-labels` 4/4 (20-item run: Faithfulness 17/20 = 0.85, kappa 0.6939, disagreements items 11/12/13; Safety 10 pairs, 1.0, kappa null; relabel keeps history, newest counts; stored judgement scores unchanged; analyst/viewer 403, other tenant 404, anonymous 401; brand_voice → 422 JUDGE_NOT_IN_RUBRIC, queued item → 409; audit `eval.label.add` + `eval.label.added.v1` per label; app role cannot UPDATE labels; calibrated rubric v2 names the run, unlabelled/unknown run → 422 UNKNOWN_CALIBRATION, audit + event carry it); eval-* + e2e-04 integration 8 files / 39 tests green; `pnpm --filter @lavin/api test` 439 passed; `pnpm db:test-migrations` 10/10; `pnpm openapi:diff` 0 problems; `pnpm lint` + `pnpm typecheck` green.
 
 ### T-410 · EVAL web UI
-Status: todo · Size: M · Mode: single · Depends: T-406, T-408, T-409
+Status: done · Size: M · Mode: single · Depends: T-406, T-408, T-409
 Read: T-402…T-409 APIs; `apps/web/src/features/ai` (T-310 patterns); AGENTS §6
 Do: `/eval` pages: suites (list, versions, import with row errors), runs (start, progress by polling, pause/resume/cancel/retry), run report (scores per judge, gate verdict, failures), diagnostics, labelling queue; nav needs `eval.suite.view` / `eval.run.view`; every text through i18n (fa/en).
 Done when: e2e: import a suite, start a fixture run, see it finish with a gate verdict, label one item; axe clean; web typecheck/lint/unit green.
-Evidence:
+Evidence: 2026-12-10 — `playwright test eval.e2e.ts` 1/1 (real Keycloak + in-process eval runner with stand-in judge: create suite, CSV import refused with row errors (row ۲ expected required) then accepted as v1 with 3 cases, rubric v1 saved, fixture run from an answers file reaches تمام‌شده 3/3, gate verdict «دروازه: رد» with BASELINE_REQUIRED and Expectation mean ۵, one label on c1 shown, agreement table; axe 0 violations on /eval, suite, run and labels pages); API `eval-report.integration` 4/4 (units, runs list, report, labelling queue: allow/deny/cross-tenant) and eval-* integration 8 files/36 tests; `pnpm --filter @lavin/web test` 112 passed (eval-model + navigation tests), i18n bundle tests 21 passed; `pnpm lint` + `pnpm typecheck` green; `pnpm openapi:diff` 0 problems; `pnpm audit:licenses` all allowed.
 
 ### T-411 · AT-12 with EVAL on the offline stack
 Status: todo · Size: S · Mode: single · Depends: T-405

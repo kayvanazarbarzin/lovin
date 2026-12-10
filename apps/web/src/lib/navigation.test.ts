@@ -65,6 +65,11 @@ describe('permission-aware navigation', () => {
     expect(hrefs({ 'ai.chat.use': 'own' })).toEqual(['/', '/ai/chat']);
   });
 
+  it('shows the EVAL pages to whoever may view suites, in any scope', () => {
+    expect(hrefs({ 'eval.suite.view': 'business_unit' })).toEqual(['/', '/eval']);
+    expect(hrefs({ 'eval.run.start': 'tenant' })).toEqual(['/']);
+  });
+
   it('marks the deepest matching link as active', () => {
     const items = visibleNavigation({ 'admin.settings.view': 'tenant' });
     expect(activeHref(items, '/admin/settings/org.locale')).toBe('/admin/settings');
