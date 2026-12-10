@@ -7,7 +7,7 @@ export { inboxRouter, inboxRoutes, markSlaBreaches } from './modules/inbox/index
 export { documentConsumer, salesRoutes } from './modules/sales/index.ts';
 export { createTokenVerifier, type Principal, type VerifyToken } from './auth.ts';
 export { databaseCheck, natsCheck, type ReadinessCheck } from './health.ts';
-export { serviceToken } from './service-token.ts';
+export { serviceToken } from '@lavin/http';
 // Building blocks for other apps' integration tests (apps/worker runs BPM service tasks against them).
 export { createAuditStore } from './modules/audit/index.ts';
 export { crmRoutes } from './modules/crm/index.ts';

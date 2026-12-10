@@ -601,15 +601,28 @@ importers:
 
   services/eval-service:
     dependencies:
+      '@lavin/events':
+        specifier: workspace:*
+        version: link:../../packages/events
+      '@lavin/http':
+        specifier: workspace:*
+        version: link:../../packages/http
       '@lavin/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
       '@lavin/settings':
         specifier: workspace:*
         version: link:../../packages/settings
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
 
   services/workflow-facade:
     dependencies:

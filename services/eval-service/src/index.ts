@@ -14,4 +14,7 @@ export {
   type Rubric,
 } from './rubric.ts';
 export { scoreCase, type CaseScore } from './score.ts';
+export { claim, sweep, type Claimed } from './queue.ts';
+export { finishItem } from './finish.ts';
+export { runnerStep, startRunner, type RunnerDeps, type StepOutcome } from './runner.ts';
 export type { AskCase, Source, TargetReply, TargetResult, Turn } from './types.ts';

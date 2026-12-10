@@ -3162,13 +3162,14 @@ paths:
                   trace:
                     type: object
                     nullable: true
-                    required: [id, model_version, prompt_version_id, duration_ms, safety_flags]
+                    required: [id, model_version, prompt_version_id, duration_ms, safety_flags, tokens]
                     properties:
                       id: { type: string, format: uuid }
                       model_version: { type: string }
                       prompt_version_id: { type: string, format: uuid, nullable: true }
                       duration_ms: { type: integer, nullable: true }
                       safety_flags: { type: array, items: { type: string } }
+                      tokens: { type: integer, description: ورودی + خروجی مدل؛ در بودجهٔ اجرا شمرده می‌شود (T-405) }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: RUN_NOT_ANSWERABLE / STARTER_CANNOT_CHAT }
@@ -3179,26 +3180,115 @@ paths:
   /eval/runs:
     post:
       tags: [eval]
-      summary: شروع اجرای async ارزیابی؛ بدون credential هیچ run ساخته نمی‌شود (AT-10)
+      summary: صف‌کردن اجرای async ارزیابی (202)؛ بدون credential یا بدون eval.run.start هیچ run ساخته نمی‌شود (AT-10)
+      description: |
+        کار در eval-service انجام می‌شود، نه در همین درخواست. suite_version پیش‌فرض = نسخهٔ جاری مجموعه، rubric_version پیش‌فرض = آخرین نسخه؛
+        بدون روبریک → 422 RUBRIC_REQUIRED. target = fixture (answers بر اساس کلید مورد) | local_chat | channel_stub (prompt_version_id اختیاری).
+        local_chat با دسترسی شروع‌کننده پاسخ می‌دهد (بدون ai.chat.use → 409 STARTER_CANNOT_CHAT). budget: tokens، items، seconds → budget_exceeded.
+        brand_id اختیاری: Brand Core تأییدشدهٔ آن برند برای داور لحن برند در اجرا ثبت می‌شود.
       x-permission: eval.run.start
-      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/CorrelationId' } ]
+      x-events: [eval.run.changed.v1]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [suite_id, suite_version, target]
+              required: [suite_id, target]
               properties:
                 suite_id: { type: string, format: uuid }
-                suite_version: { type: integer }
-                target: { type: object, properties: { kind: { type: string, enum: [prompt_version, model, endpoint, fixture] }, ref: { type: string } } }
-                limit: { type: integer, minimum: 1 }
-                budget_tokens: { type: integer }
+                suite_version: { type: integer, minimum: 1 }
+                rubric_version: { type: integer, minimum: 1 }
+                target:
+                  type: object
+                  required: [adapter]
+                  properties:
+                    adapter: { type: string, enum: [fixture, local_chat, channel_stub] }
+                    prompt_version_id: { type: string, format: uuid }
+                    answers: { type: object, additionalProperties: { type: object, required: [text], properties: { kind: { type: string, enum: [answer, refused, handoff] }, text: { type: string }, sources: { type: array, items: { type: object } } } } }
+                budget:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    tokens: { type: integer, minimum: 1 }
+                    items: { type: integer, minimum: 1, maximum: 2000 }
+                    seconds: { type: integer, minimum: 1, maximum: 604800 }
+                brand_id: { type: string, format: uuid }
       responses:
         '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRun' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: STARTER_CANNOT_CHAT }
+        '422': { description: INVALID_TARGET / UNKNOWN_SUITE_VERSION / RUBRIC_REQUIRED / UNKNOWN_BRAND }
+
+  /eval/runs/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [eval]
+      summary: وضعیت و پیشرفت اجرا
+      x-permission: eval.run.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRun' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /eval/runs/{id}/pause:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [eval]
+      summary: توقف موقت (queued|running → paused)؛ موردهای تمام‌شده می‌مانند و مورد در حال کار تمام می‌شود
+      x-permission: eval.run.cancel
+      x-events: [eval.run.changed.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRun' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: INVALID_TRANSITION }
+
+  /eval/runs/{id}/cancel:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [eval]
+      summary: لغو (queued|running|paused → cancelled)؛ مورد تازه‌ای شروع نمی‌شود
+      x-permission: eval.run.cancel
+      x-events: [eval.run.changed.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRun' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: INVALID_TRANSITION }
+
+  /eval/runs/{id}/resume:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [eval]
+      summary: ادامه (paused → running، یا queued اگر هنوز شروع نشده)
+      x-permission: eval.run.start
+      x-events: [eval.run.changed.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRun' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: INVALID_TRANSITION }
+
+  /eval/runs/{id}/retry:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [eval]
+      summary: اجرای دوباره فقط موردهای ناموفق یک اجرای completed در دور (round) جدید؛ بدون مورد ناموفق → 409 NOTHING_TO_RETRY
+      x-permission: eval.run.start
+      x-events: [eval.run.changed.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRun' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: INVALID_TRANSITION / NOTHING_TO_RETRY }
 
   /admin/settings:
     get:
@@ -6135,10 +6225,32 @@ components:
         weight: { type: number, exclusiveMinimum: 0, maximum: 100, default: 1 }
     EvalRun:
       type: object
+      required: [id, suite_id, suite_version, rubric_version, target, status, stop_reason, budget, tokens_used, started_by, started_at, finished_at, created_at, version, progress]
       properties:
         id: { type: string, format: uuid }
-        status: { type: string, enum: [queued, running, paused, completed, failed, canceled] }
-        progress: { type: object, properties: { done: { type: integer }, total: { type: integer } } }
+        suite_id: { type: string, format: uuid }
+        suite_version: { type: integer }
+        rubric_version: { type: integer }
+        target: { type: object, description: 'adapter و prompt_version_id (پاسخ‌های fixture برگردانده نمی‌شوند)' }
+        status: { type: string, enum: [queued, running, paused, cancelled, budget_exceeded, completed, failed] }
+        stop_reason: { type: string, nullable: true, enum: [tokens, items, seconds] }
+        budget: { type: object, properties: { tokens: { type: integer }, items: { type: integer }, seconds: { type: integer } } }
+        tokens_used: { type: integer }
+        started_by: { type: string, format: uuid }
+        started_at: { type: string, format: date-time, nullable: true }
+        finished_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        version: { type: integer }
+        progress:
+          type: object
+          required: [total, queued, running, done, failed, passed]
+          properties:
+            total: { type: integer }
+            queued: { type: integer }
+            running: { type: integer }
+            done: { type: integer, description: داوری‌شده (هر نتیجه‌ای) }
+            failed: { type: integer, description: خطای هدف یا داور، یا دو lease ازدست‌رفته؛ با retry دوباره اجرا می‌شود }
+            passed: { type: integer }
     Setting:
       type: object
       required: [key, label_fa, value_type, value, version, sensitivity, requires_restart, has_test]

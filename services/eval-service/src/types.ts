@@ -30,6 +30,8 @@ export interface TargetReply {
   modelVersion: string | null;
   promptVersionId: string | null;
   safetyFlags: string[];
+  /** Model tokens the answer used (input + output; 0 for fixtures), counted in the run budget. */
+  tokens: number;
 }
 
 export type TargetResult =

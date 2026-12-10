@@ -22,6 +22,7 @@ const answer = z.object({
       model_version: z.string(),
       prompt_version_id: z.uuid().nullable(),
       safety_flags: z.array(z.string()),
+      tokens: z.int().min(0).default(0),
     })
     .nullable(),
 });
@@ -54,6 +55,7 @@ function toResult(json: unknown, latencyMs: number): TargetResult {
     modelVersion: trace?.model_version ?? null,
     promptVersionId: trace?.prompt_version_id ?? null,
     safetyFlags: trace?.safety_flags ?? [],
+    tokens: trace?.tokens ?? 0,
   };
 }
 

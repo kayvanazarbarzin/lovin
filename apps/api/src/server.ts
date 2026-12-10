@@ -9,6 +9,7 @@ import {
   CORTEZA_CLIENT_SECRET,
 } from '@lavin/crm-adapter';
 import { liveFileServices, loadFileConfig } from '@lavin/files';
+import { serviceToken } from '@lavin/http';
 import {
   CATALOG,
   loadKek,
@@ -62,7 +63,6 @@ import {
 } from './modules/translations/index.ts';
 import { aiRoutes, liveGateway } from './modules/ai/index.ts';
 import { gatewayEmbedder, knowledgeRoutes } from './modules/knowledge/index.ts';
-import { serviceToken } from './service-token.ts';
 import { crmRoutes } from './modules/crm/index.ts';
 import { salesRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';

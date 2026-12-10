@@ -30,6 +30,7 @@
     "worker:dev": "node --env-file=.env apps/worker/src/main.ts",
     "cti:dev": "node --env-file=.env services/cti-gateway/src/main.ts",
     "ai:dev": "node --env-file=.env services/ai-gateway/src/main.ts",
+    "eval:runner": "node --env-file=.env services/eval-service/src/main.ts",
     "crm:setup": "node --env-file=.env apps/worker/src/crm-setup-cli.ts",
     "workflows:export": "node packages/bpmn/src/export-cli.ts",
     "web:dev": "node --env-file=.env apps/web/node_modules/next/dist/bin/next dev apps/web -p 3000",

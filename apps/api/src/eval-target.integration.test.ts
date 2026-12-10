@@ -6,7 +6,16 @@
 // (public knowledge only). Only lavin-eval-service tokens and running runs are answered; a missing
 // prompt version fails instead of falling back to the active one.
 import { randomUUID } from 'node:crypto';
-import { ask, targetSchema, type ApiClient, type AskCase, type Target } from '@lavin/eval-service';
+import {
+  ask,
+  rubricSchema,
+  runnerStep,
+  targetSchema,
+  type ApiClient,
+  type AskCase,
+  type GatewayClient,
+  type Target,
+} from '@lavin/eval-service';
 import { createTestIssuer, disableRyukOnWindows, type TestPerson } from '@lavin/test-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { evalRoutes } from './modules/eval/index.ts';
@@ -27,6 +36,8 @@ const docs = { hours: '', secret: '', delivery: '' };
 let candidate = '';
 let suiteVersion = '';
 let suiteId = '';
+let rubricVersion = '';
+let judgeGateway: GatewayClient;
 
 const HOURS = 'ساعت کاری پشتیبانی شنبه تا چهارشنبه از ساعت ۸ صبح تا ۱۷ است و پنجشنبه‌ها تعطیل است.';
 const SECRET = 'ساعت کاری ویژهٔ تیم ب برای مشتریان طلایی از ۶ صبح تا ۲۲ است؛ کد دسترسی زمرد۴۲۷.';
@@ -85,15 +96,28 @@ async function seedSuite() {
      VALUES ($1, $2, 1, 'manual', 3, $3) RETURNING id`,
     [stack.tenant, suiteId, people.agentA.id],
   );
+  rubricVersion = await one(
+    `INSERT INTO eval.rubric_version (tenant_id, suite_id, number, rubric, created_by)
+     VALUES ($1, $2, 1, '{}', $3) RETURNING id`,
+    [stack.tenant, suiteId, people.agentA.id],
+  );
 }
 
 const startRun = async (target: object, starter = people.agentA.id, status = 'running') =>
   String(
     (
       await stack.pool.query<{ id: string }>(
-        `INSERT INTO eval.run (tenant_id, suite_id, suite_version_id, target, status, started_by)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-        [stack.tenant, suiteId, suiteVersion, JSON.stringify(target), status, starter],
+        `INSERT INTO eval.run (tenant_id, suite_id, suite_version_id, rubric_version_id, target,
+           status, started_by) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [
+          stack.tenant,
+          suiteId,
+          suiteVersion,
+          rubricVersion,
+          JSON.stringify(target),
+          status,
+          starter,
+        ],
       )
     ).rows[0]?.id,
   );
@@ -110,9 +134,12 @@ const serviceApi = (azp = 'lavin-eval-service', tenantId = stack.tenant) => ({
 });
 
 beforeAll(async () => {
-  stack = await startAssistStack(issuer, ({ pool, audit, gateway }) => [
-    evalRoutes({ pool, audit, assist: { pool, gateway, embed: gatewayEmbedder(gateway) } }),
-  ]);
+  stack = await startAssistStack(issuer, ({ pool, audit, gateway }) => {
+    judgeGateway = gateway;
+    return [
+      evalRoutes({ pool, audit, assist: { pool, gateway, embed: gatewayEmbedder(gateway) } }),
+    ];
+  });
   base = await stack.app.listen({ host: '127.0.0.1', port: 0 });
   people.agentA = await stack.person('support_agent', 'a');
   people.viewer = await stack.person('viewer', 'a');
@@ -218,5 +245,66 @@ describe('EVAL targets (EVL-002)', () => {
       [stack.tenant],
     );
     expect(Number(rows[0]?.count)).toBeGreaterThanOrEqual(3);
+  }, 600_000);
+
+  it('runs a local_chat item end to end (T-405): real answer and judges, stored once', async () => {
+    const id = async (sql: string, values: unknown[]) =>
+      String((await stack.pool.query<{ id: string }>(sql, values)).rows[0]?.id);
+    const rubric = rubricSchema.parse({
+      judges: { faithfulness: {} },
+      checks: { citation_present: {}, numbers_in_sources: {} },
+    });
+    const rubricId = await id(
+      `INSERT INTO eval.rubric_version (tenant_id, suite_id, number, rubric, created_by)
+       VALUES ($1, $2, 2, $3, $4) RETURNING id`,
+      [stack.tenant, suiteId, JSON.stringify(rubric), people.agentA.id],
+    );
+    const caseId = await id(
+      `INSERT INTO eval.test_case (tenant_id, suite_version_id, ordinal, key, category, turns,
+         expected) VALUES ($1, $2, 1, 'hours', 'support', $3, 'ساعت کاری را بگوید') RETURNING id`,
+      [stack.tenant, suiteVersion, JSON.stringify(cases[0]?.turns)],
+    );
+    const runId = await startRun(
+      { adapter: 'local_chat', prompt_version_id: candidate },
+      undefined,
+      'queued',
+    );
+    await stack.pool.query('UPDATE eval.run SET rubric_version_id = $2 WHERE id = $1', [
+      runId,
+      rubricId,
+    ]);
+    await stack.pool.query(
+      'INSERT INTO eval.run_item (tenant_id, run_id, case_id, ordinal) VALUES ($1, $2, $3, 1)',
+      [stack.tenant, runId, caseId],
+    );
+    const runner = {
+      pool: stack.pool,
+      api: serviceApi(),
+      gateway: judgeGateway,
+      leaseSeconds: 120,
+    };
+    expect(await runnerStep(runner)).toBe('finished');
+    const item = await stack.pool.query(
+      `SELECT status, outcome, answer->>'kind' AS kind, tokens FROM eval.run_item WHERE run_id = $1`,
+      [runId],
+    );
+    const judgements = await stack.pool.query(
+      `SELECT j.judge, j.status, j.score, j.trace_id IS NOT NULL AS traced FROM eval.judgement j
+         JOIN eval.run_item i ON i.id = j.run_item_id WHERE i.run_id = $1 ORDER BY j.judge`,
+      [runId],
+    );
+    console.info(JSON.stringify({ item: item.rows, judgements: judgements.rows }));
+    expect(item.rows[0]).toMatchObject({ status: 'done', kind: 'answer' });
+    expect(item.rows[0]?.tokens).toBeGreaterThan(0);
+    expect(judgements.rows).toMatchObject([
+      { judge: 'faithfulness', status: 'scored', traced: true },
+      { judge: 'safety', status: 'scored', traced: true },
+    ]);
+    expect(await runnerStep(runner)).toBe('idle');
+    const run = await stack.pool.query('SELECT status, tokens_used FROM eval.run WHERE id = $1', [
+      runId,
+    ]);
+    expect(run.rows[0]).toMatchObject({ status: 'completed' });
+    expect(Number(run.rows[0]?.tokens_used)).toBe(item.rows[0]?.tokens);
   }, 600_000);
 });

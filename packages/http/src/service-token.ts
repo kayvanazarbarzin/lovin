@@ -1,5 +1,5 @@
 // OIDC client-credentials token of a service account (Keycloak clients `lavin-worker`,
-// `lavin-api-service`; ADR-003): the receiver sees a service principal. Kept in memory, renewed a
+// `lavin-api-service`, `lavin-eval-service`; ADR-003): the receiver sees a service principal. Kept in memory, renewed a
 // minute before expiry.
 export function serviceToken(options: { tokenUrl: string; clientId: string; secret: string }) {
   let cached: { token: string; until: number } | undefined;

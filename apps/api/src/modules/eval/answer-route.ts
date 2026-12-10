@@ -46,6 +46,8 @@ const answerView = z.object({
       prompt_version_id: z.guid().nullable(),
       duration_ms: z.int().nullable(),
       safety_flags: z.array(z.string()),
+      /** Input + output tokens, counted in the run budget (T-405). */
+      tokens: z.int(),
     })
     .nullable(),
 });
@@ -68,7 +70,8 @@ async function runOf(options: EvalOptions, input: { runId: string; tenantId: str
 
 async function traceOf(options: EvalOptions, input: { id: string; tenantId: string }) {
   const { rows } = await options.pool.query<z.output<typeof answerView>['trace'] & object>(
-    `SELECT id, model_version, prompt_version_id, duration_ms, safety_flags
+    `SELECT id, model_version, prompt_version_id, duration_ms, safety_flags,
+            coalesce(input_tokens, 0) + coalesce(output_tokens, 0) AS tokens
        FROM aiml.response_trace WHERE id = $1 AND tenant_id = $2`,
     [input.id, input.tenantId],
   );

@@ -32,6 +32,13 @@ const STATUSES = new Set([
   // agent tool actions (aiml.tool_action)
   'executing',
   'done',
+  // EVAL runs (eval.run, T-405)
+  'queued',
+  'running',
+  'paused',
+  'cancelled',
+  'budget_exceeded',
+  'completed',
 ]);
 const IDENTIFIER_FIELDS = new Set([
   'role_id',
@@ -64,10 +71,19 @@ const CODE_FIELDS = new Set([
   'password_method',
   // how a golden-set version was entered (T-402): manual | json | csv
   'import_format',
+  // EVAL run target adapter (T-405): fixture | local_chat | channel_stub
+  'adapter',
 ]);
 // AD group names, paths and DNs of group mappings (T-347): ASCII, no address or Persian name.
 const GROUP_REF = /^[A-Za-z0-9 ._,=/-]{1,512}$/;
-const INTEGER_FIELDS = new Set(['version', 'pipeline_version', 'result_status', 'case_count']);
+const INTEGER_FIELDS = new Set([
+  'version',
+  'pipeline_version',
+  'result_status',
+  'case_count',
+  // EVAL run retry (T-405): failed items queued again
+  'retried_items',
+]);
 const BOOLEAN_FIELDS = new Set(['is_lead', 'official_holidays']);
 // Work calendars (T-348): week days, wall times, holiday dates and the IANA zone hold no personal
 // data, so each calendar version stays readable in the audit trail.

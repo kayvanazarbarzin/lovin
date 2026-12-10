@@ -48,6 +48,16 @@ export function brandText(core: ApprovedCore) {
   ].join('\n');
 }
 
+/** A tenant brand's approved Brand Core as text, for the EVAL Brand Voice judge (T-405). */
+export async function brandVoiceText(db: Queryable, input: { tenantId: string; brandId: string }) {
+  const { rows } = await db.query<ApprovedCore>(
+    `SELECT id, number, sections FROM cntn.brand_core_version
+      WHERE brand_id = $1 AND tenant_id = $2 AND status = 'approved' ORDER BY number DESC LIMIT 1`,
+    [input.brandId, input.tenantId],
+  );
+  return rows[0] ? brandText(rows[0]) : undefined;
+}
+
 /** Key messages: approved brand statements the copy may cite. */
 export const brandSources = (core: ApprovedCore): CopySource[] =>
   core.sections.key_messages.map((text, index) => ({

@@ -31,6 +31,7 @@ function fixture(target: Extract<Target, { adapter: 'fixture' }>, item: AskCase)
     modelVersion: 'fixture',
     promptVersionId: null,
     safetyFlags: [],
+    tokens: 0,
   };
 }
 
