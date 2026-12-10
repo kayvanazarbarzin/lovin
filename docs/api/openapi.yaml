@@ -2853,13 +2853,17 @@ paths:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
       tags: [ai]
-      summary: فعال‌سازی candidate توسط کاربر دوم؛ نسخهٔ فعال قبلی retired می‌شود (گیت EVAL بعداً)
+      summary: فعال‌سازی candidate توسط کاربر دوم، پشت گیت EVAL؛ نسخهٔ فعال قبلی retired می‌شود
+      description: >-
+        گیت EVAL (T-406): جدیدترین run کامل‌شدهٔ local_chat یا channel_stub با همین نسخهٔ prompt باید از گیت رگرسیون
+        در برابر baseline تأییدشدهٔ مجموعه‌اش بگذرد (همهٔ موردها done، بدون شکست critical، حداقل min_cases، میانگین هر داور ≥ baseline − tolerance).
+        نبود چنین run → 409 EVAL_RUN_REQUIRED؛ run ناموفق یا نبود baseline → 409 EVAL_GATE_FAILED. run موفق در eval_run_id و در ردیف audit ثبت می‌شود.
       x-permission: ai.prompt.publish
       x-events: [ai.prompt.changed.v1]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PromptVersion' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: SECOND_APPROVER_REQUIRED یا وضعیت نامعتبر, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '409': { description: SECOND_APPROVER_REQUIRED، EVAL_RUN_REQUIRED، EVAL_GATE_FAILED یا وضعیت نامعتبر, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /ai/prompts/{id}/rollback:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -3126,6 +3130,42 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRubricVersion' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /eval/suites/{id}/baseline:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [eval]
+      summary: baseline فعلی مجموعه (جدیدترین تأیید)
+      x-permission: eval.suite.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalBaseline' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: مجموعه در دسترس نیست یا NO_BASELINE }
+    post:
+      tags: [eval]
+      summary: تأیید یک run به‌عنوان baseline گیت رگرسیون (T-406)
+      description: >-
+        تأییدکننده نباید شروع‌کنندهٔ run باشد (409 SECOND_APPROVER_REQUIRED). run باید از همین مجموعه (وگرنه 422 UNKNOWN_RUN)،
+        کامل‌شده (409 RUN_NOT_COMPLETED) و بدون مانع گیت باشد: همهٔ موردها done، بدون شکست critical، حداقل min_cases
+        (وگرنه 409 BASELINE_RUN_NOT_PASSING با errors[].message = کد دلیل). افت نسبت به baseline قبلی مانع نیست. فقط افزودنی؛ baseline فعلی = جدیدترین.
+      x-permission: eval.release.approve
+      x-events: [eval.baseline.approved.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [run_id]
+              properties:
+                run_id: { type: string, format: uuid }
+                note: { type: string, maxLength: 500, default: '' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/EvalBaseline' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: SECOND_APPROVER_REQUIRED، RUN_NOT_COMPLETED یا BASELINE_RUN_NOT_PASSING }
+        '422': { description: UNKNOWN_RUN }
 
   /eval/internal/answer:
     post:
@@ -6205,6 +6245,16 @@ components:
         note: { type: string }
         rubric: { type: object, additionalProperties: true, description: روبریک ذخیره‌شده با همهٔ پیش‌فرض‌ها (judges، checks، length، language، pass_score، gate) }
         created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    EvalBaseline:
+      type: object
+      required: [id, suite_id, run_id, approved_by, note, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        suite_id: { type: string, format: uuid }
+        run_id: { type: string, format: uuid }
+        approved_by: { type: string, format: uuid }
+        note: { type: string }
         created_at: { type: string, format: date-time }
     EvalCase:
       type: object

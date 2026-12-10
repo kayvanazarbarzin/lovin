@@ -1,6 +1,7 @@
-// EVAL run test stack (T-405): migrated DB with the real matrix, the API with the eval module, a
-// suite (4 cases, rubric v1 = Expectation + must-include) and an in-process runner that judges
-// through a stand-in AI gateway (verdict score 5, 10 tokens; `broken` → output that is not JSON).
+// EVAL run test stack (T-405): migrated DB with the real matrix, the API with the eval module and
+// the prompt registry behind the real EVAL gate (T-406), a suite (4 cases, rubric v1 = Expectation +
+// must-include) and an in-process runner that judges through a stand-in AI gateway (verdict score
+// 5, 10 tokens; `broken` → output that is not JSON).
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -10,8 +11,9 @@ import { createPerson, type TestIssuer, type TestPerson } from '@lavin/test-kit'
 import { expect } from 'vitest';
 import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
+import { aiRoutes } from '../modules/ai/index.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
-import { evalRoutes } from '../modules/eval/index.ts';
+import { evalRoutes, promptActivationGate } from '../modules/eval/index.ts';
 import { startMigratedDatabase } from './database.ts';
 
 type Json = Record<string, unknown>;
@@ -96,7 +98,10 @@ export async function startEvalRunStack(issuer: TestIssuer) {
     audit,
     readiness: {},
     issuer: issuer.issuer,
-    modules: [evalRoutes({ pool, audit })],
+    modules: [
+      evalRoutes({ pool, audit }),
+      aiRoutes({ pool, audit, activationGate: promptActivationGate }),
+    ],
   });
   const judgeState = { broken: false };
   const judge = await startJudge(judgeState);
@@ -112,7 +117,8 @@ export async function startEvalRunStack(issuer: TestIssuer) {
     await pool.end();
     await started.database.container.stop();
   };
-  return { pool, app, tenant, unit, people, runner, judgeState, close };
+  const connection = started.database.app;
+  return { pool, connection, app, tenant, unit, people, runner, judgeState, close };
 }
 export type EvalRunStack = Awaited<ReturnType<typeof startEvalRunStack>>;
 

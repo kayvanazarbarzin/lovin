@@ -87,12 +87,14 @@ export async function deleteDraft(db: Database, tenantId: string, id: string) {
 export async function setStatus(
   db: Database,
   row: { tenantId: string; id: string; status: PromptStatus },
-  approvedBy?: string,
+  approval?: { approvedBy: string; evalRunId: string },
 ) {
   const { rows } = await db.query<PromptDetail>(
-    `UPDATE ${TABLE} SET status = $3, approved_by = coalesce($4, approved_by)
+    `UPDATE ${TABLE}
+        SET status = $3, approved_by = coalesce($4, approved_by),
+            eval_run_id = coalesce($5, eval_run_id)
       WHERE tenant_id = $1 AND id = $2 RETURNING ${DETAIL}`,
-    [row.tenantId, row.id, row.status, approvedBy ?? null],
+    [row.tenantId, row.id, row.status, approval?.approvedBy ?? null, approval?.evalRunId ?? null],
   );
   return rows[0] as PromptDetail;
 }

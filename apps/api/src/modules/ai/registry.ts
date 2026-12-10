@@ -1,8 +1,10 @@
 // Prompt registry lifecycle (ADR-004 §6): draft → candidate → active by a second user, rollback
 // to a previously active version. One active version per key (unique index prompt_one_active).
-// eval_run_id stays null until the EVAL gate (BPM-AI-CHANGE-01, E15.F5) exists.
+// Activation also needs the EVAL gate (ADR-009 §5, T-406): a passing run for that exact version,
+// stored as `eval_run_id` and named in the audit row. Rollback returns to a version that passed
+// (or predates the gate) and is not gated again.
 import { grantsOf, type Access } from '@lavin/authz';
-import { createEvent, writeOutbox } from '@lavin/events';
+import { createEvent, writeOutbox, type Queryable } from '@lavin/events';
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from '../../db.ts';
 import { writeAudit } from '../audit/index.ts';
@@ -19,6 +21,15 @@ export interface Target {
   id: string;
   permission: string;
 }
+
+/** The EVAL gate for one prompt version (injected: the eval module already depends on this one). */
+export type ActivationGate = (
+  db: Queryable,
+  input: { tenantId: string; promptVersionId: string },
+) => Promise<
+  | { passed: true; runId: string }
+  | { passed: false; code: 'EVAL_RUN_REQUIRED' | 'EVAL_GATE_FAILED' }
+>;
 
 export class PromptError extends Error {
   readonly status: 403 | 404 | 409;
@@ -45,7 +56,12 @@ function audit(tx: PoolClient, caller: Caller, row: PromptDetail, action: string
     entity_id: row.id,
     correlation_id: caller.correlationId,
     outcome: 'success',
-    changes: { key: row.key, version: row.version, status: row.status },
+    changes: {
+      key: row.key,
+      version: row.version,
+      status: row.status,
+      ...(row.eval_run_id ? { eval_run_id: row.eval_run_id } : {}),
+    },
   });
 }
 
@@ -134,19 +150,21 @@ export function submitDraft(pool: Pool, caller: Caller, target: Target) {
   });
 }
 
-export function activate(pool: Pool, caller: Caller, target: Target) {
+export function activate(pool: Pool, caller: Caller, target: Target, gate: ActivationGate) {
   return transaction(pool, async (tx) => {
     const row = await locked(tx, caller, target);
     if (row.status === 'active' && row.approved_by === caller.userId) return row;
     if (row.status !== 'candidate') conflict();
     if (row.created_by === caller.userId) throw new PromptError(409, 'SECOND_APPROVER_REQUIRED');
     const tenantId = caller.access.tenantId;
+    const verdict = await gate(tx, { tenantId, promptVersionId: row.id });
+    if (!verdict.passed) throw new PromptError(409, verdict.code);
     const previous = await repo.activeVersion(tx, tenantId, row.key);
     if (previous) await repo.setStatus(tx, { tenantId, id: previous.id, status: 'retired' });
     const active = await repo.setStatus(
       tx,
       { tenantId, id: row.id, status: 'active' },
-      caller.userId,
+      { approvedBy: caller.userId, evalRunId: verdict.runId },
     );
     await audit(tx, caller, active, 'activate');
     await changed(tx, caller, active, previous);

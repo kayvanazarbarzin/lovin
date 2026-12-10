@@ -55,6 +55,9 @@ const IDENTIFIER_FIELDS = new Set([
   // organization structure (T-348)
   'user_id',
   'parent_id',
+  // EVAL gate (T-406): the run a baseline or a prompt activation rests on
+  'run_id',
+  'eval_run_id',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 // Admin-defined codes such as pipeline keys and stage ids (lowercase ASCII, cannot hold a name,

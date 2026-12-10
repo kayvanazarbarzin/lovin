@@ -26,6 +26,7 @@ const issuer = await createTestIssuer();
 const tenant = randomUUID();
 const otherTenant = randomUUID();
 const path = '/api/v1/ai/prompts';
+const PASSED = { passed: true as const, runId: randomUUID() };
 let db: Awaited<ReturnType<typeof startLavinDatabase>>;
 let pool: pg.Pool;
 let app: FastifyInstance;
@@ -62,7 +63,8 @@ beforeAll(async () => {
     audit,
     readiness: {},
     issuer: issuer.issuer,
-    modules: [aiRoutes({ pool, audit })],
+    // the lifecycle only; the EVAL gate itself is covered by eval-gate.integration.test.ts
+    modules: [aiRoutes({ pool, audit, activationGate: async () => PASSED })],
   });
 });
 
@@ -109,7 +111,12 @@ it('activates a candidate only by a second user and rolls back to the previous v
   expect(same.statusCode).toBe(409);
   expect(same.json()).toMatchObject({ code: 'SECOND_APPROVER_REQUIRED' });
   const active = await call(publisher, 'POST', `/${first}/activate`);
-  expect(active.json()).toMatchObject({ status: 'active', version: 1, approved_by: publisher.id });
+  expect(active.json()).toMatchObject({
+    status: 'active',
+    version: 1,
+    approved_by: publisher.id,
+    eval_run_id: PASSED.runId,
+  });
 
   const second = await candidate('پاسخ را فقط از منابع بده. v2');
   expect((await call(publisher, 'POST', `/${second}/activate`)).statusCode).toBe(200);

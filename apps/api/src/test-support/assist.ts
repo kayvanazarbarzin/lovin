@@ -24,6 +24,7 @@ import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
 import { aiRoutes } from '../modules/ai/index.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
+import { promptActivationGate } from '../modules/eval/index.ts';
 import { gatewayEmbedder } from '../modules/knowledge/index.ts';
 
 const OLLAMA = process.env['OLLAMA_URL'] ?? 'http://127.0.0.1:11434';
@@ -136,7 +137,7 @@ export async function startAssistStack(
     issuer: issuer.issuer,
     logger: { level: 'info', stream },
     modules: [
-      aiRoutes({ pool: org.pool, audit, gateway: client }),
+      aiRoutes({ pool: org.pool, audit, gateway: client, activationGate: promptActivationGate }),
       ...extra({ pool: org.pool, audit, gateway: client }),
     ],
   });

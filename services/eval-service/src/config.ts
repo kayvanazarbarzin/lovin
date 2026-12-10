@@ -17,17 +17,29 @@ const envSchema = z.object({
   EVAL_LEASE_SECONDS: z.coerce.number().int().min(10).max(3600).default(120),
 });
 
+const databaseSchema = envSchema.pick({
+  POSTGRES_HOST: true,
+  POSTGRES_PORT: true,
+  LAVIN_APP_DB_PASSWORD: true,
+});
+
+/** Only the database connection (the gate CLI reads stored runs and calls nothing else). */
+export function loadDatabaseConfig(env: NodeJS.ProcessEnv) {
+  const e = databaseSchema.parse(env);
+  return {
+    host: e.POSTGRES_HOST,
+    port: e.POSTGRES_PORT,
+    user: 'lavin_app',
+    password: e.LAVIN_APP_DB_PASSWORD,
+    database: 'lavin',
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const e = envSchema.parse(env);
   const issuer = e.OIDC_ISSUER ?? `http://localhost:${e.KEYCLOAK_PORT}/realms/lavin`;
   return {
-    database: {
-      host: e.POSTGRES_HOST,
-      port: e.POSTGRES_PORT,
-      user: 'lavin_app',
-      password: e.LAVIN_APP_DB_PASSWORD,
-      database: 'lavin',
-    },
+    database: loadDatabaseConfig(env),
     token: {
       tokenUrl: `${issuer}/protocol/openid-connect/token`,
       clientId: 'lavin-eval-service',

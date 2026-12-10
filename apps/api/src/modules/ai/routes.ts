@@ -19,7 +19,10 @@ import {
   type PromptDetail,
 } from './schema.ts';
 
-export type AiOptions = AssistConfig;
+export type AiOptions = AssistConfig & {
+  /** EVAL gate for activation (T-406); server.ts passes the eval module's check. */
+  activationGate: registry.ActivationGate;
+};
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
 type Step = (pool: Pool, caller: registry.Caller, target: registry.Target) => Promise<PromptDetail>;
@@ -153,7 +156,9 @@ export function aiRoutes(options: AiOptions): FastifyPluginAsyncZod {
     drafts(app, options);
     removal(app, options);
     step(app, options, { name: 'submit', permission: EDIT, run: registry.submitDraft });
-    step(app, options, { name: 'activate', permission: PUBLISH, run: registry.activate });
+    const activate: Step = (pool, caller, target) =>
+      registry.activate(pool, caller, target, options.activationGate);
+    step(app, options, { name: 'activate', permission: PUBLISH, run: activate });
     step(app, options, { name: 'rollback', permission: PUBLISH, run: registry.rollback });
     assistRoutes(app, options);
     agentRoutes(app, options);

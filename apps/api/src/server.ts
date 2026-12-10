@@ -43,7 +43,7 @@ import {
   segmentContacts,
 } from './modules/marketing/index.ts';
 import { calendarRoutes } from './modules/calendar/index.ts';
-import { evalRoutes } from './modules/eval/index.ts';
+import { evalRoutes, promptActivationGate } from './modules/eval/index.ts';
 import { analyticsRoutes } from './modules/analytics/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { iamRoutes, identityService } from './modules/iam/index.ts';
@@ -194,7 +194,7 @@ const app = await buildApp({
     marketingRoutes({ pool, audit, crm, webUrl: config.webUrl }),
     analyticsRoutes({ pool, audit, files }),
     calendarRoutes({ pool, audit }),
-    aiRoutes({ pool, audit, gateway: aiGateway, crm }),
+    aiRoutes({ pool, audit, gateway: aiGateway, crm, activationGate: promptActivationGate }),
     knowledgeRoutes({
       pool,
       audit,
