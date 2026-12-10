@@ -43,7 +43,7 @@ export async function crmEdits(api: Api) {
   return `lead ${id} created (201, ETag ${created.etag}) and edited (200, ETag ${edited.etag}); read back from Corteza: status contacted, name «${read.body.full_name}»`;
 }
 
-interface Card {
+export interface Card {
   id: string;
   title: string;
   version: number;
@@ -51,7 +51,7 @@ interface Card {
   related?: { id: string } | null;
 }
 
-function cardOf(api: Api, org: Org, draftId: string, title: string) {
+export function cardOf(api: Api, org: Org, draftId: string, title: string) {
   return waitFor(
     `card «${title}»`,
     async () => {
@@ -72,7 +72,7 @@ function cardOf(api: Api, org: Org, draftId: string, title: string) {
   );
 }
 
-const move = (api: Api, org: Org, card: Card, column: string) =>
+export const move = (api: Api, org: Org, card: Card, column: string) =>
   api('POST', `/tasks/${card.id}/transition`, {
     body: { target_column_id: org.board.columns[column], expected_version: card.version },
   });

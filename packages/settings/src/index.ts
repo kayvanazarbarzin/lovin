@@ -151,6 +151,7 @@ export {
   BACKUP_RETENTION_KEY,
   BACKUP_SCHEDULE_KEY,
   BACKUP_TARGET_KEY,
+  backupTargetSchema,
   type BackupRetention,
   type BackupSchedule,
 } from './backup.ts';

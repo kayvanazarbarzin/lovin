@@ -1,0 +1,16 @@
+# AT-19 restore acceptance (T-414): on top of docker-compose.yml + docker-compose.offline.yml, used
+# by `pnpm acceptance:at19` for two projects, the source (`lavin-at19-source`, profile backup) and
+# the restore target (`lavin-at19-restored`, profile restore). Both see one backup repository: a
+# named volume the run creates and removes, so the restore reads only what the source backed up.
+volumes:
+  at19-backups:
+    external: true
+    name: lavin-at19-backups
+
+services:
+  backup:
+    volumes:
+      - at19-backups:/backups
+  restore:
+    volumes:
+      - at19-backups:/backups:ro

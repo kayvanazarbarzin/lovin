@@ -1,25 +1,18 @@
 // Backup agent process (T-413, profile `backup`): `node services/backup-agent/src/main.ts`.
-import { readFile } from 'node:fs/promises';
-import { loadKek, readFileEndpoints } from '@lavin/settings';
 import pg from 'pg';
 import { createAgent } from './agent.ts';
-import { loadConfig } from './config.ts';
+import { liveFileStore, loadConfig, readBackupKey } from './config.ts';
 import { abandonRuns } from './runs.ts';
 
 const log = (job: string, error: unknown) =>
   console.error(`backup-agent ${job}: ${error instanceof Error ? error.message : String(error)}`);
 
 const config = loadConfig(process.env);
-const key = (await readFile(config.keyFile, 'utf8')).split(/\r?\n/)[0]?.trim() ?? '';
-if (key.length < 32) throw new Error('the backup key must be at least 32 characters');
+const key = await readBackupKey(config.keyFile);
 const pool = new pg.Pool({ ...config.database, max: 3, connectionTimeoutMillis: 5_000 });
 pool.on('error', (error) => log('database', error));
 await abandonRuns(pool);
-const kek = config.kekFile ? await loadKek(config.kekFile) : null;
-const files = async () => {
-  const endpoints = kek ? await readFileEndpoints(pool, kek, config.tenantId) : null;
-  return endpoints?.store ?? config.files;
-};
+const files = await liveFileStore(config, pool);
 const agent = createAgent({ config, pool, key, files, log });
 
 let stopping = false;

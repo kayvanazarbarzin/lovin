@@ -1,8 +1,10 @@
 // Working copies for the file snapshot (T-413). restic backs up files, so each run first brings a
 // local mirror of the object store up to date (new or changed objects by ETag, deleted ones
 // removed; file names are the URL-encoded keys, so no key can point outside the folder) and writes
-// the realm export: Keycloak's partial export (clients, groups, roles; Keycloak masks secrets and
-// leaves users out — those are in its database, which the PostgreSQL backup holds).
+// the realm export: Keycloak's partial export of groups and roles (T-414: without clients, which
+// would need realm-management `view-clients` beyond the admin client's approved roles; clients
+// are realm-as-code in git). Users, credentials and clients are in Keycloak's database, which the
+// PostgreSQL backup holds.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { listObjects, objectStore, type ObjectStoreConfig } from '@lavin/files';
@@ -48,7 +50,7 @@ export async function exportRealm(realm: RealmAccess, file: string) {
   if (!match) throw new Error('OIDC_ISSUER is not a Keycloak realm URL');
   const tokenUrl = `${realm.issuer}/protocol/openid-connect/token`;
   const token = await serviceToken({ tokenUrl, clientId: realm.clientId, secret: realm.secret })();
-  const query = 'exportClients=true&exportGroupsAndRoles=true';
+  const query = 'exportClients=false&exportGroupsAndRoles=true';
   const response = await fetch(`${match[1]}/admin/realms/${match[2]}/partial-export?${query}`, {
     method: 'POST',
     headers: { authorization: `Bearer ${token}` },

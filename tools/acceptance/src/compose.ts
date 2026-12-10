@@ -1,17 +1,28 @@
-// docker compose for the AT-12 offline project (T-333): the base stack plus the offline overlay,
-// as project `lavin-offline`, so a running `lavin` stack is untouched. Commands get this process's
-// environment (loaded from .env) plus per-run engine secrets; nothing here prints a value.
+// docker compose for the acceptance runs, each as its own project so a running `lavin` stack is
+// untouched: AT-12's offline project (T-333) and AT-19's source and restored projects (T-414). The
+// project (name, files, profiles) travels in the COMPOSE_* variables of the run's environment
+// (loaded from .env, plus per-run engine secrets); nothing here prints a value.
 import { spawnSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 
-export const PROJECT = 'lavin-offline';
-const FILES = ['infra/compose/docker-compose.yml', 'infra/compose/docker-compose.offline.yml'];
-/** Profiles of the engines AT-12 uses; services are always named, so nothing else starts. */
-const PROFILES = ['core', 'crm', 'bpm', 'ai', 'offline'].flatMap((name) => ['--profile', name]);
+export interface Project {
+  name: string;
+  files: string[];
+  profiles: string[];
+}
+
+/** AT-12: the base stack plus the offline overlay, with the engines AT-12 uses; services are always
+ * named, so nothing else starts. */
+export const OFFLINE: Project = {
+  name: 'lavin-offline',
+  files: ['infra/compose/docker-compose.yml', 'infra/compose/docker-compose.offline.yml'],
+  profiles: ['core', 'crm', 'bpm', 'ai', 'offline'],
+};
+
 /**
- * Engine-local secrets an install may not have set; this throwaway stack derives its own from a
- * secret it already has (stable across reruns of a kept stack: Flowable stores its admin at first
- * start), never written to disk.
+ * Engine-local secrets an install may not have set; a throwaway stack derives its own from a
+ * secret it already has (stable across reruns and across AT-19's two projects: Flowable stores its
+ * admin at first start), never written to disk.
  */
 const RUN_SECRETS = [
   'FLOWABLE_REST_PASSWORD',
@@ -21,12 +32,16 @@ const RUN_SECRETS = [
 
 export type Env = Record<string, string | undefined>;
 
-export function runEnv(base: Env): Env {
+export function runEnv(base: Env, project: Project = OFFLINE): Env {
   const env = { ...base };
   const key = String(base['POSTGRES_SUPERUSER_PASSWORD']);
   for (const name of RUN_SECRETS) {
     env[name] ||= createHmac('sha256', key).update(`at12:${name}`).digest('hex');
   }
+  env['COMPOSE_PROJECT_NAME'] = project.name;
+  env['COMPOSE_PATH_SEPARATOR'] = ',';
+  env['COMPOSE_FILE'] = project.files.join(',');
+  env['COMPOSE_PROFILES'] = project.profiles.join(',');
   return env;
 }
 
@@ -36,10 +51,10 @@ export interface Outcome {
   stderr: string;
 }
 
-/** Runs `docker compose <args>`; `show` streams its output instead of capturing it. */
+/** Runs `docker compose <args>` in the run's project; `show` streams its output instead of
+ * capturing it. */
 export function compose(env: Env, args: string[], show = false): Outcome {
-  const files = FILES.flatMap((file) => ['-f', file]);
-  const result = spawnSync('docker', ['compose', '-p', PROJECT, ...files, ...PROFILES, ...args], {
+  const result = spawnSync('docker', ['compose', ...args], {
     env,
     encoding: 'utf8',
     stdio: show ? ['ignore', 'inherit', 'inherit'] : 'pipe',

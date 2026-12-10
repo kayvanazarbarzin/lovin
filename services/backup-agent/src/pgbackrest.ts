@@ -16,7 +16,8 @@ export interface Repository {
   socketDir: string;
 }
 
-function environment(repo: Repository): NodeJS.ProcessEnv {
+/** pgBackRest's options for `repo`, as a child environment (also the restore server's, T-414). */
+export function pgbackrestEnvironment(repo: Repository): NodeJS.ProcessEnv {
   return {
     PATH: process.env['PATH'],
     HOME: process.env['HOME'],
@@ -37,7 +38,7 @@ function environment(repo: Repository): NodeJS.ProcessEnv {
 }
 
 export async function pgbackrest(repo: Repository, args: string[]) {
-  const options = { env: environment(repo), maxBuffer: 16 * 1024 * 1024 };
+  const options = { env: pgbackrestEnvironment(repo), maxBuffer: 16 * 1024 * 1024 };
   return (await run('pgbackrest', args, options)).stdout;
 }
 

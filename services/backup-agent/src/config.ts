@@ -2,8 +2,11 @@
 // agent runs beside PostgreSQL (profile `backup`): it shares the server's data directory (read-only)
 // and socket volume, writes under BACKUP_ROOT (a local disk or NAS mounted at install time) and
 // reads the backup key from a file separate from the KEK.
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { loadFileConfig } from '@lavin/files';
+import { loadFileConfig, type ObjectStoreConfig } from '@lavin/files';
+import { loadKek, readFileEndpoints } from '@lavin/settings';
+import type pg from 'pg';
 import { z } from 'zod';
 
 const port = z.coerce.number().int().positive();
@@ -66,3 +69,19 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
 }
 
 export type AgentConfig = ReturnType<typeof loadConfig>;
+
+/** The backup key: the first line of its file, at least 32 characters. */
+export async function readBackupKey(file: string) {
+  const key = (await readFile(file, 'utf8')).split(/\r?\n/)[0]?.trim() ?? '';
+  if (key.length < 32) throw new Error('the backup key must be at least 32 characters');
+  return key;
+}
+
+/** The object store as the API uses it: the admin's `files.storage`, else `.env`; null when none. */
+export async function liveFileStore(config: AgentConfig, pool: pg.Pool) {
+  const kek = config.kekFile ? await loadKek(config.kekFile) : null;
+  return async (): Promise<ObjectStoreConfig | null> => {
+    const endpoints = kek ? await readFileEndpoints(pool, kek, config.tenantId) : null;
+    return endpoints?.store ?? config.files;
+  };
+}

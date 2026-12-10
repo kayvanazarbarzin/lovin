@@ -2,8 +2,8 @@
 // AI gateway and EVAL runner images, starts project `lavin-offline` (every network internal),
 // migrates and seeds it, sets Corteza up, proves that an external curl inside the API container
 // fails, then runs the scenario (with a golden-set EVAL run on the local model) in that container. The stack is removed afterwards unless `--keep` is given.
-import { randomBytes } from 'node:crypto';
 import { compose, must, runEnv, type Env } from './compose.ts';
+import { setUpCrm, setUpDatabase } from './stack.ts';
 
 const ENGINES = [
   'postgres',
@@ -16,7 +16,6 @@ const ENGINES = [
   'ollama',
 ];
 const SERVICES = ['api', 'worker', 'ai-gateway', 'eval-service'];
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function startEngines(env: Env) {
   // Always a fresh stack: the seed writes fixed keys (board, prompt version).
@@ -25,55 +24,6 @@ function startEngines(env: Env) {
   must(env, 'engines', ['up', '-d', '--wait', ...ENGINES], true);
   must(env, 'realm import', ['up', '-d', 'keycloak-config']);
   must(env, 'realm import', ['wait', 'keycloak-config']);
-}
-
-function setUpDatabase(env: Env) {
-  const once = (step: string, command: string[]) =>
-    must(env, step, ['run', '--rm', '--no-deps', '-e', 'LAVIN_DB_PASSWORD', 'api', ...command]);
-  once('migrations', ['node', 'tools/db-migrate/src/cli.ts']);
-  once('RBAC seed', ['node', 'packages/authz/src/seed-cli.ts']);
-  once('tenant', ['node', 'tools/acceptance/src/at-12.ts', 'prepare']);
-}
-
-/** A Corteza super-admin and a short JWT from its CLI (Corteza migrates its DB on first start). */
-async function cortezaAdminToken(env: Env) {
-  const email = 'lavin-service@lavin.test';
-  const cli = (args: string[]) =>
-    compose(env, ['exec', '-T', 'corteza', './bin/corteza-server', ...args]);
-  const password = `${randomBytes(16).toString('hex')}Aa1!`;
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    const added = cli(['users', 'add', email, '--password', password]);
-    if (added.status === 0 || /email not unique/i.test(added.stdout + added.stderr)) break;
-    if (attempt === 59) throw new Error('Corteza did not start');
-    await pause(5000);
-  }
-  // A kept stack (`--keep`) already has the user and the role: Corteza answers "not unique".
-  const role = cli(['roles', 'useradd', 'super-admin', email]);
-  if (role.status !== 0 && !/not unique/i.test(role.stdout + role.stderr)) {
-    throw new Error('Corteza role assignment failed');
-  }
-  const minted = cli(['auth', 'jwt', email, '--duration', '1h']);
-  // The CLI writes the token to stderr.
-  const token = /eyJ[\w-]+\.[\w-]+\.[\w-]+/.exec(minted.stdout + minted.stderr)?.[0];
-  if (!token) throw new Error('no JWT from corteza-server auth jwt');
-  return token;
-}
-
-async function setUpCrm(env: Env) {
-  const withToken = { ...env, CORTEZA_ADMIN_TOKEN: await cortezaAdminToken(env) };
-  const setup = must(withToken, 'crm:setup', [
-    'run',
-    '--rm',
-    '--no-deps',
-    '-e',
-    'CORTEZA_ADMIN_TOKEN',
-    'worker',
-    'node',
-    'apps/worker/src/crm-setup-cli.ts',
-  ]);
-  const clientId = /CORTEZA_CLIENT_ID=(\d+)/.exec(setup.stdout)?.[1];
-  if (!clientId) throw new Error('crm:setup printed no CORTEZA_CLIENT_ID');
-  return clientId;
 }
 
 /** An external request from inside the running API container must fail (no egress). */
@@ -110,7 +60,7 @@ function scenario(env: Env) {
 
 async function main(env: Env) {
   startEngines(env);
-  setUpDatabase(env);
+  setUpDatabase(env, 'tools/acceptance/src/at-12.ts');
   const clientId = await setUpCrm(env);
   const running = { ...env, AT12_CORTEZA_CLIENT_ID: clientId };
   must(running, 'services', ['up', '-d', '--wait', ...SERVICES], true);
