@@ -154,7 +154,7 @@ export async function activatePrompts(pool: Pool, tenant: string) {
 
 const VERIFIED_TEXT = { text: { supported: true, verified_at: '2026-12-01T00:00:00Z' } };
 
-async function seedBaleAccount(pool: Pool, tenant: string) {
+export async function seedBaleAccount(pool: Pool, tenant: string) {
   const kek = await loadKek(String(process.env['LAVIN_KEK_FILE']));
   const name = `chnl.bale_at12_${randomUUID().slice(0, 8)}`;
   await storeSecret(pool, kek, { tenantId: tenant, name }, '123456789:at12-offline-bot-token');

@@ -53,3 +53,6 @@ Thumbs.db
 .claude/proven-config.json
 .claude/.proven-config-version
 infra/compose/backups/
+
+# Load-test reports (pnpm load:run)
+output/load/
