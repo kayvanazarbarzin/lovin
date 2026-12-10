@@ -12,7 +12,8 @@ COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod 0755 /usr/local/bin/entrypoint.sh
 
 EXPOSE 636
-HEALTHCHECK --interval=3s --timeout=3s --retries=60 \
+# start period: provisioning can take minutes on a busy CI runner; retries count only after it
+HEALTHCHECK --interval=3s --timeout=3s --start-period=300s --retries=60 \
   CMD test -s /var/lib/samba/private/tls/ca.pem && bash -c 'exec 3<>/dev/tcp/127.0.0.1/636'
 # Samba's AD DC runs as root (privileged LDAPS port 636, provisioning of the domain); test-only
 # image (profile test-ad, test-kit), never shipped.

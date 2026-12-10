@@ -236,6 +236,7 @@ describe('worker crash and restart (T-101)', () => {
     const body = (await response.json()) as { status: string; jobs: Record<string, unknown> };
     expect(Object.keys(body.jobs).sort()).toEqual(
       [
+        'ai-release-starter',
         'analytics-changes',
         'analytics-refresh',
         'broadcast-fanout',
@@ -248,12 +249,17 @@ describe('worker crash and restart (T-101)', () => {
         'content-review-starter',
         'cti-follow-up',
         'engine-relay',
+        'external:ai.release.check',
+        'external:ai.release.evaluate',
+        'external:ai.release.rollback',
+        'external:ai.release.stage',
         'external:campaign.finish',
         'external:campaign.start',
         'external:sla.due',
         'identity-resolver',
         'inbox-router',
         'inbox-sla',
+        'knowledge-gate',
         'notify-fanout',
         'outbox-relay',
         'sales-document-workflow',

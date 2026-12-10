@@ -161,6 +161,8 @@ export async function alertMailed(provider: string) {
 }
 
 export async function botSent() {
+  // the Bot API stand-in inside the chaos project's own network (plain HTTP by design)
+  // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request
   const answer = await fetch(`${BOT_API}/sent`, { signal: AbortSignal.timeout(5_000) });
   return (await answer.json()) as { text: string; chat_id: string }[];
 }
