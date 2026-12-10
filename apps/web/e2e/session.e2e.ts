@@ -8,6 +8,7 @@ import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
 import { expect, test, type Page } from '@playwright/test';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
+import { OWN_GROUP, stopWeb } from './support/web-stack.ts';
 
 disableRyukOnWindows();
 const VALKEY =
@@ -35,6 +36,7 @@ async function startWeb(port: number, valkeyAddress: Awaited<ReturnType<typeof s
   // One command string (port is a number): pnpm is a .cmd shim on Windows, so a shell is needed.
   web = spawn(`pnpm exec next dev -H 0.0.0.0 -p ${port}`, {
     shell: true,
+    detached: OWN_GROUP,
     // Server output for failure analysis (gitignored).
     stdio: ['ignore', log, log],
     env: {
@@ -79,10 +81,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  if (web?.pid) {
-    if (process.platform === 'win32') spawn('taskkill', ['/pid', String(web.pid), '/T', '/F']);
-    else web.kill('SIGTERM');
-  }
+  stopWeb(web);
   await Promise.all([stack?.stop(), valkey?.stop()]);
 });
 

@@ -37,6 +37,9 @@ export interface WebInput {
   name: string;
 }
 
+/** Outside Windows the server gets its own process group, so `stopWeb` can end all of it. */
+export const OWN_GROUP = process.platform !== 'win32';
+
 function webEnvironment(input: WebInput): NodeJS.ProcessEnv {
   return {
     ...process.env,
@@ -62,6 +65,7 @@ export async function startWeb(input: WebInput): Promise<ChildProcess> {
   const log = openSync(`test-results/web-${input.name}.log`, 'w');
   const web = spawn(`pnpm exec next dev -H 0.0.0.0 -p ${input.port}`, {
     shell: true,
+    detached: OWN_GROUP,
     stdio: ['ignore', log, log],
     env: webEnvironment(input),
   });
@@ -76,12 +80,16 @@ export async function startWebProduction(input: WebInput): Promise<ChildProcess>
   const env = webEnvironment(input);
   const build = spawnSync('pnpm exec next build', { shell: true, env, encoding: 'utf8' });
   const buildLog = `test-results/web-${input.name}-build.log`;
-  writeFileSync(buildLog, `${build.stdout}
-${build.stderr}`);
+  writeFileSync(
+    buildLog,
+    `${build.stdout}
+${build.stderr}`,
+  );
   if (build.status !== 0) throw new Error(`next build failed (${buildLog})`);
   const log = openSync(`test-results/web-${input.name}.log`, 'w');
   const web = spawn(`pnpm exec next start -H 0.0.0.0 -p ${input.port}`, {
     shell: true,
+    detached: OWN_GROUP,
     stdio: ['ignore', log, log],
     env,
   });
@@ -89,10 +97,19 @@ ${build.stderr}`);
   return web;
 }
 
+/** Stops the shell, pnpm and next together: killing only the shell left next running, and on a
+ * CI runner a dozen leftover servers used up the memory. */
 export function stopWeb(web: ChildProcess | undefined) {
   if (!web?.pid) return;
-  if (process.platform === 'win32') spawn('taskkill', ['/pid', String(web.pid), '/T', '/F']);
-  else web.kill('SIGTERM');
+  if (process.platform === 'win32') {
+    spawn('taskkill', ['/pid', String(web.pid), '/T', '/F']);
+    return;
+  }
+  try {
+    process.kill(-web.pid, 'SIGTERM');
+  } catch {
+    // The group has already exited.
+  }
 }
 
 async function adminHeaders(realm: RealmStack) {

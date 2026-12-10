@@ -43,15 +43,23 @@ jobs:
   # default local models (ADR-004), cached between runs.
   integration:
     name: integration · ${{ matrix.name }}
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest is moving to 26.04, where Playwright's Chromium dependencies (fonts)
+    # are not all available yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: api 1/3, run: '--filter @lavin/api test:integration --shard=1/3', ollama: true }
-          - { name: api 2/3, run: '--filter @lavin/api test:integration --shard=2/3', ollama: true }
-          - { name: api 3/3, run: '--filter @lavin/api test:integration --shard=3/3', ollama: true }
+          - name: api 1/3
+            run: '--filter @lavin/api test:integration --shard=1/3 --maxWorkers=2'
+            ollama: true
+          - name: api 2/3
+            run: '--filter @lavin/api test:integration --shard=2/3 --maxWorkers=2'
+            ollama: true
+          - name: api 3/3
+            run: '--filter @lavin/api test:integration --shard=3/3 --maxWorkers=2'
+            ollama: true
           - { name: ai-gateway, run: '--filter @lavin/ai-gateway test:integration', ollama: true }
           - { name: browser, run: '--filter @lavin/web test:e2e', ollama: true }
           - { name: worker, run: '--filter @lavin/worker test:integration' }
@@ -91,9 +99,11 @@ jobs:
           for model in qwen2.5:7b phi4-mini bge-m3; do docker exec ollama ollama pull "$model"; done
           sudo chmod -R a+rX ~/.ollama/models
       - run: pnpm ${{ matrix.run }}
-      - name: Disk and Docker usage (on failure)
+      - name: Disk, memory and Docker usage (on failure)
         if: ${{ failure() }}
-        run: df -h / && docker system df
+        run: |
+          df -h / && free -m && docker system df
+          sudo dmesg | grep -iE 'out of memory|killed process' | tail -20 || true
 
   eval-gate:
     name: EVAL regression gate (fixture suite)
