@@ -110,12 +110,12 @@ export async function createSuite(
 }
 
 const INSERT_CASES = `INSERT INTO eval.test_case (tenant_id, suite_version_id, ordinal, key, category,
-    turns, expected, failure_signals, must_include, must_not_include, weight)
+    turns, expected, failure_signals, must_include, must_not_include, weight, expected_sources)
   SELECT $1, $2, c.ordinal, c.key, c.category, c.turns, c.expected, c.failure_signals,
-         c.must_include, c.must_not_include, c.weight
+         c.must_include, c.must_not_include, c.weight, c.expected_sources
     FROM jsonb_to_recordset($3::jsonb) AS c(ordinal int, key text, category text, turns jsonb,
          expected text, failure_signals text[], must_include text[], must_not_include text[],
-         weight numeric)`;
+         weight numeric, expected_sources uuid[])`;
 
 /** Adds the next version to a suite read `FOR UPDATE`; returns the suite as it is now. */
 export async function addVersion(
@@ -170,7 +170,8 @@ export async function readVersion(db: Queryable, input: { suiteId: string; numbe
   ).rows[0];
   if (!version) return undefined;
   const { rows } = await db.query<GoldenCase & { weight: string }>(
-    `SELECT key, category, turns, expected, failure_signals, must_include, must_not_include, weight
+    `SELECT key, category, turns, expected, failure_signals, must_include, must_not_include, weight,
+            expected_sources
        FROM eval.test_case WHERE suite_version_id = $1 ORDER BY ordinal`,
     [version.id],
   );

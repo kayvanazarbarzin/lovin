@@ -1,8 +1,8 @@
 // Golden-set CSV (T-402): header `key,category,input,expected,failure_signals,must_include,
-// must_not_include,weight` in any order; `category`, `input` and `expected` are required. One row
-// is one single-turn case (multi-turn cases come as JSON); list cells separate items with `|`;
-// the weight accepts Persian digits and ٫. Every problem names its row and column; the caller
-// saves nothing when there is one.
+// must_not_include,weight,expected_sources` in any order; `category`, `input` and `expected` are
+// required. One row is one single-turn case (multi-turn cases come as JSON); list cells separate
+// items with `|` (`expected_sources`: knowledge document ids, T-408); the weight accepts Persian
+// digits and ٫. Every problem names its row and column; the caller saves nothing when there is one.
 import { toLatinDigits } from '@lavin/i18n';
 import type { z } from 'zod';
 import { CsvSyntaxError, parseCsv, type CsvRecord } from '../../csv.ts';
@@ -17,10 +17,11 @@ const COLUMNS = [
   'must_include',
   'must_not_include',
   'weight',
+  'expected_sources',
 ] as const;
 type Column = (typeof COLUMNS)[number];
 const REQUIRED: readonly Column[] = ['category', 'input', 'expected'];
-const LISTS = ['failure_signals', 'must_include', 'must_not_include'] as const;
+const LISTS = ['failure_signals', 'must_include', 'must_not_include', 'expected_sources'] as const;
 
 export interface RowIssue {
   line: number;

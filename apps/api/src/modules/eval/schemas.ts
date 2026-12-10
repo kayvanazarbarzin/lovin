@@ -54,6 +54,7 @@ export const caseView = z.object({
   must_include: z.array(z.string()),
   must_not_include: z.array(z.string()),
   weight: z.number(),
+  expected_sources: z.array(z.guid()),
 });
 
 export const versionDetail = versionView.extend({ cases: z.array(caseView) });

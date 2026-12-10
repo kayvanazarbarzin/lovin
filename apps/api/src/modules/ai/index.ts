@@ -4,7 +4,8 @@ export { RELEASE_CARD, RELEASE_PROCESS } from './release-repo.ts';
 export { bucketOf, stagedVersion } from './release-routing.ts';
 export { startReleaseProcess } from './release-starter.ts';
 export { releaseStepHandlers } from './release-steps.ts';
-export type { AssistDeps } from './assist.ts';
+export { MIN_SIMILARITY, SOURCES_K, type AssistDeps } from './assist.ts';
+export { responderAccess } from './responder-answer.ts';
 export { firstResponder } from './responder.ts';
 export {
   COPY_PROMPTS,

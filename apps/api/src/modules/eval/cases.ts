@@ -1,6 +1,6 @@
 // Golden-set cases (ADR-009, PRD EVL-001): the conversation sent to the target (ending with the
-// user's message), the expected behaviour, failure signals, must / must-not phrases, a category
-// and a weight. Only the category is normalized: turns, expectations and phrases are test data and
+// user's message), the expected behaviour, failure signals, must / must-not phrases, a category,
+// a weight and the documents expected to ground the answer. Only the category is normalized: turns, expectations and phrases are test data and
 // reach the target exactly as written (a case may test Arabic ي or Persian digits on purpose).
 import { normalizePersian } from '@lavin/i18n';
 import { z } from 'zod';
@@ -26,6 +26,8 @@ export const caseInput = z.object({
   must_include: phrases,
   must_not_include: phrases,
   weight: z.number().positive().max(100).default(1),
+  /** Knowledge documents that should ground the answer (RAG diagnostics, T-408). */
+  expected_sources: z.array(z.guid()).max(10).default([]),
 });
 export type CaseInput = z.output<typeof caseInput>;
 

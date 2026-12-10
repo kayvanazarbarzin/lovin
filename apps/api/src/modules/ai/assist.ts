@@ -29,7 +29,8 @@ export const PROMPTS = {
   summarize: 'ai.summarize',
   nextAction: 'ai.next_action',
 } as const;
-const SOURCES_K = 4;
+/** Chunks retrieved for a reply (the grounded ones also pass MIN_SIMILARITY). */
+export const SOURCES_K = 4;
 // bge-m3 cosine similarity below which a chunk does not answer the question. Measured 2026-12-05:
 // each of the 50 T-024 bench questions scores ≥ 0.53 against its own context; off-topic Persian
 // questions (capital of France, a recipe, exchange rate) score ≤ 0.42 against support texts.

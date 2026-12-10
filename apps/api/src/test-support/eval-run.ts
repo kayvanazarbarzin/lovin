@@ -14,6 +14,7 @@ import { createTokenVerifier } from '../auth.ts';
 import { aiRoutes } from '../modules/ai/index.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
 import { evalRoutes, promptActivationGate, startRun } from '../modules/eval/index.ts';
+import type { Embed } from '../modules/knowledge/index.ts';
 import { startMigratedDatabase } from './database.ts';
 
 type Json = Record<string, unknown>;
@@ -83,12 +84,17 @@ export const TARGET = {
   answers: Object.fromEntries(CASES.map((item) => [item.key, { text: `پاسخ ${item.key}` }])),
 };
 
-export async function startEvalRunStack(issuer: TestIssuer) {
+/** `embed` (T-408): the eval module's embedder for RAG diagnostics; unset → none (503). */
+export async function startEvalRunStack(issuer: TestIssuer, options: { embed?: Embed } = {}) {
   const started = await startMigratedDatabase(8);
   const pool = started.pool;
   const tenant = randomUUID();
   const { unit, people } = await seedPeople(pool, issuer, tenant);
   const audit = createAuditStore(pool);
+  const judgeState = { broken: false };
+  const judge = await startJudge(judgeState);
+  const gateway = { url: judge.url, token: async () => 'token' };
+  const assist = options.embed ? { assist: { pool, gateway, embed: options.embed } } : {};
   const app = await buildApp({
     verifyToken: createTokenVerifier(
       { issuer: issuer.issuer, audience: 'lavin-api', jwksUrl: issuer.issuer },
@@ -99,18 +105,11 @@ export async function startEvalRunStack(issuer: TestIssuer) {
     readiness: {},
     issuer: issuer.issuer,
     modules: [
-      evalRoutes({ pool, audit }),
+      evalRoutes({ pool, audit, ...assist }),
       aiRoutes({ pool, audit, activationGate: promptActivationGate, startEvalRun: startRun }),
     ],
   });
-  const judgeState = { broken: false };
-  const judge = await startJudge(judgeState);
-  const runner: RunnerDeps = {
-    pool,
-    api: null,
-    gateway: { url: judge.url, token: async () => 'token' },
-    leaseSeconds: 30,
-  };
+  const runner: RunnerDeps = { pool, api: null, gateway, leaseSeconds: 30 };
   const close = async () => {
     await app.close();
     await new Promise((resolve) => judge.server.close(resolve));

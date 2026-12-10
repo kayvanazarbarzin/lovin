@@ -3110,7 +3110,7 @@ paths:
       tags: [eval]
       summary: ورود موردها از CSV به‌عنوان نسخهٔ بعدی — همه یا هیچ (T-402)
       description: >-
-        سرستون‌ها key,category,input,expected,failure_signals,must_include,must_not_include,weight (category، input و expected الزامی).
+        سرستون‌ها key,category,input,expected,failure_signals,must_include,must_not_include,weight,expected_sources (category، input و expected الزامی؛ expected_sources = شناسهٔ سندهای دانش، T-408).
         هر ردیف یک مورد تک‌نوبتی است (چندنوبتی با JSON)؛ فهرست‌ها با | جدا می‌شوند؛ وزن ارقام فارسی و ٫ را می‌پذیرد.
         حداکثر ۴ مگابایت و ۲۰۰۰ ردیف. هر ردیف خراب → 422 INVALID_ROWS با errors[].path = /rows/<ردیف>/<ستون>
         (required، too_long، invalid، duplicate_key، unknown_column، missing_column، invalid_csv، no_rows، too_many_rows) و چیزی ذخیره نمی‌شود.
@@ -3336,6 +3336,26 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /eval/runs/{id}/diagnostics:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [eval]
+      summary: تشخیص RAG یک اجرا — شمار برچسب‌ها، علت ریشه‌ای و جزئیات هر مورد (T-408، EVL-006)
+      description: >-
+        برای هر مورد پاسخ‌داده‌شده، پرسش با دسترسی principal اجرا (شروع‌کننده برای local_chat/fixture، پاسخ‌گوی کانال برای channel_stub)
+        از مسیر retrieve با کنترل ACL و همان k و آستانهٔ شباهت هستهٔ چت بازیابی می‌شود. برچسب‌ها: knowledge_gap (هیچ قطعه‌ای بالای آستانه نیست)،
+        retrieval_miss (سند مورد انتظار در top-k نیامد)، stale_source (نسخهٔ سند استنادشده از نسخهٔ فعلی قدیمی‌تر است)،
+        hallucination (Faithfulness زیر حد قبولی با وجود منبع)، answer_without_source (پاسخ بدون منبع). علت ریشه‌ای = نخستین برچسب به همین ترتیب.
+        سندی که principal اجرا نمی‌بیند هرگز نام برده نمی‌شود (فقط شمار hidden_expected). محاسبه هنگام درخواست، روی پایگاه دانش فعلی.
+      x-permission: eval.run.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalDiagnostics' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: PRINCIPAL_CANNOT_RETRIEVE, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '503': { description: AI_NOT_CONFIGURED (بدون embedder), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /eval/runs/{id}/pause:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -6360,6 +6380,57 @@ components:
         must_include: { type: array, maxItems: 20, items: { type: string, maxLength: 500 } }
         must_not_include: { type: array, maxItems: 20, items: { type: string, maxLength: 500 } }
         weight: { type: number, exclusiveMinimum: 0, maximum: 100, default: 1 }
+        expected_sources: { type: array, maxItems: 10, default: [], items: { type: string, format: uuid }, description: 'سندهای دانشی که پاسخ باید بر آن‌ها تکیه کند (تشخیص retrieval miss، T-408)' }
+    EvalDiagnostics:
+      type: object
+      required: [run_id, principal, computed_at, diagnosed, not_diagnosed, counts, root_causes, items]
+      properties:
+        run_id: { type: string, format: uuid }
+        principal: { type: string, enum: [starter, responder] }
+        computed_at: { type: string, format: date-time }
+        diagnosed: { type: integer }
+        not_diagnosed: { type: integer, description: موردهای بدون پاسخ (خطای هدف) }
+        counts: { $ref: '#/components/schemas/EvalDiagnosticCounts' }
+        root_causes: { $ref: '#/components/schemas/EvalDiagnosticCounts' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [item_id, ordinal, case_key, labels, root_cause, top_similarity, grounded, missing_sources, hidden_expected, stale_sources, faithfulness_score]
+            properties:
+              item_id: { type: string, format: uuid }
+              ordinal: { type: integer }
+              case_key: { type: string }
+              labels: { type: array, items: { $ref: '#/components/schemas/EvalDiagnosticLabel' } }
+              root_cause: { allOf: [ { $ref: '#/components/schemas/EvalDiagnosticLabel' } ], nullable: true }
+              top_similarity: { type: number, nullable: true }
+              grounded: { type: array, items: { $ref: '#/components/schemas/EvalDocumentRef' } }
+              missing_sources: { type: array, items: { $ref: '#/components/schemas/EvalDocumentRef' } }
+              hidden_expected: { type: integer, description: سندهای مورد انتظاری که principal نمی‌بیند (نام برده نمی‌شوند) }
+              stale_sources:
+                type: array
+                items:
+                  allOf:
+                    - { $ref: '#/components/schemas/EvalDocumentRef' }
+                    - { type: object, required: [cited_version, current_version], properties: { cited_version: { type: integer }, current_version: { type: integer } } }
+              faithfulness_score: { type: integer, nullable: true }
+    EvalDiagnosticLabel: { type: string, enum: [knowledge_gap, retrieval_miss, stale_source, hallucination, answer_without_source] }
+    EvalDiagnosticCounts:
+      type: object
+      required: [knowledge_gap, retrieval_miss, stale_source, hallucination, answer_without_source]
+      additionalProperties: false
+      properties:
+        knowledge_gap: { type: integer }
+        retrieval_miss: { type: integer }
+        stale_source: { type: integer }
+        hallucination: { type: integer }
+        answer_without_source: { type: integer }
+    EvalDocumentRef:
+      type: object
+      required: [document_id, title]
+      properties:
+        document_id: { type: string, format: uuid }
+        title: { type: string }
     EvalRun:
       type: object
       required: [id, suite_id, suite_version, rubric_version, target, status, stop_reason, budget, tokens_used, started_by, started_at, finished_at, created_at, version, progress]
