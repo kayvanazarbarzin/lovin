@@ -1028,7 +1028,7 @@ Evidence: 2026-12-10/11.
   - AT-13 adds the worker, the channel sender and the chaos restarts.
   - AT-03 and AT-04 ran against local Bot API stand-ins.
 - KPI report: `docs/acceptance-evidence/KPI-REPORT.md`, 8 of 9 met. KPI-06 is partly met: TLS certificates, the reverse-proxy profile, worker concurrency, rollout flags and the deployment controller have no form.
-- Release notes (Persian): `docs/release/v1.0.0-rc.1.md`.
+- Release notes (Persian): `docs/release/v1.0.0-rc.2.md`.
 - Images: every third-party image is pinned by digest; the `lavin-*` images are built from the tag.
 - Real bugs found and fixed:
   - concurrent `org:install` raced on the tenant slug;
@@ -1037,7 +1037,7 @@ Evidence: 2026-12-10/11.
   - stale worker `/health` list.
 - CI made to really run every suite, with real Ollama, a 24.04 runner and e2e servers killed by process group.
 - CI run 48638026526 on main d443124: all 17 jobs green. 525 integration tests (API 377 in 3 shards, platform 53, channel-gateway 37, worker 24, cti 14, crm 10, ai-gateway 10 on real Ollama) and 53 browser tests.
-- Tag `v1.0.0-rc.1`: (see below). **Owner sign-off: pending.**
+- Tag `v1.0.0-rc.1` (2ec6879): tag CI failed twice, on test timing only (axe before the streamed title; GreenMail still on the network). The same commit was green on main (run 48643381606). The tests were fixed, and Playwright gets 1 retry on CI. Tag `v1.0.0-rc.2`: see below. **Owner sign-off: pending.**
 
 ### T-421 · Knowledge gate (EVL-005, knowledge changes)
 Status: done · Size: M · Mode: single · Depends: T-406
