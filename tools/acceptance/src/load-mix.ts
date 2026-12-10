@@ -70,6 +70,8 @@ export interface Sample {
   status: number;
   /** Response body size: shows the reads returned data, not empty lists. */
   bytes?: number;
+  /** When it was sent (epoch ms); the chaos run splits its traffic into phases by it (T-418). */
+  at?: number;
 }
 
 export interface Figures {

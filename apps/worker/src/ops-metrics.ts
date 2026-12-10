@@ -92,10 +92,15 @@ async function consumers(bus: EventBus): Promise<GaugeSamples> {
   return { 'lavin.consumer.pending': pending };
 }
 
-/** Per channel provider: down while any tenant's circuit breaker for it is open (T-212). */
+/**
+ * Per channel provider: down while any tenant's circuit breaker for it is open (T-212) or one of
+ * its active accounts failed the last health check (T-201). The health result holds between the
+ * checks, so an outage reads as down without traffic and between the breaker's probes (T-418).
+ */
 async function channels(pool: pg.Pool, valkey: Redis): Promise<Sample> {
-  const { rows } = await pool.query<{ tenant_id: string; provider: string }>(
-    "SELECT DISTINCT tenant_id, provider FROM chnl.account WHERE status = 'active'",
+  const { rows } = await pool.query<{ tenant_id: string; provider: string; down: boolean }>(
+    `SELECT tenant_id, provider, bool_or(health = 'down') AS down FROM chnl.account
+      WHERE status = 'active' GROUP BY tenant_id, provider`,
   );
   const [seconds = '0', micros = '0'] = (await valkey.time()).map(String);
   const now = Number(seconds) * 1000 + Math.floor(Number(micros) / 1000);
@@ -103,7 +108,7 @@ async function channels(pool: pg.Pool, valkey: Redis): Promise<Sample> {
   for (const row of rows) {
     const key = `lavin:chnl:breaker:${row.tenant_id}:${row.provider}`;
     const openUntil = Number((await valkey.hget(key, 'open_until')) ?? 0);
-    const healthy = openUntil > now ? 0 : 1;
+    const healthy = row.down || openUntil > now ? 0 : 1;
     up.set(row.provider, Math.min(up.get(row.provider) ?? 1, healthy));
   }
   return [...up].map(([provider, value]) => ({ value, labels: { kind: 'channel', provider } }));

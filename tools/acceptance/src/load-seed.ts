@@ -11,7 +11,7 @@ import { apiAs, waitFor } from './http.ts';
 import { adminToken, ensureTestClient } from './keycloak.ts';
 import { USERS, type Group } from './load-mix.ts';
 import { inBatches, tokenSource, type VirtualUser } from './load-users.ts';
-import { seedBaleAccount, seedPerson, type Org } from './seed.ts';
+import { deployProcesses, seedBaleAccount, seedOrg, seedPerson, type Org } from './seed.ts';
 
 const ROLES: Record<Group, string> = {
   agent: 'sales_agent',
@@ -181,4 +181,31 @@ export async function seedDrafts(
     },
     600,
   );
+}
+
+const LEADS_PER_AGENT = 3;
+const DRAFTS = 60;
+
+/** The load run's starting point (T-415), also under the chaos run's traffic (T-418). */
+export async function seedWorld(pool: pg.Pool, input: { tenant: string; api: string }) {
+  const { tenant, api } = input;
+  const org = await seedOrg(pool, tenant);
+  await deployProcesses();
+  await setReworkForm(pool, tenant);
+  const { writer, users } = await seedUsers(pool, tenant, org);
+  await logIn([writer, ...users]);
+  const agents = users.filter((user) => user.group === 'agent');
+  const leads = await seedLeads(api, agents, LEADS_PER_AGENT);
+  await seedConversations(pool, { tenant, team: org.salesTeam, agents });
+  const instances = await seedDrafts(pool, {
+    api,
+    writer: writer.token,
+    brand: org.brand,
+    count: DRAFTS,
+  });
+  return {
+    org,
+    users,
+    seeded: { leads, conversations: agents.length, drafts: instances.length, instances },
+  };
 }

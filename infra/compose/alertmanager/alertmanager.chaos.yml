@@ -1,0 +1,18 @@
+# Alertmanager of the KPI-09 chaos run (T-418, docker-compose.chaos.yml): alertmanager.yml with the
+# worker container as the webhook target instead of the host-run worker.
+route:
+  receiver: lavin-worker
+  group_by: [alertname, consumer, kind, provider, source]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+receivers:
+  - name: lavin-worker
+    webhook_configs:
+      - url: http://worker:3002/alerts
+        send_resolved: true
+        max_alerts: 200
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /run/secrets/alert_webhook_token

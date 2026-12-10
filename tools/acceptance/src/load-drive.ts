@@ -14,6 +14,8 @@ export interface Plan {
   warmupSeconds: number;
   seconds: number;
   board: { id: string; changes: string; resubmitted: string };
+  /** Ends the run early (the chaos run stops its traffic when the scenarios are done, T-418). */
+  signal?: AbortSignal;
 }
 
 interface Call {
@@ -103,16 +105,16 @@ export interface Driven {
 }
 
 /** Calls `fire(0…total-1)` at `rate` per second, on schedule even when answers are slow. */
-function atRate(total: number, rate: number, fire: (index: number) => void) {
+function atRate(total: number, plan: Plan, fire: (index: number) => void) {
   const started = performance.now();
   let issued = 0;
-  return new Promise<void>((resolve) => {
+  return new Promise<number>((resolve) => {
     const tick = setInterval(() => {
-      const due = Math.min(total, Math.floor(((performance.now() - started) / 1000) * rate));
+      const due = Math.min(total, Math.floor(((performance.now() - started) / 1000) * plan.rate));
       for (; issued < due; issued += 1) fire(issued);
-      if (issued >= total) {
+      if (issued >= total || plan.signal?.aborted) {
         clearInterval(tick);
-        resolve();
+        resolve(issued);
       }
     }, 5);
   });
@@ -136,17 +138,18 @@ export async function drive(plan: Plan, users: VirtualUser[], cards: CardCycle):
       return;
     }
     user.busy = true;
+    const at = Date.now();
     const done = timed(plan, user, prepared.call).then(({ status, ms, bytes }) => {
       user.busy = false;
       if (prepared.draft) cards.release(prepared.draft, status === 200);
-      if (index >= warm) samples.push({ name, ms, status, bytes });
+      if (index >= warm) samples.push({ name, ms, status, bytes, at });
     });
     inFlight.add(done);
     void done.finally(() => inFlight.delete(done));
   };
   const started = performance.now();
-  await atRate(total, plan.rate, fire);
+  const issued = await atRate(total, plan, fire);
   const sentFor = (performance.now() - started) / 1000 - plan.warmupSeconds;
   await Promise.all(inFlight);
-  return { samples, skipped, issued: total, measuredSeconds: sentFor };
+  return { samples, skipped, issued, measuredSeconds: sentFor };
 }

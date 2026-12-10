@@ -1,0 +1,62 @@
+# KPI-09 chaos run (T-418): on top of docker-compose.yml + docker-compose.offline.yml, used by
+# `pnpm chaos:run` as its own project (`lavin-chaos`), so a running `lavin` stack is untouched. Adds
+# what the outages need, test only: the CTI gateway on the phone network, a Bale Bot API stand-in
+# (both from the API image), the worker's metrics to the Collector and its alert webhook, GreenMail
+# with the run's mailboxes, and Alertmanager posting to the worker container. No published ports.
+networks:
+  phone: { internal: true }
+
+services:
+  worker:
+    environment:
+      BALE_API_URL: http://bot-api:8081
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_METRIC_EXPORT_INTERVAL: '10000'
+      OTEL_TRACES_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:?set by the chaos run}
+
+  # The CTI runtime (`pnpm cti:dev` on a developer machine) as a container: the database and the PBX.
+  cti-gateway:
+    profiles: [chaos]
+    image: lavin-api:offline
+    command: ['node', 'services/cti-gateway/src/main.ts']
+    restart: unless-stopped
+    networks: [data, phone]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: '5432'
+      LAVIN_APP_DB_PASSWORD: ${LAVIN_APP_DB_PASSWORD:?set in .env}
+      LAVIN_KEK_FILE: /run/secrets/lavin.kek
+      CTI_POLL_MS: '2000'
+    volumes:
+      - ../../.secrets/lavin.kek:/run/secrets/lavin.kek:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Bale Bot API stand-in (tools/acceptance/src/chaos-bot.ts); the Bot API outage is its stop.
+  bot-api:
+    profiles: [chaos]
+    image: lavin-api:offline
+    command: ['node', 'tools/acceptance/src/chaos-bot.ts']
+    networks: [app]
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -fsS http://127.0.0.1:8081/health > /dev/null']
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  asterisk-a: { ports: !reset [] }
+  greenmail:
+    ports: !reset []
+    environment:
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users=chaos:secret@lavin.test,ops:secret@lavin.test,customer:secret@lavin.test
+        -Dgreenmail.users.login=email
+  otel-collector: { ports: !reset [] }
+  prometheus: { ports: !reset [] }
+  alertmanager:
+    ports: !reset []
+    volumes:
+      - ./alertmanager/alertmanager.chaos.yml:/etc/alertmanager/alertmanager.yml:ro

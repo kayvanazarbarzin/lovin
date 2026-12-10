@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@lavin/channel-gateway": "workspace:*",
+    "@lavin/events": "workspace:*",
     "@lavin/settings": "workspace:*",
     "@lavin/workflow-facade": "workspace:*",
     "pg": "^8.23.1"

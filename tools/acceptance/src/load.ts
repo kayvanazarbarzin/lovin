@@ -6,19 +6,10 @@ import pg from 'pg';
 import { cardCycle } from './load-cards.ts';
 import { drive } from './load-drive.ts';
 import { figures, summarize, USERS } from './load-mix.ts';
-import {
-  logIn,
-  seedConversations,
-  seedDrafts,
-  seedLeads,
-  seedUsers,
-  setReworkForm,
-} from './load-seed.ts';
-import { deployProcesses, ensureTenant, seedOrg, type Org } from './seed.ts';
+import { seedWorld } from './load-seed.ts';
+import { ensureTenant, type Org } from './seed.ts';
 
 const API = 'http://api:3001/api/v1';
-const LEADS_PER_AGENT = 3;
-const DRAFTS = 60;
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function env(name: string) {
@@ -27,28 +18,6 @@ function env(name: string) {
   return value;
 }
 const number = (name: string, fallback: number) => Number(process.env[name] ?? fallback);
-
-async function seed(pool: pg.Pool, tenant: string) {
-  const org = await seedOrg(pool, tenant);
-  await deployProcesses();
-  await setReworkForm(pool, tenant);
-  const { writer, users } = await seedUsers(pool, tenant, org);
-  await logIn([writer, ...users]);
-  const agents = users.filter((user) => user.group === 'agent');
-  const leads = await seedLeads(API, agents, LEADS_PER_AGENT);
-  await seedConversations(pool, { tenant, team: org.salesTeam, agents });
-  const instances = await seedDrafts(pool, {
-    api: API,
-    writer: writer.token,
-    brand: org.brand,
-    count: DRAFTS,
-  });
-  return {
-    org,
-    users,
-    seeded: { leads, conversations: agents.length, drafts: instances.length, instances },
-  };
-}
 
 function planOf(org: Org) {
   const columns = org.board.columns;
@@ -68,7 +37,7 @@ function planOf(org: Org) {
 async function run(pool: pg.Pool) {
   const tenant = env('LAVIN_TENANT_ID');
   const seedStarted = Date.now();
-  const { org, users, seeded } = await seed(pool, tenant);
+  const { org, users, seeded } = await seedWorld(pool, { tenant, api: API });
   const awaiting = String(org.board.columns['awaiting']);
   const cards = cardCycle(pool, { tenant, id: org.board.id, awaiting }, seeded.instances);
   await cards.poll();

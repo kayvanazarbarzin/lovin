@@ -691,6 +691,9 @@ importers:
       '@lavin/channel-gateway':
         specifier: workspace:*
         version: link:../../services/channel-gateway
+      '@lavin/events':
+        specifier: workspace:*
+        version: link:../../packages/events
       '@lavin/settings':
         specifier: workspace:*
         version: link:../../packages/settings

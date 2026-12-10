@@ -16,6 +16,7 @@ import {
   connectEventBus,
   consume,
   createEvent,
+  DeferredError,
   jetStreamPublisher,
   relayBatch,
   startRelay,
@@ -222,5 +223,40 @@ describe('events: outbox → JetStream → inbox', { timeout: 60_000 }, () => {
     );
     expect(rows[0]).toMatchObject({ event_id: event.event_id, error: 'Error: cannot handle this' });
     expect(await count("evnt.inbox WHERE consumer = 'poison'")).toBe(0);
+    expect(await count("evnt.delivery_failure WHERE consumer = 'poison'")).toBe(0);
+  });
+
+  // T-418: JetStream counts deferred redeliveries too; a send deferred through a long outage must
+  // still get its full `maxAttempts` real failures after the outage.
+  it('counts real failures apart from deferrals', async () => {
+    let deliveries = 0;
+    const consumer = await consume({
+      bus,
+      pool: appPool,
+      consumer: 'deferred',
+      eventTypes: ['test.deferred.v1'],
+      ...FAST,
+      handler: async (event, tx) => {
+        deliveries += 1;
+        if (deliveries <= 5) throw new DeferredError('breaker open', 10);
+        if (deliveries <= 7) throw new Error('provider refused');
+        await tx.query(
+          "INSERT INTO task.test_side_effect (consumer, event_id) VALUES ('deferred', $1)",
+          [event.event_id],
+        );
+      },
+    });
+    const event = testEvent('test.deferred.v1');
+    await jetStreamPublisher(bus.js)(
+      'lavin.events.test.deferred.v1',
+      JSON.stringify(event),
+      event.event_id,
+    );
+    await waitFor(async () => (await count("evnt.inbox WHERE consumer = 'deferred'")) === 1);
+    await consumer.stop();
+    expect(deliveries).toBe(8);
+    expect(await count("evnt.dead_letter WHERE consumer = 'deferred'")).toBe(0);
+    expect(await count("task.test_side_effect WHERE consumer = 'deferred'")).toBe(1);
+    expect(await count("evnt.delivery_failure WHERE consumer = 'deferred'")).toBe(0);
   });
 });
