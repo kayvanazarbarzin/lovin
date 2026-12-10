@@ -103,10 +103,18 @@ export interface Person {
 export async function seedPerson(
   pool: Pool,
   admin: string,
-  input: { tenant: string; org: Org; role: string; key: string; teams: string[]; unit: boolean },
+  input: { tenant: string; org: Org; role: string; key: string; teams: string[]; unit: boolean } & {
+    /** A fixed sign-in (the runbook drills sign in again in later steps); random otherwise. */
+    login?: { username: string; password: string };
+  },
 ): Promise<Person> {
-  const username = `at12-${input.key}-${randomUUID().slice(0, 6)}`;
-  const user = await createUser(admin, { username, tenant: input.tenant });
+  const username = input.login?.username ?? `at12-${input.key}-${randomUUID().slice(0, 6)}`;
+  const password = input.login?.password;
+  const user = await createUser(admin, {
+    username,
+    tenant: input.tenant,
+    ...(password ? { password } : {}),
+  });
   const id = await one(
     pool,
     `INSERT INTO orgs.user_profile (tenant_id, keycloak_sub, username, display_name, source, business_unit_id)

@@ -39,6 +39,7 @@
     "web:build": "pnpm --filter @lavin/web build",
     "acceptance:at12": "node --env-file=.env tools/acceptance/src/at-12-cli.ts",
     "acceptance:at19": "node --env-file=.env tools/acceptance/src/at-19-cli.ts",
+    "acceptance:runbooks": "node tools/acceptance/src/runbooks-cli.ts",
     "load:run": "node --env-file=.env tools/acceptance/src/load-cli.ts",
     "chaos:run": "node --env-file=.env tools/acceptance/src/chaos-cli.ts",
     "stack:up:cti": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile cti up -d --build",

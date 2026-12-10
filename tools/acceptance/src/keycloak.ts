@@ -49,8 +49,11 @@ export interface RealmUser {
   password: string;
 }
 
-export async function createUser(admin: string, input: { username: string; tenant: string }) {
-  const password = `${randomBytes(18).toString('base64url')}Aa1!`;
+export async function createUser(
+  admin: string,
+  input: { username: string; tenant: string; password?: string },
+) {
+  const password = input.password ?? `${randomBytes(18).toString('base64url')}Aa1!`;
   const created = await send(
     `${KEYCLOAK}/admin/realms/lavin/users`,
     json(admin, 'POST', {

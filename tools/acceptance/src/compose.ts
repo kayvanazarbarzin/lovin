@@ -32,17 +32,23 @@ const RUN_SECRETS = [
 
 export type Env = Record<string, string | undefined>;
 
+/** The variables that make `docker compose` act on `project` only. */
+export function projectVars(project: Project): Env {
+  return {
+    COMPOSE_PROJECT_NAME: project.name,
+    COMPOSE_PATH_SEPARATOR: ',',
+    COMPOSE_FILE: project.files.join(','),
+    COMPOSE_PROFILES: project.profiles.join(','),
+  };
+}
+
 export function runEnv(base: Env, project: Project = OFFLINE): Env {
   const env = { ...base };
   const key = String(base['POSTGRES_SUPERUSER_PASSWORD']);
   for (const name of RUN_SECRETS) {
     env[name] ||= createHmac('sha256', key).update(`at12:${name}`).digest('hex');
   }
-  env['COMPOSE_PROJECT_NAME'] = project.name;
-  env['COMPOSE_PATH_SEPARATOR'] = ',';
-  env['COMPOSE_FILE'] = project.files.join(',');
-  env['COMPOSE_PROFILES'] = project.profiles.join(',');
-  return env;
+  return { ...env, ...projectVars(project) };
 }
 
 export interface Outcome {

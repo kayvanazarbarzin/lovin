@@ -1,0 +1,16 @@
+# Runbook drills (T-419): on top of docker-compose.yml + docker-compose.offline.yml, used by
+# `pnpm acceptance:runbooks` as its own project (`lavin-runbooks`), so a running `lavin` stack is
+# untouched. The only change: the API and worker read the KEK from the run's own key file (the
+# file the run's `.env` names in LAVIN_KEK_FILE), so the KEK rotation drill can switch it; the
+# repository's .secrets/lavin.kek is never mounted. No published ports.
+x-run-kek: &run-kek
+  volumes: !override
+    - type: bind
+      source: ${RUNBOOKS_KEK_FILE:?set by pnpm acceptance:runbooks}
+      target: /run/secrets/lavin.kek
+      read_only: true
+      bind: { create_host_path: false }
+
+services:
+  api: *run-kek
+  worker: *run-kek

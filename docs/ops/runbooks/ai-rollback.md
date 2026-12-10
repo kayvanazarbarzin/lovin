@@ -2,7 +2,7 @@
 
 **کاربرد:** کیفیت پاسخ‌ها یا پیش‌نویس‌های هوش مصنوعی بعد از تغییر مدل یا پرامپت افت کرده است، یا مدل تازه کند است یا خطا می‌دهد.
 **دسترسی لازم:**
-- برای مدل: `admin.settings.change` و `ai.model.configure` (مثلاً `system_admin`)؛
+- برای مدل: هر دو مجوز `admin.settings.change` و `ai.model.configure` در سطح کل سازمان؛ یعنی `super_admin`، یا کسی که هم نقش `system_admin` و هم `ai_admin` دارد. هیچ‌کدام از این دو نقش به‌تنهایی کافی نیست؛
 - برای پرامپت: `ai.prompt.publish`.
 
 ## کدام تغییر را برگردانیم
@@ -38,4 +38,6 @@
 - [x] ۱۴۰۵/۰۹/۱۹ (2026-12-10) — اجرای محلی (T-419)، روی Testcontainers و نه پشتهٔ compose؛ ۵ از ۵ آزمون موفق:
   - آزمون «activates a candidate only by a second user and rolls back to the previous version» در `apps/api/src/modules/ai/prompt-registry.integration.test.ts`؛
   - بازگشت نسخهٔ تنظیم در `apps/api/src/admin-settings.integration.test.ts`.
-- [ ] بازگشت `ai.models` و یک پرامپت روی پشتهٔ compose.
+- [x] ۱۴۰۵/۰۹/۱۹ (2026-12-10) — بازگشت با `pnpm acceptance:runbooks` (T-419) روی پروژهٔ جدای compose به نام `lavin-runbooks`، با `.env` و KEK ساختهٔ `pnpm setup:env` در یک پوشهٔ موقت (۲۹ از ۲۹ بررسی موفق):
+  - `ai.models`: `super_admin` نسخهٔ ۱ (مدل‌های پیش‌فرض) و نسخهٔ ۲ (`qwen2.5:14b` برای گفت‌وگو) را ذخیره کرد. بازگشت به نسخهٔ ۱، نسخهٔ ۳ فعال را با `qwen2.5:7b` ساخت.
+  - پرامپت `ai.reply`: `ai_admin` نسخهٔ ۱ را که قبلاً فعال بود دوباره فعال کرد و نسخهٔ ۲ `rolled_back` شد؛ یک ردیف ممیزی `ai.prompt.rollback` و یک رویداد `ai.prompt.changed.v1` ثبت شد.

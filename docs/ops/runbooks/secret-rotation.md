@@ -40,7 +40,7 @@
 5. برنامه‌ها را اجرا کنید.
 6. از KEK تازه و `.env` با هم نسخهٔ امن بگیرید. **KEK قدیمی را تا وقتی پشتیبان‌های قبل از چرخش نگه داشته می‌شوند پاک نکنید.** بازیابی یکی از آن پشتیبان‌ها KEK قدیمی را لازم دارد.
 
-**بررسی:** در `/admin/system` اثر انگشت همهٔ رازها و زمان چرخش آن‌ها تغییر کرده است. آزمون اتصال یک حساب کانال در `/admin/channels` موفق است و فهرست سرنخ‌ها، که با راز CRM خوانده می‌شود، باز می‌شود.
+**بررسی:** در `/admin/system` اثر انگشت همهٔ رازها تغییر کرده است. زمان چرخش آن‌ها عوض نمی‌شود، چون مقدار خود رازها عوض نشده است. آزمون اتصال یک حساب کانال در `/admin/channels` موفق است و فهرست سرنخ‌ها، که با راز CRM خوانده می‌شود، باز می‌شود.
 
 ## راز کلاینت Keycloak
 
@@ -64,5 +64,5 @@
 
 - [x] ۱۴۰۵/۰۹/۱۹ (2026-12-10) — تمرین KEK در T-417: آزمون یکپارچگی `apps/api/src/kek-rotation.integration.test.ts` روی PostgreSQL در Testcontainers (پشتهٔ compose نبود). رازهای دو سازمان و یک فایل ضبط منتقل شدند، KEK قدیمی دیگر بازشان نکرد، فایل صوتی باز شد، دو ردیف ممیزی ثبت شد، و KEK تکراری و ناشناخته رد شدند (۲ از ۲).
 - [x] ۱۴۰۵/۰۹/۱۹ (2026-12-10) — تمرین راز کلاینت در T-417: آزمون «client secret rotation (T-417 drill)» در `tools/keycloak-realm/src/realm.integration.test.ts` روی Keycloak در Testcontainers. با `KEYCLOAK_WORKER_CLIENT_SECRET` تازه، راز قدیمی رد شد و راز تازه توکن گرفت (۹ از ۹).
-- [ ] چرخش KEK روی پشتهٔ compose (`pnpm secrets:rotate-kek`).
-- [ ] چرخش یک راز کلاینت روی پشتهٔ compose (`.env` و `pnpm stack:up`).
+- [x] ۱۴۰۵/۰۹/۱۹ (2026-12-10) — چرخش KEK با `pnpm acceptance:runbooks` (T-419) روی پروژهٔ جدای compose به نام `lavin-runbooks`، با `.env` و KEK ساختهٔ `pnpm setup:env` در یک پوشهٔ موقت (۲۹ از ۲۹ بررسی موفق): فایل KEK تازه ساخته شد، API و worker متوقف شدند، `secrets:rotate-kek` گزارش داد «2 secret(s), 0 recording key(s) re-wrapped» و `LAVIN_KEK_FILE` در `.env` عوض شد. بعد از اجرای دوباره، اثر انگشت هر دو راز تغییر کرد، زمان چرخش ثابت ماند، یک ردیف ممیزی `admin.kek.rotated` ثبت شد، و نوشتن و خواندن سرنخ در CRM با راز رمزگشایی‌شده با KEK تازه کار کرد.
+- [x] ۱۴۰۵/۰۹/۱۹ (2026-12-10) — چرخش `KEYCLOAK_WORKER_CLIENT_SECRET` با `pnpm acceptance:runbooks` (T-419) روی پروژهٔ جدای compose به نام `lavin-runbooks`، با `.env` و KEK ساختهٔ `pnpm setup:env` در یک پوشهٔ موقت (۲۹ از ۲۹ بررسی موفق): مقدار تازه در `.env` گذاشته و realm دوباره اعمال شد. راز قدیمی رد شد (`401 unauthorized_client`) و راز تازه توکن گرفت. worker دوباره اجرا شد، سالم بود و `unauthorized_client` در لاگش دیده نشد.
