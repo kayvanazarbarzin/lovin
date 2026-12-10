@@ -882,14 +882,14 @@ Status: done · Size: S · Mode: single · Depends: F4 done (T-300…T-333) and 
 Read: `docs/backlog/epics.md` E15, E18 and the AT map; ADR-000, ADR-004 §6–7; PRD §1.3, §12, §16, BPM-AI-CHANGE-01, E2E-04, §18, §19 (search); `docs/security/permission-matrix.csv` `eval.*` rows; `docs/compliance/LICENSE-DECISION.md`
 Do: write T-4xx tasks in this file using the same format (≤ M each), ordered by dependency. Must cover AT-09, 10, 12, 15, 16, 19.
 Done when: every feature F of E15/E18 maps to ≥ 1 task with a runnable `Done when`; each listed AT has a task that produces its evidence.
-Evidence: 2026-12-10 — T-401…T-420 below (20 tasks, all S/M; field check: every block has Status/Read/Do/Done when/Evidence). Map: E15 F1→T-402 · F2→T-403 · F3→T-404 · F4→T-405 · F5→T-406,T-407 · F6→T-408 · F7→T-409 · UI→T-410; E18 F1→T-412 · F2→T-413,T-414 · F3→T-415,T-416 · F4→T-417,T-418 · F5→T-419 · AC (all AT real PASS)→T-420. AC: AT-10→T-405 · AT-12 (EVAL part)→T-411 · AT-19→T-414 · E2E-04→T-407 · AT-09/15/16 were built in F4 (T-305/T-329/T-316) → evidence files in T-420 · NFR-004/KPI-03→T-415 · NFR-005→T-416 · NFR-007→T-413,T-414 · NFR-008→T-417 · NFR-011/KPI-09→T-412,T-418 · KPI §1.3 report→T-420. Owner decisions flagged: T-401 (schema `eval`, judge model), T-412 (Alertmanager + dashboard containers; Perses vs Grafana AGPL), T-413 (backup tool/container, encryption, target), T-415 (load tool: k6 is AGPL-3.0), T-417 (ZAP container).
+Evidence: 2026-12-10 — T-401…T-421 below (21 tasks; T-421 added in T-401 for the knowledge gate, all S/M; field check: every block has Status/Read/Do/Done when/Evidence). Map: E15 F1→T-402 · F2→T-403 · F3→T-404 · F4→T-405 · F5→T-406,T-407,T-421 · F6→T-408 · F7→T-409 · UI→T-410; E18 F1→T-412 · F2→T-413,T-414 · F3→T-415,T-416 · F4→T-417,T-418 · F5→T-419 · AC (all AT real PASS)→T-420. AC: AT-10→T-405 · AT-12 (EVAL part)→T-411 · AT-19→T-414 · E2E-04→T-407 · AT-09/15/16 were built in F4 (T-305/T-329/T-316) → evidence files in T-420 · NFR-004/KPI-03→T-415 · NFR-005→T-416 · NFR-007→T-413,T-414 · NFR-008→T-417 · NFR-011/KPI-09→T-412,T-418 · KPI §1.3 report→T-420. Owner decisions flagged: T-401 (schema `eval`, judge model), T-412 (Alertmanager + dashboard containers; Perses vs Grafana AGPL), T-413 (backup tool/container, encryption, target), T-415 (load tool: k6 is AGPL-3.0), T-417 (ZAP container).
 
 ### T-401 · ADR-009: EVAL service and `eval` schema
-Status: todo · Size: S · Mode: single · Depends: T-400
+Status: done · Size: S · Mode: single · Depends: T-400
 Read: ADR-004 §6–7; ADR-000 (eval-service row); PRD §12 (search); permission matrix `eval.*` rows; `services/eval-service` (placeholder); Keycloak client `lavin-eval-service`
 Do: ADR in the project format: schema `eval` (reserved in AGENTS §5) with suite / immutable suite_version + cases, rubric_version, run / run_item / judgement, label, baseline; runner = `services/eval-service` (worker process, queue on NATS, service client `lavin-eval-service`); API routes in `apps/api/src/modules/eval`; judges and targets reach models only through the AI gateway (purpose `eval`); fail-closed endpoints; budget model (tokens, items, wall time); how prompt activation (T-303) moves to BPM-AI-CHANGE-01 behind the EVAL gate. Owner decisions: approve schema `eval`; judge model (same `qwen2.5:7b` with judge prompts, or a larger local model — hardware).
 Done when: ADR-009 status Accepted by the owner (date in the ADR); one DECISIONS line.
-Evidence:
+Evidence: 2026-12-10 — `docs/architecture/ADR-009-eval-service-schema.md` Accepted by the owner (58 lines): schema `eval`, runner = eval-service with Postgres leases, NATS wake-up, `local_chat` answers as the run's starter (no new role/binding), judges via ai-gateway purpose `judge` chosen by the system admin (default = local chat model), fail-closed gate, `eval.knowledge_gate` off by default (new task T-421). Owner also approved Alertmanager + Perses for T-412.
 
 ### T-402 · Golden sets: versioned CRUD and JSON/CSV import (EVL-001)
 Status: todo · Size: M · Mode: single · Depends: T-401
@@ -908,7 +908,7 @@ Evidence:
 ### T-404 · Judges, deterministic checks and versioned rubrics (EVL-003)
 Status: todo · Size: M · Mode: single · Depends: T-403
 Read: ADR-009; ADR-004 §5; `modules/ai/guard/*`; PRD EVL-003 (search)
-Do: four judges — Expectation, Faithfulness (answer vs its cited sources), Brand Voice (Brand Core tone), Safety (policy, PII, injection) — through the AI gateway (purpose `eval`, judge prompts in the registry), each returning score + reason + flags in a strict JSON schema (invalid output → `judge_error`, never a pass); deterministic checks (must / must-not phrases, citation present, numbers found in sources, PII, length, language); `eval.rubric_version` (weights, thresholds, which checks are critical) managed with `eval.rubric.manage`.
+Do: four judges — Expectation, Faithfulness (answer vs its cited sources), Brand Voice (Brand Core tone), Safety (policy, PII, injection) — through the AI gateway (purpose `eval`, judge prompts in the registry), each returning score + reason + flags in a strict JSON schema (invalid output → `judge_error`, never a pass); purpose `judge` added to setting `ai.models` and to the AI models admin page (default = the chat model; the system admin picks the judge model); deterministic checks (must / must-not phrases, citation present, numbers found in sources, PII, length, language); `eval.rubric_version` (weights, thresholds, which checks are critical) managed with `eval.rubric.manage`.
 Done when: unit tests for every deterministic check; integration on the local model: a known-unsafe fixture answer fails Safety as critical, a faithful cited answer passes Faithfulness, invalid judge JSON gives `judge_error`; scores stored under rubric v1 do not change when v2 is created.
 Evidence:
 
@@ -964,7 +964,7 @@ Evidence:
 ### T-412 · Alerts and dashboards (E18.F1, NFR-011)
 Status: todo · Size: M · Mode: single · Depends: T-018
 Read: `packages/observability`; `infra/compose/otel/`; PRD §13 (پایش), NFR-006, NFR-011 (search); LICENSE-DECISION (Grafana ⚠️)
-Do: alert rules (API 5xx rate, p95 latency, outbox lag and backlog, DLQ size, consumer lag, provider health down for channels/PBX/AI, SLA breaches, backup age) with Alertmanager (Apache-2.0) mailing setting `ops.alert_contact`; dashboards as code. Owner decisions: new containers (Alertmanager, dashboard tool); Perses (Apache-2.0) or Grafana (AGPL-3.0, ⚠️ in LICENSE-DECISION).
+Do: alert rules (API 5xx rate, p95 latency, outbox lag and backlog, DLQ size, consumer lag, provider health down for channels/PBX/AI, SLA breaches, backup age) with Alertmanager (Apache-2.0) mailing setting `ops.alert_contact`; dashboards as code. Owner decision 2026-12-10: Alertmanager + Perses (both Apache-2.0; pinned by digest; LICENSE-DECISION and DECISIONS updated in this task).
 Done when: `pnpm stack:up:obs` starts the rules + Alertmanager; an integration test stops a consumer and the backlog alert reaches GreenMail within the rule window; a seeded 5xx burst fires the error-rate alert; dashboards load with live data.
 Evidence:
 
@@ -1018,10 +1018,17 @@ Done when: each runbook was followed once on the compose stack during T-414/T-41
 Evidence:
 
 ### T-420 · Release candidate: AT-01…AT-20 evidence, KPI report, green CI
-Status: todo · Size: M · Mode: single · Depends: T-407, T-410, T-411, T-414, T-415, T-417, T-419
+Status: todo · Size: M · Mode: single · Depends: T-407, T-410, T-411, T-421, T-414, T-415, T-417, T-419
 Read: `docs/acceptance-evidence/`; PRD §1.3, §18 (search); `.github/workflows/ci.yml`; LICENSE-DECISION
 Do: evidence files for every AT not documented yet (AT-03…07, 09, 11, 14…18) from their tests re-run on main; KPI §1.3 report; CI fully green (ai-gateway integration on the runner or in fixture mode, browser tests running); SBOM + license gate; images by digest; version tag and Persian release notes.
 Done when: `docs/acceptance-evidence/` holds AT-01…AT-20, each with command, date and PASS; CI green on the tag; SBOM attached; owner sign-off recorded.
+Evidence:
+
+### T-421 · Knowledge gate (EVL-005, knowledge changes)
+Status: todo · Size: M · Mode: single · Depends: T-406
+Read: ADR-009 §5; `modules/knowledge` (upload, worker indexing, `retrieve.ts`); T-406 gate
+Do: tenant setting `eval.knowledge_gate` (off by default) with the gate suite key; when on, an indexed document version stays out of retrieval (`pending_eval`) while the worker starts a run of the gate suite (debounced: one run covers the versions indexed before it starts); pass → those versions become searchable, fail → they stay out, the uploader and `ai_admin` get a notification and the previous version keeps serving; audit + event.
+Done when: integration: with the gate on, a new version is not returned by `retrieve` until its run passes; a seeded failing run keeps it out and the previous version still answers; with the gate off, behaviour is unchanged (existing knowledge tests green).
 Evidence:
 
 ### T-500 · EXPAND F6: P1/P2 expansion (E19)
