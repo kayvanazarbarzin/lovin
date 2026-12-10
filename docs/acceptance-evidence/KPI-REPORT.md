@@ -1,8 +1,21 @@
 # KPI report — PRD §1.3 (release candidate)
 
-**Date:** 2026-12-10 · **Task:** T-420 · **Commit:** 1462600 · **Result:** 8 of 9 KPIs met. KPI-06 is partly met: the operations settings listed under "Gaps" have no admin form.
+**Date:** 2026-12-10 · **Task:** T-420 · **Commit:** d443124 · **Result:** 8 of 9 KPIs met. KPI-06 is partly met: the operations settings in note 2 have no admin form.
 
-Each row links to the evidence that was run, not to a claim. CI runs every integration and browser suite on each push and on the release tag (`.github/workflows/ci.yml`, required check `ci-ok`).
+Each row links to evidence from a run, not to a claim. CI runs every integration and browser suite on each push and on the release tag (`.github/workflows/ci.yml`, required check `ci-ok`).
+
+CI run 48638026526 on d443124 passed all 17 jobs:
+
+- 525 integration tests:
+  - API: 377, in 3 shards
+  - platform packages: 53
+  - channel gateway: 37
+  - worker: 24
+  - CTI gateway: 14
+  - CRM adapter: 10
+  - AI gateway, on real Ollama: 10
+- 53 browser tests.
+- lint, typecheck, unit tests, the EVAL gate, the license gate with SBOM, the dependency audit, gitleaks and semgrep.
 
 | KPI | Target (PRD §1.3) | Measured | Evidence | Status |
 |---|---|---|---|---|
