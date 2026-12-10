@@ -32,9 +32,9 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 | Identity | AD group → role mapping (`auth.group_role_mapping`) | `/admin/users/groups` (`iam.group.map`; a sensitive role needs a second approver; admin roles mirrored in Keycloak) | ✅ | T-347 |
 | Identity | Local accounts, disable, session revoke | `/admin/users/new` (temporary password or e-mailed link), account panel on `/admin/users/{id}` (disable/enable, reset password, end sessions) | ✅ | T-347 |
 | Identity | Keycloak SMTP (password links) | follows `notify.email_account` automatically; the mail server must offer STARTTLS or SSL with a certificate Keycloak trusts | ✅ | T-347 |
-| Organization | Business units, teams, members | SQL; no API | ❌ | T-348 |
-| Organization | Work calendar (week, hours, holidays) | SQL (`work_calendar`) | ❌ | T-348 |
-| Organization | `org.week_start` | settings form | 💤 | T-348 |
+| Organization | Business units, teams, members | `/admin/organization` (create/rename units and teams: `admin.settings.change`; members, team leads, home unit through the user picker: `iam.user.update`; scope filters follow at once; no delete) | ✅ | T-348 |
+| Organization | Work calendar (week, hours, holidays) | `/admin/organization` calendars (time zone, work week, hours, official-holidays switch, holiday list; versioned with If-Match; SLA due times read the new values on the next computation) | ✅ | T-348 |
+| Organization | `org.week_start` | settings form; `/me` returns it and every Jalali date picker and the editorial calendar start the week on it | ✅ | T-348 |
 | Language | `org.locale` | settings form, read by `/me` (T-342) | ✅ | — |
 | Language | User language choice | header switcher, `PUT /me/locale`; every web text through `getT`/`useT` (T-342, T-343) | ✅ | — |
 | Language | Edit a translation (e.g. fa "خانه" → "صفحه اصلی") | `/admin/translations` (T-344; UI text only, server-generated messages use the bundle) | ✅ | — |

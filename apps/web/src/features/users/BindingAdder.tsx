@@ -5,7 +5,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SCOPE_LABEL, type Binding, type BindingScope, type RolesView } from './model.ts';
 
-function Choice(props: {
+export function Choice(props: {
   label: string;
   value: string;
   onChange: (value: string) => void;

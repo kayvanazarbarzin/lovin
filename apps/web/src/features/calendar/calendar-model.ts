@@ -9,6 +9,7 @@ import {
   shift,
   weekDays,
   type CalendarDay,
+  type WeekStart,
 } from '@lavin/ui';
 
 export const MODES = ['month', 'week', 'day', 'kanban'] as const;
@@ -62,8 +63,13 @@ export const anchorParam = (date: JalaliDate) =>
   `${date.year}-${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`;
 
 /** Weeks of days shown by the mode (the kanban covers the anchor's month). */
-export function daysOf(mode: CalendarMode, anchor: JalaliDate, now: Date): CalendarDay[][] {
-  const options = { timeZone: TEHRAN, weekStart: 'saturday' as const, today: now };
+export function daysOf(
+  mode: CalendarMode,
+  anchor: JalaliDate,
+  now: Date,
+  weekStart: WeekStart = 'saturday',
+): CalendarDay[][] {
+  const options = { timeZone: TEHRAN, weekStart, today: now };
   if (mode === 'week') return [weekDays(anchor, options)];
   if (mode === 'day') return [[calendarDay(anchor, options)]];
   return monthGrid(anchor, options);

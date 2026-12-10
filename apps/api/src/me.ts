@@ -8,6 +8,8 @@ const meSchema = z.object({
   id: z.guid().optional(),
   display_name: z.string().optional(),
   locale: z.string(),
+  /** Setting `org.week_start` (T-348): the Jalali calendar and date pickers start weeks on it. */
+  week_start: z.enum(['saturday', 'sunday', 'monday']),
   tenant_id: z.guid(),
   teams: z.array(z.guid()),
   permissions: z.record(z.string(), z.enum(scopes)),
@@ -34,10 +36,16 @@ function permissionScopes(access: Access) {
 
 /** UI language of the caller (T-342); without a resolver the identity's locale, else `fa`. */
 export type ResolveLocale = (access: Access) => Promise<string>;
+/** The tenant's first day of the week (T-348); without a resolver Saturday. */
+export type ResolveWeekStart = (access: Access) => Promise<'saturday' | 'sunday' | 'monday'>;
 
 export const meRoutes =
-  (resolveLocale?: ResolveLocale): FastifyPluginAsyncZod =>
+  (options: {
+    resolveLocale?: ResolveLocale | undefined;
+    resolveWeekStart?: ResolveWeekStart | undefined;
+  }): FastifyPluginAsyncZod =>
   async (app) => {
+    const { resolveLocale, resolveWeekStart } = options;
     app.get(
       '/me',
       {
@@ -59,6 +67,7 @@ export const meRoutes =
           locale: resolveLocale
             ? await resolveLocale(access)
             : ((access.profile ? access.profile.locale : principal.locale) ?? 'fa'),
+          week_start: resolveWeekStart ? await resolveWeekStart(access) : 'saturday',
           tenant_id: principal.tenantId,
           teams: access.teamIds,
           permissions: permissionScopes(access),

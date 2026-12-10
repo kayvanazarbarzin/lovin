@@ -3339,6 +3339,204 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /admin/organization:
+    get:
+      tags: [admin]
+      summary: ساختار سازمان — واحدها، تیم‌ها، تقویم‌های کاری، روز آغاز هفته و منطقهٔ زمانی سازمان (T-348)
+      description: مجوز iam.user.read در سطح کل سازمان. week_start از تنظیم org.week_start است.
+      x-permission: iam.user.read
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Organization' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/organization/business-units:
+    post:
+      tags: [admin]
+      summary: واحد سازمانی تازه؛ والد فقط هنگام ساخت تعیین می‌شود (T-348)
+      description: 404 UNIT_NOT_FOUND (والد)؛ 409 NAME_TAKEN.
+      x-permission: admin.settings.change
+      x-events: [org.changed.v1]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/BusinessUnitInput' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CreatedId' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/organization/business-units/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [admin]
+      summary: تغییر نام واحد سازمانی (T-348)
+      x-permission: admin.settings.change
+      x-events: [org.changed.v1]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RenameInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CreatedId' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/organization/business-units/{id}/members:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [admin]
+      summary: کاربرانی که واحد اصلی‌شان این واحد است (T-348)
+      x-permission: iam.user.read
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/UnitMembers' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/organization/business-units/{id}/members/{userId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [admin]
+      summary: این واحد واحد اصلی کاربر می‌شود (scope واحد سازمانی) (T-348)
+      x-permission: iam.user.update
+      x-events: [authz.changed.v1]
+      responses:
+        '204': { description: Updated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [admin]
+      summary: برداشتن واحد اصلی کاربر، اگر همین واحد باشد (T-348)
+      x-permission: iam.user.update
+      x-events: [authz.changed.v1]
+      responses:
+        '204': { description: Updated }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/organization/teams:
+    post:
+      tags: [admin]
+      summary: تیم تازه در یک واحد سازمانی (T-348)
+      description: 404 UNIT_NOT_FOUND؛ 409 NAME_TAKEN (نام تکراری در همان واحد).
+      x-permission: admin.settings.change
+      x-events: [org.changed.v1]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/TeamInput' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CreatedId' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/organization/teams/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [admin]
+      summary: تغییر نام تیم (T-348)
+      x-permission: admin.settings.change
+      x-events: [org.changed.v1]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/RenameInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CreatedId' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/organization/teams/{id}/members:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [admin]
+      summary: اعضای تیم، سرپرست‌ها اول (T-348)
+      x-permission: iam.user.read
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/TeamMembers' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/organization/teams/{id}/members/{userId}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [admin]
+      summary: افزودن کاربر به تیم یا تغییر سرپرستی او؛ scope تیمی کاربر بی‌درنگ تغییر می‌کند (T-348)
+      x-permission: iam.user.update
+      x-events: [authz.changed.v1]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [is_lead], properties: { is_lead: { type: boolean } } } } }
+      responses:
+        '204': { description: Updated }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [admin]
+      summary: برداشتن کاربر از تیم (T-348)
+      x-permission: iam.user.update
+      x-events: [authz.changed.v1]
+      responses:
+        '204': { description: Removed }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/organization/calendars:
+    post:
+      tags: [admin]
+      summary: تقویم کاری تازه (ساعت کاری، روزهای کاری، تعطیلات رسمی، تعطیلات قمری) (T-348)
+      description: 409 NAME_TAKEN. holidays تاریخ‌های محلی میلادی YYYY-MM-DD است؛ رابط کاربری جلالی نشان می‌دهد.
+      x-permission: admin.settings.change
+      x-events: [org.changed.v1]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/WorkCalendarInput' } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/WorkCalendarSaved' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/organization/calendars/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/IfMatch' } ]
+    put:
+      tags: [admin]
+      summary: نسخهٔ تازهٔ تقویم کاری؛ محاسبهٔ بعدی SLA از آن استفاده می‌کند (T-348)
+      description: If-Match = version نشان‌داده‌شده؛ ناهمخوان → 412 CALENDAR_CHANGED. 409 NAME_TAKEN.
+      x-permission: admin.settings.change
+      x-events: [org.changed.v1]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/WorkCalendarInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WorkCalendarSaved' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
   /admin/users/{id}/roles:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -3651,6 +3849,105 @@ components:
         status: { type: string, enum: [applied, pending_approval, rejected] }
         id: { type: [string, 'null'], format: uuid }
         request_id: { type: [string, 'null'], format: uuid }
+    CreatedId:
+      type: object
+      required: [id]
+      properties: { id: { type: string, format: uuid } }
+    RenameInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties: { name: { type: string, minLength: 1, maxLength: 100 } }
+    BusinessUnitInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        parent_id: { type: [string, 'null'], format: uuid }
+    TeamInput:
+      type: object
+      additionalProperties: false
+      required: [business_unit_id, name]
+      properties:
+        business_unit_id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 100 }
+    WorkCalendarInput:
+      type: object
+      additionalProperties: false
+      required: [name, time_zone, work_week, day_start, day_end, official_holidays, holidays]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        time_zone: { type: [string, 'null'], maxLength: 64, description: 'IANA؛ null = منطقهٔ زمانی سازمان' }
+        work_week: { type: array, minItems: 1, maxItems: 7, items: { type: integer, minimum: 0, maximum: 6 }, description: '0 = یکشنبه … 6 = شنبه' }
+        day_start: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
+        day_end: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: بعد از day_start }
+        official_holidays: { type: boolean, description: تعطیلات رسمی ثابت خورشیدی روز کاری نیست }
+        holidays: { type: array, maxItems: 366, items: { type: string, format: date }, description: تعطیلات دیگر (قمری) }
+    WorkCalendar:
+      allOf:
+        - $ref: '#/components/schemas/WorkCalendarInput'
+        - type: object
+          required: [id, version]
+          properties: { id: { type: string, format: uuid }, version: { type: integer } }
+    WorkCalendarSaved:
+      type: object
+      required: [id, version]
+      properties: { id: { type: string, format: uuid }, version: { type: integer } }
+    Organization:
+      type: object
+      required: [business_units, teams, calendars, week_start, time_zone]
+      properties:
+        business_units:
+          type: array
+          items:
+            type: object
+            required: [id, name, parent_id, members]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              parent_id: { type: [string, 'null'], format: uuid }
+              members: { type: integer }
+        teams:
+          type: array
+          items:
+            type: object
+            required: [id, name, business_unit_id, members]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+              business_unit_id: { type: string, format: uuid }
+              members: { type: integer }
+        calendars: { type: array, items: { $ref: '#/components/schemas/WorkCalendar' } }
+        week_start: { type: string, enum: [saturday, sunday, monday] }
+        time_zone: { type: string }
+    UnitMembers:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          items:
+            type: object
+            required: [user_id, display_name, username]
+            properties:
+              user_id: { type: string, format: uuid }
+              display_name: { type: string }
+              username: { type: string }
+    TeamMembers:
+      type: object
+      required: [members]
+      properties:
+        members:
+          type: array
+          items:
+            type: object
+            required: [user_id, display_name, username, is_lead]
+            properties:
+              user_id: { type: string, format: uuid }
+              display_name: { type: string }
+              username: { type: string }
+              is_lead: { type: boolean }
     AuditEvent:
       type: object
       required: [id, tenant_id, occurred_at, actor_type, actor_id, action, entity_type, entity_id, outcome, changes, correlation_id]
@@ -3668,11 +3965,12 @@ components:
         correlation_id: { type: string, format: uuid }
     Me:
       type: object
-      required: [tenant_id, locale, teams, permissions]
+      required: [tenant_id, locale, week_start, teams, permissions]
       properties:
         id: { type: string, format: uuid }
         display_name: { type: string }
         locale: { type: string }
+        week_start: { type: string, enum: [saturday, sunday, monday], description: 'تنظیم org.week_start (T-348)' }
         tenant_id: { type: string, format: uuid }
         teams: { type: array, items: { type: string, format: uuid } }
         permissions: { type: object, additionalProperties: { type: string, enum: [tenant, business_unit, team, assigned, own] } }

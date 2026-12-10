@@ -45,6 +45,9 @@ const IDENTIFIER_FIELDS = new Set([
   'suggestion_id',
   // role change requests awaiting a second approver (T-346)
   'request_id',
+  // organization structure (T-348)
+  'user_id',
+  'parent_id',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 // Admin-defined codes such as pipeline keys and stage ids (lowercase ASCII, cannot hold a name,
@@ -63,6 +66,23 @@ const CODE_FIELDS = new Set([
 // AD group names, paths and DNs of group mappings (T-347): ASCII, no address or Persian name.
 const GROUP_REF = /^[A-Za-z0-9 ._,=/-]{1,512}$/;
 const INTEGER_FIELDS = new Set(['version', 'pipeline_version', 'result_status']);
+const BOOLEAN_FIELDS = new Set(['is_lead', 'official_holidays']);
+// Work calendars (T-348): week days, wall times, holiday dates and the IANA zone hold no personal
+// data, so each calendar version stays readable in the audit trail.
+const WALL_TIME = /^\d{2}:\d{2}$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const ZONE = /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/;
+
+function calendarValue(field: string, value: unknown): unknown {
+  const list = Array.isArray(value) ? (value as unknown[]) : null;
+  if (field === 'work_week' && list?.every((day) => Number.isInteger(day))) return value;
+  if (field === 'holidays' && list?.every((day) => typeof day === 'string' && DAY.test(day)))
+    return value;
+  if (typeof value !== 'string') return undefined;
+  if ((field === 'day_start' || field === 'day_end') && WALL_TIME.test(value)) return value;
+  if (field === 'time_zone' && ZONE.test(value)) return value;
+  return undefined;
+}
 // Analytics exports (T-331): report name, row count, the filter used and the failure code.
 const EXPORT_REPORT = /^[a-z_]{1,20}$/;
 const EXPORT_ERROR = /^EXPORT_[A-Z_]{1,30}$/;
@@ -115,6 +135,9 @@ function safeValue(field: string, value: unknown): unknown {
     return redactChanges(value as Record<string, unknown>);
   }
   if (INTEGER_FIELDS.has(field) && Number.isSafeInteger(value)) return value;
+  if (BOOLEAN_FIELDS.has(field) && typeof value === 'boolean') return value;
+  const calendar = calendarValue(field, value);
+  if (calendar !== undefined) return calendar;
   if (CODE_FIELDS.has(field) && typeof value === 'string' && CODE.test(value)) return value;
   if (field === 'refusal' && dealTransitionRefusal.safeParse(value).success) return value;
   if (

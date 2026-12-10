@@ -7,7 +7,7 @@ import { SelectField } from '../shell/SelectField.tsx';
 import { assetProblemText } from './asset-problems.ts';
 import { ACCEPTED_ASSETS, mediaTypeOf, uploadQuery, type UploadFields } from './asset-model.ts';
 import type { Brand } from './brand-model.ts';
-import { useLocale, useT } from '../shell/LocaleProvider.tsx';
+import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import type { Translate } from '@lavin/i18n';
 
 export interface AssetUploadFormProps {
@@ -79,6 +79,7 @@ function FileField(props: { chosen: boolean; onChoose: (file: File | null) => vo
 function MetaFields({ form }: { form: ReturnType<typeof useUpload> }) {
   const t = useT();
   const locale = useLocale();
+  const weekStart = useWeekStart();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Input
@@ -92,6 +93,7 @@ function MetaFields({ form }: { form: ReturnType<typeof useUpload> }) {
         value={form.fields.licenceExpiresAt ?? ''}
         onChange={(value) => form.set({ licenceExpiresAt: value })}
         locale={locale}
+        weekStart={weekStart}
       />
       <Input
         label={t('asset.tags')}

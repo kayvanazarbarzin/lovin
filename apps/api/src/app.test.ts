@@ -154,6 +154,7 @@ describe('authentication', () => {
     expect(response.json()).toEqual({
       display_name: 'Sara Test',
       locale: 'fa',
+      week_start: 'saturday',
       tenant_id: TENANT,
       teams: [],
       permissions: {},

@@ -13,6 +13,7 @@ import {
   loginAuthorizer,
   translationRoutes,
   userLocale,
+  weekStart,
 } from '@lavin/api';
 import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
 import { MIGRATIONS_DIR, startLavinDatabase, withClient } from '@lavin/test-kit';
@@ -61,6 +62,7 @@ export async function startApi(
     // As in server.ts: GET /me resolves the UI language, PUT /me/locale stores the choice and
     // /translations/{locale} gives the tenant's text overrides read on every page load.
     resolveLocale: (access) => userLocale(pool, access),
+    resolveWeekStart: (access) => weekStart(pool, access.tenantId),
     modules: [
       localeRoutes({ pool, audit }),
       translationRoutes({ pool, audit, cache: createTranslationCache(pool) }),

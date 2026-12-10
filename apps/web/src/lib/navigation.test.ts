@@ -19,14 +19,23 @@ describe('permission-aware navigation', () => {
     expect(hrefs({ 'admin.settings.view': 'team' })).toEqual(['/']);
   });
 
-  it('a tenant-wide iam.user.read grant shows the users link; a team grant does not', () => {
-    expect(hrefs({ 'iam.user.read': 'tenant' })).toEqual(['/', '/admin/users']);
+  it('a tenant-wide iam.user.read grant shows the users and organization links', () => {
+    expect(hrefs({ 'iam.user.read': 'tenant' })).toEqual([
+      '/',
+      '/admin/users',
+      '/admin/organization',
+    ]);
     expect(hrefs({ 'iam.user.read': 'team' })).toEqual(['/']);
   });
 
   it('a tenant-wide iam.group.map grant shows the group mappings link', () => {
     const security = { 'iam.user.read': 'tenant', 'iam.group.map': 'tenant' };
-    expect(hrefs(security)).toEqual(['/', '/admin/users', '/admin/users/groups']);
+    expect(hrefs(security)).toEqual([
+      '/',
+      '/admin/users',
+      '/admin/users/groups',
+      '/admin/organization',
+    ]);
     expect(hrefs({ 'iam.group.map': 'team' })).toEqual(['/']);
   });
 

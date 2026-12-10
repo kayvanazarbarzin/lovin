@@ -1,4 +1,5 @@
 // The signed-in user's /me, fetched once per request (layout and page share it).
+import type { WeekStart } from '@lavin/ui';
 import { cache } from 'react';
 import { apiFetch, currentSession } from './session.ts';
 
@@ -7,6 +8,8 @@ export interface Me {
   display_name?: string;
   /** Resolved UI language (T-342): user choice → tenant `org.locale` → fa. */
   locale?: string;
+  /** The tenant's first day of the week (`org.week_start`, T-348). */
+  week_start?: WeekStart;
   teams?: string[];
   permissions: Record<string, string>;
 }

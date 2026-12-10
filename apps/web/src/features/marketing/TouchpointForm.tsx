@@ -4,7 +4,7 @@
 import { Input, JalaliDatePicker } from '@lavin/ui';
 import { useState } from 'react';
 import { addTouchpoint } from '../../app/(app)/marketing/actions.ts';
-import { useLocale, useT } from '../shell/LocaleProvider.tsx';
+import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import type { CampaignPageData } from './campaign-data.ts';
 import { CHANNELS, UTM_PARTS, type TouchpointForm as Form } from './campaign-model.ts';
@@ -84,6 +84,7 @@ function Target({ form, set, data }: Fields & { data: Names }) {
 function When({ form, set }: Fields) {
   const t = useT();
   const locale = useLocale();
+  const weekStart = useWeekStart();
   return (
     <>
       <JalaliDatePicker
@@ -91,6 +92,7 @@ function When({ form, set }: Fields) {
         value={form.day}
         onChange={(value) => set('day', value ?? '')}
         locale={locale}
+        weekStart={weekStart}
       />
       <Input
         label={t('marketing.touchpoint.time')}

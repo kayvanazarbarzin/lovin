@@ -12,7 +12,7 @@ import {
   type CalendarData,
 } from '../../../features/calendar/calendar-model.ts';
 import { Forbidden } from '../../../features/shell/Forbidden.tsx';
-import { getT } from '../../../lib/locale.ts';
+import { getT, getWeekStart } from '../../../lib/locale.ts';
 import { apiFetch, requireSession } from '../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
@@ -29,7 +29,7 @@ export default async function CalendarPage({
   const mode = readMode(params['view']);
   const anchor = readAnchor(params['date'], now);
   const session = await requireSession(`/calendar?view=${mode}&date=${anchorParam(anchor)}`);
-  const { from, to } = rangeOf(daysOf(mode, anchor, now));
+  const { from, to } = rangeOf(daysOf(mode, anchor, now, await getWeekStart()));
   const query = new URLSearchParams({ from: from.toISOString(), to: to.toISOString() });
   const response = await apiFetch(session, `/calendar/items?${query.toString()}`);
   if (response.status === 403) return <Forbidden title="calendar.title" />;

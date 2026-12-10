@@ -20,7 +20,7 @@ import {
   type Translate,
 } from '@lavin/i18n';
 import type { CalendarDay } from '@lavin/ui';
-import { useLocale, useT } from '../shell/LocaleProvider.tsx';
+import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import { CalendarChip } from './CalendarChip.tsx';
 import { CalendarGrid } from './CalendarGrid.tsx';
 import { EditorialKanban } from './EditorialKanban.tsx';
@@ -140,6 +140,7 @@ function announcements(t: Translate, locale: 'fa' | 'en'): Announcements {
 export function EditorialCalendar(props: EditorialCalendarProps) {
   const t = useT();
   const locale = useLocale();
+  const weekStart = useWeekStart();
   const { busy, message, move } = useCalendarMove();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
@@ -150,7 +151,7 @@ export function EditorialCalendar(props: EditorialCalendarProps) {
     const day = (over?.data.current as Dragged)?.day;
     if (item && day) void move(item, day);
   };
-  const weeks = daysOf(props.mode, props.anchor, new Date(props.now));
+  const weeks = daysOf(props.mode, props.anchor, new Date(props.now), weekStart);
   return (
     <div className="flex flex-col gap-3">
       <Toolbar mode={props.mode} anchor={props.anchor} now={props.now} />

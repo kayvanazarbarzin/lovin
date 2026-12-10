@@ -1,8 +1,9 @@
 // The `sla.due` service task (BPM-COMPLAINT-01, T-121): the `complaint-severity` decision gives
 // `slaDuration` in working time; this turns it into the instant `slaDueAt` the SLA timer waits for.
 // Calendar: the case's SLA policy calendar, else the tenant's first calendar by name, else the
-// default (Saturday–Wednesday 08:00–17:00); time zone from the tenant. The clock starts when the
-// case was opened, so a late or retried job still gives the same due instant.
+// default (Saturday–Wednesday 08:00–17:00); time zone from the calendar, else the tenant (T-348).
+// The clock starts when the case was opened, so a late or retried job still gives the same due
+// instant.
 import type { ClientBase, Pool } from 'pg';
 import { businessDueAt, DEFAULT_CALENDAR, type WorkCalendar } from './sla.ts';
 
@@ -20,7 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function calendarOf(db: Pool | ClientBase, tenantId: string, caseId: string | null) {
   const { rows } = await db.query<CalendarRow>(
-    `SELECT t.timezone, c.work_week, c.day_start::text, c.day_end::text, c.holidays::text[],
+    `SELECT coalesce(c.time_zone, t.timezone) AS timezone, c.work_week, c.day_start::text, c.day_end::text, c.holidays::text[],
             c.official_holidays, k.created_at AS opened_at
        FROM orgs.tenant t
        LEFT JOIN care.ticket k ON k.id = $2::uuid AND k.tenant_id = t.id

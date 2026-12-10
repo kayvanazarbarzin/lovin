@@ -4,7 +4,7 @@
 // campaign and team offer only what the caller's scope has (from the API).
 import type { Translate } from '@lavin/i18n';
 import { Button, JalaliDatePicker, Select, type SelectOption } from '@lavin/ui';
-import { useLocale, useT } from '../shell/LocaleProvider.tsx';
+import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import { ALL, type DashboardData, type DashboardFilters as Filters } from './dashboard-model.ts';
 
 export interface DashboardFiltersProps {
@@ -42,6 +42,7 @@ function choices(t: Translate, options: DashboardData['options']): Choice[] {
 export function DashboardFilters({ filters, period, options }: DashboardFiltersProps) {
   const t = useT();
   const locale = useLocale();
+  const weekStart = useWeekStart();
   return (
     <form
       method="get"
@@ -54,12 +55,14 @@ export function DashboardFilters({ filters, period, options }: DashboardFiltersP
         label={t('analytics.from')}
         value={filters.from ?? period.from}
         locale={locale}
+        weekStart={weekStart}
       />
       <JalaliDatePicker
         name="to"
         label={t('analytics.to')}
         value={filters.to ?? period.lastDay}
         locale={locale}
+        weekStart={weekStart}
       />
       {choices(t, options).map((choice) => (
         <Select

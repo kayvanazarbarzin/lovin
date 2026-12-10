@@ -62,7 +62,13 @@ export {
   syncDirectoryWhenDue,
   type DirectorySyncDeps,
 } from './modules/iam/index.ts';
-export { localeRoutes, loginAuthorizer, userLocale } from './modules/orgs/index.ts';
+export {
+  localeRoutes,
+  loginAuthorizer,
+  organizationRoutes,
+  userLocale,
+  weekStart,
+} from './modules/orgs/index.ts';
 export { createTranslationCache, translationRoutes } from './modules/translations/index.ts';
 export {
   scanPendingAttachments,

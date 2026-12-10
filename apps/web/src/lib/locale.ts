@@ -2,6 +2,7 @@
 // Components: GET /me already resolved user choice → tenant `org.locale` → fa; without a session
 // the UI is Persian with the bundle texts.
 import { isLocale, translator, type Locale, type Overrides, type Translate } from '@lavin/i18n';
+import type { WeekStart } from '@lavin/ui';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import { SESSION_COOKIE } from './auth/flow.ts';
@@ -14,6 +15,12 @@ export async function getLocale(): Promise<Locale> {
   if (!(await cookies()).has(SESSION_COOKIE)) return 'fa';
   const locale = (await loadMe())?.locale;
   return isLocale(locale) ? locale : 'fa';
+}
+
+/** The tenant's first day of the week (T-348); Saturday signed out or when /me fails. */
+export async function getWeekStart(): Promise<WeekStart> {
+  if (!(await cookies()).has(SESSION_COOKIE)) return 'saturday';
+  return (await loadMe())?.week_start ?? 'saturday';
 }
 
 /** Read on every page load, so an admin's edit shows without a restart; bundle texts on error. */

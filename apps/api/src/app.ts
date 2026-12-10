@@ -16,7 +16,7 @@ import {
 import { bearerToken, type Principal, type VerifyToken } from './auth.ts';
 import { auditDenial } from './deny.ts';
 import { healthRoutes, type ReadinessCheck } from './health.ts';
-import { meRoutes, type ResolveLocale } from './me.ts';
+import { meRoutes, type ResolveLocale, type ResolveWeekStart } from './me.ts';
 import { auditRoutes, type AuditStore } from './modules/audit/index.ts';
 import { registerProblemHandlers, sendProblem } from './problem.ts';
 
@@ -51,6 +51,8 @@ export interface AppOptions {
   modules?: FastifyPluginAsyncZod[];
   /** UI language returned by GET /me (T-342: user choice → tenant `org.locale` → fa). */
   resolveLocale?: ResolveLocale;
+  /** First day of the week returned by GET /me (T-348: tenant `org.week_start` → saturday). */
+  resolveWeekStart?: ResolveWeekStart;
   /** Proxy addresses/CIDRs whose X-Forwarded-For sets `request.ip`; default none. */
   trustedProxies?: string[];
 }
@@ -81,7 +83,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(
     async (api) => {
       api.addHook('onRequest', guard(options));
-      await api.register(meRoutes(options.resolveLocale));
+      await api.register(meRoutes(options));
       await api.register(auditRoutes(options.audit));
       for (const module of options.modules ?? []) await api.register(module);
       api.get(

@@ -1,7 +1,7 @@
 'use client';
 // Name, Jalali period and rial budget, shared by the new-workspace and new-campaign forms (T-326).
 import { Input, JalaliDatePicker } from '@lavin/ui';
-import { useLocale, useT } from '../shell/LocaleProvider.tsx';
+import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import type { PeriodForm } from './campaign-model.ts';
 
 export interface PeriodFieldsProps {
@@ -13,6 +13,7 @@ export interface PeriodFieldsProps {
 export function PeriodFields({ form, set, nameLabel }: PeriodFieldsProps) {
   const t = useT();
   const locale = useLocale();
+  const weekStart = useWeekStart();
   return (
     <>
       <Input
@@ -27,12 +28,14 @@ export function PeriodFields({ form, set, nameLabel }: PeriodFieldsProps) {
         value={form.starts_at}
         onChange={(value) => set('starts_at', value ?? '')}
         locale={locale}
+        weekStart={weekStart}
       />
       <JalaliDatePicker
         label={t('marketing.endsAt')}
         value={form.ends_at}
         onChange={(value) => set('ends_at', value ?? '')}
         locale={locale}
+        weekStart={weekStart}
       />
       <Input
         label={t('marketing.budget')}

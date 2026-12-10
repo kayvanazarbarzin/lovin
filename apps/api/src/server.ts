@@ -24,7 +24,13 @@ import { createTokenVerifier } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { databaseCheck, natsCheck } from './health.ts';
 import { createAuditStore, startAuditVerification } from './modules/audit/index.ts';
-import { localeRoutes, loginAuthorizer, userLocale } from './modules/orgs/index.ts';
+import {
+  localeRoutes,
+  loginAuthorizer,
+  organizationRoutes,
+  userLocale,
+  weekStart,
+} from './modules/orgs/index.ts';
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { channelRoutes } from './modules/channels/index.ts';
 import { contentRoutes, REVIEW_CARD, reviewHook } from './modules/content/index.ts';
@@ -126,9 +132,11 @@ const app = await buildApp({
   issuer: config.oidc.issuer,
   logger: true,
   resolveLocale: (access) => userLocale(pool, access),
+  resolveWeekStart: (access) => weekStart(pool, access.tenantId),
   trustedProxies: config.trustedProxies,
   modules: [
     localeRoutes({ pool, audit }),
+    organizationRoutes({ pool, audit }),
     settingsRoutes({
       pool,
       audit,
