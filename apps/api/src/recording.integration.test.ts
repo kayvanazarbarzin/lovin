@@ -165,7 +165,9 @@ describe('T-218 / AT-18 recording links', () => {
     const issued = await issue(people.reviewer, recordings.colleague);
     expect(issued.statusCode).toBe(200);
     const { url, expires_at } = issued.json();
-    const lifetime = new Date(expires_at).getTime() - Date.now();
+    // the expiry is the database's now() + 5 min: measure on its clock (the Docker VM clock may lead)
+    const { rows } = await pool.query<{ now: Date }>('SELECT now()');
+    const lifetime = new Date(expires_at).getTime() - (rows[0]?.now.getTime() ?? 0);
     expect(lifetime).toBeGreaterThan(290_000);
     expect(lifetime).toBeLessThanOrEqual(300_000);
     const first = await open(url);

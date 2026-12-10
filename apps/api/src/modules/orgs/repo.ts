@@ -82,8 +82,9 @@ const SAVE_IDENTITY = `
 
 export async function installedSubject(tx: PoolClient, tenantId: string) {
   await tx.query(
+    // no conflict target: two installs at once may collide on the slug index before the id index
     `INSERT INTO orgs.tenant (id, slug, name) VALUES ($1, $1::uuid::text, 'لاوین')
-    ON CONFLICT (id) DO NOTHING`,
+    ON CONFLICT DO NOTHING`,
     [tenantId],
   );
   const { rows } = await tx.query<{ break_glass_sub: string | null; status: string }>(
