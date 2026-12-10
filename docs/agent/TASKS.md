@@ -1037,7 +1037,7 @@ Evidence: 2026-12-10/11.
   - stale worker `/health` list.
 - CI made to really run every suite, with real Ollama, a 24.04 runner and e2e servers killed by process group.
 - CI run 48638026526 on main d443124: all 17 jobs green. 525 integration tests (API 377 in 3 shards, platform 53, channel-gateway 37, worker 24, cti 14, crm 10, ai-gateway 10 on real Ollama) and 53 browser tests.
-- Tag `v1.0.0-rc.1` (2ec6879): tag CI failed twice, on test timing only (axe before the streamed title; GreenMail still on the network). The same commit was green on main (run 48643381606). The tests were fixed, and Playwright gets 1 retry on CI. Tag `v1.0.0-rc.2`: see below. **Owner sign-off: pending.**
+- Tag `v1.0.0-rc.1` (2ec6879): tag CI failed twice, on test timing only (axe before the streamed title; GreenMail still on the network). The same commit was green on main (run 48643381606). The tests were fixed, and Playwright gets 1 retry on CI. Tag `v1.0.0-rc.2` (89af4d6, after one more hydration wait in `marketing.e2e.ts`): main run 48660777526 green (17 jobs, browser 53/53 without retries); tag run 48664954650 green on attempt 2. In attempt 1 only `integration · worker` failed: `alerts.integration.test.ts` could not start NATS because the host port it took from `freePort()` was taken by another container in the meantime (Docker `port is already allocated`); the 21 tests that ran passed, and the rerun passed 24/24. Artifact `sbom-cyclonedx` 164 508 bytes. **Owner sign-off: pending.**
 
 ### T-421 · Knowledge gate (EVL-005, knowledge changes)
 Status: done · Size: M · Mode: single · Depends: T-406
