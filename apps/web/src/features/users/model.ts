@@ -60,3 +60,50 @@ export const sameBinding = (left: Binding, right: Binding) =>
   left.role_id === right.role_id &&
   left.scope_type === right.scope_type &&
   left.scope_id === right.scope_id;
+
+/** How a password is set (T-347): a temporary one the admin types, or a link Keycloak e-mails. */
+export type PasswordChoice = { method: 'temporary'; value: string } | { method: 'email' };
+export type Delivery = 'set' | 'emailed' | 'email_failed';
+
+export interface NewUser {
+  username: string;
+  first_name: string;
+  last_name: string;
+  email: string | null;
+  password: PasswordChoice;
+}
+
+export type Done<T> = { ok: true; value: T } | { ok: false; code: string };
+
+export interface GroupMapping extends Binding {
+  id: string;
+  group_ref: string;
+}
+
+export interface GroupMappingsView {
+  mappings: GroupMapping[];
+  pending: (GroupMapping & { requested_by: string; created_at: string })[];
+  choices: RolesView['choices'] & { groups: string[] };
+}
+
+const ACCOUNT_REFUSALS: Record<string, MessageKey> = {
+  SELF_ACCOUNT_CHANGE: 'users.error.selfAccount',
+  BREAK_GLASS_FIXED: 'users.error.breakGlassAccount',
+  ACCOUNT_EXISTS: 'users.error.accountExists',
+  PASSWORD_POLICY: 'users.error.passwordPolicy',
+  EMAIL_REQUIRED: 'users.error.emailRequired',
+  EMAIL_NOT_SENT: 'users.error.emailNotSent',
+  NOT_LOCAL_ACCOUNT: 'users.error.notLocal',
+  DIRECTORY_UNAVAILABLE: 'users.error.directory',
+  MAPPING_EXISTS: 'groups.error.exists',
+  REQUEST_PENDING: 'groups.error.pending',
+  REQUEST_STALE: 'groups.error.stale',
+  REQUEST_NOT_FOUND: 'groups.error.stale',
+  MAPPING_NOT_FOUND: 'groups.error.stale',
+  SECOND_APPROVER_REQUIRED: 'users.error.secondApprover',
+  VALIDATION_FAILED: 'users.error.invalid',
+};
+
+/** The message of a refused account or group change. */
+export const refusalMessage = (code: string, t: Translate) =>
+  t(ACCOUNT_REFUSALS[code] ?? 'common.error');

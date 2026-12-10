@@ -1,7 +1,8 @@
 // T-346 in a real browser against real Keycloak: the break-glass super admin finds a user on
 // /admin/users, opens their roles, adds "مشاهده‌گر" (no sensitive permission, so no second
 // approver) for the whole organization and saves; the binding is stored and shows after a reload.
-// axe finds nothing on the roles page.
+// axe finds nothing on the roles page. T-347: a local user is created with a temporary password
+// and disabled from their page, and an AD group is mapped to a role; axe finds nothing there.
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -52,7 +53,9 @@ test.beforeAll(async () => {
     startDatabase(),
   ]);
   pool = new pg.Pool({ ...database.app, max: 4 });
-  api = await startApi(pool, realm.keycloakUrl, (audit) => [iamRoutes({ pool, audit })]);
+  api = await startApi(pool, realm.keycloakUrl, (audit) => [
+    iamRoutes({ pool, audit, directory: realm.directory }),
+  ]);
   await seed(realm.secrets.tenantId);
   web = await startWeb({ port, base, realm, cache: valkey, apiUrl: api.url, name: 'users' });
 });
@@ -79,7 +82,7 @@ test('users: assign a role from the page', async ({ page }) => {
   await page.getByLabel('نقش', { exact: true }).selectOption({ label: 'مشاهده‌گر' });
   await page.getByRole('button', { name: 'افزودن', exact: true }).click();
   await page.getByRole('button', { name: 'ذخیرهٔ نقش‌ها' }).click();
-  await expect(page.getByRole('status')).toHaveText('نقش‌ها ذخیره شد.');
+  await expect(page.getByText('نقش‌ها ذخیره شد.')).toBeVisible();
 
   const { rows } = await pool.query<{ key: string; scope_type: string }>(
     `SELECT r.key, b.scope_type::text FROM auth.role_binding b JOIN auth.role r ON r.id = b.role_id
@@ -89,4 +92,38 @@ test('users: assign a role from the page', async ({ page }) => {
   expect(rows).toEqual([{ key: 'viewer', scope_type: 'tenant' }]);
   await page.reload();
   await expect(page.getByRole('button', { name: 'حذف نقش مشاهده‌گر' })).toBeVisible();
+});
+
+test('users: create and disable a local account, map an AD group', async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/admin/users/new`, realm);
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('نام کاربری (حروف کوچک لاتین، رقم، نقطه، خط تیره)').fill('e2e.local');
+  await page.getByLabel('نام', { exact: true }).fill('سارا');
+  await page.getByLabel('نام خانوادگی').fill('محلی');
+  await page.getByLabel('رمز موقت', { exact: true }).fill('Temporary-Pass-2026');
+  await page.getByRole('button', { name: 'ساخت حساب' }).click();
+  await page.waitForURL(/\/admin\/users\/[0-9a-f-]{36}\?created=set$/u);
+  await expect(page.getByText('حساب ساخته شد. رمز موقت')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const accountPage = await new AxeBuilder({ page }).analyze();
+  expect(accountPage.violations.map((entry) => entry.id)).toEqual([]);
+
+  await page.getByRole('button', { name: 'غیرفعال کردن حساب' }).click();
+  await expect(page.getByText('حساب غیرفعال شد و همهٔ نشست‌هایش بسته شد.')).toBeVisible();
+  const profile = await pool.query<{ source: string; status: string }>(
+    "SELECT source::text, status::text FROM orgs.user_profile WHERE username = 'e2e.local'",
+  );
+  expect(profile.rows).toEqual([{ source: 'local', status: 'disabled' }]);
+
+  await page.goto(`${base}/admin/users/groups`);
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('گروه AD').fill('lavin-sales');
+  await page.getByLabel('نقش', { exact: true }).selectOption({ label: 'مشاهده‌گر' });
+  await page.getByRole('button', { name: 'افزودن', exact: true }).click();
+  await expect(page.getByText('نگاشت اعمال شد.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'حذف نگاشت lavin-sales' })).toBeVisible();
+  const groupsPage = await new AxeBuilder({ page }).analyze();
+  expect(groupsPage.violations.map((entry) => entry.id)).toEqual([]);
 });

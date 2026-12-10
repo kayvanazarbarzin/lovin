@@ -59,6 +59,13 @@ export const rolesIfMatch = z.object({
 
 export const approveBody = z.strictObject({ request_id: id });
 
+/** Roles and scopes a binding or a group mapping may name. */
+export const bindingChoices = z.object({
+  roles: z.array(z.object({ id, key: z.string(), name: z.string(), sensitive: z.boolean() })),
+  business_units: z.array(z.object({ id, name: z.string() })),
+  teams: z.array(z.object({ id, name: z.string(), business_unit_id: id })),
+});
+
 const binding = z.object({
   id,
   role_id: id,
@@ -80,11 +87,7 @@ export const rolesView = z.object({
       bindings: z.array(z.object({ role_id: id, scope_type: z.string(), scope_id: id.nullable() })),
     })
     .nullable(),
-  choices: z.object({
-    roles: z.array(z.object({ id, key: z.string(), name: z.string(), sensitive: z.boolean() })),
-    business_units: z.array(z.object({ id, name: z.string() })),
-    teams: z.array(z.object({ id, name: z.string(), business_unit_id: id })),
-  }),
+  choices: bindingChoices,
 });
 export type RolesView = z.infer<typeof rolesView>;
 

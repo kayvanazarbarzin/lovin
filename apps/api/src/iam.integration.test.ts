@@ -76,7 +76,7 @@ beforeAll(async () => {
     audit,
     readiness: {},
     issuer: issuer.issuer,
-    modules: [iamRoutes({ pool, audit })],
+    modules: [iamRoutes({ pool, audit, directory: stack.directory })],
   });
 }, 900_000);
 

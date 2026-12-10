@@ -2,7 +2,7 @@
 // SMTP and IMAP, plain text (test setup ports 3025/3143). Mail to an unknown address creates that
 // mailbox. Logins (SMTP AUTH and IMAP) are the full address with password `secret`. `inbox` reads a
 // mailbox through GreenMail's REST API, so tests need no IMAP client.
-import { GenericContainer, Wait } from 'testcontainers';
+import { GenericContainer, Wait, type StartedNetwork } from 'testcontainers';
 import { freePort } from './docker.ts';
 
 export const GREENMAIL_IMAGE =
@@ -18,10 +18,19 @@ export interface StartedGreenMail {
   stop(): Promise<void>;
 }
 
-/** `users` are full addresses; each gets the password {@link GREENMAIL_PASSWORD}. */
-export async function startGreenMail(users: string[]): Promise<StartedGreenMail> {
+/**
+ * `users` are full addresses; each gets the password {@link GREENMAIL_PASSWORD}. With `network`,
+ * other containers on it reach SMTP at `<alias>:3025`.
+ */
+export async function startGreenMail(
+  users: string[],
+  options: { network?: StartedNetwork; alias?: string } = {},
+): Promise<StartedGreenMail> {
   const logins = users.map((address) => address.replace('@', `:${GREENMAIL_PASSWORD}@`));
-  const container = await new GenericContainer(GREENMAIL_IMAGE)
+  let image = new GenericContainer(GREENMAIL_IMAGE);
+  if (options.network)
+    image = image.withNetwork(options.network).withNetworkAliases(options.alias ?? 'mail');
+  const container = await image
     .withEnvironment({
       GREENMAIL_OPTS: [
         '-Dgreenmail.setup.test.smtp',

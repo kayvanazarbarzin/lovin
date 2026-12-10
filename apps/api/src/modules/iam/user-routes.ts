@@ -1,14 +1,16 @@
 // /admin/users* (T-346). The list (the user picker) honours the `iam.user.read` scope; a user's
-// bindings are read and changed only with a tenant-wide `iam.role.manage` grant.
-import { grantsOf } from '@lavin/authz';
+// bindings are read and changed only with a tenant-wide `iam.role.manage` grant. Also registers
+// the group mappings and local-account routes (T-347).
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
 import { sendDenied } from '../../deny.ts';
-import { sendProblem } from '../../problem.ts';
 import type { AuditStore } from '../audit/index.ts';
-import type { Caller } from './binding-store.ts';
+import { accountRoutes } from './account-routes.ts';
+import type { AccountDirectory } from './accounts.ts';
 import { findUser, rolesView } from './bindings.ts';
+import { groupRoutes } from './group-routes.ts';
+import { sendRefusal, tenantWide } from './guard.ts';
 import { approveRoles, changeRoles, type ChangeOutcome } from './role-change.ts';
 import * as schema from './user-schema.ts';
 import { listUsers } from './users.ts';
@@ -16,6 +18,8 @@ import { listUsers } from './users.ts';
 export interface IamOptions {
   pool: Pool;
   audit: AuditStore;
+  /** Keycloak as lavin-admin-api; null when it is not configured (account routes answer 503). */
+  directory: AccountDirectory | null;
 }
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
@@ -28,23 +32,15 @@ export function iamRoutes(options: IamOptions): FastifyPluginAsyncZod {
     viewRoute(app, options);
     changeRoute(app, options);
     approveRoute(app, options);
+    await app.register(groupRoutes(options));
+    await app.register(accountRoutes(options));
   };
 }
 
-/** The caller when their `iam.role.manage` grant is tenant-wide; otherwise an audited 403. */
-async function manager(options: IamOptions, request: FastifyRequest, reply: FastifyReply) {
-  const access = request.access;
-  if (!access) throw new Error('permission guard did not run');
-  const tenantWide = grantsOf(access, MANAGE)?.some((grant) => grant.length === 0) ?? false;
-  if (!tenantWide || !access.userId) {
-    await sendDenied(options.audit, request, reply, { status: 403, action: MANAGE });
-    return null;
-  }
-  const caller: Caller = { access, actorId: access.userId, correlationId: request.id };
-  return caller;
-}
+const manager = (options: IamOptions, request: FastifyRequest, reply: FastifyReply) =>
+  tenantWide(options.audit, request, reply, MANAGE);
 
-async function respond(
+function respond(
   options: IamOptions,
   request: FastifyRequest,
   reply: FastifyReply,
@@ -54,16 +50,7 @@ async function respond(
     const body = { status: outcome.status, request_id: outcome.requestId };
     return reply.code(outcome.status === 'applied' ? 200 : 202).send(body);
   }
-  // A user of another tenant is out of scope: 404 with a denied audit row, as a missing grant.
-  if (outcome.status === 403 || outcome.code === 'USER_NOT_FOUND') {
-    const status = outcome.status === 403 ? 403 : 404;
-    return sendDenied(options.audit, request, reply, {
-      status,
-      action: MANAGE,
-      code: outcome.code,
-    });
-  }
-  return sendProblem(request, reply, outcome);
+  return sendRefusal(options.audit, request, reply, { refusal: outcome, permission: MANAGE });
 }
 
 function listRoute(app: App, options: IamOptions) {

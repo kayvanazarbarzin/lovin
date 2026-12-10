@@ -18,7 +18,7 @@ import {
 
 type Row = Binding & { key: string };
 
-function useDescribe(choices: RolesView['choices']) {
+export function useDescribe(choices: RolesView['choices']) {
   const t = useT();
   const named = (list: { id: string; name: string }[], id: string | null) =>
     list.find((item) => item.id === id)?.name ?? id ?? '';

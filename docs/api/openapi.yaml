@@ -3195,6 +3195,149 @@ paths:
         '400': { $ref: '#/components/responses/Validation' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [admin]
+      summary: ساخت حساب محلی در Keycloak با رمز موقت (تغییر در اولین ورود) یا لینک ایمیلی تعیین رمز (T-347)
+      description: >-
+        مجوز iam.user.create در سطح کل سازمان. رمز فقط‌نوشتنی است و ذخیره یا لاگ نمی‌شود. لینک با سرور ایمیل حساب
+        اعلان‌ها (notify.email_account) فرستاده می‌شود؛ اگر نرسد password = email_failed و حساب ساخته شده است.
+        409 ACCOUNT_EXISTS (نام کاربری/ایمیل تکراری)، 422 PASSWORD_POLICY | EMAIL_REQUIRED، 503 DIRECTORY_UNAVAILABLE.
+      x-permission: iam.user.create
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/NewLocalUser' } } }
+      responses:
+        '201': { description: ساخته شد, content: { application/json: { schema: { type: object, required: [id, password], properties: { id: { type: string, format: uuid }, password: { type: string, enum: [set, emailed, email_failed] } } } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '503': { description: DIRECTORY_UNAVAILABLE — کلاینت مدیریتی Keycloak پیکربندی نشده }
+
+  /admin/users/{id}/password:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [admin]
+      summary: بازنشانی رمز حساب محلی — رمز موقت یا لینک ایمیلی (T-347)
+      description: >-
+        مجوز iam.user.update در سطح کل سازمان. حساب AD → 409 NOT_LOCAL_ACCOUNT؛ break-glass → 409 BREAK_GLASS_FIXED؛
+        حساب خود → 403 SELF_ACCOUNT_CHANGE؛ ایمیل نرسید → 422 EMAIL_NOT_SENT.
+      x-permission: iam.user.update
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PasswordInput' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [password], properties: { password: { type: string, enum: [set, emailed] } } } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
+        '503': { description: DIRECTORY_UNAVAILABLE }
+
+  /admin/users/{id}/status:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      tags: [admin]
+      summary: غیرفعال یا فعال کردن حساب (T-347)
+      description: >-
+        مجوز iam.user.disable در سطح کل سازمان. حساب غیرفعال در لاوین هیچ دسترسی ندارد (رویداد authz.changed.v1)؛
+        حساب محلی در Keycloak هم غیرفعال و همهٔ نشست‌هایش بسته می‌شود؛ حساب AD را باید در AD غیرفعال کرد.
+        break-glass → 409 BREAK_GLASS_FIXED؛ حساب خود → 403 SELF_ACCOUNT_CHANGE.
+      x-permission: iam.user.disable
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [status], properties: { status: { type: string, enum: [active, disabled] } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [active, disabled] } } } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '503': { description: DIRECTORY_UNAVAILABLE }
+
+  /admin/users/{id}/sessions/revoke:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [admin]
+      summary: بستن همهٔ نشست‌های کاربر در Keycloak؛ نشست‌های وب با back-channel logout بسته می‌شوند (T-347)
+      description: مجوز iam.session.revoke در سطح کل سازمان. حساب خود → 403 SELF_ACCOUNT_CHANGE.
+      x-permission: iam.session.revoke
+      responses:
+        '204': { description: No Content }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: DIRECTORY_UNAVAILABLE }
+
+  /admin/group-mappings:
+    get:
+      tags: [admin]
+      summary: نگاشت گروه‌های AD به نقش، درخواست‌های در انتظار تأیید دوم و گزینه‌ها (T-347)
+      description: مجوز iam.group.map در سطح کل سازمان. groups = نام گروه‌هایی که روی پروفایل‌های AD دیده شده است.
+      x-permission: iam.group.map
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/GroupMappings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [admin]
+      summary: نگاشت تازهٔ گروه به نقش؛ نقشی با مجوز حساس منتظر تأیید نفر دوم می‌ماند (T-347)
+      description: >-
+        201 اعمال شد؛ 202 در انتظار تأیید (قاعدهٔ ۲ امنیت). 409 MAPPING_EXISTS | REQUEST_PENDING؛ 422 UNKNOWN_ROLE | UNKNOWN_SCOPE.
+      x-permission: iam.group.map
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/GroupMappingInput' } } }
+      responses:
+        '201': { description: اعمال شد, content: { application/json: { schema: { $ref: '#/components/schemas/GroupMappingResult' } } } }
+        '202': { description: در انتظار تأیید دوم, content: { application/json: { schema: { $ref: '#/components/schemas/GroupMappingResult' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /admin/group-mappings/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    delete:
+      tags: [admin]
+      summary: حذف نگاشت گروه به نقش (بدون تأیید دوم) (T-347)
+      x-permission: iam.group.map
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/group-mappings/requests/{id}/approve:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [admin]
+      summary: تأیید دوم یک نگاشت در انتظار (T-347)
+      description: درخواست‌دهنده نمی‌تواند تأیید کند (403 SECOND_APPROVER_REQUIRED)؛ نقش/scope حذف شده یا نگاشت تکراری → 409 REQUEST_STALE.
+      x-permission: iam.group.map
+      responses:
+        '200': { description: اعمال شد, content: { application/json: { schema: { $ref: '#/components/schemas/GroupMappingResult' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /admin/group-mappings/requests/{id}/reject:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [admin]
+      summary: رد یا پس‌گرفتن یک نگاشت در انتظار (درخواست‌دهنده هم می‌تواند) (T-347)
+      x-permission: iam.group.map
+      responses:
+        '200': { description: رد شد, content: { application/json: { schema: { $ref: '#/components/schemas/GroupMappingResult' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /admin/users/{id}/roles:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -3454,6 +3597,60 @@ components:
             roles: { type: array, items: { type: object, required: [id, key, name, sensitive], properties: { id: { type: string, format: uuid }, key: { type: string }, name: { type: string }, sensitive: { type: boolean } } } }
             business_units: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } }
             teams: { type: array, items: { type: object, required: [id, name, business_unit_id], properties: { id: { type: string, format: uuid }, name: { type: string }, business_unit_id: { type: string, format: uuid } } } }
+    PasswordInput:
+      description: رمز موقت (فقط‌نوشتنی، حداقل ۱۲ نویسه، سیاست realm) یا لینک ایمیلی
+      oneOf:
+        - { type: object, additionalProperties: false, required: [method, value], properties: { method: { const: temporary }, value: { type: string, minLength: 12, maxLength: 128, writeOnly: true } } }
+        - { type: object, additionalProperties: false, required: [method], properties: { method: { const: email } } }
+    NewLocalUser:
+      type: object
+      additionalProperties: false
+      required: [username, first_name, last_name, password]
+      properties:
+        username: { type: string, pattern: '^[a-z0-9][a-z0-9._-]{2,63}$' }
+        first_name: { type: string, minLength: 1, maxLength: 100 }
+        last_name: { type: string, minLength: 1, maxLength: 100 }
+        email: { type: [string, 'null'], format: email, maxLength: 254 }
+        password: { $ref: '#/components/schemas/PasswordInput' }
+    GroupMappingInput:
+      type: object
+      additionalProperties: false
+      required: [group_ref, role_id, scope_type, scope_id]
+      properties:
+        group_ref: { type: string, maxLength: 512, description: 'نام یا مسیر گروه Keycloak (lavin-sales) یا DN گروه AD (CN=…)' }
+        role_id: { type: string, format: uuid }
+        scope_type: { type: string, enum: [tenant, business_unit, team] }
+        scope_id: { type: [string, 'null'], format: uuid, description: 'null فقط برای tenant' }
+    GroupMapping:
+      allOf:
+        - { $ref: '#/components/schemas/GroupMappingInput' }
+        - { type: object, required: [id], properties: { id: { type: string, format: uuid } } }
+    GroupMappings:
+      type: object
+      required: [mappings, pending, choices]
+      properties:
+        mappings: { type: array, items: { $ref: '#/components/schemas/GroupMapping' } }
+        pending:
+          type: array
+          items:
+            allOf:
+              - { $ref: '#/components/schemas/GroupMapping' }
+              - { type: object, required: [requested_by, created_at], properties: { requested_by: { type: string, format: uuid }, created_at: { type: string } } }
+        choices:
+          type: object
+          required: [roles, business_units, teams, groups]
+          properties:
+            roles: { type: array, items: { type: object, required: [id, key, name, sensitive], properties: { id: { type: string, format: uuid }, key: { type: string }, name: { type: string }, sensitive: { type: boolean } } } }
+            business_units: { type: array, items: { type: object, required: [id, name], properties: { id: { type: string, format: uuid }, name: { type: string } } } }
+            teams: { type: array, items: { type: object, required: [id, name, business_unit_id], properties: { id: { type: string, format: uuid }, name: { type: string }, business_unit_id: { type: string, format: uuid } } } }
+            groups: { type: array, items: { type: string } }
+    GroupMappingResult:
+      type: object
+      required: [status, id, request_id]
+      properties:
+        status: { type: string, enum: [applied, pending_approval, rejected] }
+        id: { type: [string, 'null'], format: uuid }
+        request_id: { type: [string, 'null'], format: uuid }
     AuditEvent:
       type: object
       required: [id, tenant_id, occurred_at, actor_type, actor_id, action, entity_type, entity_id, outcome, changes, correlation_id]

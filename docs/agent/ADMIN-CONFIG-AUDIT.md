@@ -29,8 +29,9 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 | Identity | Admin OTP policy | `/admin/identity`: setting `identity.admin_otp` (`iam.role.manage`, second approver) binds the browser flow | ✅ | T-345 |
 | Identity | AD sync | worker job every `identity.sync_interval` (default 1 h); `pnpm org:sync` still works | ✅ | T-345 |
 | Identity | Users, role bindings, scopes | `/admin/users` (picker, roles editor; sensitive roles need a second approver; admin roles mirrored in Keycloak) | ✅ | T-346 |
-| Identity | AD group → role mapping (`auth.group_role_mapping`) | SQL | ❌ | T-347 |
-| Identity | Local accounts, disable, session revoke | Keycloak console | ❌ | T-347 |
+| Identity | AD group → role mapping (`auth.group_role_mapping`) | `/admin/users/groups` (`iam.group.map`; a sensitive role needs a second approver; admin roles mirrored in Keycloak) | ✅ | T-347 |
+| Identity | Local accounts, disable, session revoke | `/admin/users/new` (temporary password or e-mailed link), account panel on `/admin/users/{id}` (disable/enable, reset password, end sessions) | ✅ | T-347 |
+| Identity | Keycloak SMTP (password links) | follows `notify.email_account` automatically; the mail server must offer STARTTLS or SSL with a certificate Keycloak trusts | ✅ | T-347 |
 | Organization | Business units, teams, members | SQL; no API | ❌ | T-348 |
 | Organization | Work calendar (week, hours, holidays) | SQL (`work_calendar`) | ❌ | T-348 |
 | Organization | `org.week_start` | settings form | 💤 | T-348 |

@@ -17,17 +17,11 @@ import {
   scopeChoices,
   type BindingRow,
 } from './bindings.ts';
+import { refused, type Refusal } from './record.ts';
 import type { BindingInput } from './user-schema.ts';
 
-type Refusal = { kind: 'refused'; status: 403 | 404 | 409 | 412 | 422; code: string };
 export type ChangeOutcome =
   { kind: 'done'; status: 'applied' | 'pending_approval'; requestId: string | null } | Refusal;
-
-const refused = (status: Refusal['status'], code: string): Refusal => ({
-  kind: 'refused',
-  status,
-  code,
-});
 
 /** The target user, locked against concurrent role changes, or why it may not be changed. */
 async function lockTarget(tx: PoolClient, caller: Caller, userId: string) {
@@ -40,8 +34,12 @@ async function lockTarget(tx: PoolClient, caller: Caller, userId: string) {
   return user;
 }
 
-/** null when every role and scope exists in the tenant; otherwise the refusal. */
-async function checkBindings(tx: PoolClient, tenantId: string, wanted: readonly BindingInput[]) {
+/** The sensitive role ids when every role and scope exists in the tenant; otherwise the refusal. */
+export async function checkBindings(
+  tx: PoolClient,
+  tenantId: string,
+  wanted: readonly BindingInput[],
+) {
   if (new Set(wanted.map(bindingKey)).size !== wanted.length)
     return refused(422, 'DUPLICATE_BINDING');
   const roles = await roleChoices(tx, tenantId);

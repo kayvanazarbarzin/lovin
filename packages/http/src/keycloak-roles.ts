@@ -57,9 +57,22 @@ async function syncAdminRoles(
   return { kind: 'synced', added, removed: stale.map((role) => role.name as AdminRealmRole) };
 }
 
+/** Subjects that hold the realm role directly (paged by 100). */
+async function roleHolders(request: AdminRequest, name: AdminRealmRole): Promise<string[]> {
+  const holders: string[] = [];
+  for (let first = 0; ; first += 100) {
+    const path = `/roles/${name}/users?briefRepresentation=true&first=${first}&max=100`;
+    const response = await must(request, path, { method: 'GET' }, 200);
+    const page = (await response.json()) as { id: string }[];
+    holders.push(...page.map((user) => user.id));
+    if (page.length < 100) return holders;
+  }
+}
+
 export function roleOperations(request: AdminRequest) {
   return {
     syncAdminRoles: (userId: string, wanted: readonly AdminRealmRole[]) =>
       syncAdminRoles(request, userId, wanted),
+    roleHolders: (name: AdminRealmRole) => roleHolders(request, name),
   };
 }

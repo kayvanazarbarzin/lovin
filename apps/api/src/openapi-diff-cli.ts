@@ -49,7 +49,7 @@ const app = await buildApp({
   modules: [
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
     translationRoutes({ pool, audit, cache: createTranslationCache(pool) }),
-    iamRoutes({ pool, audit }),
+    iamRoutes({ pool, audit, directory: null }),
     tasksRoutes({ pool, audit, engine: { complete: async () => undefined } }),
     workflowRoutes({ pool, audit, engine: null }),
     supportRoutes({ pool, audit }),

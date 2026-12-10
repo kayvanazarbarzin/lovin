@@ -1,8 +1,10 @@
 // Keycloak Admin API adapter for realm `lavin`. Two callers: the operator CLI (`pnpm org:*`, master
 // admin on the local port) and, since T-345, the API admin routes and the worker AD sync as the
-// confidential client lavin-admin-api (service account, owner-approved realm-management roles).
+// confidential client lavin-admin-api (service account, owner-approved realm-management roles);
+// since T-347 also local accounts, sessions and the realm mail server.
 import { identityOperations, type AdminRequest } from './keycloak-identity.ts';
 import { roleOperations } from './keycloak-roles.ts';
+import { userOperations } from './keycloak-users.ts';
 
 export interface OperatorLogin {
   port: number;
@@ -41,6 +43,7 @@ export function keycloakDirectory(login: OperatorLogin | ServiceLogin) {
     clearUsers: () => admin('/clear-user-cache', 'POST'),
     ...identityOperations(request),
     ...roleOperations(request),
+    ...userOperations(request),
   };
 }
 

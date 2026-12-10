@@ -7,5 +7,6 @@ export {
 } from './apply.ts';
 export { identityService } from './service.ts';
 export { onRolesChanged } from './realm-roles.ts';
+export { applyMail, mailSender, onMailChanged } from './mail.ts';
 export { iamRoutes, type IamOptions } from './user-routes.ts';
 export { adminDirectory, syncDirectoryWhenDue, type DirectorySyncDeps } from './sync.ts';

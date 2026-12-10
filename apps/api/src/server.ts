@@ -153,7 +153,7 @@ const app = await buildApp({
       }),
     }),
     translationRoutes({ pool, audit, cache: translations }),
-    iamRoutes({ pool, audit }),
+    iamRoutes({ pool, audit, directory: identity?.directory ?? null }),
     tasksRoutes({
       pool,
       audit,

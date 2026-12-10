@@ -21,12 +21,15 @@ export interface LoginInput {
   enrolTotp?: boolean;
   /** Opts in to OTP, as the account console's "set up authenticator" link does. */
   requestTotpEnrolment?: boolean;
+  /** Answers Keycloak's "update password" page (a temporary password) with this one. */
+  newPassword?: string;
 }
 
 export type LoginOutcome =
   | { kind: 'tokens'; accessToken: string; totpSecret?: string }
   | { kind: 'otp-enrolment-required' }
   | { kind: 'otp-required' }
+  | { kind: 'password-update-required' }
   | { kind: 'failed'; html: string };
 
 type Step = { code: string; callback: string } | { html: string };
@@ -119,6 +122,15 @@ function replyTo(html: string, input: LoginInput): Reply {
       userLabel: 'test',
     });
     return { formId: 'kc-totp-settings-form', action: enrol, fields };
+  }
+  const update = formAction(html, 'kc-passwd-update-form');
+  if (update) {
+    if (!input.newPassword) return { kind: 'password-update-required' };
+    const fields = new URLSearchParams({
+      'password-new': input.newPassword,
+      'password-confirm': input.newPassword,
+    });
+    return { formId: 'kc-passwd-update-form', action: update, fields };
   }
   const otp = formAction(html, 'kc-otp-login-form');
   if (otp) {

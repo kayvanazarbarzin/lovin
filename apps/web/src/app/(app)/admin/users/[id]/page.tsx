@@ -1,20 +1,59 @@
-// One user's roles (T-346): the API answers only a tenant-wide `iam.role.manage` grant; a user of
-// another tenant is not found.
+// One user's roles (T-346) and account (T-347): the API answers only a tenant-wide
+// `iam.role.manage` grant; a user of another tenant is not found.
+import type { MessageKey, Translate } from '@lavin/i18n';
 import { Bidi } from '@lavin/ui';
 import { notFound } from 'next/navigation';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
-import type { RolesView } from '../../../../../features/users/model.ts';
+import { AccountActions } from '../../../../../features/users/AccountActions.tsx';
+import type { RolesView, UserSummary } from '../../../../../features/users/model.ts';
 import { RoleEditor } from '../../../../../features/users/RoleEditor.tsx';
 import { UUID } from '../../../../../lib/api-call.ts';
 import { getT } from '../../../../../lib/locale.ts';
+import { loadMe } from '../../../../../lib/me.ts';
+import { allows } from '../../../../../lib/navigation.ts';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
 import { userNames } from '../actions.ts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function UserRolesPage({ params }: { params: Promise<{ id: string }> }) {
+const CREATED: Record<string, MessageKey> = {
+  set: 'users.created.set',
+  emailed: 'users.created.emailed',
+  email_failed: 'users.created.email_failed',
+};
+
+/** Which account buttons the caller's tenant-wide grants show (the API checks each call). */
+async function accountGrants() {
+  const permissions = (await loadMe())?.permissions ?? {};
+  return {
+    update: allows(permissions, 'iam.user.update', 'tenant'),
+    disable: allows(permissions, 'iam.user.disable', 'tenant'),
+    revoke: allows(permissions, 'iam.session.revoke', 'tenant'),
+  };
+}
+
+function UserHeader({ user, t }: { user: UserSummary; t: Translate }) {
+  return (
+    <header className="flex flex-col gap-1">
+      <a href="/admin/users" className="text-sm text-brand-700 underline">
+        {t('users.back')}
+      </a>
+      <h1 className="text-xl font-semibold">
+        <bdi>{user.display_name}</bdi>
+      </h1>
+      <Bidi dir="ltr">{user.username}</Bidi>
+      <p className="text-sm text-muted">{t('users.rolesHint')}</p>
+    </header>
+  );
+}
+
+export default async function UserRolesPage(props: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ created?: string | string[] }>;
+}) {
   const t = await getT();
-  const { id } = await params;
+  const { id } = await props.params;
+  const { created } = await props.searchParams;
   if (!UUID.test(id)) notFound();
   const session = await requireSession(`/admin/users/${id}`);
   const response = await apiFetch(session, `/admin/users/${id}/roles`);
@@ -23,19 +62,22 @@ export default async function UserRolesPage({ params }: { params: Promise<{ id: 
   if (!response.ok) throw new Error(`user roles: ${response.status}`);
   const view = (await response.json()) as RolesView;
   const requesterId = view.pending?.requested_by;
-  const names = requesterId ? await userNames([requesterId]) : {};
+  const [names, can] = await Promise.all([
+    requesterId ? userNames([requesterId]) : ({} as Record<string, string>),
+    accountGrants(),
+  ]);
+  const createdMessage = typeof created === 'string' ? CREATED[created] : undefined;
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
-      <header className="flex flex-col gap-1">
-        <a href="/admin/users" className="text-sm text-brand-700 underline">
-          {t('users.back')}
-        </a>
-        <h1 className="text-xl font-semibold">
-          <bdi>{view.user.display_name}</bdi>
-        </h1>
-        <Bidi dir="ltr">{view.user.username}</Bidi>
-        <p className="text-sm text-muted">{t('users.rolesHint')}</p>
-      </header>
+      <UserHeader user={view.user} t={t} />
+      {createdMessage ? (
+        <p role="status" className="text-success-600">
+          {t(createdMessage)}
+        </p>
+      ) : null}
+      {can.update || can.disable || can.revoke ? (
+        <AccountActions user={view.user} can={can} />
+      ) : null}
       <RoleEditor
         view={view}
         requester={(requesterId && names[requesterId]) || requesterId || ''}

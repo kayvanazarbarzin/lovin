@@ -38,12 +38,14 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const query = one(search.q).trim().slice(0, 100);
   const [page, me] = await Promise.all([loadUsers(session, query, one(search.cursor)), loadMe()]);
   if (!page) return <Forbidden title="users.title" />;
-  const canManage = allows(me?.permissions ?? {}, 'iam.role.manage', 'tenant');
+  const permissions = me?.permissions ?? {};
+  const canManage = allows(permissions, 'iam.role.manage', 'tenant');
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{t('users.title')}</h1>
         <p className="text-sm text-muted">{t('users.intro')}</p>
+        <AdminLinks permissions={permissions} t={t} />
       </header>
       <form method="get" className="flex items-end gap-2" role="search">
         <label className="flex flex-col gap-1 text-sm font-medium">
@@ -61,6 +63,23 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         </a>
       ) : null}
     </main>
+  );
+}
+
+function AdminLinks({ permissions, t }: { permissions: Record<string, string>; t: Translate }) {
+  return (
+    <nav className="flex gap-4 text-sm">
+      {allows(permissions, 'iam.user.create', 'tenant') ? (
+        <a href="/admin/users/new" className="text-brand-700 underline">
+          {t('users.newUser')}
+        </a>
+      ) : null}
+      {allows(permissions, 'iam.group.map', 'tenant') ? (
+        <a href="/admin/users/groups" className="text-brand-700 underline">
+          {t('users.groupsLink')}
+        </a>
+      ) : null}
+    </nav>
   );
 }
 

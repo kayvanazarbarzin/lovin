@@ -1,21 +1,13 @@
 // Writes of a role change (T-346), always inside the caller's transaction: binding rows, one audit
-// row per granted or revoked binding, and `authz.changed.v1`, which drops cached access and lets
-// the Keycloak consumer keep the admin realm roles in step.
-import { AUTHZ_CHANGED_EVENT, type Access } from '@lavin/authz';
-import { createEvent, writeOutbox } from '@lavin/events';
+// row per granted or revoked binding, and `authz.changed.v1` (record.ts).
 import type { PoolClient } from 'pg';
-import { writeAudit } from '../audit/index.ts';
 import type { BindingRow } from './bindings.ts';
+import { auditIam, authzChanged, type Caller } from './record.ts';
 import type { BindingInput } from './user-schema.ts';
 
 /** `aggregate_type` of the events of this module: the aggregate is a user's binding set. */
 export const BINDING_AGGREGATE = 'role_binding';
-
-export interface Caller {
-  access: Access;
-  actorId: string;
-  correlationId: string;
-}
+export type { Caller } from './record.ts';
 
 export interface Diff {
   added: BindingInput[];
@@ -31,17 +23,8 @@ interface Context {
 type Binding = Pick<BindingRow, 'role_id' | 'scope_type' | 'scope_id'>;
 
 async function audit(context: Context, action: string, changes: Record<string, unknown>) {
-  await writeAudit(context.tx, {
-    tenant_id: context.caller.access.tenantId,
-    actor_type: 'user',
-    actor_id: context.caller.actorId,
-    action,
-    entity_type: 'user_profile',
-    entity_id: context.userId,
-    changes,
-    correlation_id: context.caller.correlationId,
-    outcome: 'success',
-  });
+  const entity = { type: 'user_profile', id: context.userId } as const;
+  await auditIam(context.tx, context.caller, { action, entity, changes });
 }
 
 export async function auditBindings(
@@ -80,18 +63,5 @@ export async function applyBindings(context: Context, change: Diff, requestId: s
     await audit(context, 'iam.role.approve', { request_id: requestId, status: 'applied' });
   await auditBindings(context, change, { status: 'applied', requestId });
   if (change.added.length === 0 && change.removed.length === 0) return;
-  await writeOutbox(
-    tx,
-    createEvent({
-      tenant_id: tenantId,
-      event_type: AUTHZ_CHANGED_EVENT,
-      schema_version: 1,
-      aggregate_type: BINDING_AGGREGATE,
-      aggregate_id: userId,
-      aggregate_version: 1,
-      correlation_id: caller.correlationId,
-      actor: { type: 'user', id: caller.actorId },
-      payload: {},
-    }),
-  );
+  await authzChanged(tx, caller, { type: BINDING_AGGREGATE, id: userId });
 }

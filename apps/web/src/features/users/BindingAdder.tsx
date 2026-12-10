@@ -33,6 +33,10 @@ interface Props {
   choices: RolesView['choices'];
   disabled: boolean;
   onAdd: (binding: Binding) => void;
+  /** Group mappings (T-347) put their group field first and wait for it. */
+  legend?: string;
+  extraReady?: boolean;
+  children?: ReactNode;
 }
 
 function ScopeChoices(props: {
@@ -70,12 +74,12 @@ function ScopeChoices(props: {
   );
 }
 
-export function BindingAdder({ choices, disabled, onAdd }: Props) {
+export function BindingAdder({ choices, disabled, onAdd, extraReady = true, ...slot }: Props) {
   const t = useT();
   const [roleId, setRoleId] = useState('');
   const [scope, setScope] = useState<BindingScope>('tenant');
   const [target, setTarget] = useState('');
-  const ready = roleId !== '' && (scope === 'tenant' || target !== '');
+  const ready = extraReady && roleId !== '' && (scope === 'tenant' || target !== '');
   const add = () => {
     onAdd({ role_id: roleId, scope_type: scope, scope_id: scope === 'tenant' ? null : target });
     setRoleId('');
@@ -86,7 +90,8 @@ export function BindingAdder({ choices, disabled, onAdd }: Props) {
   };
   return (
     <fieldset className="flex flex-wrap items-end gap-3 rounded-control border border-line p-4">
-      <legend className="px-1 text-sm font-semibold">{t('users.addTitle')}</legend>
+      <legend className="px-1 text-sm font-semibold">{slot.legend ?? t('users.addTitle')}</legend>
+      {slot.children}
       <Choice label={t('users.role')} value={roleId} onChange={setRoleId}>
         <option value="">{t('users.chooseRole')}</option>
         {choices.roles.map((role) => (

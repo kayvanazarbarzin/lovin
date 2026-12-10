@@ -34,6 +34,8 @@ export interface StackSecrets {
 
 export interface RealmStack {
   keycloakUrl: string;
+  /** The Docker network Keycloak and the AD share, e.g. for a test mail server. */
+  network: StartedNetwork;
   secrets: StackSecrets;
   samba: StartedTestContainer;
   /** Admin API as lavin-admin-api: the identity settings adapter (AD component, admin OTP flow). */
@@ -85,6 +87,7 @@ export async function startRealmStack(
   if (options.directory !== false) await applyTestDirectory(directory, secrets);
   return {
     keycloakUrl,
+    network,
     secrets,
     samba,
     directory,

@@ -48,6 +48,12 @@ export const NAVIGATION: readonly NavigationItem[] = [
   },
   { href: '/admin/users', label: 'nav.users', permission: 'iam.user.read', scope: 'tenant' },
   {
+    href: '/admin/users/groups',
+    label: 'nav.groupMappings',
+    permission: 'iam.group.map',
+    scope: 'tenant',
+  },
+  {
     href: '/admin/translations',
     label: 'nav.translations',
     permission: 'admin.settings.change',

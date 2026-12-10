@@ -51,7 +51,17 @@ const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 // phone or email).
 const CODE = /^[a-z][a-z0-9_-]{0,39}$/;
 // `tool`/`tool_refusal`: agent tool names and refusal codes (T-308).
-const CODE_FIELDS = new Set(['from_stage', 'to_stage', 'pipeline_key', 'tool', 'tool_refusal']);
+// `password_method`: how a local account's password was set (T-347), never the password.
+const CODE_FIELDS = new Set([
+  'from_stage',
+  'to_stage',
+  'pipeline_key',
+  'tool',
+  'tool_refusal',
+  'password_method',
+]);
+// AD group names, paths and DNs of group mappings (T-347): ASCII, no address or Persian name.
+const GROUP_REF = /^[A-Za-z0-9 ._,=/-]{1,512}$/;
 const INTEGER_FIELDS = new Set(['version', 'pipeline_version', 'result_status']);
 // Analytics exports (T-331): report name, row count, the filter used and the failure code.
 const EXPORT_REPORT = /^[a-z_]{1,20}$/;
@@ -119,6 +129,7 @@ function safeValue(field: string, value: unknown): unknown {
     return value;
   if (typeof value === 'string') {
     if (field === 'scope_type' && SCOPES.has(value)) return value;
+    if (field === 'group_ref' && GROUP_REF.test(value)) return value;
     if (field === 'status' && STATUSES.has(value)) return value;
     if (IDENTIFIER_FIELDS.has(field) && IDENTIFIER.test(value)) return value;
   }
