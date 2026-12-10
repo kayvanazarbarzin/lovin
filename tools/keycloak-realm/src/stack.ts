@@ -122,7 +122,33 @@ async function applyTestDirectory(
   await directory.applyDirectory({ ...ad, tenantId: secrets.tenantId });
 }
 
+/** On a busy CI runner the test Samba sometimes exits while it starts (Docker then reports it
+ * unhealthy). Its output, with the test passwords hidden, goes to stderr, and one fresh container
+ * is tried before the stack fails. */
 async function startSamba(network: StartedNetwork, secrets: StackSecrets) {
+  for (let attempt = 1; ; attempt += 1) {
+    const output: string[] = [];
+    const environment = {
+      SAMBA_ADMIN_PASSWORD: secret(),
+      LDAP_BIND_PASSWORD: secrets.bindPassword,
+      TEST_USER_PASSWORD: secrets.adUserPassword,
+    };
+    try {
+      return await sambaContainer(network, environment, output);
+    } catch (error) {
+      const hidden = Object.values(environment);
+      const tail = hidden.reduce((text, value) => text.replaceAll(value, '***'), output.join(''));
+      console.error(`samba-ad did not start (attempt ${attempt}): ${String(error)}\n${tail}`);
+      if (attempt === 2) throw error;
+    }
+  }
+}
+
+async function sambaContainer(
+  network: StartedNetwork,
+  environment: Record<string, string>,
+  output: string[],
+) {
   const image = await GenericContainer.fromDockerfile(resolve(INFRA, 'compose/samba-ad')).build(
     'lavin-samba-ad:test',
     { deleteOnExit: false },
@@ -131,11 +157,8 @@ async function startSamba(network: StartedNetwork, secrets: StackSecrets) {
     .withNetwork(network)
     .withNetworkAliases('dc1.lavin.test')
     .withHostname('dc1')
-    .withEnvironment({
-      SAMBA_ADMIN_PASSWORD: secret(),
-      LDAP_BIND_PASSWORD: secrets.bindPassword,
-      TEST_USER_PASSWORD: secrets.adUserPassword,
-    })
+    .withEnvironment(environment)
+    .withLogConsumer((stream) => stream.on('data', (line) => output.push(String(line))))
     .withWaitStrategy(Wait.forHealthCheck())
     .withStartupTimeout(STARTUP_MS)
     .start();

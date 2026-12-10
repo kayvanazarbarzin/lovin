@@ -183,8 +183,15 @@ test('mixed text order in the preview, limit warning, diff, rollback, comment; a
   await expectLimitWarning(page);
   await diffAndRollback(page);
   const comment = page.getByRole('form', { name: 'نظر تازه' });
-  await comment.getByLabel('متن نظر').fill('لطفاً CTA را کوتاه کنید');
-  await comment.getByRole('button', { name: 'ثبت نظر' }).click();
+  const send = comment.getByRole('button', { name: 'ثبت نظر' });
+  // The rollback refreshes the page; text typed while it re-renders is lost (the button stays
+  // disabled), so clear and type again until the button is enabled.
+  await expect(async () => {
+    await comment.getByLabel('متن نظر').fill('');
+    await comment.getByLabel('متن نظر').fill('لطفاً CTA را کوتاه کنید');
+    await expect(send).toBeEnabled({ timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
+  await send.click();
   await expect(page.getByTestId('draft-comment')).toContainText('لطفاً CTA را کوتاه کنید');
   await expectNoAxeViolations(page);
 });
