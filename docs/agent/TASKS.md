@@ -941,11 +941,11 @@ Done when: integration on a seeded knowledge base: crafted cases produce each of
 Evidence: 2026-12-10 — `npx vitest run src/eval-diagnostics.integration.test.ts` 4/4: seeded knowledge base (6 documents, one team-B confidential the starter cannot see; real ACL-checked hybrid SQL, deterministic topic embedder), six crafted cases stored as the runner stores them → counts and root causes {knowledge_gap 1, retrieval_miss 1, stale_source 1, hallucination 1, answer_without_source 1}, clean case unlabelled; the hidden document (cited and expected) never appears in the response (id or title; `hidden_expected: 1`); expected_sources round-trip through the version API; unit-scope analyst 200, viewer 403, other tenant 404, anonymous 401. Unit `diagnostics.test.ts` 6/6; api unit 437 pass; eval-suite/run/judge/gate integration 4 files 19/19; `pnpm db:test-migrations` 10/10 (0070); `pnpm lint`, `pnpm typecheck` 25/25; `pnpm openapi:diff` 280/285, 0 problems.
 
 ### T-409 · Human labels and judge calibration (EVL-007)
-Status: todo · Size: M · Mode: single · Depends: T-405
+Status: done · Size: M · Mode: single · Depends: T-405
 Read: ADR-009; PRD EVL-007 (search)
 Do: `POST /eval/runs/{id}/items/{itemId}/labels` (human verdict/score + note; `eval.suite.edit`); agreement report per judge (% agreement and Cohen's kappa, list of disagreements); audit; a rubric change made from a calibration is a new rubric version that names it.
 Done when: integration: labels on a fixed 20-item fixture give the expected agreement figures; a label never overwrites the judge's stored score; a user without permission → 403; audit rows present.
-Evidence:
+Evidence: 2026-12-10 — `vitest run eval-labels` 4/4 (20-item run: Faithfulness 17/20 = 0.85, kappa 0.6939, disagreements items 11/12/13; Safety 10 pairs, 1.0, kappa null; relabel keeps history, newest counts; stored judgement scores unchanged; analyst/viewer 403, other tenant 404, anonymous 401; brand_voice → 422 JUDGE_NOT_IN_RUBRIC, queued item → 409; audit `eval.label.add` + `eval.label.added.v1` per label; app role cannot UPDATE labels; calibrated rubric v2 names the run, unlabelled/unknown run → 422 UNKNOWN_CALIBRATION, audit + event carry it); eval-* + e2e-04 integration 8 files / 39 tests green; `pnpm --filter @lavin/api test` 439 passed; `pnpm db:test-migrations` 10/10; `pnpm openapi:diff` 0 problems; `pnpm lint` + `pnpm typecheck` green.
 
 ### T-410 · EVAL web UI
 Status: todo · Size: M · Mode: single · Depends: T-406, T-408, T-409

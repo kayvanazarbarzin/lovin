@@ -66,6 +66,9 @@ const IDENTIFIER_FIELDS = new Set([
   // AI change releases (T-407)
   'release_id',
   'candidate_id',
+  // EVAL human labels (T-409): the labelled item, and the run a rubric version was calibrated on
+  'run_item_id',
+  'calibration_run_id',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 // Admin-defined codes such as pipeline keys and stage ids (lowercase ASCII, cannot hold a name,
@@ -86,6 +89,9 @@ const CODE_FIELDS = new Set([
   'adapter',
   // AI release monitoring (T-407): which rate breached (flag_rate | refusal_rate)
   'breach',
+  // EVAL human labels (T-409): the judge labelled and the person's verdict (pass | fail)
+  'judge',
+  'verdict',
 ]);
 // AD group names, paths and DNs of group mappings (T-347): ASCII, no address or Persian name.
 const GROUP_REF = /^[A-Za-z0-9 ._,=/-]{1,512}$/;
@@ -101,6 +107,8 @@ const INTEGER_FIELDS = new Set([
   'answers',
   'flagged',
   'refused',
+  // EVAL human label (T-409): the person's 1–5 score
+  'score',
 ]);
 const BOOLEAN_FIELDS = new Set(['is_lead', 'official_holidays']);
 // Work calendars (T-348): week days, wall times, holiday dates and the IANA zone hold no personal

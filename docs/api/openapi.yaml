@@ -3163,6 +3163,7 @@ paths:
         بررسی‌های قطعی (must_include، must_not_include، citation_present، numbers_in_sources، pii، length، language) با weight و critical؛
         length {min,max}، language (fa|any)، pass_score (۰ تا ۱)، gate {tolerance, min_cases}.
         روبریک نامعتبر → 422 INVALID_RUBRIC با errors[].path = /rubric/<مسیر> و چیزی ذخیره نمی‌شود. نسخه‌های قبلی هرگز تغییر نمی‌کنند.
+        نسخه‌ای که از کالیبراسیون داور ساخته می‌شود calibration_run_id را نام می‌برد: اجرایی از همین مجموعه که برچسب انسانی دارد، وگرنه 422 UNKNOWN_CALIBRATION (T-409).
       x-permission: eval.rubric.manage
       x-events: [eval.rubric.changed.v1]
       requestBody:
@@ -3175,11 +3176,12 @@ paths:
               properties:
                 rubric: { type: object, additionalProperties: true }
                 note: { type: string, maxLength: 500, default: '' }
+                calibration_run_id: { type: string, format: uuid, description: اجرای برچسب‌خورده‌ای که این نسخه از کالیبراسیون آن ساخته شده }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/EvalRubricVersion' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: INVALID_RUBRIC }
+        '422': { description: INVALID_RUBRIC | UNKNOWN_CALIBRATION }
 
   /eval/suites/{id}/rubrics/{number}:
     parameters:
@@ -3356,6 +3358,54 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: PRINCIPAL_CANNOT_RETRIEVE, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '503': { description: AI_NOT_CONFIGURED (بدون embedder), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /eval/runs/{id}/items/{itemId}/labels:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [eval]
+      summary: برچسب انسانی روی پرسش یک داور برای یک مورد تمام‌شده (T-409، EVL-007)
+      description: >-
+        برچسب‌ها افزوده می‌شوند و هرگز امتیاز ذخیره‌شدهٔ داور را تغییر نمی‌دهند؛ برچسب جدیدتر برای همان مورد و داور در گزارش توافق جای قبلی را می‌گیرد.
+        داور باید در روبریک اجرا باشد (وگرنه 422 JUDGE_NOT_IN_RUBRIC) و مورد باید done یا failed باشد (وگرنه 409 ITEM_NOT_FINISHED).
+      x-permission: eval.suite.edit
+      x-events: [eval.label.added.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [judge, verdict]
+              properties:
+                judge: { $ref: '#/components/schemas/EvalJudge' }
+                verdict: { type: string, enum: [pass, fail] }
+                score: { type: integer, minimum: 1, maximum: 5 }
+                note: { type: string, maxLength: 2000, default: '' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/EvalLabel' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: ITEM_NOT_FINISHED, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '422': { description: JUDGE_NOT_IN_RUBRIC, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /eval/runs/{id}/agreement:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [eval]
+      summary: توافق داور و انسان برای هر داور — درصد توافق، کاپای کوهن و فهرست اختلاف‌ها (T-409، EVL-007)
+      description: >-
+        برای هر مورد و داور، تازه‌ترین برچسب انسانی با حکم ذخیره‌شدهٔ داور در دور فعلی مورد جفت می‌شود؛ حکم داور = امتیاز ≥ pass_at روبریک خود اجرا.
+        kappa وقتی تعریف‌نشده است (توافق تصادفی = ۱) null است. برچسب‌هایی که داور برایشان امتیاز نداده در unpaired_labels شمرده می‌شوند.
+      x-permission: eval.run.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/EvalAgreement' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /eval/runs/{id}/pause:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -6344,15 +6394,64 @@ components:
         created_at: { type: string, format: date-time }
     EvalRubricVersion:
       type: object
-      required: [id, suite_id, number, note, rubric, created_by, created_at]
+      required: [id, suite_id, number, note, rubric, calibration_run_id, created_by, created_at]
       properties:
         id: { type: string, format: uuid }
         suite_id: { type: string, format: uuid }
         number: { type: integer }
         note: { type: string }
         rubric: { type: object, additionalProperties: true, description: روبریک ذخیره‌شده با همهٔ پیش‌فرض‌ها (judges، checks، length، language، pass_score، gate) }
+        calibration_run_id: { type: string, format: uuid, nullable: true, description: اجرای برچسب‌خورده‌ای که این نسخه از کالیبراسیون آن ساخته شده (T-409) }
         created_by: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
+    EvalJudge:
+      type: string
+      enum: [expectation, faithfulness, brand_voice, safety]
+    EvalLabel:
+      type: object
+      required: [id, run_item_id, judge, verdict, score, note, created_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        run_item_id: { type: string, format: uuid }
+        judge: { $ref: '#/components/schemas/EvalJudge' }
+        verdict: { type: string, enum: [pass, fail] }
+        score: { type: integer, minimum: 1, maximum: 5, nullable: true }
+        note: { type: string }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    EvalAgreement:
+      type: object
+      required: [run_id, judges, unpaired_labels]
+      properties:
+        run_id: { type: string, format: uuid }
+        unpaired_labels: { type: integer }
+        judges:
+          type: array
+          items:
+            type: object
+            required: [judge, pass_at, pairs, agreed, agreement, kappa, disagreements]
+            properties:
+              judge: { $ref: '#/components/schemas/EvalJudge' }
+              pass_at: { type: integer }
+              pairs: { type: integer }
+              agreed: { type: integer }
+              agreement: { type: number, nullable: true, description: agreed / pairs (۴ رقم اعشار) }
+              kappa: { type: number, nullable: true, description: کاپای کوهن روی pass/fail؛ null وقتی تعریف‌نشده است }
+              disagreements: { type: array, items: { $ref: '#/components/schemas/EvalDisagreement' } }
+    EvalDisagreement:
+      type: object
+      required: [item_id, ordinal, case_key, judge_score, judge_verdict, human_verdict, human_score, note, labelled_by, labelled_at]
+      properties:
+        item_id: { type: string, format: uuid }
+        ordinal: { type: integer }
+        case_key: { type: string }
+        judge_score: { type: integer }
+        judge_verdict: { type: string, enum: [pass, fail] }
+        human_verdict: { type: string, enum: [pass, fail] }
+        human_score: { type: integer, nullable: true }
+        note: { type: string }
+        labelled_by: { type: string, format: uuid }
+        labelled_at: { type: string, format: date-time }
     EvalBaseline:
       type: object
       required: [id, suite_id, run_id, approved_by, note, created_at]
