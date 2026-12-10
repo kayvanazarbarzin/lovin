@@ -1,9 +1,11 @@
 // System status (T-351): health and version of each component, settings waiting for a restart, the
-// public base URL check, the last backup results (T-413) and the named secrets (fingerprint only,
-// write-only rotation).
+// public base URL check, the last backup results (T-413), the named secrets (fingerprint only,
+// write-only rotation) and the operations runbooks (T-419).
 import { formatDate, type Locale, type MessageKey, type Translate } from '@lavin/i18n';
 import { Bidi, Table, type Column } from '@lavin/ui';
+import Link from 'next/link';
 import { BackupStatus, type BackupView } from '../../../../features/system/BackupStatus.tsx';
+import { RUNBOOKS, runbookTitle } from '../../../../features/system/runbooks.ts';
 import { SecretRotate } from '../../../../features/system/SecretRotate.tsx';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
 import { getLocale, getT } from '../../../../lib/locale.ts';
@@ -154,6 +156,26 @@ function Secrets({ loaded, t, locale }: SecretsProps) {
   );
 }
 
+function Runbooks({ t }: { t: Translate }) {
+  return (
+    <section aria-labelledby="runbooks" className="flex flex-col gap-2">
+      <h2 id="runbooks" className="font-semibold">
+        {t('system.runbooks.title')}
+      </h2>
+      <p className="text-sm text-muted">{t('system.runbooks.hint')}</p>
+      <ul className="list-disc ps-6">
+        {RUNBOOKS.map((slug) => (
+          <li key={slug}>
+            <Link href={`/admin/system/runbooks/${slug}`} className="underline">
+              {t(runbookTitle(slug))}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default async function SystemPage() {
   const [locale, t] = await Promise.all([getLocale(), getT()]);
   const session = await requireSession('/admin/system');
@@ -182,6 +204,7 @@ export default async function SystemPage() {
         <Problem status={system.status} t={t} />
       )}
       <Secrets loaded={secrets} t={t} locale={locale} />
+      <Runbooks t={t} />
     </main>
   );
 }

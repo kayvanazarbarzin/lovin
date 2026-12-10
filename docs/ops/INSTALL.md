@@ -27,6 +27,7 @@ pnpm db:migrate && pnpm authz:seed && pnpm org:install
 - هر دو فایل فقط برای کاربر جاری خواندنی‌اند (`0600`).
 - فقط **نام** متغیرهای ساخته‌شده را چاپ می‌کند و هیچ مقدار محرمانه‌ای را نشان نمی‌دهد.
 - اگر `.env` یا فایل KEK از قبل وجود داشته باشد، کاری نمی‌کند و با خطا خارج می‌شود. هیچ‌وقت چیزی را بازنویسی نمی‌کند، چون KEK تازه همهٔ رازهای ذخیره‌شده را غیرقابل‌خواندن می‌کند.
+- بعد از گرفتن نسخهٔ جدید، `pnpm setup:env --upgrade` فقط متغیرهای تازهٔ `env.example` را به `.env` اضافه می‌کند و به خطوط موجود و KEK دست نمی‌زند ([ارتقا](runbooks/install-upgrade.md)).
 
 ### بعد از این مرحله هیچ فایلی را ویرایش نکنید
 مدیر سیستم بعد از `setup:env` دیگر هیچ فایلی را دستی ویرایش نمی‌کند. همهٔ تنظیمات دیگر در رابط مدیریت انجام می‌شود:
@@ -78,6 +79,7 @@ Then start the applications (`pnpm api:dev`, `pnpm worker:dev`, `pnpm web:dev`).
 - Both files are readable by the current user only (`0600`).
 - Prints only the **names** of the generated variables, never a secret.
 - If `.env` or the KEK file already exists, it does nothing and exits with an error. It never overwrites, because a new KEK would make every stored secret unreadable.
+- After pulling a new version, `pnpm setup:env --upgrade` appends only the variables `env.example` added since, leaving existing lines and the KEK alone ([upgrade runbook](runbooks/install-upgrade.md), in Persian).
 
 ### No file editing after this step
 The administrator never edits files after `setup:env`. Everything else is set in the admin UI:

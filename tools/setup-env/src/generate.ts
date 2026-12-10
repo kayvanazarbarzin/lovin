@@ -1,6 +1,7 @@
 // Install-time `.env` (T-353): env.example with every empty bootstrap secret filled by a random
-// value, a new tenant id, and the installation's host in the browser-facing URLs. Pure, so it is
-// tested without the disk; cli.ts writes the files and prints only variable names.
+// value, a new tenant id, and the installation's host in the browser-facing URLs; on an upgrade
+// (T-419) only the variables a newer env.example added. Pure, so it is tested without the disk;
+// cli.ts writes the files and prints only variable names.
 import { randomBytes, randomUUID } from 'node:crypto';
 
 /** Empty variables that get a random value: passwords, client secrets, keys and tokens. */
@@ -69,4 +70,33 @@ export function generateEnv(template: string, host: string): GeneratedEnv {
   if (host !== 'localhost')
     content = content.replace(/^# OIDC_ISSUER=.*$/m, issuerLine(content, host));
   return { content, generated };
+}
+
+export interface AddedEnv {
+  /** Lines to append to the install's `.env`. */
+  content: string;
+  /** Names of the appended variables (never the values). */
+  added: string[];
+}
+
+/** The browser-facing host the install was set up with. */
+function hostOf(current: string) {
+  const web = /^LAVIN_WEB_URL=(.+)$/m.exec(current)?.[1]?.trim();
+  return web && URL.canParse(web) ? new URL(web).hostname : 'localhost';
+}
+
+/** Variables of a newer env.example that the install's `.env` lacks (an upgrade): secrets get a
+ * random value, the rest the template's. Existing lines are never touched, and the tenant id is
+ * never made up: a new one would split the installation's data from its tenant. */
+export function missingEnv(template: string, current: string): AddedEnv {
+  const present = new Set([...current.matchAll(/^([A-Z][A-Z0-9_]*)=/gm)].map((match) => match[1]));
+  const host = hostOf(current);
+  const added: string[] = [];
+  const lines: string[] = [];
+  for (const [, name = '', value = ''] of template.matchAll(/^([A-Z][A-Z0-9_]*)=(.*)$/gm)) {
+    if (present.has(name) || NOT_GENERATED.test(name) || name === 'LAVIN_TENANT_ID') continue;
+    added.push(name);
+    lines.push(`${name}=${valueFor(name, value, host) ?? value}`);
+  }
+  return { content: lines.join('\n'), added };
 }

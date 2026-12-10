@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { generateEnv, isHostName } from './generate.ts';
+import { generateEnv, isHostName, missingEnv } from './generate.ts';
 
 const template = readFileSync(new URL('../../../env.example', import.meta.url), 'utf8');
 const valueOf = (content: string, name: string) =>
@@ -13,6 +13,7 @@ describe('generateEnv', () => {
       'POSTGRES_SUPERUSER_PASSWORD',
       'KEYCLOAK_WEB_CLIENT_SECRET',
       'S3_ACCESS_KEY',
+      'ALERT_WEBHOOK_TOKEN',
     ])
       expect(generated).toContain(name);
     const values = generated.map((name) => valueOf(content, name) ?? '');
@@ -58,5 +59,40 @@ describe('generateEnv', () => {
     expect(isHostName('10.0.0.5')).toBe(true);
     expect(isHostName('-bad')).toBe(false);
     expect(isHostName('a b')).toBe(false);
+  });
+});
+
+describe('missingEnv (upgrade)', () => {
+  const installed = generateEnv(template, 'crm.example.ir').content;
+  const without = (content: string, ...names: string[]) =>
+    content
+      .split('\n')
+      .filter((line) => !names.some((name) => line.startsWith(`${name}=`)))
+      .join('\n');
+
+  it('adds only what the install lacks: secrets random, settings as in the template', () => {
+    const old = without(
+      installed,
+      'ALERT_WEBHOOK_TOKEN',
+      'KEYCLOAK_ADMIN_API_CLIENT_SECRET',
+      'FLOWABLE_REST_USER',
+    );
+    const { content, added } = missingEnv(template, old);
+    expect(added.sort()).toEqual([
+      'ALERT_WEBHOOK_TOKEN',
+      'FLOWABLE_REST_USER',
+      'KEYCLOAK_ADMIN_API_CLIENT_SECRET',
+    ]);
+    expect(valueOf(content, 'ALERT_WEBHOOK_TOKEN')).toMatch(/^[\w-]{32}$/);
+    expect(valueOf(content, 'FLOWABLE_REST_USER')).toBe('lavin-facade');
+    expect(missingEnv(template, installed).added).toEqual([]);
+  });
+
+  it('keeps the install host in browser URLs and never makes up a tenant or test values', () => {
+    const old = without(installed, 'S3_PUBLIC_URL', 'LAVIN_TENANT_ID', 'CTI_TEST_AMI_SECRET');
+    const { content, added } = missingEnv(template, old);
+    expect(valueOf(content, 'S3_PUBLIC_URL')).toBe('http://crm.example.ir:8333');
+    expect(added).not.toContain('LAVIN_TENANT_ID');
+    expect(added).not.toContain('CTI_TEST_AMI_SECRET');
   });
 });

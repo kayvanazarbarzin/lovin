@@ -1,1 +1,1 @@
-export { generateEnv, type GeneratedEnv } from './generate.ts';
+export { generateEnv, missingEnv, type AddedEnv, type GeneratedEnv } from './generate.ts';
