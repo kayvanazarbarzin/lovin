@@ -140,7 +140,20 @@ export {
   TELEMETRY_ENDPOINT_KEY,
   type LogLevel,
 } from './ops.ts';
-export { readAlertContacts, readOpsSettings, type OpsSettings } from './ops-read.ts';
+export {
+  readAlertContacts,
+  readBackupSettings,
+  readOpsSettings,
+  type BackupSettings,
+  type OpsSettings,
+} from './ops-read.ts';
+export {
+  BACKUP_RETENTION_KEY,
+  BACKUP_SCHEDULE_KEY,
+  BACKUP_TARGET_KEY,
+  type BackupRetention,
+  type BackupSchedule,
+} from './backup.ts';
 export {
   CHANNEL_PROXY_KEY,
   channelProxySchema,

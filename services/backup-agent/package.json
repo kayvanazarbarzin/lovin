@@ -1,0 +1,24 @@
+{
+  "name": "@lavin/backup-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration --testTimeout=900000 --hookTimeout=1200000"
+  },
+  "dependencies": {
+    "@lavin/files": "workspace:*",
+    "@lavin/http": "workspace:*",
+    "@lavin/settings": "workspace:*",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@lavin/authz": "workspace:*",
+    "@lavin/test-kit": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "testcontainers": "^12.2.2"
+  }
+}

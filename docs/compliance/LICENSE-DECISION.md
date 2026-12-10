@@ -61,6 +61,8 @@
 | Prometheus Alertmanager | Apache-2.0 | ✅ | پروفایل `obs`، pin با digest (T-412، تأیید مالک 2026-12-10) |
 | Perses | Apache-2.0 | ✅ | داشبورد به‌صورت کد، پروفایل `obs`، pin با digest (T-412، تأیید مالک 2026-12-10) |
 | Grafana | AGPL-3.0 | ⚠️ | استفاده نمی‌شود: به‌جای آن Perses (تصمیم مالک 2026-12-10، T-412) |
+| pgBackRest | MIT | ✅ | پشتیبان PostgreSQL و بایگانی WAL، پروفایل `backup`، از مخزن PGDG روی تصویر pin‌شدهٔ pgvector (T-413، تأیید مالک 2026-12-10) |
+| restic | BSD-2-Clause | ✅ | پشتیبان رمزشدهٔ فایل‌ها، پروفایل `backup`، از Debian (T-413، تأیید مالک 2026-12-10) |
 | Asterisk / Issabel | GPL-2.0 | ✅ | فقط ارتباط شبکه‌ای (AMI/ARI)؛ بدون link |
 | ClamAV | GPL-2.0 | ✅ | سرویس جدا، بدون link |
 | nodemailer / imapflow / mailparser | MIT-0 / MIT / MIT | ✅ | درایور ایمیل (T-112، تأیید مالک 2026-11-28) |

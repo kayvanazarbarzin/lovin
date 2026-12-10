@@ -2,6 +2,7 @@
 // T-351: the API applies the log level live; the telemetry endpoint is read when a process starts.
 // T-412: the worker mails Alertmanager's alerts to `ops.alert_contact`, read on every alert.
 import { z } from 'zod';
+import { BACKUP_DEFINITIONS, BACKUP_SCHEMAS } from './backup.ts';
 import type { SettingDefinition } from './definition.ts';
 
 export const LOG_LEVEL_KEY = 'ops.log_level';
@@ -55,6 +56,10 @@ export const OPS_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     defaultValue: [],
     labelFa: 'نشانی‌های ایمیل دریافت هشدارهای عملیاتی',
   },
+  ...BACKUP_DEFINITIONS,
 ];
 
-export const OPS_SCHEMAS: Record<string, z.ZodType> = { [ALERT_CONTACT_KEY]: alertContactSchema };
+export const OPS_SCHEMAS: Record<string, z.ZodType> = {
+  [ALERT_CONTACT_KEY]: alertContactSchema,
+  ...BACKUP_SCHEMAS,
+};

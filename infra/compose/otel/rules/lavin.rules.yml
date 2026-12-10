@@ -1,8 +1,8 @@
 # Lavin alert rules (T-412, NFR-011), evaluated by Prometheus (profile obs) and sent through
 # Alertmanager to the worker, which mails `ops.alert_contact`. The metrics come over OTLP through
 # the Collector: the API's `http.server.request.duration` histogram and the worker's ops gauges
-# (apps/worker/src/ops-metrics.ts). `lavin_backup_last_success_timestamp_seconds` is the metric the
-# backup job of T-413 exports. Thresholds: NFR-004 latency, NFR-007 backups. Unit tests:
+# (apps/worker/src/ops-metrics.ts; the backup gauges come from the backup agent's run log, T-413).
+# Thresholds: NFR-004 latency, NFR-007 backups. Unit tests:
 # lavin.rules.test.yml (promtool). Persian rule names for the mail: `ops.alert.rule.<alert>`.
 groups:
   - name: lavin-api
@@ -91,12 +91,17 @@ groups:
         annotations:
           summary: A case escalated after a missed SLA has waited 15 minutes for a supervisor.
       - alert: LavinBackupStale
-        expr: time() - max by (kind) (lavin_backup_last_success_timestamp_seconds) > 26 * 3600
-        for: 10m
+        # The worker exports both while backups are on (ops.backup_schedule): per kind the newest
+        # success (or when backups were last switched on, if later), and 1.5 × the interval. Older
+        # means the agent stopped, fails, or cannot write its target (NFR-007).
+        expr: |
+          time() - max by (kind) (lavin_backup_last_success_timestamp_seconds)
+            > on () group_left () max(lavin_backup_max_age_seconds)
+        for: 5m
         labels:
           severity: critical
         annotations:
-          summary: 'The last successful {{ $labels.kind }} backup is more than 26 hours old.'
+          summary: 'No successful {{ $labels.kind }} backup within 1.5 times the backup interval.'
       - alert: LavinOpsSourceFailing
         expr: min by (source) (lavin_ops_sample_ok) == 0
         for: 5m

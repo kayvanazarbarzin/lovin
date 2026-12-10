@@ -25,3 +25,4 @@ tmp
 docs
 # The RBAC seed (`authz:seed`) reads the permission matrix.
 !docs/security/permission-matrix.csv
+infra/compose/backups

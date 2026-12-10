@@ -1,11 +1,13 @@
 // Operations metrics the alert rules read (T-412, NFR-011), sampled each time the metric reader
 // collects: the outbox backlog and its oldest event, open dead letters and JetStream consumer lag
 // per consumer, provider health (channel circuit breakers, PBX connections, the AI gateway's model
-// engines) and cases escalated for a missed SLA. Every source is sampled on its own; a source that
+// engines), cases escalated for a missed SLA, and (T-413) the age the backup alert compares: per kind
+// the newest successful backup, and 1.5 × the backup interval. Every source is sampled on its own; a source that
 // cannot be read reports `lavin.ops.sample_ok{source} = 0` instead of stale values. Labels are
 // bounded: consumer names, provider kinds and PBX connection names, never ids, tenants or text.
 import { STREAM_NAME, type EventBus } from '@lavin/events';
 import { observeGauges, type GaugeSamples } from '@lavin/observability';
+import { BACKUP_SCHEDULE_KEY, readBackupSettings } from '@lavin/settings';
 import type { Redis } from 'ioredis';
 import type pg from 'pg';
 
@@ -28,7 +30,34 @@ const GAUGES = {
   'lavin.provider.up': { description: '1 when a channel, PBX or AI provider is healthy' },
   'lavin.sla.escalated': { description: 'Open cases escalated after a missed SLA' },
   'lavin.ops.sample_ok': { description: '1 when the source of these metrics could be read' },
+  'lavin.backup.last_success_timestamp': {
+    description: 'Newest successful backup per kind, or when backups were last switched on',
+    unit: 's',
+  },
+  'lavin.backup.max_age': { description: 'Age a backup may reach before the alert', unit: 's' },
 };
+
+/** Only while backups are on: the alert must not fire for an installation that has them off. */
+async function backups(pool: pg.Pool): Promise<GaugeSamples> {
+  const { schedule } = await readBackupSettings(pool);
+  if (!schedule.enabled) return {};
+  const { rows } = await pool.query<{ kind: string; at: number | null }>(
+    `SELECT k.kind, extract(epoch FROM greatest(
+              (SELECT max(finished_at) FROM logs.backup_run r
+                WHERE r.kind = k.kind AND r.status = 'succeeded'),
+              (SELECT max(activated_at) FROM conf.value
+                WHERE key = $1 AND status = 'active' AND environment = 'prod'
+                  AND tenant_id IS NULL AND scope_id IS NULL)))::float8 AS at
+       FROM (VALUES ('database'), ('files')) AS k (kind)`,
+    [BACKUP_SCHEDULE_KEY],
+  );
+  return {
+    'lavin.backup.last_success_timestamp': rows
+      .filter((row) => row.at !== null)
+      .map((row) => ({ value: row.at ?? 0, labels: { kind: row.kind } })),
+    'lavin.backup.max_age': [{ value: schedule.interval_minutes * 60 * 1.5 }],
+  };
+}
 
 async function outbox(pool: pg.Pool): Promise<GaugeSamples> {
   const { rows } = await pool.query<{ backlog: number; oldest: number }>(
@@ -112,7 +141,10 @@ async function providers(sources: OpsSources): Promise<GaugeSamples> {
 /** Reads every source; one that fails is reported as such and leaves its gauges out. */
 export async function sampleOps(sources: OpsSources): Promise<GaugeSamples> {
   const reads: [string, () => Promise<GaugeSamples>][] = [
-    ['database', () => outbox(sources.pool)],
+    [
+      'database',
+      async () => ({ ...(await outbox(sources.pool)), ...(await backups(sources.pool)) }),
+    ],
     ['nats', () => consumers(sources.bus)],
     ['providers', () => providers(sources)],
   ];

@@ -1,7 +1,7 @@
 // @integration — T-351: the system status page shows a stopped worker as down, settings waiting for
 // a restart and a public base URL that differs from LAVIN_WEB_URL; a new `ops.log_level` reaches the
 // API logger through the outbox, JetStream and the consumer without a restart; secret rotation and
-// the secrets list never return a value.
+// the secrets list never return a value. T-413: the page shows the last backup run and success per kind.
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -180,6 +180,7 @@ interface SystemView {
   components: { name: string; status: string; version: string | null }[];
   pending_restart: { key: string }[];
   public_base_url: { value: string | null; web_url: string; differs: boolean };
+  backup: { enabled: boolean; target: string; kinds: unknown[] };
 }
 const system = async () => (await call(admin, { url: '/admin/system' })).json() as SystemView;
 const component = (view: SystemView, name: string) => view.components.find((c) => c.name === name);
@@ -215,6 +216,53 @@ describe('T-351 system status', () => {
   it('is refused, and audited, without a tenant-wide admin.settings.view', async () => {
     const denied = await call(outsider, { url: '/admin/system' });
     expect(denied.statusCode).toBe(403);
+  });
+});
+
+describe('T-413 backup status', () => {
+  it('shows backups off by default, then the target, newest run and last success per kind', async () => {
+    expect((await system()).backup).toEqual({
+      enabled: false,
+      target: 'lavin',
+      kinds: [
+        { kind: 'database', last_success_at: null, last_run: null },
+        { kind: 'files', last_success_at: null, last_run: null },
+      ],
+    });
+    await activate('ops.backup_schedule', { enabled: true, interval_minutes: 60, full_every: 7 });
+    await activate('ops.backup_target', 'nas/lavin');
+    await pool.query(
+      `INSERT INTO logs.backup_run (kind, backup_type, status, target, started_at, finished_at)
+       VALUES ('database', 'full', 'succeeded', 'nas/lavin', '2026-12-01T01:00Z', '2026-12-01T01:10Z'),
+              ('database', 'incr', 'failed', 'nas/lavin', '2026-12-02T01:00Z', '2026-12-02T01:01Z'),
+              ('files', 'snapshot', 'running', 'nas/lavin', '2026-12-02T02:00Z', NULL)`,
+    );
+    expect((await system()).backup).toEqual({
+      enabled: true,
+      target: 'nas/lavin',
+      kinds: [
+        {
+          kind: 'database',
+          last_success_at: '2026-12-01T01:10:00.000Z',
+          last_run: {
+            status: 'failed',
+            type: 'incr',
+            started_at: '2026-12-02T01:00:00.000Z',
+            finished_at: '2026-12-02T01:01:00.000Z',
+          },
+        },
+        {
+          kind: 'files',
+          last_success_at: null,
+          last_run: {
+            status: 'running',
+            type: 'snapshot',
+            started_at: '2026-12-02T02:00:00.000Z',
+            finished_at: null,
+          },
+        },
+      ],
+    });
   });
 });
 

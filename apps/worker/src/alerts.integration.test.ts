@@ -3,13 +3,14 @@
 // configs and dashboards), with the worker exporting its ops metrics over OTLP and serving
 // Alertmanager's webhook. A consumer that stops while events keep coming fires
 // LavinConsumerBacklog, mailed in Persian to `ops.alert_contact`; the dashboard shows live data.
+// T-413: with backups on and no recent success (a stopped backup agent), LavinBackupStale fires.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connectEventBus, consume, createEvent, subjectFor, type EventBus } from '@lavin/events';
 import { startTelemetry, stopTelemetry } from '@lavin/observability/sdk';
-import { ALERT_CONTACT_KEY, kekFromBytes } from '@lavin/settings';
+import { ALERT_CONTACT_KEY, BACKUP_SCHEDULE_KEY, kekFromBytes } from '@lavin/settings';
 import {
   disableRyukOnWindows,
   freePort,
@@ -203,4 +204,37 @@ describe('alerts and dashboards (T-412)', () => {
     const alerts = await run(queries.find((query) => query.includes('ALERTS')) ?? '');
     expect(alerts.map((series) => series.metric['alertname'])).toContain('LavinConsumerBacklog');
   }, 180_000);
+
+  it('backups on with the last success 20 minutes old (agent stopped) fire the backup alert', async () => {
+    await pool.query(
+      `INSERT INTO conf.value (key, tenant_id, environment, value, version, status, actor_id,
+                               activated_at)
+       VALUES ($1, NULL, 'prod', $2, 1, 'active', $3, now() - interval '1 hour')`,
+      [
+        BACKUP_SCHEDULE_KEY,
+        JSON.stringify({ enabled: true, interval_minutes: 1, full_every: 7 }),
+        randomUUID(),
+      ],
+    );
+    await pool.query(
+      `INSERT INTO logs.backup_run (kind, backup_type, status, target, started_at, finished_at)
+       VALUES ('database', 'full', 'succeeded', 'lavin', now() - interval '21 minutes',
+               now() - interval '20 minutes'),
+              ('files', 'snapshot', 'succeeded', 'lavin', now() - interval '20 minutes',
+               now() - interval '20 minutes')`,
+    );
+    const enabledAt = Date.now();
+    const title = 'هشدار لاوین (فعال): پشتیبان‌گیری موفق تازه‌ای انجام نشده است';
+    await waitFor(async () => {
+      const inbox = await mail.inbox(CONTACT);
+      return inbox.some((received) => received.subject.startsWith(title)) ? true : undefined;
+    }, 480_000);
+    // `for: 5m` + export (5 s), scrape and evaluation (15 s each) + group_wait (30 s).
+    expect((Date.now() - enabledAt) / 60_000).toBeLessThan(7);
+    const query = new URLSearchParams({ query: 'lavin_backup_max_age_seconds' });
+    const ages = (await (
+      await fetch(`${obs.prometheusUrl}/api/v1/query?${query}`)
+    ).json()) as PromVector;
+    expect(ages.data.result.map((series) => Number(series.value[1]))).toEqual([90]);
+  }, 540_000);
 });

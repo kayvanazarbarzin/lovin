@@ -1,7 +1,9 @@
 // System status (T-351): health and version of each component, settings waiting for a restart, the
-// public base URL check and the named secrets (fingerprint only, write-only rotation).
+// public base URL check, the last backup results (T-413) and the named secrets (fingerprint only,
+// write-only rotation).
 import { formatDate, type Locale, type MessageKey, type Translate } from '@lavin/i18n';
 import { Bidi, Table, type Column } from '@lavin/ui';
+import { BackupStatus, type BackupView } from '../../../../features/system/BackupStatus.tsx';
 import { SecretRotate } from '../../../../features/system/SecretRotate.tsx';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
 import { getLocale, getT } from '../../../../lib/locale.ts';
@@ -19,6 +21,7 @@ interface SystemView {
   components: ComponentRow[];
   pending_restart: { key: string; label_fa: string; version: number; activated_at: string }[];
   public_base_url: { value: string | null; web_url: string; differs: boolean };
+  backup: BackupView;
 }
 interface SecretRow {
   name: string;
@@ -173,6 +176,7 @@ export default async function SystemPage() {
             locale={locale}
           />
           <PendingRestart view={view} t={t} locale={locale} />
+          <BackupStatus view={view.backup} t={t} locale={locale} />
         </>
       ) : (
         <Problem status={system.status} t={t} />

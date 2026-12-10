@@ -166,21 +166,41 @@ tests:
             exp_annotations:
               summary: No operations metrics arrive; the worker or its telemetry export is down.
 
-  - name: a backup older than 26 hours fires; a fresh one does not
+  - name: a backup older than 1.5 intervals fires; a fresh one or backups switched off do not
     interval: 5m
     input_series:
-      # Unix seconds of the last success: postgres stopped at 0, files keeps up with the clock.
-      - series: lavin_backup_last_success_timestamp_seconds{kind="postgres"}
+      # Unix seconds of the last success: database stopped at 0, files keeps up with the clock.
+      - series: lavin_backup_last_success_timestamp_seconds{kind="database"}
         values: 0x400
       - series: lavin_backup_last_success_timestamp_seconds{kind="files"}
         values: 0+300x400
+      # Daily backups (36 h allowed) until 30 h, when the max age is no longer exported (off).
+      - series: lavin_backup_max_age_seconds
+        values: 129600x360 _x40
     alert_rule_test:
       - eval_time: 25h
         alertname: LavinBackupStale
         exp_alerts: []
-      - eval_time: 27h
+      - eval_time: 37h
+        alertname: LavinBackupStale
+        exp_alerts: []
+  - name: a stale backup fires once older than the max age
+    interval: 5m
+    input_series:
+      - series: lavin_backup_last_success_timestamp_seconds{kind="database"}
+        values: 0x100
+      - series: lavin_backup_last_success_timestamp_seconds{kind="files"}
+        values: 0+300x100
+      # Hourly backups: 1.5 h allowed.
+      - series: lavin_backup_max_age_seconds
+        values: 5400x100
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: LavinBackupStale
+        exp_alerts: []
+      - eval_time: 100m
         alertname: LavinBackupStale
         exp_alerts:
-          - exp_labels: { severity: critical, kind: postgres }
+          - exp_labels: { severity: critical, kind: database }
             exp_annotations:
-              summary: The last successful postgres backup is more than 26 hours old.
+              summary: No successful database backup within 1.5 times the backup interval.

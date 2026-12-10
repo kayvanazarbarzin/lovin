@@ -3632,7 +3632,7 @@ paths:
   /admin/system:
     get:
       tags: [admin]
-      summary: وضعیت سامانه — سلامت و نسخهٔ API، worker، درگاه‌ها و موتورها؛ تنظیم‌های فعال‌شده پس از راه‌اندازی که منتظر راه‌اندازی دوباره‌اند؛ مقایسهٔ ops.public_base_url با LAVIN_WEB_URL (T-351)
+      summary: وضعیت سامانه — سلامت و نسخهٔ API، worker، درگاه‌ها و موتورها؛ تنظیم‌های فعال‌شده پس از راه‌اندازی که منتظر راه‌اندازی دوباره‌اند؛ مقایسهٔ ops.public_base_url با LAVIN_WEB_URL (T-351)؛ آخرین نتیجهٔ پشتیبان‌گیری (T-413)
       description: فقط با admin.settings.view در سطح کل سازمان. هر بررسی حداکثر ۳ ثانیه؛ off یعنی پیکربندی نشده.
       x-permission: admin.settings.view
       responses:
@@ -3642,7 +3642,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [checked_at, components, pending_restart, public_base_url]
+                required: [checked_at, components, pending_restart, public_base_url, backup]
                 properties:
                   checked_at: { type: string, format: date-time }
                   components:
@@ -3672,6 +3672,28 @@ paths:
                       value: { type: [string, 'null'] }
                       web_url: { type: string }
                       differs: { type: boolean }
+                  backup:
+                    type: object
+                    required: [enabled, target, kinds]
+                    properties:
+                      enabled: { type: boolean }
+                      target: { type: string, description: پوشهٔ مقصد زیر ریشهٔ پشتیبان (ops.backup_target) }
+                      kinds:
+                        type: array
+                        items:
+                          type: object
+                          required: [kind, last_success_at, last_run]
+                          properties:
+                            kind: { type: string, enum: [database, files] }
+                            last_success_at: { type: [string, 'null'], format: date-time }
+                            last_run:
+                              type: [object, 'null']
+                              required: [status, type, started_at, finished_at]
+                              properties:
+                                status: { type: string, enum: [running, succeeded, failed] }
+                                type: { type: string, enum: [full, incr, snapshot] }
+                                started_at: { type: string, format: date-time }
+                                finished_at: { type: [string, 'null'], format: date-time }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /admin/secrets:

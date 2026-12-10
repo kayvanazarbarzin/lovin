@@ -17,10 +17,16 @@ export interface LavinDatabase {
   app: pg.ClientConfig;
 }
 
-export async function startLavinDatabase(): Promise<LavinDatabase> {
-  const container = await new PostgreSqlContainer(POSTGRES_IMAGE)
-    .withExposedPorts({ container: 5432, host: await freePort() })
-    .start();
+/** `customize` adds server flags, volumes or a network (the backup agent test, T-413). */
+export async function startLavinDatabase(
+  customize: (container: PostgreSqlContainer) => PostgreSqlContainer = (container) => container,
+): Promise<LavinDatabase> {
+  const container = await customize(
+    new PostgreSqlContainer(POSTGRES_IMAGE).withExposedPorts({
+      container: 5432,
+      host: await freePort(),
+    }),
+  ).start();
   const passwords = { migrator: secret(), app: secret() };
   await withClient({ connectionString: container.getConnectionUri() }, async (admin) => {
     await admin.query(`CREATE ROLE lavin_migrator LOGIN PASSWORD '${passwords.migrator}'`);

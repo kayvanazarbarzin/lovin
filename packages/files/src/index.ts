@@ -1,4 +1,11 @@
-export { MAX_URL_SECONDS, objectStore, type ObjectStore, type ObjectStoreConfig } from './store.ts';
+export {
+  listObjects,
+  MAX_URL_SECONDS,
+  objectStore,
+  type ObjectStore,
+  type ObjectStoreConfig,
+  type StoredObject,
+} from './store.ts';
 export {
   parseReply,
   pingClamd,

@@ -1,6 +1,7 @@
 // GET /admin/system (T-351): health and version of the API, worker, gateways and engines; settings
 // activated after this API process started that wait for a restart; a warning when the public base
-// URL differs from LAVIN_WEB_URL. Installation-wide, so only a tenant-wide `admin.settings.view`.
+// URL differs from LAVIN_WEB_URL; the last backup results (T-413). Installation-wide, so only a
+// tenant-wide `admin.settings.view`.
 import { grantsOf } from '@lavin/authz';
 import { readIntegrationEndpoints } from '@lavin/settings';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -8,6 +9,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import type { AuditStore } from '../audit/index.ts';
+import { backupStatus, backupView } from './backup.ts';
 import { checkComponents, type Component } from './checks.ts';
 
 export interface SystemOptions {
@@ -44,6 +46,7 @@ const systemView = z.object({
     web_url: z.string(),
     differs: z.boolean(),
   }),
+  backup: backupView,
 });
 
 interface PendingRow {
@@ -85,16 +88,18 @@ export function systemRoutes(options: SystemOptions): FastifyPluginAsyncZod {
         const tenantWide = grantsOf(access, PERMISSION)?.some((grant) => !grant.length) ?? false;
         if (!tenantWide)
           return sendDenied(options.audit, request, reply, { status: 403, action: PERMISSION });
-        const [components, pending, base] = await Promise.all([
+        const [components, pending, base, backup] = await Promise.all([
           checkComponents(options.components),
           pendingRestart(options.pool, access.tenantId, options.startedAt),
           publicBase(options),
+          backupStatus(options.pool),
         ]);
         return {
           checked_at: new Date().toISOString(),
           components,
           pending_restart: pending,
           public_base_url: base,
+          backup,
         };
       },
     );

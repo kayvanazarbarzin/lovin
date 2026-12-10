@@ -45,6 +45,7 @@
     "stack:up:meet": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile meet up -d",
     "stack:up:av": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile av up -d",
     "stack:up:obs": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile obs up -d",
+    "stack:up:backup": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile backup up -d --wait --build backup",
     "obs:rules:test": "docker run --rm -v ./infra/compose/otel:/etc/prometheus:ro --entrypoint promtool prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06 test rules /etc/prometheus/rules/lavin.rules.test.yml"
   },
   "devDependencies": {

@@ -5,6 +5,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -38,6 +39,26 @@ function client(endpoint: string, config: ObjectStoreConfig) {
     forcePathStyle: true,
     credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
   });
+}
+
+export interface StoredObject {
+  key: string;
+  size: number;
+  etag: string;
+}
+
+/** Every object of the bucket, page by page (the backup agent's mirror, T-413). */
+export async function* listObjects(config: ObjectStoreConfig): AsyncGenerator<StoredObject> {
+  const s3 = client(config.endpoint, config);
+  let token: string | undefined;
+  do {
+    const page = await s3.send(
+      new ListObjectsV2Command({ Bucket: config.bucket, ContinuationToken: token }),
+    );
+    for (const item of page.Contents ?? [])
+      if (item.Key) yield { key: item.Key, size: item.Size ?? 0, etag: item.ETag ?? '' };
+    token = page.NextContinuationToken;
+  } while (token);
 }
 
 /** RFC 6266 attachment header with a UTF-8 file name (Persian names survive). */

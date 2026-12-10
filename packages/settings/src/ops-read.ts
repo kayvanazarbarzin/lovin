@@ -1,5 +1,19 @@
 // Reads the active operations settings (T-351): log level (applied live by the API) and the OTLP
 // endpoint (read once when a process starts). Unset or unreadable values mean the defaults.
+import type { z } from 'zod';
+import {
+  BACKUP_RETENTION_KEY,
+  BACKUP_SCHEDULE_KEY,
+  BACKUP_TARGET_KEY,
+  backupRetentionSchema,
+  backupScheduleSchema,
+  backupTargetSchema,
+  DEFAULT_RETENTION,
+  DEFAULT_SCHEDULE,
+  DEFAULT_TARGET,
+  type BackupRetention,
+  type BackupSchedule,
+} from './backup.ts';
 import { endpointUrl } from './file-endpoints.ts';
 import { NO_TENANT } from './integration-endpoints-read.ts';
 import {
@@ -36,4 +50,25 @@ export async function readAlertContacts(db: Database): Promise<string[]> {
   const values = await activeValues(db, NO_TENANT, 'prod', [ALERT_CONTACT_KEY]);
   const parsed = alertContactSchema.safeParse(values.get(ALERT_CONTACT_KEY)?.value);
   return parsed.success ? parsed.data : [];
+}
+
+export interface BackupSettings {
+  schedule: BackupSchedule;
+  retention: BackupRetention;
+  target: string;
+}
+
+/** The active backup settings (T-413); an unset or unreadable value means its default. */
+export async function readBackupSettings(db: Database): Promise<BackupSettings> {
+  const keys = [BACKUP_SCHEDULE_KEY, BACKUP_RETENTION_KEY, BACKUP_TARGET_KEY];
+  const values = await activeValues(db, NO_TENANT, 'prod', keys);
+  const read = <T>(key: string, schema: z.ZodType<T>, fallback: T): T => {
+    const parsed = schema.safeParse(values.get(key)?.value);
+    return parsed.success ? parsed.data : fallback;
+  };
+  return {
+    schedule: read(BACKUP_SCHEDULE_KEY, backupScheduleSchema, DEFAULT_SCHEDULE),
+    retention: read(BACKUP_RETENTION_KEY, backupRetentionSchema, DEFAULT_RETENTION),
+    target: read(BACKUP_TARGET_KEY, backupTargetSchema, DEFAULT_TARGET),
+  };
 }
