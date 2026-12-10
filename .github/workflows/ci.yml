@@ -3,6 +3,7 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -16,10 +17,11 @@ env:
   GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
   SEMGREP_IMAGE: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
   CDXGEN_VERSION: 12.9.3
+  OLLAMA_IMAGE: ollama/ollama:0.40.16@sha256:910d0d8107b538fb0894e63163eb195de0cc7aefcbc666dc62d3b18f71124592
 
 jobs:
   verify:
-    name: lint · typecheck · test
+    name: lint · typecheck · unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -35,10 +37,66 @@ jobs:
       - run: pnpm test
       - name: Alert rules (promtool unit tests, T-412)
         run: pnpm obs:rules:test
+
+  browser:
+    name: browser tests (AT-06, AT-11, axe, BFF session)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable && pnpm install --frozen-lockfile
       - run: pnpm --filter @lavin/web exec playwright install --with-deps chromium
-      - run: pnpm test:integration
-      - name: Browser tests (AT-11, axe, BFF session) — Chromium only
+      - name: Browser tests — Chromium only
         run: pnpm --filter @lavin/web test:e2e
+
+  # One job per heavy package (the API in three shards); packages whose tests call a model get
+  # real Ollama with the default local models (ADR-004), cached between runs.
+  integration:
+    name: integration · ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: api 1/3, run: '--filter @lavin/api test:integration --shard=1/3', ollama: true }
+          - { name: api 2/3, run: '--filter @lavin/api test:integration --shard=2/3', ollama: true }
+          - { name: api 3/3, run: '--filter @lavin/api test:integration --shard=3/3', ollama: true }
+          - { name: ai-gateway, run: '--filter @lavin/ai-gateway test:integration', ollama: true }
+          - { name: worker, run: '--filter @lavin/worker test:integration' }
+          - { name: channel-gateway, run: '--filter @lavin/channel-gateway test:integration' }
+          - { name: cti-gateway, run: '--filter @lavin/cti-gateway test:integration' }
+          - { name: crm-adapter, run: '--filter @lavin/crm-adapter test:integration' }
+          - name: platform
+            run: >-
+              --no-bail --filter @lavin/authz --filter @lavin/events --filter @lavin/files
+              --filter @lavin/workflow-facade --filter @lavin/db-migrate
+              --filter @lavin/keycloak-realm --filter @lavin/backup-agent --filter @lavin/web
+              test:integration
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - name: Ollama models cache
+        if: ${{ matrix.ollama }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.ollama/models
+          key: ollama-qwen2.5-7b-phi4-mini-bge-m3-v1
+      - name: Ollama (qwen2.5:7b, phi4-mini, bge-m3)
+        if: ${{ matrix.ollama }}
+        run: |
+          mkdir -p ~/.ollama/models
+          docker run -d --name ollama -p 11434:11434 -v "$HOME/.ollama/models:/root/.ollama/models" "$OLLAMA_IMAGE"
+          for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 2; done
+          for model in qwen2.5:7b phi4-mini bge-m3; do docker exec ollama ollama pull "$model"; done
+          sudo chmod -R a+rX ~/.ollama/models
+      - run: pnpm ${{ matrix.run }}
 
   eval-gate:
     name: EVAL regression gate (fixture suite)
@@ -112,7 +170,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ always() }}
-    needs: [verify, eval-gate, license-gate, dependency-audit, secrets, sast]
+    needs: [verify, browser, integration, eval-gate, license-gate, dependency-audit, secrets, sast]
     runs-on: ubuntu-latest
     steps:
       - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
