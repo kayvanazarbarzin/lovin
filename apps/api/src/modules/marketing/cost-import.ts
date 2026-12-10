@@ -4,7 +4,7 @@
 import type { Queryable } from '@lavin/events';
 import type { Pool } from 'pg';
 import { transaction } from '../../db.ts';
-import { CsvSyntaxError } from './csv.ts';
+import { CsvSyntaxError } from '../../csv.ts';
 import { readCostCsv, type CostIssue, type CostRow as CsvCostRow } from './cost-csv.ts';
 import {
   auditCosts,

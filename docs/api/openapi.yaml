@@ -2960,6 +2960,124 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { description: SEARCH_NOT_CONFIGURED }
 
+  /eval/suites:
+    get:
+      tags: [eval]
+      summary: Golden Setهای در scope (واحد سازمانی یا مالک) — T-402، EVL-001
+      x-permission: eval.suite.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/EvalSuite' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [eval]
+      summary: ساخت Golden Set خالی (نسخهٔ ۰) در یک واحد؛ مالک = سازنده
+      x-permission: eval.suite.edit
+      x-events: [eval.suite.changed.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, name, business_unit_id]
+              properties:
+                key: { type: string, pattern: '^[a-z][a-z0-9_-]{1,63}$' }
+                name: { type: string, minLength: 1, maxLength: 200 }
+                business_unit_id: { type: string, format: uuid }
+      responses:
+        '201': { description: Created (ETag = version), content: { application/json: { schema: { $ref: '#/components/schemas/EvalSuite' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: SUITE_KEY_TAKEN }
+        '422': { description: UNKNOWN_BUSINESS_UNIT }
+
+  /eval/suites/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [eval]
+      summary: یک Golden Set با فهرست نسخه‌ها (جدیدترین اول)
+      x-permission: eval.suite.view
+      responses:
+        '200':
+          description: OK (ETag = version)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/EvalSuite' }
+                  - { type: object, required: [versions], properties: { versions: { type: array, items: { $ref: '#/components/schemas/EvalSuiteVersion' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /eval/suites/{id}/versions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [eval]
+      summary: ذخیرهٔ فهرست کامل موردها (ویرایشگر یا فایل JSON) به‌عنوان نسخهٔ بعدی و تغییرناپذیر — همه یا هیچ
+      description: >-
+        If-Match = version مجموعه. کلید تکراری → 422 INVALID_CASES با errors[].path = /cases/<index>/key.
+        آخرین نوبت گفت‌وگو باید از کاربر باشد. حداکثر ۲۰۰۰ مورد.
+      x-permission: eval.suite.edit
+      x-events: [eval.suite.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cases]
+              properties:
+                note: { type: string, maxLength: 500 }
+                source: { type: string, enum: [manual, json], default: manual }
+                cases: { type: array, minItems: 1, maxItems: 2000, items: { $ref: '#/components/schemas/EvalCase' } }
+      responses:
+        '201': { description: Created (ETag = version), content: { application/json: { schema: { $ref: '#/components/schemas/EvalSuite' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: INVALID_CASES }
+
+  /eval/suites/{id}/import:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [eval]
+      summary: ورود موردها از CSV به‌عنوان نسخهٔ بعدی — همه یا هیچ (T-402)
+      description: >-
+        سرستون‌ها key,category,input,expected,failure_signals,must_include,must_not_include,weight (category، input و expected الزامی).
+        هر ردیف یک مورد تک‌نوبتی است (چندنوبتی با JSON)؛ فهرست‌ها با | جدا می‌شوند؛ وزن ارقام فارسی و ٫ را می‌پذیرد.
+        حداکثر ۴ مگابایت و ۲۰۰۰ ردیف. هر ردیف خراب → 422 INVALID_ROWS با errors[].path = /rows/<ردیف>/<ستون>
+        (required، too_long، invalid، duplicate_key، unknown_column، missing_column، invalid_csv، no_rows، too_many_rows) و چیزی ذخیره نمی‌شود.
+      x-permission: eval.suite.edit
+      x-events: [eval.suite.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { text/csv: { schema: { type: string } } } }
+      responses:
+        '201': { description: Created (ETag = version), content: { application/json: { schema: { $ref: '#/components/schemas/EvalSuite' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: INVALID_ROWS }
+
+  /eval/suites/{id}/versions/{number}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: number, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      tags: [eval]
+      summary: یک نسخه با موردهایش (تغییرناپذیر)
+      x-permission: eval.suite.view
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/EvalSuiteVersion' }
+                  - { type: object, required: [cases], properties: { cases: { type: array, items: { $ref: '#/components/schemas/EvalCase' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /eval/runs:
     post:
       tags: [eval]
@@ -5865,6 +5983,47 @@ components:
         truncated: { type: boolean }
         created_at: { type: string, format: date-time }
         expires_at: { type: [string, 'null'], format: date-time }
+    EvalSuite:
+      type: object
+      required: [id, key, name, business_unit_id, owner_id, current_version, case_count, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        name: { type: string }
+        business_unit_id: { type: string, format: uuid }
+        owner_id: { type: string, format: uuid }
+        current_version: { type: integer, description: شمارهٔ جدیدترین نسخه (۰ = هنوز موردی ندارد) }
+        case_count: { type: integer }
+        version: { type: integer, description: نسخهٔ ردیف برای If-Match }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    EvalSuiteVersion:
+      type: object
+      required: [number, source, note, case_count, created_by, created_at]
+      properties:
+        number: { type: integer }
+        source: { type: string, enum: [manual, json, csv] }
+        note: { type: string }
+        case_count: { type: integer }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    EvalCase:
+      type: object
+      required: [category, turns, expected]
+      properties:
+        key: { type: string, pattern: '^[a-z0-9][a-z0-9_.-]{0,63}$', description: پیش‌فرض = جایگاه مورد }
+        category: { type: string, maxLength: 64 }
+        turns:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: گفت‌وگوی ارسالی به هدف؛ آخرین نوبت از کاربر
+          items: { type: object, required: [role, content], properties: { role: { type: string, enum: [user, assistant] }, content: { type: string, maxLength: 4000 } } }
+        expected: { type: string, maxLength: 4000 }
+        failure_signals: { type: array, maxItems: 20, items: { type: string, maxLength: 500 } }
+        must_include: { type: array, maxItems: 20, items: { type: string, maxLength: 500 } }
+        must_not_include: { type: array, maxItems: 20, items: { type: string, maxLength: 500 } }
+        weight: { type: number, exclusiveMinimum: 0, maximum: 100, default: 1 }
     EvalRun:
       type: object
       properties:

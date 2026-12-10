@@ -12,7 +12,7 @@ nothing fills it. `eval` is a reserved schema name; a new schema needs an ADR an
 ## Decision
 1. **Schema `eval`**, edited by API module `modules/eval` (suites, rubrics, runs, labels, gate) and
    by `services/eval-service` (run items and judgements only). Every table has `tenant_id`.
-   - `suite` (key, owner, business unit, `version` row lock) → immutable `suite_version` → `case`
+   - `suite` (key, owner, business unit, `version` row lock) → immutable `suite_version` → `test_case`
      (turns, expected behaviour, failure signals, must/must-not phrases, category, weight).
    - immutable `rubric_version` (judge weights, thresholds, critical checks, tolerance).
    - `run` (suite version, rubric version, target, budget, status, starter, totals) → `run_item`

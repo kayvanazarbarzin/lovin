@@ -43,6 +43,7 @@ export {
   type CampaignRunDeps,
 } from './modules/marketing/index.ts';
 export { calendarRoutes } from './modules/calendar/index.ts';
+export { evalRoutes } from './modules/eval/index.ts';
 export {
   analyticsRoutes,
   exportPendingReports,

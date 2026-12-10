@@ -5,7 +5,7 @@
 // Persian digits and separators are accepted. Every problem is reported with its row and column;
 // the caller saves nothing when there is one.
 import { fromJalali, jalaliOf, normalizePersian, toLatinDigits } from '@lavin/i18n';
-import { parseCsv, type CsvRecord } from './csv.ts';
+import { parseCsv, type CsvRecord } from '../../csv.ts';
 
 const COLUMNS = [
   'campaign_id',

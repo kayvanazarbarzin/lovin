@@ -42,6 +42,7 @@ import {
   segmentContacts,
 } from './modules/marketing/index.ts';
 import { calendarRoutes } from './modules/calendar/index.ts';
+import { evalRoutes } from './modules/eval/index.ts';
 import { analyticsRoutes } from './modules/analytics/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { iamRoutes, identityService } from './modules/iam/index.ts';
@@ -200,6 +201,7 @@ const app = await buildApp({
       files,
       ...(aiGateway ? { embed: gatewayEmbedder(aiGateway) } : {}),
     }),
+    evalRoutes({ pool, audit }),
     ...(crm ? [crmRoutes({ pool, audit, crm }), salesRoutes({ pool, audit, crm, kek })] : []),
     ...(crm && config.jitsi
       ? [

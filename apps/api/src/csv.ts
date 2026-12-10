@@ -1,6 +1,7 @@
-// A small RFC 4180 reader for cost imports (T-329): comma-separated cells, double-quoted cells with
-// "" escapes and line breaks inside, CRLF or LF, a leading BOM. Each record keeps the line it
-// starts on (the spreadsheet row users see), so errors can name it. Blank lines are skipped.
+// A small RFC 4180 reader for CSV imports (T-329 costs, T-402 golden sets): comma-separated
+// cells, double-quoted cells with "" escapes and line breaks inside, CRLF or LF, a leading BOM.
+// Each record keeps the line it starts on (the spreadsheet row users see), so errors can name it.
+// Blank lines are skipped.
 
 export interface CsvRecord {
   line: number;

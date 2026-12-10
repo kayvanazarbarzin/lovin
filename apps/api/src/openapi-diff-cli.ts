@@ -10,6 +10,7 @@ import { cortezaClient, cortezaCrm } from '@lavin/crm-adapter';
 import { createAuditStore } from './modules/audit/index.ts';
 import { aiRoutes } from './modules/ai/index.ts';
 import { knowledgeRoutes } from './modules/knowledge/index.ts';
+import { evalRoutes } from './modules/eval/index.ts';
 import { broadcastRoutes } from './modules/broadcasts/index.ts';
 import { calendarRoutes } from './modules/calendar/index.ts';
 import { analyticsRoutes } from './modules/analytics/index.ts';
@@ -67,6 +68,7 @@ const app = await buildApp({
     calendarRoutes({ pool, audit }),
     aiRoutes({ pool, audit }),
     knowledgeRoutes({ pool, audit, files: null }),
+    evalRoutes({ pool, audit }),
     crmRoutes({ pool, audit, crm }),
     salesRoutes({ pool, audit, crm, kek }),
     meetingRoutes({ pool, audit, crm, minter: { mint: async () => null } }),

@@ -1,6 +1,6 @@
 // T-329: the CSV reader and the rows of a cost import (days, amounts, problems by row and column).
 import { describe, expect, it } from 'vitest';
-import { CsvSyntaxError, parseCsv } from './csv.ts';
+import { CsvSyntaxError, parseCsv } from '../../csv.ts';
 import { dayStart, nextDayStart, readCostCsv } from './cost-csv.ts';
 
 const TEHRAN = 'Asia/Tehran';

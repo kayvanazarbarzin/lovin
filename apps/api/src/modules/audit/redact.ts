@@ -62,10 +62,12 @@ const CODE_FIELDS = new Set([
   'tool',
   'tool_refusal',
   'password_method',
+  // how a golden-set version was entered (T-402): manual | json | csv
+  'import_format',
 ]);
 // AD group names, paths and DNs of group mappings (T-347): ASCII, no address or Persian name.
 const GROUP_REF = /^[A-Za-z0-9 ._,=/-]{1,512}$/;
-const INTEGER_FIELDS = new Set(['version', 'pipeline_version', 'result_status']);
+const INTEGER_FIELDS = new Set(['version', 'pipeline_version', 'result_status', 'case_count']);
 const BOOLEAN_FIELDS = new Set(['is_lead', 'official_holidays']);
 // Work calendars (T-348): week days, wall times, holiday dates and the IANA zone hold no personal
 // data, so each calendar version stays readable in the audit trail.
