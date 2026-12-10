@@ -79,7 +79,7 @@ function versionReadRoutes(options: ContentDeps): FastifyPluginAsyncZod {
       if (!draft) return sendDenied(options.audit, request, reply, notFound);
       const row = await findVersion(options.pool, draft.id, request.params.number);
       if (!row) return sendProblem(request, reply, { status: 404, code: 'VERSION_NOT_FOUND' });
-      return reply.send(toVersionView(row));
+      return toVersionView(row);
     });
     const diff = { tags, params: draftParams, querystring: diffQuery, response: { 200: diffView } };
     app.get('/drafts/:id/diff', { config, schema: diff }, async (request, reply) => {
@@ -92,7 +92,7 @@ function versionReadRoutes(options: ContentDeps): FastifyPluginAsyncZod {
       ]);
       if (!before || !after)
         return sendProblem(request, reply, { status: 404, code: 'VERSION_NOT_FOUND' });
-      return reply.send(toDiffView(from, to, diffBlocks(before.body.blocks, after.body.blocks)));
+      return toDiffView(from, to, diffBlocks(before.body.blocks, after.body.blocks));
     });
   };
 }

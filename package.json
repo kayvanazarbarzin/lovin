@@ -24,6 +24,7 @@
     "db:test-migrations": "pnpm --filter @lavin/db-migrate test:integration",
     "authz:seed": "node --env-file=.env packages/authz/src/seed-cli.ts",
     "org:install": "node --env-file=.env apps/api/src/org-cli.ts install",
+    "secrets:rotate-kek": "node --env-file=.env apps/api/src/kek-cli.ts",
     "org:sync": "node --env-file=.env apps/api/src/org-cli.ts sync",
     "events:replay": "node --env-file=.env packages/events/src/cli.ts",
     "api:dev": "node --env-file=.env apps/api/src/server.ts",

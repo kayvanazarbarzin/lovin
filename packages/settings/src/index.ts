@@ -23,6 +23,7 @@ export {
   type Kek,
   type SecretAddress,
 } from './secrets.ts';
+export { rewrapSecrets } from './kek-rotation.ts';
 export {
   activateVersion,
   activeValues,

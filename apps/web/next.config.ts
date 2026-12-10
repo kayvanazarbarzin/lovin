@@ -1,7 +1,24 @@
 import type { NextConfig } from 'next';
 
+// Response headers of every page and asset (T-417, ZAP baseline). The CSP only closes framing,
+// <base> and plugins: script/style/img sources need a per-request nonce for Next's inline
+// bootstrap scripts and the deployment's object-store origin, a follow-up (DECISIONS 2026-12-10).
+const SECURITY_HEADERS = [
+  {
+    key: 'Content-Security-Policy',
+    value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+  },
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'Permissions-Policy', value: 'geolocation=(), payment=(), usb=()' },
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
+];
+
 const config: NextConfig = {
   poweredByHeader: false,
+  headers: async () => [{ source: '/:path*', headers: SECURITY_HEADERS }],
   // Browser tests run a second dev server beside the style guide one, each with its own build dir.
   distDir: process.env['NEXT_DIST_DIR'] ?? '.next',
   reactStrictMode: true,

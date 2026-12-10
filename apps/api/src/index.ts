@@ -1,4 +1,5 @@
 export { API_PREFIX, buildApp, type AppOptions, type RoutePermission } from './app.ts';
+export { contractModules } from './contract-modules.ts';
 export { backgroundConsumers, PROCESS_BOARDS, type ConsumerDefinition } from './consumers.ts';
 export type { AssistDeps } from './modules/ai/index.ts';
 export { leadScoringConsumer, refreshSalesAnalytics } from './modules/crm/index.ts';

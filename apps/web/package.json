@@ -11,7 +11,8 @@
     "test": "vitest run --exclude \"**/*.integration.test.ts\"",
     "test:integration": "vitest run integration --testTimeout=120000 --hookTimeout=900000",
     "test:e2e": "playwright test",
-    "test:vitals": "playwright test -c playwright.audit.config.ts web-vitals"
+    "test:vitals": "playwright test -c playwright.audit.config.ts web-vitals",
+    "test:zap": "playwright test -c playwright.audit.config.ts zap.e2e"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

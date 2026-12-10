@@ -30,4 +30,4 @@ export {
   type FileServices,
   type LiveFileInput,
 } from './live.ts';
-export { openFile, sealFile, type SealedFile, type WrappingKey } from './sealed.ts';
+export { openFile, rewrapFileKey, sealFile, type SealedFile, type WrappingKey } from './sealed.ts';

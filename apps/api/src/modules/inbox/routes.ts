@@ -111,7 +111,7 @@ function readRoutes(options: InboxOptions): FastifyPluginAsyncZod {
         const row = await findConversation(options.pool, lookup);
         if (!row) return sendDenied(options.audit, request, reply, { status: 404, action: VIEW });
         const input = { conversationId: row.id, after: request.query.after };
-        return reply.send(await threadMessages(options.pool, input));
+        return threadMessages(options.pool, input);
       },
     );
   };

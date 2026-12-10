@@ -169,6 +169,7 @@ describe('T-116 board API', () => {
     expect(
       (await call(agent, 'POST', `/tasks/boards/${randomUUID()}/views`, input)).statusCode,
     ).toBe(404);
+    expect((await call(agent, 'GET', `/tasks/boards/${randomUUID()}/views`)).statusCode).toBe(404);
     expect((await call(agent, 'DELETE', `/tasks/views/${id}`)).statusCode).toBe(204);
   });
 });

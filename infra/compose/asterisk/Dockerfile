@@ -5,6 +5,11 @@ RUN apk add --no-cache asterisk=20.9.3-r1 sipp=3.7.3-r0
 COPY etc/ /etc/asterisk/
 COPY sipp/ /sipp/
 COPY entrypoint.sh /entrypoint.sh
-RUN chmod 755 /entrypoint.sh
+RUN chmod 755 /entrypoint.sh \
+  && mkdir -p /var/run/asterisk \
+  && chown -R asterisk:asterisk \
+    /etc/asterisk /var/lib/asterisk /var/spool/asterisk /var/log/asterisk /var/run/asterisk
+# The entrypoint writes manager.conf; ports 5038/5060 need no root.
+USER asterisk
 EXPOSE 5038 5060/udp
 ENTRYPOINT ["/entrypoint.sh"]

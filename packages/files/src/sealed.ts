@@ -27,7 +27,10 @@ function seal(key: Buffer, plaintext: Buffer, aad: string): Buffer {
 }
 
 function open(key: Buffer, sealed: Buffer, aad: string): Buffer {
-  const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, IV));
+  // A fixed tag length: a shortened tag would otherwise be accepted (CWE-310, semgrep).
+  const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, IV), {
+    authTagLength: TAG,
+  });
   decipher.setAAD(Buffer.from(aad, 'utf8'));
   decipher.setAuthTag(sealed.subarray(IV, IV + TAG));
   return Buffer.concat([decipher.update(sealed.subarray(IV + TAG)), decipher.final()]);
@@ -52,6 +55,22 @@ export function openFile(kek: WrappingKey, sealed: SealedFile, aad: string): Buf
   const fileKey = open(kek.key, sealed.wrappedKey, kek.id + aad);
   try {
     return open(fileKey, sealed.body, aad);
+  } finally {
+    fileKey.fill(0);
+  }
+}
+
+/** KEK rotation: the same file key, wrapped by `to` instead of `from`; the stored body is unchanged. */
+export function rewrapFileKey(
+  from: WrappingKey,
+  to: WrappingKey,
+  sealed: Pick<SealedFile, 'wrappedKey' | 'kekId'>,
+  aad: string,
+): Pick<SealedFile, 'wrappedKey' | 'kekId'> {
+  if (sealed.kekId !== from.id) throw new Error(`file is wrapped by another KEK (${sealed.kekId})`);
+  const fileKey = open(from.key, sealed.wrappedKey, from.id + aad);
+  try {
+    return { wrappedKey: seal(to.key, fileKey, to.id + aad), kekId: to.id };
   } finally {
     fileKey.fill(0);
   }

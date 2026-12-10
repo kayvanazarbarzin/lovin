@@ -137,6 +137,23 @@ describe('realm lavin', () => {
     expect([token['aud']].flat()).toContain('lavin-api');
   });
 
+  it('client secret rotation (T-417 drill): after the realm is re-applied only the new secret works', async () => {
+    const grant = (clientSecret: string) =>
+      tokenRequest({
+        grant_type: 'client_credentials',
+        client_id: 'lavin-worker',
+        client_secret: clientSecret,
+      });
+    const rotated = secret();
+    await stack.applyRealm({ KEYCLOAK_WORKER_CLIENT_SECRET: rotated });
+    const old = await grant(stack.secrets.workerClientSecret);
+    expect(old['access_token']).toBeUndefined();
+    expect(old['error']).toBe('unauthorized_client');
+    expect((await grant(rotated))['access_token']).toBeTruthy();
+    await stack.applyRealm(); // back to the stack's secret for the tests after this one
+    expect((await grant(stack.secrets.workerClientSecret))['access_token']).toBeTruthy();
+  });
+
   it('admin OTP switch on: an admin without OTP must enrol, then is asked once per login', async () => {
     // The admin OTP setting (T-345) binds the browser flow through the Admin API.
     await stack.directory.bindBrowserFlow(true);

@@ -39,11 +39,14 @@ async function boardExists(pool: Pool, access: Access, boardId: string) {
   return rowCount === 1;
 }
 
-function listRoute(app: App, { pool }: ViewOptions) {
+function listRoute(app: App, { pool, audit }: ViewOptions) {
   const schema = { tags: ['tasks'], params: boardParams, response: { 200: z.array(view) } };
-  app.get('/tasks/boards/:boardId/views', { config, schema }, async (request) => {
+  app.get('/tasks/boards/:boardId/views', { config, schema }, async (request, reply) => {
     const access = request.access;
     if (!access?.userId) return [];
+    // Another tenant's board answers 404 like the POST, not an empty list (T-417 sweep).
+    if (!(await boardExists(pool, access, request.params.boardId)))
+      return sendDenied(audit, request, reply, { status: 404, action: ACTION });
     const { rows } = await pool.query(
       `SELECT ${COLUMNS} FROM task.saved_view
         WHERE board_id = $1 AND owner_id = $2 AND tenant_id = $3 ORDER BY name`,

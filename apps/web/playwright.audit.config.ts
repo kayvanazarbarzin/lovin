@@ -1,10 +1,11 @@
 // Audit runs on a production build (`next build` + `next start`, started by each spec, so no
-// `next dev` here): `pnpm --filter @lavin/web test:vitals` (T-416, NFR-005 Core Web Vitals).
+// `next dev` here): `pnpm --filter @lavin/web test:vitals` (T-416, NFR-005 Core Web Vitals) and
+// `pnpm --filter @lavin/web test:zap` (T-417, OWASP ZAP baseline).
 import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'e2e',
-  testMatch: ['web-vitals.e2e.ts'],
+  testMatch: ['web-vitals.e2e.ts', 'zap.e2e.ts'],
   timeout: 1_200_000,
   fullyParallel: false,
   reporter: [['list']],

@@ -7,8 +7,8 @@ const PORT = Number(process.env['E2E_WEB_PORT'] ?? 3100);
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.e2e.ts',
-  // Production-build audits (web vitals) have their own config: playwright.audit.config.ts.
-  testIgnore: ['**/web-vitals.e2e.ts'],
+  // Production-build audits (web vitals, ZAP) have their own config: playwright.audit.config.ts.
+  testIgnore: ['**/web-vitals.e2e.ts', '**/zap.e2e.ts'],
   timeout: 60_000,
   fullyParallel: false,
   reporter: [['list']],
