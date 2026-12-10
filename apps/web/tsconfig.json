@@ -28,7 +28,8 @@
     ".next-e2e-landing/types/**/*.ts",
     ".next-e2e-vitals/types/**/*.ts",
     ".next-e2e-zap/types/**/*.ts",
-    "playwright.audit.config.ts"
+    "playwright.audit.config.ts",
+    ".next-e2e-runbooks/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }
