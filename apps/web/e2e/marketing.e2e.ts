@@ -248,6 +248,7 @@ test('a second marketing manager reviews and approves on the campaign page; axe 
   await expect(status(page)).toHaveAttribute('data-status', 'in_approval');
   await stack.pump(tenant);
   await page.reload();
+  await hydrated(page);
   await expect(card).toContainText('تأیید برند و حقوقی کمپین');
   await card.getByRole('button', { name: 'تأیید شد' }).click();
   await expect(status(page)).toHaveAttribute('data-status', 'scheduled');
