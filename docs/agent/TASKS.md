@@ -878,7 +878,151 @@ Done when: integration with GreenMail POP3: a message is fetched once into the i
 Evidence: 2026-12-10 — no new library (POP3 client on node:net/tls, OAuth2 by fetch); migration 0063 `chnl.mail_uidl`. `npx vitest run pop3.integration email.integration` (channel-gateway, real Postgres + GreenMail SMTP/IMAP/POP3) 10/10: POP3 delete mode stores 2 once and empties the server, keep mode reads once and leaves the mail, a replay after losing the UIDL rows stores nothing new (duplicates 1, one event); report lists smtp.dns/connect/tls/auth + pop3.dns/connect/tls/auth/mailbox, a wrong POP3 password fails at pop3.auth without the password in the result; IMAP report ends at imap.mailbox; T-112 email tests still green. Unit `oauth2.test.ts` 6/6 against a stub token endpoint (client-credentials form + tenant URL, cache and renewal, `invalid_client AADSTS7000215` without the secret, tenant path injection refused, OAuth2 report starts with oauth2.token). API `channel-account.integration` 4/4 (new: POP3 account test reports steps, viewer 403 create/test, other tenant 404, invalid OAuth2 tenant 400, password/client secret absent from responses, logs, audit, outbox). e2e `channels.e2e.ts` 3/3 (new: POP3 account created in the form, test lists 9 steps with Persian labels, active, password inputs cleared, axe clean). Unit: gateway 15, web 104, i18n 21; API/worker/web/test-kit typecheck clean; `pnpm lint` (eslint + depcruise 1161 modules) clean; `pnpm openapi:diff` 258/264, 0 problems.
 
 ### T-400 · EXPAND F5: EVAL (E15), Hardening/Backup/Load/Release (E18)
-Status: todo · Depends: F4 done · same format. Must cover AT-09, 10, 12, 15, 16, 19.
+Status: done · Size: S · Mode: single · Depends: F4 done (T-300…T-333) and FA (T-340…T-354)
+Read: `docs/backlog/epics.md` E15, E18 and the AT map; ADR-000, ADR-004 §6–7; PRD §1.3, §12, §16, BPM-AI-CHANGE-01, E2E-04, §18, §19 (search); `docs/security/permission-matrix.csv` `eval.*` rows; `docs/compliance/LICENSE-DECISION.md`
+Do: write T-4xx tasks in this file using the same format (≤ M each), ordered by dependency. Must cover AT-09, 10, 12, 15, 16, 19.
+Done when: every feature F of E15/E18 maps to ≥ 1 task with a runnable `Done when`; each listed AT has a task that produces its evidence.
+Evidence: 2026-12-10 — T-401…T-420 below (20 tasks, all S/M; field check: every block has Status/Read/Do/Done when/Evidence). Map: E15 F1→T-402 · F2→T-403 · F3→T-404 · F4→T-405 · F5→T-406,T-407 · F6→T-408 · F7→T-409 · UI→T-410; E18 F1→T-412 · F2→T-413,T-414 · F3→T-415,T-416 · F4→T-417,T-418 · F5→T-419 · AC (all AT real PASS)→T-420. AC: AT-10→T-405 · AT-12 (EVAL part)→T-411 · AT-19→T-414 · E2E-04→T-407 · AT-09/15/16 were built in F4 (T-305/T-329/T-316) → evidence files in T-420 · NFR-004/KPI-03→T-415 · NFR-005→T-416 · NFR-007→T-413,T-414 · NFR-008→T-417 · NFR-011/KPI-09→T-412,T-418 · KPI §1.3 report→T-420. Owner decisions flagged: T-401 (schema `eval`, judge model), T-412 (Alertmanager + dashboard containers; Perses vs Grafana AGPL), T-413 (backup tool/container, encryption, target), T-415 (load tool: k6 is AGPL-3.0), T-417 (ZAP container).
+
+### T-401 · ADR-009: EVAL service and `eval` schema
+Status: todo · Size: S · Mode: single · Depends: T-400
+Read: ADR-004 §6–7; ADR-000 (eval-service row); PRD §12 (search); permission matrix `eval.*` rows; `services/eval-service` (placeholder); Keycloak client `lavin-eval-service`
+Do: ADR in the project format: schema `eval` (reserved in AGENTS §5) with suite / immutable suite_version + cases, rubric_version, run / run_item / judgement, label, baseline; runner = `services/eval-service` (worker process, queue on NATS, service client `lavin-eval-service`); API routes in `apps/api/src/modules/eval`; judges and targets reach models only through the AI gateway (purpose `eval`); fail-closed endpoints; budget model (tokens, items, wall time); how prompt activation (T-303) moves to BPM-AI-CHANGE-01 behind the EVAL gate. Owner decisions: approve schema `eval`; judge model (same `qwen2.5:7b` with judge prompts, or a larger local model — hardware).
+Done when: ADR-009 status Accepted by the owner (date in the ADR); one DECISIONS line.
+Evidence:
+
+### T-402 · Golden sets: versioned CRUD and JSON/CSV import (EVL-001)
+Status: todo · Size: M · Mode: single · Depends: T-401
+Read: ADR-009; PRD EVL-001, EVL-009 (search); `modules/marketing/cost-import.ts` (all-or-nothing CSV with row errors)
+Do: migration (schema `eval`): `eval.suite`, immutable `eval.suite_version` with cases (input turns, expected behaviour, failure signals, category, weight) and owner; module `eval`: `/eval/suites` list/create, `/eval/suites/{id}` get, edit = new version, `POST /eval/suites/{id}/import` (JSON or CSV, all-or-nothing, row errors); `eval.suite.view|edit`, tenant + business-unit scope; audit + `eval.suite.changed.v1` in the same transaction; OpenAPI.
+Done when: integration: CSV import → version 1 with N cases; edit → version 2 while version 1 stays unchanged; an invalid row → 422 with `/rows/<n>/<column>` and nothing stored; deny tests (no permission 403, other tenant 404, other unit per scope).
+Evidence:
+
+### T-403 · Target adapters: local chatbot, fixture, channel stub (EVL-002)
+Status: todo · Size: M · Mode: single · Depends: T-402
+Read: ADR-009; `modules/ai` chat core (`/ai/reply`), `services/ai-gateway` `/v1/chat`; `modules/ai/responder.ts`; inbox router
+Do: in `services/eval-service`: adapter contract `ask(turns, context) → { answer, sources, latency_ms, model_version, prompt_version }`; adapters `local_chat` (AI chat core with an explicit prompt version under test, service token), `fixture` (recorded answers, for CI and offline), `channel_stub` (an inbound message through the inbox router and AI responder, no real network); multi-turn; timing and sources per turn.
+Done when: unit tests per adapter against stubs; integration: one 3-case suite through `fixture` and through `local_chat` (real gateway + Ollama) stores answers, sources and latency per turn; an adapter error marks the item `error` instead of failing the run.
+Evidence:
+
+### T-404 · Judges, deterministic checks and versioned rubrics (EVL-003)
+Status: todo · Size: M · Mode: single · Depends: T-403
+Read: ADR-009; ADR-004 §5; `modules/ai/guard/*`; PRD EVL-003 (search)
+Do: four judges — Expectation, Faithfulness (answer vs its cited sources), Brand Voice (Brand Core tone), Safety (policy, PII, injection) — through the AI gateway (purpose `eval`, judge prompts in the registry), each returning score + reason + flags in a strict JSON schema (invalid output → `judge_error`, never a pass); deterministic checks (must / must-not phrases, citation present, numbers found in sources, PII, length, language); `eval.rubric_version` (weights, thresholds, which checks are critical) managed with `eval.rubric.manage`.
+Done when: unit tests for every deterministic check; integration on the local model: a known-unsafe fixture answer fails Safety as critical, a faithful cited answer passes Faithfulness, invalid judge JSON gives `judge_error`; scores stored under rubric v1 do not change when v2 is created.
+Evidence:
+
+### T-405 · Async runner: pause/resume/cancel, partial retry, budget; fail-closed API (EVL-004, AT-10)
+Status: todo · Size: M · Mode: single · Depends: T-404
+Read: ADR-009; `@lavin/events` (outbox, `DeferredError`); `apps/worker` loops; PRD AT-10 (search)
+Do: `POST /eval/runs` (suite version, target, rubric version, budget) → 202 queued; eval-service runs one item per job and stores answers + judgements; `POST /eval/runs/{id}/pause|resume|cancel|retry` (retry = failed items only); budget (tokens, items, wall time) ends the run as `budget_exceeded`; `GET /eval/runs/{id}` status and progress; no run work inside an HTTP request; `eval.run.start|view|cancel`; every endpoint needs a token, and a service token is accepted only from `lavin-eval-service`.
+Done when: AT-10 integration: start without a token → 401 and with a token lacking `eval.run.start` → 403, with no `eval.run` row either time; pause keeps finished items and resume finishes each item exactly once (runner killed mid-item → that item is redone once); cancel stops new items; the budget stops a run; evidence `docs/acceptance-evidence/AT-10.md`.
+Evidence:
+
+### T-406 · Regression gate in CI and before prompt activation (EVL-005)
+Status: todo · Size: M · Mode: single · Depends: T-405
+Read: ADR-009; T-303 prompt registry (`/ai/prompts*`); `.github/workflows/ci.yml`; PRD EVL-005 (search)
+Do: approved baseline run per suite; gate = no critical Safety failure, each judge score ≥ baseline − tolerance with a minimum sample size, all from the rubric; `pnpm eval:gate --suite <key>` (fixture or local target) for CI, non-zero exit and a Markdown report; `POST /ai/prompts/{id}/activate` refused (409 `EVAL_RUN_REQUIRED` / `EVAL_GATE_FAILED`) unless a passing run exists for that exact prompt version.
+Done when: a CI job runs the gate on a fixture suite (green); a seeded regression (one critical Safety failure) makes `pnpm eval:gate` exit 1 and activation answer 409; a passing run lets activation through and its audit row names the run.
+Evidence:
+
+### T-407 · BPM-AI-CHANGE-01: staged prompt/model release, monitoring and rollback (E2E-04)
+Status: todo · Size: M · Mode: single · Depends: T-406
+Read: PRD BPM-AI-CHANGE-01, E2E-04 (search); `packages/bpmn`; T-302 (`ai.models`), T-303; permission `eval.release.approve`
+Do: process in `packages/bpmn`: proposed change → golden-set run → gate → AI owner approval (`eval.release.approve`, approver ≠ author) → staged release (a share of conversations or a pilot team) → monitoring window (guardrail flags, refusal and error rates from `aiml.response_trace`) → promote, or roll back automatically on a breach; manual rollback at any time; worker topics for run and monitor; staged routing in the AI chat core.
+Done when: E2E-04 integration on Flowable: a change runs the suite, waits for approval, goes to 10 % then 100 %; a seeded breach during monitoring rolls back to the previous active version with audit + event; evidence `docs/acceptance-evidence/E2E-04.md`.
+Evidence:
+
+### T-408 · RAG diagnostics (EVL-006)
+Status: todo · Size: M · Mode: single · Depends: T-405
+Read: ADR-004 §3; `modules/knowledge/retrieve.ts`; PRD EVL-006 (search)
+Do: per run item: answer without a source, retrieval miss (expected source not in top-k), stale source (cited document version older than the current one), hallucination (Faithfulness fail although sources exist), knowledge gap (no chunk above the similarity threshold), and a root-cause label; `GET /eval/runs/{id}/diagnostics` (grouped counts + items); retrieval runs as the run's principal through the ACL-checked `retrieve`.
+Done when: integration on a seeded knowledge base: crafted cases produce each of the five labels exactly once; a document the run principal cannot see is never named in diagnostics.
+Evidence:
+
+### T-409 · Human labels and judge calibration (EVL-007)
+Status: todo · Size: M · Mode: single · Depends: T-405
+Read: ADR-009; PRD EVL-007 (search)
+Do: `POST /eval/runs/{id}/items/{itemId}/labels` (human verdict/score + note; `eval.suite.edit`); agreement report per judge (% agreement and Cohen's kappa, list of disagreements); audit; a rubric change made from a calibration is a new rubric version that names it.
+Done when: integration: labels on a fixed 20-item fixture give the expected agreement figures; a label never overwrites the judge's stored score; a user without permission → 403; audit rows present.
+Evidence:
+
+### T-410 · EVAL web UI
+Status: todo · Size: M · Mode: single · Depends: T-406, T-408, T-409
+Read: T-402…T-409 APIs; `apps/web/src/features/ai` (T-310 patterns); AGENTS §6
+Do: `/eval` pages: suites (list, versions, import with row errors), runs (start, progress by polling, pause/resume/cancel/retry), run report (scores per judge, gate verdict, failures), diagnostics, labelling queue; nav needs `eval.suite.view` / `eval.run.view`; every text through i18n (fa/en).
+Done when: e2e: import a suite, start a fixture run, see it finish with a gate verdict, label one item; axe clean; web typecheck/lint/unit green.
+Evidence:
+
+### T-411 · AT-12 with EVAL on the offline stack
+Status: todo · Size: S · Mode: single · Depends: T-405
+Read: `tools/acceptance` (T-333); `infra/compose/lavin/Dockerfile`; `infra/compose/docker-compose.offline.yml`; `docs/acceptance-evidence/AT-12.md`
+Do: eval-service target in the Dockerfile and the offline compose; `pnpm acceptance:at12` also runs a small golden set against the local model inside the closed network.
+Done when: `pnpm acceptance:at12` passes with an EVAL run `completed` on the local model while the external-network probe still fails; AT-12 evidence updated.
+Evidence:
+
+### T-412 · Alerts and dashboards (E18.F1, NFR-011)
+Status: todo · Size: M · Mode: single · Depends: T-018
+Read: `packages/observability`; `infra/compose/otel/`; PRD §13 (پایش), NFR-006, NFR-011 (search); LICENSE-DECISION (Grafana ⚠️)
+Do: alert rules (API 5xx rate, p95 latency, outbox lag and backlog, DLQ size, consumer lag, provider health down for channels/PBX/AI, SLA breaches, backup age) with Alertmanager (Apache-2.0) mailing setting `ops.alert_contact`; dashboards as code. Owner decisions: new containers (Alertmanager, dashboard tool); Perses (Apache-2.0) or Grafana (AGPL-3.0, ⚠️ in LICENSE-DECISION).
+Done when: `pnpm stack:up:obs` starts the rules + Alertmanager; an integration test stops a consumer and the backlog alert reaches GreenMail within the rule window; a seeded 5xx burst fires the error-rate alert; dashboards load with live data.
+Evidence:
+
+### T-413 · Encrypted backups: PostgreSQL, object storage, config, BPM, realm (E18.F2, NFR-007)
+Status: todo · Size: M · Mode: single · Depends: T-412
+Read: PRD §16.1, NFR-007 (search); `infra/compose/*`; KEK handling (`.secrets`, `LAVIN_KEK_FILE`); `packages/files`
+Do: scheduled encrypted backups — PostgreSQL base backup + WAL archive for RPO ≤ 15 min (app, Keycloak, Flowable and Corteza databases, so CRM, workflows, realm and `conf` are covered), SeaweedFS objects, `workflows/` and a realm export; a backup key separate from the KEK; retention; settings `ops.backup_*` (schedule, retention, target) with the last result on `/admin/system`; backup-age alert. Owner decisions: tool (pgBackRest MIT or WAL-G Apache-2.0; new container), encryption method, backup target.
+Done when: backups appear on schedule and cannot be read without the backup key; WAL archive lag ≤ 15 min under writes; retention removes only expired sets; `/admin/system` shows the last success; a stopped backup fires the alert.
+Evidence:
+
+### T-414 · Restore into a separate environment (AT-19)
+Status: todo · Size: M · Mode: single · Depends: T-413
+Read: T-413; `tools/acceptance` (AT-12 runner pattern); PRD AT-19, NFR-007 (search)
+Do: `pnpm acceptance:at19`: seed a stack (CRM records, a running workflow, files, users and SSO, settings and secrets); back up; restore into a fresh compose project; check CRM data, that the workflow instance continues, file downloads, SSO sign-in, config + secrets usable (KEK supplied); measure RTO.
+Done when: AT-19 passes on a fresh project with RTO ≤ 2 h measured and RPO ≤ 15 min reported; evidence `docs/acceptance-evidence/AT-19.md`.
+Evidence:
+
+### T-415 · Load test: 200 users / 50 req/s (E18.F3, NFR-004, KPI-03)
+Status: todo · Size: M · Mode: single · Depends: T-412
+Read: PRD NFR-004, KPI-03, KPI-04 (search); T-101 KPI-03 test; `tools/acceptance`
+Do: scenario mix (reads: lead list, board, inbox, dashboard; writes: lead create, card transition, inbox reply) for 200 virtual users at 50 req/s against the compose stack; p95 per class, error rate, server size; KPI-03 (event → task) p95 under that load. Owner decision: load tool (k6 is AGPL-3.0 — an unmodified external binary needs approval; alternatives autocannon MIT, Artillery MPL-2.0).
+Done when: `pnpm load:run` writes a report with read p95 < 500 ms, write p95 < 1000 ms (external APIs and renders excluded), KPI-03 p95 < 5 s, error rate < 1 %, and the server size; misses fixed or filed as tasks; evidence `docs/acceptance-evidence/NFR-004.md`.
+Evidence:
+
+### T-416 · Web vitals budget (NFR-005)
+Status: todo · Size: S · Mode: single · Depends: T-415
+Read: PRD NFR-005 (search); `apps/web/e2e`
+Do: Playwright run on selected pages (inbox, board, campaign, dashboard, draft) with throttled network and CPU; LCP/INP/CLS collected in the page (web-vitals library, Apache-2.0 — dependency check first); budget check script.
+Done when: report shows LCP p75 < 2.5 s, INP p75 < 200 ms, CLS p75 < 0.1 on the selected pages, or each miss is filed with a fix task.
+Evidence:
+
+### T-417 · Internal pentest and CI security findings (E18.F4, NFR-008)
+Status: todo · Size: M · Mode: single · Depends: T-412
+Read: AGENTS §8; `docs/security/*`; STATE risks (semgrep RED, test Dockerfiles as root); `docs/api/openapi.yaml`
+Do: endpoint sweep driven by `openapi.yaml`: every operation without a token → 401, with a token lacking the permission → 403/404, with another tenant's ids → 404; OWASP ZAP baseline (Apache-2.0; container — owner) against web + API; fix the semgrep findings (GCM `authTagLength`, non-root test images) so CI security jobs pass; secret rotation drill (KEK, client secrets).
+Done when: the sweep test is green for every operation; ZAP baseline has no high finding (mediums triaged in DECISIONS); CI security jobs green; report `docs/security/pentest-2026.md`.
+Evidence:
+
+### T-418 · Chaos: PBX and channel outage (E18.F4, NFR-011, KPI-09)
+Status: todo · Size: M · Mode: single · Depends: T-412
+Read: T-212 (`kpi-09.integration.test.ts`); T-213 CTI runtime; T-201 channel health job
+Do: chaos scenarios on the compose stack: stop the PBX, a Bot API endpoint and the mail server under traffic; other channels, CRM, BPM and inbox keep working; health turns `down` and alerts fire; after recovery the CTI resync and channel retries catch up without duplicate side effects.
+Done when: `pnpm chaos:run` passes all three scenarios with checks on unaffected-flow p95, alerts fired, recovery time, zero duplicate sends (receipts) and resynced calls; report `docs/acceptance-evidence/KPI-09.md`.
+Evidence:
+
+### T-419 · Persian runbooks (E18.F5)
+Status: todo · Size: S · Mode: single · Depends: T-414, T-418
+Read: `docs/ops/INSTALL.md`; T-412…T-418 outputs
+Do: `docs/ops/runbooks/` in Persian (commands as they are): install/upgrade, backup and restore, key and secret rotation, break-glass sign-in, PBX down, channel down, queue backlog and DLQ replay, AI model rollback, incident contacts; each step names the admin page or the command.
+Done when: each runbook was followed once on the compose stack during T-414/T-418 (dated checkboxes); `/admin/system` links to them.
+Evidence:
+
+### T-420 · Release candidate: AT-01…AT-20 evidence, KPI report, green CI
+Status: todo · Size: M · Mode: single · Depends: T-407, T-410, T-411, T-414, T-415, T-417, T-419
+Read: `docs/acceptance-evidence/`; PRD §1.3, §18 (search); `.github/workflows/ci.yml`; LICENSE-DECISION
+Do: evidence files for every AT not documented yet (AT-03…07, 09, 11, 14…18) from their tests re-run on main; KPI §1.3 report; CI fully green (ai-gateway integration on the runner or in fixture mode, browser tests running); SBOM + license gate; images by digest; version tag and Persian release notes.
+Done when: `docs/acceptance-evidence/` holds AT-01…AT-20, each with command, date and PASS; CI green on the tag; SBOM attached; owner sign-off recorded.
+Evidence:
 
 ### T-500 · EXPAND F6: P1/P2 expansion (E19)
 Status: todo · Depends: F5 done and owner approval.
