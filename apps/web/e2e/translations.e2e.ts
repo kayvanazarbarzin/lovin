@@ -74,6 +74,8 @@ test('translations: override a Persian nav label, then back to default', async (
   await page.waitForLoadState('networkidle');
   await expect(navLink(page, 'خانه')).toBeVisible();
   await openHomeRow(page);
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.map((entry) => entry.id)).toEqual([]);
 

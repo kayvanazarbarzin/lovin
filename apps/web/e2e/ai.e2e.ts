@@ -285,6 +285,8 @@ test('axe: no violations on the AI pages', async ({ page }) => {
     await page.goto(`${base}${path}`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await hydrated(page);
+    // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+    await expect(page).toHaveTitle(/\S/u);
     const results = await new AxeBuilder({ page }).analyze();
     expect({ path, violations: results.violations.map((entry) => entry.id) }).toEqual({
       path,

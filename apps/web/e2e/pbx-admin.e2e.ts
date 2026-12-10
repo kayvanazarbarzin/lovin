@@ -134,6 +134,8 @@ test('admin adds a second PBX, the test passes and the status turns connected', 
   await expect(row(page, 'PBX-2').locator('[data-status]')).toHaveText('متصل', { timeout: 30_000 });
   await expect(page.locator('body')).not.toContainText(pbx.events.secret);
 
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
 });

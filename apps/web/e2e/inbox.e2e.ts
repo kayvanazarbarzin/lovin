@@ -112,6 +112,16 @@ const items = (page: Page) => page.getByTestId('conversation-item');
 const item = (page: Page, id: string) => page.locator(`[data-conversation-id="${id}"]`);
 const thread = (page: Page) => page.getByTestId('thread-message');
 
+async function expectNoSeriousViolations(page: Page) {
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
+  const results = await new AxeBuilder({ page }).analyze();
+  const serious = results.violations.filter((entry) =>
+    ['serious', 'critical'].includes(entry.impact ?? ''),
+  );
+  expect(serious.map((entry) => entry.id)).toEqual([]);
+}
+
 test('inbox: scoped list, assign, canned reply, live inbound', async ({ page }) => {
   const mine = await receive(org.teamA, 'سلام، سفارشم هنوز نرسیده است.');
   const other = await receive(org.teamB, 'پیام مشتری تیم ب');
@@ -151,11 +161,7 @@ test('inbox: scoped list, assign, canned reply, live inbound', async ({ page }) 
   await expect(item(page, fresh.conversationId)).toBeVisible({ timeout: 20_000 });
   await expect(items(page)).toHaveCount(2);
 
-  const results = await new AxeBuilder({ page }).analyze();
-  const serious = results.violations.filter((entry) =>
-    ['serious', 'critical'].includes(entry.impact ?? ''),
-  );
-  expect(serious.map((entry) => entry.id)).toEqual([]);
+  await expectNoSeriousViolations(page);
 });
 
 test('T-352: an English user sees the English canned reply title', async ({ page }) => {

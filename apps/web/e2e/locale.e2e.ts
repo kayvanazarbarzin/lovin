@@ -82,6 +82,8 @@ async function expectLayout(page: Page, locale: 'fa' | 'en') {
   await expect(page.getByRole('button', { name: signOut })).toBeVisible();
   const home = locale === 'fa' ? 'خانه' : 'Home';
   await expect(page.getByRole('link', { name: home, exact: true })).toBeVisible();
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.map((entry) => entry.id)).toEqual([]);
 }

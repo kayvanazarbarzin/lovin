@@ -52,7 +52,9 @@ async function startServices() {
   const stop = async () => {
     await pool.end();
     cache.disconnect();
-    await Promise.all([mail.stop(), stack.stop(), database.container.stop(), valkey.stop()]);
+    // The mail server is on the stack's network: stop it first, or removing the network fails.
+    await mail.stop();
+    await Promise.all([stack.stop(), database.container.stop(), valkey.stop()]);
   };
   return { stack, mail, pool, cache, stop };
 }

@@ -155,6 +155,8 @@ test('the landing page is Persian, right-to-left and shows only the approved ver
   await expect(page.getByLabel('نام و نام خانوادگی')).toHaveAttribute('required', '');
   await expect(page.getByLabel('شمارهٔ تلفن (اختیاری)')).toBeVisible();
   await expect(page.getByLabel('با دریافت پیامک تبلیغاتی موافقم.')).not.toBeChecked();
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   const severe = results.violations.filter((v) => ['serious', 'critical'].includes(v.impact ?? ''));
   expect(severe.map((v) => v.id)).toEqual([]);

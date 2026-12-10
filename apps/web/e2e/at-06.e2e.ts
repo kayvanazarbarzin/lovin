@@ -141,6 +141,8 @@ test('AT-06: illegal drag rolls back with the reason; legal drag stays; SSE adds
     timeout: 20_000,
   });
 
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   const serious = results.violations.filter((item) =>
     ['serious', 'critical'].includes(item.impact ?? ''),

@@ -114,6 +114,8 @@ async function expectPage(page: Page, path: string, heading: MessageKey | null, 
     const texts = await page.locator(INTERFACE).allInnerTexts();
     expect(texts.filter((text) => /[؀-ۿ]/u.test(text))).toEqual([]);
   }
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.map((entry) => `${path}: ${entry.id}`)).toEqual([]);
 }

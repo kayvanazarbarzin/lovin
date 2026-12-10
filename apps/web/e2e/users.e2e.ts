@@ -76,6 +76,8 @@ test('users: assign a role from the page', async ({ page }) => {
   await page.getByRole('link', { name: 'کاربر آزمون' }).click();
   await page.waitForURL(`${base}/admin/users/${userId}`);
   await page.waitForLoadState('networkidle');
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.map((entry) => entry.id)).toEqual([]);
 
@@ -106,6 +108,7 @@ test('users: create and disable a local account, map an AD group', async ({ page
   await page.waitForURL(/\/admin\/users\/[0-9a-f-]{36}\?created=set$/u);
   await expect(page.getByText('حساب ساخته شد. رمز موقت')).toBeVisible();
   await page.waitForLoadState('networkidle');
+  await expect(page).toHaveTitle(/\S/u);
   const accountPage = await new AxeBuilder({ page }).analyze();
   expect(accountPage.violations.map((entry) => entry.id)).toEqual([]);
 
@@ -124,6 +127,7 @@ test('users: create and disable a local account, map an AD group', async ({ page
   await expect(page.getByText('نگاشت اعمال شد.')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'حذف نگاشت lavin-sales' })).toBeVisible();
+  await expect(page).toHaveTitle(/\S/u);
   const groupsPage = await new AxeBuilder({ page }).analyze();
   expect(groupsPage.violations.map((entry) => entry.id)).toEqual([]);
 });

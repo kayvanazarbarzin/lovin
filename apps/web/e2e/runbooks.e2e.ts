@@ -78,6 +78,8 @@ test('a system admin opens a runbook from /admin/system and reads it', async ({ 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('قطع مرکز تلفن (PBX)');
   await expect(page.locator('pre')).toContainText('asterisk -rx "core show uptime"');
   await expect(page.locator('pre')).toContainText('## اجرای آزمایشی');
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.map((entry) => entry.id)).toEqual([]);
 

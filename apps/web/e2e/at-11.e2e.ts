@@ -77,6 +77,8 @@ test('settings editor: fields from the definition, Jalali history, approve and r
 });
 
 test('axe: no serious or critical violations', async ({ page }) => {
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   const blocking = results.violations
     .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
