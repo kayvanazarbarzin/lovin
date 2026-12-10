@@ -955,11 +955,11 @@ Done when: e2e: import a suite, start a fixture run, see it finish with a gate v
 Evidence: 2026-12-10 — `playwright test eval.e2e.ts` 1/1 (real Keycloak + in-process eval runner with stand-in judge: create suite, CSV import refused with row errors (row ۲ expected required) then accepted as v1 with 3 cases, rubric v1 saved, fixture run from an answers file reaches تمام‌شده 3/3, gate verdict «دروازه: رد» with BASELINE_REQUIRED and Expectation mean ۵, one label on c1 shown, agreement table; axe 0 violations on /eval, suite, run and labels pages); API `eval-report.integration` 4/4 (units, runs list, report, labelling queue: allow/deny/cross-tenant) and eval-* integration 8 files/36 tests; `pnpm --filter @lavin/web test` 112 passed (eval-model + navigation tests), i18n bundle tests 21 passed; `pnpm lint` + `pnpm typecheck` green; `pnpm openapi:diff` 0 problems; `pnpm audit:licenses` all allowed.
 
 ### T-411 · AT-12 with EVAL on the offline stack
-Status: todo · Size: S · Mode: single · Depends: T-405
+Status: done · Size: S · Mode: single · Depends: T-405
 Read: `tools/acceptance` (T-333); `infra/compose/lavin/Dockerfile`; `infra/compose/docker-compose.offline.yml`; `docs/acceptance-evidence/AT-12.md`
 Do: eval-service target in the Dockerfile and the offline compose; `pnpm acceptance:at12` also runs a small golden set against the local model inside the closed network.
 Done when: `pnpm acceptance:at12` passes with an EVAL run `completed` on the local model while the external-network probe still fails; AT-12 evidence updated.
-Evidence:
+Evidence: 2026-12-10 — `pnpm acceptance:at12` exit 0, "AT-12: PASS": curl tapi.bale.ai exit 6 / 1.1.1.1 exit 7 and fetch EAI_AGAIN (egress blocked); CRM, content+BPM, local chat, Bale-failed steps PASS; "PASS EVAL golden set on the local model — knowledge document indexed; run (local_chat, 3 cases) completed in 116 s: 3/3 done, 0 failed, 2 passed; answers by ollama:qwen2.5:7b@845dbda0ea48, judged by ollama:qwen2.5:7b@845dbda0ea48". `pnpm --filter @lavin/acceptance typecheck`, eslint + prettier on tools/acceptance clean. Dockerfile target `eval-service`, offline compose service `eval-service`; docs/acceptance-evidence/AT-12.md updated (EVAL row, memory note).
 
 ### T-412 · Alerts and dashboards (E18.F1, NFR-011)
 Status: todo · Size: M · Mode: single · Depends: T-018

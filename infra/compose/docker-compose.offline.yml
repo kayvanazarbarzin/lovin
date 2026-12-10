@@ -1,7 +1,7 @@
 # AT-12 offline acceptance (T-333): the stack with no route out. Used on top of docker-compose.yml
 # by `pnpm acceptance:at12` as its own project (`lavin-offline`), so a running `lavin` stack is
-# untouched. Every network is `internal: true` (no egress, no published ports); the API, worker and
-# AI gateway run from infra/compose/lavin/Dockerfile. Local models come from the `lavin` stack's
+# untouched. Every network is `internal: true` (no egress, no published ports); the API, worker,
+# AI gateway and EVAL runner (T-411) run from infra/compose/lavin/Dockerfile. Local models come from the `lavin` stack's
 # Ollama volume (pulled while online). Setup credentials (migrator role, Keycloak admin) reach only
 # the one-off setup containers (`run -e`), never the long-running services.
 networks:
@@ -104,3 +104,15 @@ services:
       OLLAMA_URL: http://ollama:11434
       AI_GATEWAY_HOST: 0.0.0.0
       AI_GATEWAY_PORT: '8090'
+
+  # EVAL runner (T-411): golden-set runs against the local model. Answers come from the API's
+  # `/eval/internal/answer`, judges from the AI gateway, both as client `lavin-eval-service`.
+  eval-service:
+    <<: *lavin-service
+    build: { context: ../.., dockerfile: infra/compose/lavin/Dockerfile, target: eval-service }
+    image: lavin-eval-service:offline
+    environment:
+      <<: *lavin-env
+      KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET: ${KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET:?set in .env}
+      CORE_API_URL: http://api:3001
+      EVAL_POLL_MS: '1000'

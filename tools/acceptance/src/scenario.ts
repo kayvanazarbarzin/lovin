@@ -20,7 +20,7 @@ export async function step(name: string, check: () => Promise<string>): Promise<
   }
 }
 
-function expectStatus(answer: Answer, status: number, what: string) {
+export function expectStatus(answer: Answer, status: number, what: string) {
   if (answer.status === status) return;
   throw new Error(`${what}: ${answer.status} ${JSON.stringify(answer.body).slice(0, 300)}`);
 }

@@ -131,18 +131,25 @@ export async function seedPerson(
   return { id, user };
 }
 
-const AGENT_PROMPT =
-  'تو دستیار کارشناس پشتیبانی هستی. اگر کاربر خواست چیزی ثبت شود، ابزار مناسب را با عنوان کوتاه ' +
-  'فارسی صدا بزن؛ وگرنه کوتاه و به فارسی پاسخ بده.';
+const PROMPTS = {
+  'ai.agent':
+    'تو دستیار کارشناس پشتیبانی هستی. اگر کاربر خواست چیزی ثبت شود، ابزار مناسب را با عنوان کوتاه ' +
+    'فارسی صدا بزن؛ وگرنه کوتاه و به فارسی پاسخ بده.',
+  // The reply core EVAL's `local_chat` target asks (T-411).
+  'ai.reply': 'فقط از منابع داده‌شده، کوتاه و به فارسی پاسخ بده.',
+};
 
-/** The agent prompt, active (an ai_admin's approval, done before the cut, as in the AI tests). */
-export async function activateAgentPrompt(pool: Pool, tenant: string) {
-  await pool.query(
-    `INSERT INTO aiml.prompt_version
-       (tenant_id, prompt_key, version, body, model_ref, params, status, created_by, approved_by)
-     VALUES ($1, 'ai.agent', 1, $2, 'chat', '{"max_tokens":200,"temperature":0}', 'active', $3, $4)`,
-    [tenant, AGENT_PROMPT, randomUUID(), randomUUID()],
-  );
+/** The agent and reply prompts, active (an ai_admin's approval, done before the cut, as in the AI
+ * tests). */
+export async function activatePrompts(pool: Pool, tenant: string) {
+  for (const [key, body] of Object.entries(PROMPTS)) {
+    await pool.query(
+      `INSERT INTO aiml.prompt_version
+         (tenant_id, prompt_key, version, body, model_ref, params, status, created_by, approved_by)
+       VALUES ($1, $2, 1, $3, 'chat', '{"max_tokens":200,"temperature":0}', 'active', $4, $5)`,
+      [tenant, key, body, randomUUID(), randomUUID()],
+    );
+  }
 }
 
 const VERIFIED_TEXT = { text: { supported: true, verified_at: '2026-12-01T00:00:00Z' } };

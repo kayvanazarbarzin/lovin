@@ -1,7 +1,7 @@
-// `pnpm acceptance:at12` (T-333): AT-12 on a stack with no route out. Builds the API, worker and AI
-// gateway images, starts project `lavin-offline` (every network internal), migrates and seeds it,
-// sets Corteza up, proves that an external curl inside the API container fails, then runs the
-// scenario in that container. The stack is removed afterwards unless `--keep` is given.
+// `pnpm acceptance:at12` (T-333, T-411): AT-12 on a stack with no route out. Builds the API, worker,
+// AI gateway and EVAL runner images, starts project `lavin-offline` (every network internal),
+// migrates and seeds it, sets Corteza up, proves that an external curl inside the API container
+// fails, then runs the scenario (with a golden-set EVAL run on the local model) in that container. The stack is removed afterwards unless `--keep` is given.
 import { randomBytes } from 'node:crypto';
 import { compose, must, runEnv, type Env } from './compose.ts';
 
@@ -15,7 +15,7 @@ const ENGINES = [
   'flowable',
   'ollama',
 ];
-const SERVICES = ['api', 'worker', 'ai-gateway'];
+const SERVICES = ['api', 'worker', 'ai-gateway', 'eval-service'];
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function startEngines(env: Env) {

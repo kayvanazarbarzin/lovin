@@ -35,12 +35,14 @@ export function apiAs(base: string, token: () => Promise<string>) {
   return async <T = unknown>(
     method: string,
     path: string,
-    input: { body?: unknown; ifMatch?: string; contentType?: string } = {},
+    input: { body?: unknown; raw?: string; ifMatch?: string; contentType?: string } = {},
   ) => {
     const headers: Record<string, string> = { authorization: `Bearer ${await token()}` };
-    if (input.body !== undefined) headers['content-type'] = input.contentType ?? 'application/json';
+    const sent = input.raw !== undefined || input.body !== undefined;
+    if (sent) headers['content-type'] = input.contentType ?? 'application/json';
     if (input.ifMatch) headers['if-match'] = input.ifMatch;
-    const body = input.body === undefined ? null : JSON.stringify(input.body);
+    // `raw` is sent as it is (a file upload); `body` as JSON.
+    const body = input.raw ?? (input.body === undefined ? null : JSON.stringify(input.body));
     return send<T>(`${base}${path}`, { method, headers, body });
   };
 }
