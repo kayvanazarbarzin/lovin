@@ -24,6 +24,7 @@ const requestSchema = z
     case_id: z.uuid().optional(),
     task_id: z.uuid().optional(),
     draft_id: z.uuid().optional(),
+    document_id: z.uuid().optional(),
     reason: z.string().max(100).optional(),
   })
   .refine((request) => !request.to_group !== !request.to_users, 'one audience expected');
@@ -143,6 +144,7 @@ export function notificationFanout(): EventHandler {
       ...(request.case_id ? { case_id: request.case_id } : {}),
       ...(request.task_id ? { task_id: request.task_id } : {}),
       ...(request.draft_id ? { draft_id: request.draft_id } : {}),
+      ...(request.document_id ? { document_id: request.document_id } : {}),
     };
     const audience = request.to_users
       ? { userIds: [...new Set(request.to_users)] }

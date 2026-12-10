@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { SettingDefinition } from './definition.ts';
 import { SCHEDULE_FREEZE_DEFINITION, scheduleFreezeSchema } from './content-schedule.ts';
 import { SHORT_LINK_BASE_DEFINITION } from './marketing.ts';
+import { EVAL_SCHEMAS, EVAL_SETTING_DEFINITIONS } from './knowledge-gate.ts';
 import { OPS_SCHEMAS, OPS_SETTING_DEFINITIONS } from './ops.ts';
 import { ENDPOINT_DEFINITIONS, ENDPOINT_SCHEMAS } from './integration-endpoints.ts';
 import {
@@ -254,6 +255,7 @@ export const CATALOG: readonly SettingDefinition[] = [
   SHORT_LINK_BASE_DEFINITION,
   SCHEDULE_FREEZE_DEFINITION,
   ...OPS_SETTING_DEFINITIONS,
+  ...EVAL_SETTING_DEFINITIONS,
   ...ENDPOINT_DEFINITIONS,
 ];
 
@@ -278,6 +280,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [AI_FIRST_RESPONDER_KEY]: aiFirstResponderSchema,
   ...ENDPOINT_SCHEMAS,
   ...OPS_SCHEMAS,
+  ...EVAL_SCHEMAS,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {
@@ -291,7 +294,9 @@ export function valueSchema(definition: SettingDefinition): z.ZodType {
     case 'json':
       return KEY_SCHEMAS[definition.key] ?? z.json();
     case 'duration':
-      return KEY_SCHEMAS[definition.key] ?? z.string().regex(DURATION, 'ISO 8601 duration expected');
+      return (
+        KEY_SCHEMAS[definition.key] ?? z.string().regex(DURATION, 'ISO 8601 duration expected')
+      );
     case 'url':
       return KEY_SCHEMAS[definition.key] ?? z.url({ protocol: /^(https?|ldaps?)$/ }).max(2000);
     case 'secret_ref':

@@ -186,7 +186,8 @@ it('indexes each of the five formats with chunks, tsv and 1024-dimension embeddi
   expect(await text('md')).toBe('راهنما\n\nقیمت اشتراک سالانه 12 میلیون تومان است.');
   expect(await text('html')).not.toContain('alert');
   expect(await text('csv')).toContain('لاوین پایه | 500');
-});
+  // five documents through the real embedding model: seconds on a busy machine
+}, 60_000);
 
 it('marks a malformed file failed with its reason and no chunks; refuses a mislabeled one', async () => {
   const broken = await upload(admin, {

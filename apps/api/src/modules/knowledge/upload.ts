@@ -185,7 +185,11 @@ export async function uploadVersion(
       const locked = await repo.findDocument(tx, access, { ...lookup, lock: true });
       if (!locked) throw new Error('knowledge document disappeared during upload');
       previousKey = locked.object_key;
-      const saved = await repo.replaceFile(tx, target, { objectKey, fileType: received.fileType });
+      const saved = await repo.replaceFile(tx, target, {
+        objectKey,
+        fileType: received.fileType,
+        uploadedBy: access.userId,
+      });
       await audit(tx, request, saved, 'version');
       return saved;
     },

@@ -22,8 +22,8 @@ export interface NewDocument {
 export async function insertDocument(db: Database, input: NewDocument) {
   const { rows } = await db.query<KnowledgeDocument>(
     `INSERT INTO know.document AS d (tenant_id, title, source_type, source_ref, classification,
-       acl_scope_type, acl_scope_ids, object_key, file_type, created_by)
-     VALUES ($1, $2, 'upload', $3, $4, $5, $6, $3, $7, $8) RETURNING ${DOCUMENT_COLUMNS}`,
+       acl_scope_type, acl_scope_ids, object_key, file_type, created_by, uploaded_by)
+     VALUES ($1, $2, 'upload', $3, $4, $5, $6, $3, $7, $8, $8) RETURNING ${DOCUMENT_COLUMNS}`,
     [
       input.tenantId,
       input.title,
@@ -67,14 +67,14 @@ export async function findDocument(
 export async function replaceFile(
   db: Database,
   target: { id: string; title?: string | undefined },
-  file: { objectKey: string; fileType: KnowledgeType },
+  file: { objectKey: string; fileType: KnowledgeType; uploadedBy: string },
 ) {
   const { rows } = await db.query<KnowledgeDocument>(
     `UPDATE know.document AS d SET version = version + 1, status = 'pending', failure_reason = NULL,
             source_ref = $2, object_key = $2, file_type = $3, title = coalesce($4, title),
-            updated_at = now()
+            uploaded_by = $5, updated_at = now()
       WHERE id = $1 RETURNING ${DOCUMENT_COLUMNS}`,
-    [target.id, file.objectKey, file.fileType, target.title ?? null],
+    [target.id, file.objectKey, file.fileType, target.title ?? null, file.uploadedBy],
   );
   return rows[0] as KnowledgeDocument;
 }

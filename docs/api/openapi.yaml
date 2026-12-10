@@ -2946,7 +2946,7 @@ paths:
       tags: [knowledge]
       summary: فهرست اسناد دانش در scope کاربر
       x-permission: ai.knowledge.view
-      parameters: [ { name: status, in: query, schema: { type: string, enum: [pending, indexed, failed, archived] } } ]
+      parameters: [ { name: status, in: query, schema: { type: string, enum: [pending, indexed, failed, archived, pending_eval, eval_failed] } } ]
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/KnowledgeDocument' } } } } }
     post:
@@ -5087,12 +5087,12 @@ components:
         id: { type: string, format: uuid }
         title: { type: string }
         version: { type: integer, minimum: 1 }
-        status: { type: string, enum: [pending, indexed, failed, archived] }
+        status: { type: string, enum: [pending, indexed, failed, archived, pending_eval, eval_failed] }
         classification: { type: string, enum: [public, internal, confidential, restricted] }
         acl_scope_type: { type: string }
         acl_scope_ids: { type: array, items: { type: string, format: uuid } }
         file_type: { type: string, enum: [pdf, docx, md, html, csv], nullable: true }
-        failure_reason: { type: string, nullable: true, description: 'unreadable_pdf, unreadable_docx, no_text, no_file' }
+        failure_reason: { type: string, nullable: true, description: 'unreadable_pdf, unreadable_docx, no_text, no_file, eval_gate_failed' }
         chunk_count: { type: integer, minimum: 0 }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

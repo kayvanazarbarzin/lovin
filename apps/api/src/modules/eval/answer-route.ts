@@ -2,7 +2,8 @@
 // targets. Accepted only from service client `lavin-eval-service` and only for a `running` run of
 // the token's tenant. `local_chat` answers with the run starter's access (who must still have
 // `ai.chat.use`), `channel_stub` as the channel responder; both use the run's prompt version under
-// test. The service never chooses the user or the version: both come from the run row.
+// test. The service never chooses the user or the version: both come from the run row. A knowledge
+// gate run (T-421) also retrieves the document versions waiting for its verdict.
 import { hasPermission, loadAccess, type Access } from '@lavin/authz';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -55,12 +56,13 @@ const answerView = z.object({
 interface RunRow {
   status: string;
   target: { adapter: string; prompt_version_id?: string };
+  knowledge_candidates: boolean;
   keycloak_sub: string;
 }
 
 async function runOf(options: EvalOptions, input: { runId: string; tenantId: string }) {
   const { rows } = await options.pool.query<RunRow>(
-    `SELECT r.status, r.target, p.keycloak_sub
+    `SELECT r.status, r.target, r.knowledge_candidates, p.keycloak_sub
        FROM eval.run r JOIN orgs.user_profile p ON p.id = r.started_by
       WHERE r.id = $1 AND r.tenant_id = $2`,
     [input.runId, input.tenantId],
@@ -93,6 +95,7 @@ async function answer(
     mode,
     turns: input.turns,
     promptVersionId: input.run.target.prompt_version_id,
+    knowledgeCandidates: input.run.knowledge_candidates,
     correlationId: input.correlationId,
   });
   if (result.kind === 'handoff')

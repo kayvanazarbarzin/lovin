@@ -3,7 +3,8 @@
 
 export const CLASSIFICATIONS = ['public', 'internal', 'confidential', 'restricted'] as const;
 export type Classification = (typeof CLASSIFICATIONS)[number];
-export type KnowledgeStatus = 'pending' | 'indexed' | 'failed' | 'archived';
+export type KnowledgeStatus =
+  'pending' | 'indexed' | 'failed' | 'archived' | 'pending_eval' | 'eval_failed';
 /** The page offers the whole organization or the uploader's own teams (/me has team ids). */
 export type AclChoice = 'tenant' | 'team';
 

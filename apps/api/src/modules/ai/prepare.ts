@@ -77,6 +77,8 @@ type ReplyInput = {
   promptVersionId?: string | undefined;
   /** Who keeps the same version across turns (default: the user, else the request). */
   routingKey?: string | undefined;
+  /** The knowledge gate's EVAL run: also retrieve the versions waiting for it (T-421). */
+  knowledgeCandidates?: boolean | undefined;
 };
 
 async function versionFor(context: Context, input: ReplyInput) {
@@ -96,7 +98,7 @@ export async function prepareReply(context: Context, input: ReplyInput): Promise
   const texts = [input.question, ...input.history.map((turn) => turn.content)];
   const hit = screen(texts, refused);
   if (hit) return refuse(context, { flags: [hit] });
-  const found = await ground(deps, access, input.question);
+  const found = await ground(deps, access, input.question, input.knowledgeCandidates);
   const sources = found.sources.filter((source) => !injectionRuleHit(source.content));
   const flags = sources.length < found.sources.length ? ['source_injection_dropped'] : [];
   const retrievalIds = found.retrievalIds;

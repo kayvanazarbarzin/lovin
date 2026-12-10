@@ -182,6 +182,13 @@ export {
 } from './call-follow-up.ts';
 export { readCallFollowUp } from './call-follow-up-read.ts';
 export {
+  KNOWLEDGE_GATE_DEFAULT,
+  KNOWLEDGE_GATE_KEY,
+  knowledgeGateSchema,
+  type KnowledgeGate,
+} from './knowledge-gate.ts';
+export { readKnowledgeGate } from './knowledge-gate-read.ts';
+export {
   RECORDING_RETENTION_DEFAULT,
   RECORDING_RETENTION_KEY,
   recordingRetentionSchema,

@@ -41,8 +41,14 @@ export interface Grounding {
   retrievalIds: string[];
 }
 
-export async function ground(deps: AssistDeps, access: Access, question: string) {
-  const hits = await retrieve(deps, access, question, { k: SOURCES_K });
+/** `candidates`: also the versions waiting for the knowledge gate (its EVAL run only, T-421). */
+export async function ground(
+  deps: AssistDeps,
+  access: Access,
+  question: string,
+  candidates?: boolean,
+) {
+  const hits = await retrieve(deps, access, question, { k: SOURCES_K, candidates });
   return {
     sources: hits.filter((hit) => (hit.similarity ?? 0) >= MIN_SIMILARITY),
     retrievalIds: hits.map((hit) => hit.chunk_id),

@@ -16,6 +16,8 @@ export interface RunStart {
   target: unknown;
   budget: { tokens?: number | undefined; items?: number | undefined; seconds?: number | undefined };
   brandId?: string | undefined;
+  /** The knowledge gate's run (T-421, never from HTTP): also answers from waiting versions. */
+  knowledgeCandidates?: boolean | undefined;
 }
 
 type Refusal = { status: 404 | 409 | 422; code: string };
@@ -70,8 +72,8 @@ export async function startRun(
   if ('code' in ok) return ok;
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO eval.run (tenant_id, suite_id, suite_version_id, rubric_version_id, target,
-       budget, brand_voice, started_by)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+       budget, brand_voice, started_by, knowledge_candidates)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
     [
       actor.access.tenantId,
       suite.id,
@@ -81,6 +83,7 @@ export async function startRun(
       JSON.stringify(input.budget),
       ok.brandVoice,
       actor.actorId,
+      input.knowledgeCandidates ?? false,
     ],
   );
   const id = String(rows[0]?.id);
@@ -91,7 +94,8 @@ export async function startRun(
   );
   const run = await findRun(tx, actor.access, { id, permission: START });
   if (!run) throw new Error('run not readable after insert');
-  const changes = { case_count: items.rowCount ?? 0, adapter: ok.target.adapter };
+  const purpose = input.knowledgeCandidates ? { purpose: 'knowledge_gate' } : {};
+  const changes = { case_count: items.rowCount ?? 0, adapter: ok.target.adapter, ...purpose };
   await recordRunChange(tx, actor, { run, action: START, changes });
   return { run };
 }

@@ -4,7 +4,7 @@ export const KNOWLEDGE_TYPES = ['pdf', 'docx', 'md', 'html', 'csv'] as const;
 export type KnowledgeType = (typeof KNOWLEDGE_TYPES)[number];
 const classification = z.enum(['public', 'internal', 'confidential', 'restricted']);
 const aclType = z.enum(['tenant', 'business_unit', 'team']);
-const status = z.enum(['pending', 'indexed', 'failed', 'archived']);
+const status = z.enum(['pending', 'indexed', 'failed', 'archived', 'pending_eval', 'eval_failed']);
 const uuidList = z
   .string()
   .max(3_700)

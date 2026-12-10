@@ -5,6 +5,8 @@
 // Who sees what (owner decision 2026-12-05): ACL membership — a tenant document for everyone in the
 // tenant, a team document for members of one of its teams, a business-unit document for members of
 // one of its units. `restricted` never enters RAG; service principals (no user) see `public` only.
+// A version waiting for the knowledge gate (T-421, `pending_eval` chunks) is skipped, except by the
+// gate's own EVAL run, which has to judge the answers it would give.
 import { AuthzDeniedError, hasPermission, type Access } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
 import type { Pool } from 'pg';
@@ -19,6 +21,8 @@ export interface RetrieveOptions {
   k?: number;
   /** Only one candidate path; for diagnostics and the AT-09 checks. Default both (hybrid). */
   mode?: 'hybrid' | 'vector' | 'text';
+  /** Also the chunks waiting for the knowledge gate: only for the gate's EVAL run. */
+  candidates?: boolean | undefined;
 }
 export interface RetrievedChunk {
   chunk_id: string;
@@ -111,6 +115,7 @@ export async function retrieve(
   const mode = options.mode ?? 'hybrid';
   const [vector] = mode === 'text' ? [undefined] : await deps.embed([text]);
   const acl = visibleChunks(access, 5);
+  const scope = options.candidates ? acl.text : `${acl.text} AND NOT c.pending_eval`;
   return transaction(deps.pool, async (tx) => {
     // The ACL filter runs inside the HNSW scan; iterative scan keeps reading the index until
     // enough visible rows are found instead of returning fewer than asked.
@@ -118,7 +123,7 @@ export async function retrieve(
       `SELECT set_config('hnsw.iterative_scan', 'relaxed_order', true),
               set_config('hnsw.ef_search', '100', true)`,
     );
-    const { rows } = await tx.query<RetrievedChunk>(hybridSql(acl.text, mode), [
+    const { rows } = await tx.query<RetrievedChunk>(hybridSql(scope, mode), [
       vector ? JSON.stringify(vector) : null,
       text,
       Math.max(k * 4, MIN_CANDIDATES),

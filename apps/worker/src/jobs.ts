@@ -53,6 +53,7 @@ import { contentMetrics } from './content-metrics.ts';
 import { contentPublishing } from './content-publish.ts';
 import { contentRenders } from './content-render.ts';
 import { directorySync } from './directory-sync.ts';
+import { knowledgeGate } from './knowledge-gate.ts';
 import { reportExports } from './report-export.ts';
 import { salesDocumentPdf } from './sales-document-pdf.ts';
 import type { Health } from './health.ts';
@@ -273,6 +274,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     attachmentScan(resources, health),
     recordingRetention(resources, health),
     knowledgeIngestion(resources, health),
+    knowledgeGate(resources, health),
     contentRenders(resources.contentRender, health),
     reportExports(resources.reportExport, health),
     contentPublishing(resources, health),

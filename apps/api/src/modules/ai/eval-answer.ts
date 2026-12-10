@@ -27,6 +27,8 @@ export interface EvalQuestion {
   mode: 'staff' | 'customer';
   turns: Turn[];
   promptVersionId?: string | undefined;
+  /** `staff` only: the knowledge gate's run also retrieves the versions it judges (T-421). */
+  knowledgeCandidates?: boolean | undefined;
   correlationId: string;
 }
 
@@ -41,6 +43,7 @@ async function staffAnswer(
     question,
     history,
     promptVersionId: input.promptVersionId,
+    knowledgeCandidates: input.knowledgeCandidates,
   });
   if (prepared.kind === 'answered')
     return { kind: 'refused' as const, text: prepared.answer, traceId: prepared.traceId };
