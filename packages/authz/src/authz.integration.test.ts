@@ -148,7 +148,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe('seed from docs/security/permission-matrix.csv', () => {
-  it('loads 133 permissions × 16 template roles (528 grants, 24 denies)', async () => {
+  it('loads 133 permissions × 16 template roles (529 grants, 24 denies)', async () => {
     const { rows } = await appPool.query<Record<string, number>>(
       `SELECT (SELECT count(*)::int FROM auth.permission) AS permissions,
               (SELECT count(*)::int FROM auth.role WHERE tenant_id IS NULL AND is_template) AS roles,
@@ -159,7 +159,7 @@ describe('seed from docs/security/permission-matrix.csv', () => {
     expect(rows[0]).toEqual({
       permissions: 133,
       roles: 16,
-      grants: 528,
+      grants: 529, // T-325: marketing.campaign.approve for brand_approver (owner decision)
       denies: 24,
       persian_names: 16,
     });
