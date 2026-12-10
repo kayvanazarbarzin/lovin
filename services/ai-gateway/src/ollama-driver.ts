@@ -49,6 +49,10 @@ export function ollamaDriver(options: { baseUrl: string }): Provider {
   }
 
   return {
+    async ping(signal) {
+      const response = await fetch(base + '/api/version', { signal });
+      if (!response.ok) throw new UpstreamError('/api/version', response.status);
+    },
     chat: (input) => chatStream(base, input, version),
     embed: (input) => embedOnce(input.model, input.texts, input.signal),
     async rerank(input) {

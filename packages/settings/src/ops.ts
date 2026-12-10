@@ -1,9 +1,14 @@
 // Installation-wide operations settings (moved out of catalog.ts to keep it within the file limit).
 // T-351: the API applies the log level live; the telemetry endpoint is read when a process starts.
+// T-412: the worker mails Alertmanager's alerts to `ops.alert_contact`, read on every alert.
+import { z } from 'zod';
 import type { SettingDefinition } from './definition.ts';
 
 export const LOG_LEVEL_KEY = 'ops.log_level';
 export const TELEMETRY_ENDPOINT_KEY = 'ops.telemetry_endpoint';
+export const ALERT_CONTACT_KEY = 'ops.alert_contact';
+/** Who gets the alert mails (incident contact): e-mail addresses, at most 20. */
+export const alertContactSchema = z.array(z.email().max(254)).max(20);
 export const LOG_LEVELS = ['error', 'warn', 'info', 'debug'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
@@ -39,4 +44,17 @@ export const OPS_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     requiredPermission: 'admin.deploy.request',
     labelFa: 'نشانی گردآورندهٔ تله‌متری (OTLP)',
   },
+  {
+    // Sensitive: it decides who learns about outages (and their details).
+    key: ALERT_CONTACT_KEY,
+    valueType: 'json',
+    scope: 'global',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'admin.deploy.request',
+    defaultValue: [],
+    labelFa: 'نشانی‌های ایمیل دریافت هشدارهای عملیاتی',
+  },
 ];
+
+export const OPS_SCHEMAS: Record<string, z.ZodType> = { [ALERT_CONTACT_KEY]: alertContactSchema };

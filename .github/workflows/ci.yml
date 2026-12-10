@@ -33,6 +33,8 @@ jobs:
       - name: OpenAPI diff (generated from Zod vs docs/api/openapi.yaml)
         run: pnpm openapi:diff
       - run: pnpm test
+      - name: Alert rules (promtool unit tests, T-412)
+        run: pnpm obs:rules:test
       - run: pnpm --filter @lavin/web exec playwright install --with-deps chromium
       - run: pnpm test:integration
       - name: Browser tests (AT-11, axe, BFF session) — Chromium only

@@ -58,7 +58,9 @@
 | vLLM | Apache-2.0 | ✅ | نیازمند GPU |
 | مدل‌های زبانی | متغیر | ⚠️ | هر مدل جداگانه: Qwen (اکثراً Apache-2.0)، Llama (Community License با محدودیت) — در ADR-004 |
 | OpenTelemetry / Prometheus | Apache-2.0 | ✅ | |
-| Grafana | AGPL-3.0 | ⚠️ | استفاده بدون تغییر با تأیید حقوقی؛ جایگزین Perses |
+| Prometheus Alertmanager | Apache-2.0 | ✅ | پروفایل `obs`، pin با digest (T-412، تأیید مالک 2026-12-10) |
+| Perses | Apache-2.0 | ✅ | داشبورد به‌صورت کد، پروفایل `obs`، pin با digest (T-412، تأیید مالک 2026-12-10) |
+| Grafana | AGPL-3.0 | ⚠️ | استفاده نمی‌شود: به‌جای آن Perses (تصمیم مالک 2026-12-10، T-412) |
 | Asterisk / Issabel | GPL-2.0 | ✅ | فقط ارتباط شبکه‌ای (AMI/ARI)؛ بدون link |
 | ClamAV | GPL-2.0 | ✅ | سرویس جدا، بدون link |
 | nodemailer / imapflow / mailparser | MIT-0 / MIT / MIT | ✅ | درایور ایمیل (T-112، تأیید مالک 2026-11-28) |
@@ -74,4 +76,4 @@
 ## ۵. اقدام لازم از مالک
 - [x] اجازه استفاده از کد سه مخزن آرکان (اعلام مالک 2026-11-26) — بایگانی نسخه مکتوب باقی است
 - [x] watermark bpmn.io — رد شد
-- [ ] تأیید سیاست Grafana
+- [x] سیاست Grafana — استفاده نمی‌شود؛ Perses (تصمیم مالک 2026-12-10)

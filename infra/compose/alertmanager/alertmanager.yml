@@ -1,0 +1,21 @@
+# Alertmanager (profile obs, T-412): groups Prometheus's alerts and posts each notification to the
+# Lavin worker's `POST /alerts`, which mails the `ops.alert_contact` addresses in Persian through
+# the notification e-mail account. The bearer token is the compose secret `alert_webhook_token`
+# (ALERT_WEBHOOK_TOKEN in .env). In development the worker runs on the host (`pnpm worker:dev` with
+# WORKER_HEALTH_HOST=0.0.0.0); a worker container is reached as http://worker:3002/alerts.
+route:
+  receiver: lavin-worker
+  group_by: [alertname, consumer, kind, provider, source]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+receivers:
+  - name: lavin-worker
+    webhook_configs:
+      - url: http://host.docker.internal:3002/alerts
+        send_resolved: true
+        max_alerts: 200
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /run/secrets/alert_webhook_token

@@ -263,6 +263,9 @@ importers:
       '@lavin/files':
         specifier: workspace:*
         version: link:../../packages/files
+      '@lavin/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       '@lavin/observability':
         specifier: workspace:*
         version: link:../../packages/observability

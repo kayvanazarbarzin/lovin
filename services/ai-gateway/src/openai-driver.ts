@@ -33,6 +33,11 @@ export function openAiCompatibleDriver(endpoint: Endpoint): Provider {
     `${endpoint.label}:${model}${fingerprint ? '@' + fingerprint : ''}`;
 
   return {
+    async ping(signal) {
+      const headers = endpoint.apiKey ? { authorization: `Bearer ${endpoint.apiKey}` } : undefined;
+      const response = await fetch(base + '/models', { signal, ...(headers ? { headers } : {}) });
+      if (!response.ok) throw new UpstreamError('/models', response.status);
+    },
     chat: (input) => chatStream(input, post, versionOf),
     embed: (input) => embedTexts(input, post, versionOf),
     async rerank(input) {

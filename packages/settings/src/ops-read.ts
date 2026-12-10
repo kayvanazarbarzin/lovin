@@ -2,7 +2,14 @@
 // endpoint (read once when a process starts). Unset or unreadable values mean the defaults.
 import { endpointUrl } from './file-endpoints.ts';
 import { NO_TENANT } from './integration-endpoints-read.ts';
-import { LOG_LEVEL_KEY, LOG_LEVELS, TELEMETRY_ENDPOINT_KEY, type LogLevel } from './ops.ts';
+import {
+  ALERT_CONTACT_KEY,
+  alertContactSchema,
+  LOG_LEVEL_KEY,
+  LOG_LEVELS,
+  TELEMETRY_ENDPOINT_KEY,
+  type LogLevel,
+} from './ops.ts';
 import { activeValues } from './values.ts';
 
 type Database = Parameters<typeof activeValues>[0];
@@ -22,4 +29,11 @@ export async function readOpsSettings(db: Database): Promise<OpsSettings> {
     logLevel: LOG_LEVELS.find((known) => known === level) ?? 'info',
     telemetryEndpoint: endpoint.success ? endpoint.data : null,
   };
+}
+
+/** The active `ops.alert_contact` addresses (T-412); none when unset or unreadable. */
+export async function readAlertContacts(db: Database): Promise<string[]> {
+  const values = await activeValues(db, NO_TENANT, 'prod', [ALERT_CONTACT_KEY]);
+  const parsed = alertContactSchema.safeParse(values.get(ALERT_CONTACT_KEY)?.value);
+  return parsed.success ? parsed.data : [];
 }

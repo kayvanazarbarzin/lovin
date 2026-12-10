@@ -1,0 +1,22 @@
+# Perses (profile obs, T-412; Apache-2.0, instead of Grafana's AGPL): dashboards as code. The
+# project, the Prometheus datasource and the dashboards are provisioned from ./provisioning on
+# start and re-read every minute. Read-only: dashboards change only through these files, and only
+# the provisioned datasource exists (no project or browser-local ones), and its proxy reaches only
+# Prometheus. Perses has no login here: its port is bound to 127.0.0.1; an installation that opens
+# it to a network must enable auth.
+database:
+  file:
+    folder: /perses
+    extension: json
+provisioning:
+  folders:
+    - /etc/perses/provisioning
+  interval: 1m
+security:
+  readonly: true
+datasource:
+  project:
+    disable: true
+  disable_local: true
+  proxy:
+    allowed_hosts: [prometheus]

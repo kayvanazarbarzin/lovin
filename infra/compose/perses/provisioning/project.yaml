@@ -1,0 +1,6 @@
+kind: Project
+metadata:
+  name: lavin
+spec:
+  display:
+    name: Lavin

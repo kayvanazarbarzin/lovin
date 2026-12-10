@@ -1,0 +1,186 @@
+# promtool unit tests of lavin.rules.yml (T-412): every alert fires on its signal and stays quiet
+# below its threshold or outside its routes. Run: `pnpm obs:rules:test` (promtool in a container).
+rule_files: [lavin.rules.yml]
+evaluation_interval: 1m
+
+tests:
+  - name: API 5xx share above 5 % with enough traffic fires; a quiet night does not
+    interval: 1m
+    input_series:
+      - series: http_server_request_duration_seconds_count{http_route="/api/v1/leads",http_response_status_code="200"}
+        values: 0+60x10
+      - series: http_server_request_duration_seconds_count{http_route="/api/v1/leads",http_response_status_code="500"}
+        values: 0+6x10
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: LavinApiErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: More than 5% of API requests answered 5xx in the last 5 minutes.
+  - name: a few 5xx with little traffic stay quiet
+    interval: 1m
+    input_series:
+      - series: http_server_request_duration_seconds_count{http_route="/api/v1/leads",http_response_status_code="200"}
+        values: 0+1x10
+      - series: http_server_request_duration_seconds_count{http_route="/api/v1/leads",http_response_status_code="500"}
+        values: 0+1x10
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: LavinApiErrorRate
+        exp_alerts: []
+
+  - name: slow reads and writes fire; slow streams and AI calls do not
+    interval: 1m
+    input_series:
+      - series: http_server_request_duration_seconds_bucket{http_request_method="GET",http_route="/api/v1/leads",le="0.5"}
+        values: 0+10x20
+      - series: http_server_request_duration_seconds_bucket{http_request_method="GET",http_route="/api/v1/leads",le="1"}
+        values: 0+100x20
+      - series: http_server_request_duration_seconds_bucket{http_request_method="GET",http_route="/api/v1/leads",le="+Inf"}
+        values: 0+100x20
+      - series: http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/api/v1/leads",le="1"}
+        values: 0+10x20
+      - series: http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/api/v1/leads",le="2.5"}
+        values: 0+100x20
+      - series: http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/api/v1/leads",le="+Inf"}
+        values: 0+100x20
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: LavinApiReadLatency
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: API read p95 is above 500 ms (NFR-004). }
+      - eval_time: 15m
+        alertname: LavinApiWriteLatency
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: API write p95 is above 1 s (NFR-004). }
+  - name: slow streams, AI and EVAL routes are not latency alerts
+    interval: 1m
+    input_series:
+      - series: http_server_request_duration_seconds_bucket{http_request_method="GET",http_route="/api/v1/ai/reply/stream",le="1"}
+        values: 0+0x20
+      - series: http_server_request_duration_seconds_bucket{http_request_method="GET",http_route="/api/v1/ai/reply/stream",le="+Inf"}
+        values: 0+100x20
+      - series: http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/api/v1/eval/runs",le="1"}
+        values: 0+0x20
+      - series: http_server_request_duration_seconds_bucket{http_request_method="POST",http_route="/api/v1/eval/runs",le="+Inf"}
+        values: 0+100x20
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: LavinApiReadLatency
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: LavinApiWriteLatency
+        exp_alerts: []
+
+  - name: outbox, consumers and dead letters
+    interval: 1m
+    input_series:
+      - series: lavin_outbox_backlog{instance="worker-1"}
+        values: 2000x10
+      - series: lavin_outbox_oldest_age_seconds{instance="worker-1"}
+        values: 600x10
+      - series: lavin_consumer_pending{consumer="crm-projector",instance="worker-1"}
+        values: 1000x10
+      - series: lavin_consumer_pending{consumer="notify-fanout",instance="worker-1"}
+        values: 3x10
+      - series: lavin_dead_letter_open{consumer="notify-fanout",instance="worker-1"}
+        values: 1x10
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: LavinOutboxBacklog
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: More than 1000 outbox events are waiting to be published.
+      - eval_time: 4m
+        alertname: LavinOutboxStale
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: An outbox event has waited more than 5 minutes; the relay is not publishing.
+      - eval_time: 4m
+        alertname: LavinConsumerBacklog
+        exp_alerts:
+          - exp_labels: { severity: warning, consumer: crm-projector }
+            exp_annotations:
+              summary: Consumer crm-projector has more than 500 events it has not processed.
+      - eval_time: 7m
+        alertname: LavinDeadLetters
+        exp_alerts:
+          - exp_labels: { severity: warning, consumer: notify-fanout }
+            exp_annotations:
+              summary: Consumer notify-fanout has dead letters to review and replay.
+
+  - name: a provider that is down fires; healthy ones do not
+    interval: 1m
+    input_series:
+      - series: lavin_provider_up{kind="channel",provider="bale"}
+        values: 0x10
+      - series: lavin_provider_up{kind="pbx",provider="main"}
+        values: 1x10
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: LavinProviderDown
+        exp_alerts:
+          - exp_labels: { severity: critical, kind: channel, provider: bale }
+            exp_annotations: { summary: channel provider bale is down. }
+
+  - name: SLA escalations and the metric sources
+    interval: 1m
+    input_series:
+      - series: lavin_sla_escalated
+        values: 1x30
+      - series: lavin_ops_sample_ok{source="database"}
+        values: 0x30
+      - series: lavin_ops_sample_ok{source="nats"}
+        values: 1x30
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: LavinSlaEscalations
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations:
+              summary: A case escalated after a missed SLA has waited 15 minutes for a supervisor.
+      - eval_time: 7m
+        alertname: LavinOpsSourceFailing
+        exp_alerts:
+          - exp_labels: { severity: critical, source: database }
+            exp_annotations:
+              summary: The worker cannot read database for the operations metrics.
+      - eval_time: 20m
+        alertname: LavinOpsMetricsMissing
+        exp_alerts: []
+  - name: no operations metrics at all
+    interval: 1m
+    input_series:
+      - series: http_server_request_duration_seconds_count{http_route="/health/live",http_response_status_code="200"}
+        values: 0+1x20
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: LavinOpsMetricsMissing
+        exp_alerts:
+          - exp_labels: { severity: critical }
+            exp_annotations:
+              summary: No operations metrics arrive; the worker or its telemetry export is down.
+
+  - name: a backup older than 26 hours fires; a fresh one does not
+    interval: 5m
+    input_series:
+      # Unix seconds of the last success: postgres stopped at 0, files keeps up with the clock.
+      - series: lavin_backup_last_success_timestamp_seconds{kind="postgres"}
+        values: 0x400
+      - series: lavin_backup_last_success_timestamp_seconds{kind="files"}
+        values: 0+300x400
+    alert_rule_test:
+      - eval_time: 25h
+        alertname: LavinBackupStale
+        exp_alerts: []
+      - eval_time: 27h
+        alertname: LavinBackupStale
+        exp_alerts:
+          - exp_labels: { severity: critical, kind: postgres }
+            exp_annotations:
+              summary: The last successful postgres backup is more than 26 hours old.

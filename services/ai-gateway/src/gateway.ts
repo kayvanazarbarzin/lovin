@@ -43,6 +43,19 @@ async function localProvider(deps: GatewayDeps, engine: 'ollama' | 'vllm') {
   return driver;
 }
 
+/** The local engines this installation uses (T-412): the Ollama one, and vLLM when configured.
+ * Ready when every one answers within `timeoutMs`; the remote provider is not checked. */
+export async function enginesReady(deps: GatewayDeps, timeoutMs = 3_000) {
+  const engines = await Promise.all([localProvider(deps, 'ollama'), localProvider(deps, 'vllm')]);
+  const checks = engines.flatMap((engine) => (engine ? [engine] : []));
+  try {
+    await Promise.all(checks.map((engine) => engine.ping(AbortSignal.timeout(timeoutMs))));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type Resolution =
   | { ok: true; provider: Provider; model: string }
   | { ok: false; status: 403 | 503; code: string; reason?: string };

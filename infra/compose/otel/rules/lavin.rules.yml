@@ -1,0 +1,113 @@
+# Lavin alert rules (T-412, NFR-011), evaluated by Prometheus (profile obs) and sent through
+# Alertmanager to the worker, which mails `ops.alert_contact`. The metrics come over OTLP through
+# the Collector: the API's `http.server.request.duration` histogram and the worker's ops gauges
+# (apps/worker/src/ops-metrics.ts). `lavin_backup_last_success_timestamp_seconds` is the metric the
+# backup job of T-413 exports. Thresholds: NFR-004 latency, NFR-007 backups. Unit tests:
+# lavin.rules.test.yml (promtool). Persian rule names for the mail: `ops.alert.rule.<alert>`.
+groups:
+  - name: lavin-api
+    rules:
+      - alert: LavinApiErrorRate
+        # At least 20 requests in the window, so a handful of failures at night does not page.
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+            / sum(rate(http_server_request_duration_seconds_count[5m])) > 0.05
+          and sum(increase(http_server_request_duration_seconds_count[5m])) >= 20
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: More than 5% of API requests answered 5xx in the last 5 minutes.
+      - alert: LavinApiReadLatency
+        # NFR-004: reads p95 < 500 ms. Streams, AI and exports are excluded (external or render).
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{
+            http_request_method="GET", http_route!~".*/(stream|export|ai/|health/).*"}[5m]))) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: API read p95 is above 500 ms (NFR-004).
+      - alert: LavinApiWriteLatency
+        # NFR-004: writes p95 < 1 s; AI, EVAL and render routes call models or render files.
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{
+            http_request_method=~"POST|PUT|PATCH|DELETE",
+            http_route!~".*/(stream|export|render|ai/|eval/).*"}[5m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: API write p95 is above 1 s (NFR-004).
+
+  - name: lavin-events
+    rules:
+      - alert: LavinOutboxBacklog
+        expr: max(lavin_outbox_backlog) > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 1000 outbox events are waiting to be published.
+      - alert: LavinOutboxStale
+        expr: max(lavin_outbox_oldest_age_seconds) > 300
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: An outbox event has waited more than 5 minutes; the relay is not publishing.
+      - alert: LavinConsumerBacklog
+        expr: max by (consumer) (lavin_consumer_pending) > 500
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Consumer {{ $labels.consumer }} has more than 500 events it has not processed.'
+      - alert: LavinDeadLetters
+        expr: max by (consumer) (lavin_dead_letter_open) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Consumer {{ $labels.consumer }} has dead letters to review and replay.'
+
+  - name: lavin-providers
+    rules:
+      - alert: LavinProviderDown
+        expr: min by (kind, provider) (lavin_provider_up) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.kind }} provider {{ $labels.provider }} is down.'
+
+  - name: lavin-operations
+    rules:
+      - alert: LavinSlaEscalations
+        expr: max(lavin_sla_escalated) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: A case escalated after a missed SLA has waited 15 minutes for a supervisor.
+      - alert: LavinBackupStale
+        expr: time() - max by (kind) (lavin_backup_last_success_timestamp_seconds) > 26 * 3600
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'The last successful {{ $labels.kind }} backup is more than 26 hours old.'
+      - alert: LavinOpsSourceFailing
+        expr: min by (source) (lavin_ops_sample_ok) == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'The worker cannot read {{ $labels.source }} for the operations metrics.'
+      - alert: LavinOpsMetricsMissing
+        expr: absent(lavin_ops_sample_ok)
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: No operations metrics arrive; the worker or its telemetry export is down.

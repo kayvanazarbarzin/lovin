@@ -32,6 +32,8 @@ export interface Provider {
     documents: string[];
     signal: AbortSignal;
   }): Promise<{ scores: number[]; usage: Usage }>;
+  /** Readiness (T-412): resolves when the runtime answers, throws when it does not. */
+  ping(signal: AbortSignal): Promise<void>;
 }
 
 /** The runtime answered with an error or an unreadable body; the gateway reports 502. */

@@ -1,0 +1,175 @@
+# "Lavin overview" (T-412): the signals of the alert rules (infra/compose/otel/rules) on one page —
+# API traffic, errors and latency; event delivery; provider health and operations. Queries use the
+# default Prometheus datasource. Panel titles are Persian (what operators read).
+kind: Dashboard
+metadata:
+  name: lavin-overview
+  project: lavin
+spec:
+  display:
+    name: لاوین — نمای کلی عملیات
+  duration: 1h
+  refreshInterval: 30s
+  variables: []
+  panels:
+    api_requests:
+      kind: Panel
+      spec:
+        display: { name: درخواست‌های API در ثانیه (به تفکیک کد پاسخ) }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (http_response_status_code) (rate(http_server_request_duration_seconds_count[5m]))
+                  seriesNameFormat: '{{http_response_status_code}}'
+    api_errors:
+      kind: Panel
+      spec:
+        display: { name: سهم پاسخ‌های 5xx }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: >-
+                    sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+                    / sum(rate(http_server_request_duration_seconds_count[5m]))
+                  seriesNameFormat: 5xx
+    api_latency:
+      kind: Panel
+      spec:
+        display: { name: تأخیر p95 خواندن و نوشتن (ثانیه) }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{http_request_method="GET"}[5m])))
+                  seriesNameFormat: GET
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{http_request_method=~"POST|PUT|PATCH|DELETE"}[5m])))
+                  seriesNameFormat: write
+    outbox:
+      kind: Panel
+      spec:
+        display: { name: صف outbox (رویدادهای منتشرنشده) }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(lavin_outbox_backlog)
+                  seriesNameFormat: backlog
+    outbox_age:
+      kind: Panel
+      spec:
+        display: { name: عمر قدیمی‌ترین رویداد منتشرنشده (ثانیه) }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(lavin_outbox_oldest_age_seconds)
+                  seriesNameFormat: oldest
+    consumers:
+      kind: Panel
+      spec:
+        display: { name: رویدادهای پردازش‌نشدهٔ هر مصرف‌کننده }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (consumer) (lavin_consumer_pending)
+                  seriesNameFormat: '{{consumer}}'
+    dead_letters:
+      kind: Panel
+      spec:
+        display: { name: پیام‌های مرده (DLQ) در انتظار بازپخش }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (consumer) (lavin_dead_letter_open)
+                  seriesNameFormat: '{{consumer}}'
+    providers:
+      kind: Panel
+      spec:
+        display: { name: سلامت ارائه‌دهنده‌ها (۱ = سالم) }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: min by (kind, provider) (lavin_provider_up)
+                  seriesNameFormat: '{{kind}}/{{provider}}'
+    sla:
+      kind: Panel
+      spec:
+        display: { name: پرونده‌های ارجاع‌شده پس از نقض SLA }
+        plugin: { kind: StatChart, spec: { calculation: last-number } }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(lavin_sla_escalated)
+    alerts:
+      kind: Panel
+      spec:
+        display: { name: هشدارهای فعال }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: count by (alertname) (ALERTS{alertstate="firing"})
+                  seriesNameFormat: '{{alertname}}'
+  layouts:
+    - kind: Grid
+      spec:
+        display: { title: API }
+        items:
+          - { x: 0, y: 0, width: 8, height: 8, content: { $ref: '#/spec/panels/api_requests' } }
+          - { x: 8, y: 0, width: 8, height: 8, content: { $ref: '#/spec/panels/api_errors' } }
+          - { x: 16, y: 0, width: 8, height: 8, content: { $ref: '#/spec/panels/api_latency' } }
+    - kind: Grid
+      spec:
+        display: { title: رویدادها }
+        items:
+          - { x: 0, y: 0, width: 6, height: 8, content: { $ref: '#/spec/panels/outbox' } }
+          - { x: 6, y: 0, width: 6, height: 8, content: { $ref: '#/spec/panels/outbox_age' } }
+          - { x: 12, y: 0, width: 6, height: 8, content: { $ref: '#/spec/panels/consumers' } }
+          - { x: 18, y: 0, width: 6, height: 8, content: { $ref: '#/spec/panels/dead_letters' } }
+    - kind: Grid
+      spec:
+        display: { title: ارائه‌دهنده‌ها و عملیات }
+        items:
+          - { x: 0, y: 0, width: 10, height: 8, content: { $ref: '#/spec/panels/providers' } }
+          - { x: 10, y: 0, width: 4, height: 8, content: { $ref: '#/spec/panels/sla' } }
+          - { x: 14, y: 0, width: 10, height: 8, content: { $ref: '#/spec/panels/alerts' } }

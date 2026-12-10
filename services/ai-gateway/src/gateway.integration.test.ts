@@ -234,6 +234,20 @@ describe('AI gateway (real Ollama)', () => {
     const user = await issuer.token(randomUUID(), { tenant_id: tenant, azp: 'lavin-web' });
     expect((await post({ ...service, authorization: `Bearer ${user}` })).status).toBe(403);
   });
+
+  it('is ready while its engines answer, and not when one is down (T-412)', async () => {
+    const ready = await fetch(base + '/health/ready');
+    expect([ready.status, await ready.json()]).toEqual([200, { status: 'ok' }]);
+    const down = buildServer({
+      pool,
+      verify: async () => ({ ok: false, reason: 'invalid' }),
+      ollama: ollamaDriver({ baseUrl: OLLAMA }),
+      vllm: openAiCompatibleDriver({ baseUrl: 'http://127.0.0.1:9/v1', label: 'vllm' }),
+    });
+    const answer = await down.inject({ method: 'GET', url: '/health/ready' });
+    expect([answer.statusCode, answer.json()]).toEqual([503, { status: 'unavailable' }]);
+    await down.close();
+  });
 });
 
 describe('remote provider gate (two-person rule + DLP)', () => {

@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { VerifyServiceToken } from './auth.ts';
 import {
   activePrompt,
+  enginesReady,
   promptVersion,
   resolveModel,
   writeTrace,
@@ -97,6 +98,7 @@ export function buildServer(options: ServerOptions) {
     );
   });
   app.get('/health/live', async () => ({ status: 'ok', version: options.version ?? null }));
+  app.get('/health/ready', (_request, reply) => readiness(options, reply));
   app.post('/v1/chat', (request, reply) => chat(options, request, reply));
   app.post('/v1/embed', (request, reply) => embed(options, request, reply));
   app.post('/v1/rerank', (request, reply) => rerank(options, request, reply));
@@ -115,6 +117,12 @@ declare module 'fastify' {
   interface FastifyRequest {
     tenantId: string;
   }
+}
+
+/** Readiness of the local model engines (T-412): the worker's provider-health metric reads it. */
+async function readiness(options: ServerOptions, reply: FastifyReply) {
+  const ready = await enginesReady(options);
+  return reply.code(ready ? 200 : 503).send({ status: ready ? 'ok' : 'unavailable' });
 }
 
 function problem(reply: FastifyReply, status: number, code: string, extra?: object) {

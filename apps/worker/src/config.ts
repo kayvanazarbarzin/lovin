@@ -54,6 +54,9 @@ const envSchema = z.object({
   VALKEY_PASSWORD: z.string().min(1).optional(),
   // IMAP poll interval of active email accounts (T-206).
   CHANNEL_IMAP_POLL_MS: z.coerce.number().int().min(100).default(60_000),
+  // Alertmanager's webhook `POST /alerts` on the health port (T-412): on only with this token and
+  // LAVIN_KEK_FILE (the notification account's SMTP secret).
+  ALERT_WEBHOOK_TOKEN: z.string().min(32).optional(),
   WORKER_HEALTH_HOST: z.string().default('127.0.0.1'),
   WORKER_HEALTH_PORT: z.coerce.number().int().min(0).default(3002),
   // The release reported by `/health` for the system status page (T-351).
@@ -136,6 +139,11 @@ function channels(e: z.infer<typeof envSchema>) {
   };
 }
 
+function alertWebhook(e: z.infer<typeof envSchema>) {
+  if (!e.ALERT_WEBHOOK_TOKEN || !e.LAVIN_KEK_FILE) return null;
+  return { token: e.ALERT_WEBHOOK_TOKEN, kekFile: e.LAVIN_KEK_FILE };
+}
+
 function keycloakAdmin(e: z.infer<typeof envSchema>) {
   if (!e.KEYCLOAK_ADMIN_API_CLIENT_SECRET) return null;
   const issuer = e.OIDC_ISSUER ?? `http://localhost:${e.KEYCLOAK_PORT}/realms/lavin`;
@@ -182,6 +190,8 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     files: loadFileConfig(env),
     kekFile: e.LAVIN_KEK_FILE ?? null,
     health: { host: e.WORKER_HEALTH_HOST, port: e.WORKER_HEALTH_PORT },
+    alerts: alertWebhook(e),
+    aiGatewayUrl: e.AI_GATEWAY_URL ?? null,
     version: e.LAVIN_VERSION ?? null,
     pollMs: e.WORKER_POLL_MS,
   };

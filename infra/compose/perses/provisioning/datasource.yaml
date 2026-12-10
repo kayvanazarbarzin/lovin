@@ -1,0 +1,13 @@
+# The Prometheus of profile obs, reached through Perses's proxy (the browser never calls it).
+kind: GlobalDatasource
+metadata:
+  name: prometheus
+spec:
+  default: true
+  plugin:
+    kind: PrometheusDatasource
+    spec:
+      proxy:
+        kind: HTTPProxy
+        spec:
+          url: http://prometheus:9090

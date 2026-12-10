@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { SettingDefinition } from './definition.ts';
 import { SCHEDULE_FREEZE_DEFINITION, scheduleFreezeSchema } from './content-schedule.ts';
 import { SHORT_LINK_BASE_DEFINITION } from './marketing.ts';
-import { OPS_SETTING_DEFINITIONS } from './ops.ts';
+import { OPS_SCHEMAS, OPS_SETTING_DEFINITIONS } from './ops.ts';
 import { ENDPOINT_DEFINITIONS, ENDPOINT_SCHEMAS } from './integration-endpoints.ts';
 import {
   AI_FIRST_RESPONDER_KEY,
@@ -277,6 +277,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [AI_REFUSAL_TOPICS_KEY]: aiRefusalTopicsSchema,
   [AI_FIRST_RESPONDER_KEY]: aiFirstResponderSchema,
   ...ENDPOINT_SCHEMAS,
+  ...OPS_SCHEMAS,
 };
 
 export function valueSchema(definition: SettingDefinition): z.ZodType {

@@ -2,7 +2,7 @@
 // OpenAPI generated from the route schemas. Dependencies are injected so tests use real ones.
 import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
-import { operation } from '@lavin/observability';
+import { operation, recordHttpRequest } from '@lavin/observability';
 import { hasPermission, type Access } from '@lavin/authz';
 import { redactLogObject, redactUrl } from '@lavin/settings';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
@@ -128,9 +128,18 @@ function traceRequest(request: FastifyRequest, reply: FastifyReply, done: () => 
   const incoming = request.headers.traceparent;
   const traceparent = typeof incoming === 'string' ? incoming : undefined;
   const measurement = operation('api.request', request.id, traceparent);
-  reply.raw.once('close', () =>
-    measurement.end(!reply.raw.writableFinished || reply.statusCode >= 500),
-  );
+  const started = performance.now();
+  reply.raw.once('close', () => {
+    const finished = reply.raw.writableFinished;
+    measurement.end(!finished || reply.statusCode >= 500);
+    recordHttpRequest({
+      method: request.method,
+      route: request.routeOptions.url ?? 'unmatched',
+      // 499: the client went away before the answer (not a server error).
+      status: finished ? reply.statusCode : 499,
+      seconds: (performance.now() - started) / 1000,
+    });
+  });
   measurement.run(done);
 }
 

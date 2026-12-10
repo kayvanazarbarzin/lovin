@@ -17,7 +17,7 @@ import {
   slaDueHandler,
 } from '@lavin/api';
 import { channelThrottle } from '@lavin/channel-gateway';
-import { connectEventBus } from '@lavin/events';
+import { connectEventBus, type EventBus } from '@lavin/events';
 import { liveFileServices, type FileServices } from '@lavin/files';
 import { loadKek, readFileEndpoints, readSecret } from '@lavin/settings';
 import { externalWorkerClient, flowableClient } from '@lavin/workflow-facade';
@@ -30,6 +30,8 @@ import { coreApi } from './core-api.ts';
 import type { ExternalWorker } from './external-jobs.ts';
 import { leadHandlers } from './handlers.ts';
 import { startJobs } from './jobs.ts';
+import { alertsHandler } from './alert-mail.ts';
+import { startOpsMetrics } from './ops-metrics.ts';
 
 export type Log = (job: string, error: unknown) => void;
 
@@ -182,14 +184,11 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
     pollMs: config.pollMs,
   };
   const jobs = await startJobs(resources, health);
-  const served = await serveHealth(
-    () => ({ ...health.snapshot({ nats: !bus.connection.isClosed() }), version: config.version }),
-    config.health,
-  );
+  const ops = await startOps(config, { lavin, bus, valkey, health }, log);
   return {
-    healthUrl: served.url,
+    healthUrl: ops.url,
     async stop() {
-      served.server.close();
+      ops.stop();
       await Promise.all(jobs.map((job) => job.stop()));
       await bus.connection.drain();
       valkey?.disconnect();
@@ -199,6 +198,39 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
 }
 
 export type Worker = Awaited<ReturnType<typeof startWorker>>;
+
+interface OpsInput {
+  lavin: pg.Pool;
+  bus: EventBus;
+  valkey: Redis | null;
+  health: ReturnType<typeof createHealth>;
+}
+
+/** The health port, with Alertmanager's webhook, and the ops metrics the alert rules read (T-412). */
+async function startOps(config: WorkerConfig, input: OpsInput, log: Log) {
+  const { lavin, bus, valkey, health } = input;
+  const metrics = startOpsMetrics({ pool: lavin, bus, valkey, aiGatewayUrl: config.aiGatewayUrl });
+  const served = await serveHealth(
+    () => ({ ...health.snapshot({ nats: !bus.connection.isClosed() }), version: config.version }),
+    config.health,
+    await alertRoutes(config, lavin, log),
+  );
+  return {
+    url: served.url,
+    stop() {
+      metrics.stop();
+      served.server.close();
+    },
+  };
+}
+
+/** Alertmanager's webhook (T-412), only when its token and the KEK are configured. */
+async function alertRoutes(config: WorkerConfig, lavin: pg.Pool, log: Log) {
+  if (!config.alerts) return {};
+  const kek = await loadKek(config.alerts.kekFile);
+  const deps = { pool: lavin, kek, tenantId: config.tenantId, token: config.alerts.token, log };
+  return { '/alerts': alertsHandler(deps) };
+}
 
 /** Object storage and clamd: the admin's `files.*` settings, else `.env` (T-349). */
 async function workerFiles(config: WorkerConfig, lavin: pg.Pool) {

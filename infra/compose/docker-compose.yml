@@ -20,6 +20,13 @@ volumes:
   ollama-models: {}
   prometheus-data: {}
   victoria-logs-data: {}
+  alertmanager-data: {}
+  perses-data: {}
+
+# Alertmanager's bearer token for the worker's `/alerts` (T-412), from .env; never in a file.
+secrets:
+  alert_webhook_token:
+    environment: ALERT_WEBHOOK_TOKEN
 
 services:
   postgres:
@@ -361,7 +368,8 @@ services:
     depends_on: [jitsi-prosody]
 
   # Profile obs (`pnpm stack:up:obs`, T-018, all Apache-2.0): set OTEL_EXPORTER_OTLP_ENDPOINT for
-  # web/api/worker to the Collector. UIs: Jaeger :16686, Prometheus :9090, VictoriaLogs :9428.
+  # web/api/worker to the Collector. UIs: Jaeger :16686, Prometheus :9090, VictoriaLogs :9428,
+  # Alertmanager :9093, Perses :8100 (T-412: alert rules, alert mail through the worker, dashboards).
   otel-collector:
     profiles: [obs]
     image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
@@ -388,7 +396,37 @@ services:
     ports: ['127.0.0.1:${PROMETHEUS_PORT:-9090}:9090']
     volumes:
       - ./otel/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./otel/rules:/etc/prometheus/rules:ro
       - prometheus-data:/prometheus
+    depends_on: [alertmanager]
+
+  # T-412: posts alert notifications to the worker's `/alerts` (on the host in development).
+  alertmanager:
+    profiles: [obs]
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    restart: unless-stopped
+    networks: [app]
+    command: ['--config.file=/etc/alertmanager/alertmanager.yml', '--storage.path=/alertmanager']
+    ports: ['127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093']
+    extra_hosts: ['host.docker.internal:host-gateway']
+    secrets: [alert_webhook_token]
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+
+  # T-412: dashboards as code (infra/compose/perses/provisioning), read-only, Prometheus only.
+  perses:
+    profiles: [obs]
+    image: persesdev/perses:v0.55.1@sha256:292605f009770f07aa17217e70f877fabbc74858d0af9054d395064e1c411c06
+    restart: unless-stopped
+    networks: [app]
+    command: ['--config=/etc/perses/config.yaml', '--log.level=warning']
+    ports: ['127.0.0.1:${PERSES_PORT:-8100}:8080']
+    volumes:
+      - ./perses/config.yaml:/etc/perses/config.yaml:ro
+      - ./perses/provisioning:/etc/perses/provisioning:ro
+      - perses-data:/perses
+    depends_on: [prometheus]
 
   victoria-logs:
     profiles: [obs]
