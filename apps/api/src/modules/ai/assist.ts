@@ -74,11 +74,18 @@ function sourcesBlock(sources: RetrievedChunk[]) {
 /** Gateway request of a grounded reply: history, then sources + question as the last user turn. */
 export function replyRequest(
   grounding: Grounding,
-  input: { question: string; history: Turn[]; correlationId: string; flags: string[] },
+  input: {
+    question: string;
+    history: Turn[];
+    correlationId: string;
+    flags: string[];
+    promptVersionId?: string | undefined;
+  },
 ): ChatRequest {
   const citations = citationsOf(grounding.sources).map(({ title: _title, ...rest }) => rest);
   return {
     promptKey: PROMPTS.reply,
+    ...(input.promptVersionId ? { promptVersionId: input.promptVersionId } : {}),
     correlationId: input.correlationId,
     messages: [
       DATA_RULE,

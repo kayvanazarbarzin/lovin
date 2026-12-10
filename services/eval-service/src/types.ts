@@ -1,0 +1,34 @@
+// Shapes shared by the target adapters (T-403).
+import { z } from 'zod';
+
+export interface Turn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AskCase {
+  key: string;
+  turns: Turn[];
+}
+
+export const source = z.object({
+  chunk_id: z.uuid(),
+  document_id: z.uuid(),
+  doc_version: z.int(),
+  title: z.string(),
+});
+export type Source = z.output<typeof source>;
+
+export interface TargetReply {
+  kind: 'answer' | 'refused' | 'handoff';
+  text: string;
+  sources: Source[];
+  latencyMs: number;
+  traceId: string | null;
+  modelVersion: string | null;
+  promptVersionId: string | null;
+  safetyFlags: string[];
+}
+
+export type TargetResult =
+  ({ ok: true } & TargetReply) | { ok: false; code: string; latencyMs: number };

@@ -98,6 +98,19 @@ export async function activePrompt(
   return rows[0];
 }
 
+/** A version of the tenant's prompt `key` that is not retired (EVAL tests drafts and candidates). */
+export async function promptVersion(
+  pool: pg.Pool,
+  input: { tenantId: string; key: string; id: string },
+): Promise<ActivePrompt | undefined> {
+  const { rows } = await pool.query<ActivePrompt>(
+    `SELECT id, body, model_ref AS purpose, params FROM aiml.prompt_version
+      WHERE tenant_id = $1 AND prompt_key = $2 AND id = $3 AND status <> 'retired'`,
+    [input.tenantId, input.key, input.id],
+  );
+  return rows[0];
+}
+
 export interface TraceEntry {
   tenantId: string;
   correlationId: string;

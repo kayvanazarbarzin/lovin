@@ -3078,6 +3078,55 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /eval/internal/answer:
+    post:
+      tags: [eval]
+      summary: پاسخ هستهٔ چت برای هدف‌های local_chat و channel_stub سرویس ارزیابی (T-403)
+      description: >-
+        فقط توکن سرویس کلاینت lavin-eval-service (وگرنه 403) و فقط برای run در حال اجرای همان سازمان (نبود → 404، وضعیت دیگر یا هدف fixture → 409 RUN_NOT_ANSWERABLE).
+        local_chat با دسترسی کاربرِ شروع‌کنندهٔ run پاسخ می‌دهد (بدون ai.chat.use → 409 STARTER_CANNOT_CHAT)، channel_stub مثل پاسخ‌گوی خودکار کانال (فقط دانش عمومی، PII پوشیده، امکان handoff).
+        نسخهٔ prompt مورد آزمون از خود run خوانده می‌شود، نه از درخواست. نوبت‌های قبلی تاریخچه‌اند و فقط آخرین نوبت کاربر پاسخ داده می‌شود.
+      x-permission: authenticated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [run_id, turns]
+              properties:
+                run_id: { type: string, format: uuid }
+                turns: { type: array, minItems: 1, maxItems: 20, items: { type: object, required: [role, content], properties: { role: { type: string, enum: [user, assistant] }, content: { type: string, maxLength: 4000 } } } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kind, text, citations, handoff_reason, trace]
+                properties:
+                  kind: { type: string, enum: [answer, refused, handoff] }
+                  text: { type: string }
+                  citations: { type: array, items: { type: object, required: [chunk_id, document_id, doc_version, title], properties: { chunk_id: { type: string, format: uuid }, document_id: { type: string, format: uuid }, doc_version: { type: integer }, title: { type: string } } } }
+                  handoff_reason: { type: string, enum: [model, not_answered], nullable: true }
+                  trace:
+                    type: object
+                    nullable: true
+                    required: [id, model_version, prompt_version_id, duration_ms, safety_flags]
+                    properties:
+                      id: { type: string, format: uuid }
+                      model_version: { type: string }
+                      prompt_version_id: { type: string, format: uuid, nullable: true }
+                      duration_ms: { type: integer, nullable: true }
+                      safety_flags: { type: array, items: { type: string } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: RUN_NOT_ANSWERABLE / STARTER_CANNOT_CHAT }
+        '422': { description: AI_PROMPT_VERSION_NOT_FOUND }
+        '502': { description: AI_GATEWAY_FAILED }
+        '503': { description: AI_NOT_CONFIGURED / AI_PROMPT_NOT_ACTIVE }
+
   /eval/runs:
     post:
       tags: [eval]

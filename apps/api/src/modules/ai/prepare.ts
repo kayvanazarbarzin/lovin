@@ -69,7 +69,7 @@ async function refuse(context: Context, input: { flags: string[]; retrievalIds?:
 
 export async function prepareReply(
   context: Context,
-  input: { question: string; history: Turn[] },
+  input: { question: string; history: Turn[]; promptVersionId?: string | undefined },
 ): Promise<Prepared> {
   const { deps, access, correlationId } = context;
   const refused = await readAiRefusalTopics(deps.pool, access.tenantId);

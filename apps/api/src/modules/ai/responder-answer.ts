@@ -5,13 +5,19 @@
 import { randomUUID } from 'node:crypto';
 import { emptyAccess, type Access } from '@lavin/authz';
 import { normalizePersian, t } from '@lavin/i18n';
-import { addTraceFlags, PROMPTS, type AssistDeps, type Turn } from './assist.ts';
+import {
+  addTraceFlags,
+  PROMPTS,
+  type AssistDeps,
+  type SourceCitation,
+  type Turn,
+} from './assist.ts';
 import { chatOnce, type ChatRequest } from './gateway-chat.ts';
 import { prepareRecord, prepareReply } from './prepare.ts';
 import { readToolCall } from './tools.ts';
 
 export type Answer =
-  | { kind: 'reply'; text: string; traceId: string }
+  | { kind: 'reply'; text: string; traceId: string; citations: SourceCitation[] }
   | { kind: 'handoff'; reason: 'model' | 'not_answered' };
 
 const MASKED = { phone: 'mask', email: 'mask', national_id: 'mask' } as const;
@@ -58,6 +64,8 @@ export async function answerCustomer(
     text: string;
     history: Turn[];
     correlationId: string;
+    /** EVAL runs (T-403): the prompt version under test instead of the active one. */
+    promptVersionId?: string | undefined;
   },
 ): Promise<Answer> {
   const context = {
@@ -66,7 +74,11 @@ export async function answerCustomer(
     correlationId: input.correlationId,
   };
   const question = normalizePersian(input.text);
-  const prepared = await prepareReply(context, { question, history: input.history });
+  const prepared = await prepareReply(context, {
+    question,
+    history: input.history,
+    promptVersionId: input.promptVersionId,
+  });
   if (prepared.kind === 'answered') return { kind: 'handoff', reason: 'not_answered' };
   const raw = await chatOnce(deps.gateway, withHandoffRule(prepared.request));
   if (asksForHuman(raw.text, input.conversationId)) return { kind: 'handoff', reason: 'model' };
@@ -79,7 +91,8 @@ export async function answerCustomer(
   });
   if (!text) return { kind: 'handoff', reason: 'not_answered' };
   const titles = prepared.citations.map((citation) => citation.title);
-  return { kind: 'reply', text: withSources(text, titles), traceId: raw.traceId };
+  const reply = withSources(text, titles);
+  return { kind: 'reply', text: reply, traceId: raw.traceId, citations: prepared.citations };
 }
 
 /** Summary of the transcript for the agent who takes over; null when the model cannot make one. */

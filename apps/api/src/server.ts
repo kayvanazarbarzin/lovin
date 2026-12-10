@@ -201,7 +201,11 @@ const app = await buildApp({
       files,
       ...(aiGateway ? { embed: gatewayEmbedder(aiGateway) } : {}),
     }),
-    evalRoutes({ pool, audit }),
+    evalRoutes({
+      pool,
+      audit,
+      assist: aiGateway ? { pool, gateway: aiGateway, embed: gatewayEmbedder(aiGateway) } : null,
+    }),
     ...(crm ? [crmRoutes({ pool, audit, crm }), salesRoutes({ pool, audit, crm, kek })] : []),
     ...(crm && config.jitsi
       ? [

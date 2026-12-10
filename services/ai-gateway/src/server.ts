@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { VerifyServiceToken } from './auth.ts';
 import {
   activePrompt,
+  promptVersion,
   resolveModel,
   writeTrace,
   type GatewayDeps,
@@ -33,28 +34,35 @@ const citation = z.strictObject({
   document_id: z.uuid(),
   doc_version: z.int().min(1),
 });
-const chatBody = z.strictObject({
-  purpose: z.enum(['chat', 'fast']).default('chat'),
-  /** A registered prompt: its active version leads the messages and picks the purpose. */
-  prompt_key: z
-    .string()
-    .regex(/^[a-z][a-z0-9_.-]{1,79}$/)
-    .optional(),
-  messages: z.array(message).min(1).max(100),
-  temperature: z.number().min(0).max(2).optional(),
-  max_tokens: z.int().min(1).max(8192).optional(),
-  /** What the caller fed the model (RAG), stored on the trace row as given (AI-010). */
-  trace: z
-    .strictObject({
-      retrieval_ids: z.array(z.uuid()).max(50).default([]),
-      citations: z.array(citation).max(50).default([]),
-      safety_flags: z
-        .array(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/))
-        .max(20)
-        .default([]),
-    })
-    .optional(),
-});
+const chatBody = z
+  .strictObject({
+    purpose: z.enum(['chat', 'fast']).default('chat'),
+    /** A registered prompt: its active version leads the messages and picks the purpose. */
+    prompt_key: z
+      .string()
+      .regex(/^[a-z][a-z0-9_.-]{1,79}$/)
+      .optional(),
+    /** A given version of `prompt_key` instead of the active one: an EVAL run's version under test. */
+    prompt_version_id: z.uuid().optional(),
+    messages: z.array(message).min(1).max(100),
+    temperature: z.number().min(0).max(2).optional(),
+    max_tokens: z.int().min(1).max(8192).optional(),
+    /** What the caller fed the model (RAG), stored on the trace row as given (AI-010). */
+    trace: z
+      .strictObject({
+        retrieval_ids: z.array(z.uuid()).max(50).default([]),
+        citations: z.array(citation).max(50).default([]),
+        safety_flags: z
+          .array(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/))
+          .max(20)
+          .default([]),
+      })
+      .optional(),
+  })
+  .refine(
+    (body) => !body.prompt_version_id || body.prompt_key,
+    'prompt_version_id needs prompt_key',
+  );
 type ChatBody = z.infer<typeof chatBody>;
 const embedBody = z.strictObject({ texts: z.array(z.string().max(20_000)).min(1).max(64) });
 const rerankBody = z.strictObject({
@@ -118,10 +126,16 @@ function problem(reply: FastifyReply, status: number, code: string, extra?: obje
 
 const signal = (options: ServerOptions) => AbortSignal.timeout(options.timeoutMs ?? 600_000);
 
-/** Applies the active prompt version, if one is named: system message, purpose, default params. */
+/** Applies the named prompt's active (or given) version: system message, purpose, default params. */
 async function withPrompt(options: ServerOptions, tenantId: string, data: ChatBody) {
   if (!data.prompt_key) return { ...data, promptVersionId: undefined };
-  const prompt = await activePrompt(options.pool, tenantId, data.prompt_key);
+  const prompt = data.prompt_version_id
+    ? await promptVersion(options.pool, {
+        tenantId,
+        key: data.prompt_key,
+        id: data.prompt_version_id,
+      })
+    : await activePrompt(options.pool, tenantId, data.prompt_key);
   if (!prompt) return undefined;
   return {
     ...data,
@@ -133,11 +147,14 @@ async function withPrompt(options: ServerOptions, tenantId: string, data: ChatBo
   };
 }
 
+const missingPrompt = (data: ChatBody) =>
+  data.prompt_version_id ? 'PROMPT_VERSION_NOT_FOUND' : 'PROMPT_NOT_ACTIVE';
+
 async function chat(options: ServerOptions, request: FastifyRequest, reply: FastifyReply) {
   const body = chatBody.safeParse(request.body);
   if (!body.success) return problem(reply, 400, 'INVALID_REQUEST');
   const input = await withPrompt(options, request.tenantId, body.data);
-  if (!input) return problem(reply, 404, 'PROMPT_NOT_ACTIVE');
+  if (!input) return problem(reply, 404, missingPrompt(body.data));
   const resolved = await resolveModel(options, request.tenantId, input.purpose);
   if (!resolved.ok)
     return problem(reply, resolved.status, resolved.code, { reason: resolved.reason });

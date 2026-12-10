@@ -30,6 +30,8 @@ export interface Citation {
 export interface ChatRequest {
   /** A registered prompt; without one the gateway answers with `purpose`'s model. */
   promptKey?: string;
+  /** A given version of `promptKey` instead of the active one (EVAL runs, T-403). */
+  promptVersionId?: string;
   purpose?: 'chat' | 'fast';
   maxTokens?: number;
   temperature?: number;
@@ -56,6 +58,8 @@ export class GatewayError extends Error {
 async function refusal(response: Response) {
   const body = (await response.json().catch(() => ({}))) as { code?: string };
   if (body.code === 'PROMPT_NOT_ACTIVE') return new GatewayError(503, 'AI_PROMPT_NOT_ACTIVE');
+  if (body.code === 'PROMPT_VERSION_NOT_FOUND')
+    return new GatewayError(422, 'AI_PROMPT_VERSION_NOT_FOUND');
   if (response.status === 403) return new GatewayError(403, body.code ?? 'AI_REFUSED');
   return new GatewayError(502, 'AI_GATEWAY_FAILED');
 }
@@ -86,6 +90,7 @@ export async function* chatStream(gateway: AiGateway, request: ChatRequest) {
     },
     body: JSON.stringify({
       prompt_key: request.promptKey,
+      prompt_version_id: request.promptVersionId,
       purpose: request.purpose,
       max_tokens: request.maxTokens,
       temperature: request.temperature,
