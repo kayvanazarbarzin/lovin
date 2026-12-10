@@ -1,7 +1,8 @@
 // @integration — T-202 / AT-14 on a migrated database with the real permission matrix: channel
 // account versions are tested before they become active; a failed test keeps the previous version,
 // rollback restores a tested one, and the bot token never appears in a response, log line, audit
-// row or outbox payload. Connection tests run against a local Bot API stand-in.
+// row or outbox payload. Connection tests run against a local Bot API stand-in. T-354: mail accounts
+// (POP3, Exchange OAuth2) report each step; their passwords and client secrets stay out of everything.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
@@ -38,6 +39,7 @@ const botToken = () => `${randomBytes(3).readUIntBE(0, 3)}:${randomBytes(20).toS
 const GOOD = botToken();
 const BAD = botToken();
 const NEXT = botToken();
+const MAIL_SECRET = randomBytes(12).toString('hex');
 const logs: string[] = [];
 const bodies: string[] = [];
 const sends: string[] = [];
@@ -254,5 +256,57 @@ describe('channel account versions (AT-14)', () => {
     const ours = await call(people.admin, { url: '/channels/accounts' });
     expect(ours.json<{ id: string }[]>().map((row) => row.id)).toContain(id);
     expect(await versions(id)).toEqual(['1:pending']);
+  });
+
+  it('T-354: mail accounts report each step; deny; password and client secret never leak', async () => {
+    const probe = createServer().listen(0, '127.0.0.1');
+    await new Promise((done) => probe.once('listening', done));
+    const { port } = probe.address() as AddressInfo;
+    await new Promise((done) => probe.close(done)); // nothing listens: connect is refused
+    const local = { host: '127.0.0.1', port, secure: false, user: 'support@lavin.test' };
+    const pop3 = { ...local, password: MAIL_SECRET, leave_on_server: true };
+    const mail = (credentials: object) => ({
+      method: 'POST' as const,
+      url: '/channels/accounts',
+      payload: { provider: 'email', display_name: 'ایمیل', credentials },
+    });
+    const box = { from: local.user, smtp: { ...local, password: MAIL_SECRET }, pop3 };
+    const created = await call(people.admin, mail(box));
+    expect(created.statusCode).toBe(201);
+    const id = created.json<{ id: string }>().id;
+    expect((await call(people.viewer, mail(box))).statusCode).toBe(403);
+    expect((await test(people.viewer, id)).statusCode).toBe(403);
+    expect((await test(people.stranger, id)).statusCode).toBe(404);
+    const result = await test(people.admin, id);
+    const checks = result.json<{ checks: { name: string; ok: boolean }[] }>().checks;
+    expect(checks.map((check) => `${check.name}:${check.ok}`)).toEqual([
+      'smtp.dns:true',
+      'smtp.connect:false',
+      'pop3.dns:true',
+      'pop3.connect:false',
+    ]);
+    expect(await versions(id)).toEqual(['1:failed']);
+    const app = { type: 'oauth2', tenant: '../common', client_id: 'c', client_secret: MAIL_SECRET };
+    const exchange = {
+      from: local.user,
+      auth: app,
+      smtp: local,
+      pop3: { ...local, leave_on_server: false },
+    };
+    expect((await call(people.admin, mail(exchange))).statusCode).toBe(400);
+    const valid = { ...exchange, auth: { ...app, tenant: 'contoso.onmicrosoft.com' } };
+    expect((await call(people.admin, mail(valid))).statusCode).toBe(201);
+    const audit = await pool.query<{ row: string }>(
+      'SELECT row_to_json(a)::text AS row FROM logs.audit_event a',
+    );
+    const outbox = await pool.query<{ row: string }>(
+      'SELECT row_to_json(o)::text AS row FROM evnt.outbox o',
+    );
+    const everything = [
+      ...bodies,
+      ...logs,
+      ...[...audit.rows, ...outbox.rows].map((row) => row.row),
+    ];
+    expect(everything.filter((entry) => entry.includes(MAIL_SECRET))).toEqual([]);
   });
 });

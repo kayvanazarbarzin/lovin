@@ -2,7 +2,8 @@
 // account is created (pending), tested with a recipient and becomes active with its verified
 // capabilities; the token is never returned or shown. A user who loses `channels.account.configure`
 // gets 403 from the API on the next action even though the page still offers it. axe finds nothing;
-// the `notify.bale_account` setting offers the account by name.
+// the `notify.bale_account` setting offers the account by name. T-354: a POP3 mail account on
+// GreenMail is created in the form, its test lists every protocol step, and it becomes active.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
@@ -10,7 +11,13 @@ import type { AddressInfo } from 'node:net';
 import AxeBuilder from '@axe-core/playwright';
 import { channelRoutes, settingsRoutes } from '@lavin/api';
 import { CATALOG, kekFromBytes } from '@lavin/settings';
-import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
+import {
+  disableRyukOnWindows,
+  freePort,
+  GREENMAIL_PASSWORD,
+  startGreenMail,
+  type StartedGreenMail,
+} from '@lavin/test-kit';
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
@@ -20,6 +27,8 @@ import { breakGlassSubject, signIn, startValkey, startWeb, stopWeb } from './sup
 disableRyukOnWindows();
 const TOKEN = `${randomBytes(3).readUIntBE(0, 3)}:${randomBytes(20).toString('hex')}`;
 const sends: string[] = [];
+const MAILBOX = 'support@lavin.test';
+let mail: StartedGreenMail;
 let realm: RealmStack;
 let database: Awaited<ReturnType<typeof startDatabase>>;
 let pool: pg.Pool;
@@ -76,10 +85,11 @@ test.beforeAll(async () => {
   test.setTimeout(900_000);
   const port = await freePort();
   base = `http://localhost:${port}`;
-  [realm, valkey, database] = await Promise.all([
+  [realm, valkey, database, mail] = await Promise.all([
     startRealmStack({ LAVIN_WEB_URL: base }),
     startValkey(),
     startDatabase(),
+    startGreenMail([MAILBOX]),
   ]);
   pool = new pg.Pool({ ...database.app, max: 4 });
   const options = {
@@ -101,7 +111,12 @@ test.afterAll(async () => {
   botApi?.close();
   await api?.app.close();
   await pool?.end();
-  await Promise.all([database?.container.stop(), realm?.stop(), valkey?.container.stop()]);
+  await Promise.all([
+    database?.container.stop(),
+    realm?.stop(),
+    valkey?.container.stop(),
+    mail?.stop(),
+  ]);
 });
 
 const hydrated = (page: Page) => page.waitForLoadState('networkidle');
@@ -178,4 +193,52 @@ test('channels: without channels.account.configure the API refuses the action (4
     'SELECT state FROM chnl.account_version ORDER BY version',
   );
   expect(rows.map((row) => row.state)).toEqual(['active', 'pending']);
+});
+
+async function fillServer(page: Page, legend: string, port: number) {
+  const server = page.getByRole('group', { name: legend });
+  await server.getByLabel('میزبان').fill(mail.host);
+  await server.getByLabel('درگاه').fill(String(port));
+  await server.getByLabel('نام کاربری').fill(MAILBOX);
+  await server.getByLabel('گذرواژه').fill(GREENMAIL_PASSWORD);
+  await server.getByLabel(/TLS مستقیم/u).uncheck();
+}
+
+test('channels: a POP3 mail account lists each test step and becomes active (T-354)', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await bindRole(realm.secrets.tenantId, 'super_admin');
+  await signIn(page, `${base}/admin/channels`, realm);
+  await hydrated(page);
+  await page.getByRole('button', { name: 'افزودن حساب' }).click();
+  const form = page.getByRole('form', { name: 'افزودن حساب' });
+  await form.getByLabel('سرویس').selectOption('email');
+  await form.getByLabel('نام نمایشی').fill('ایمیل پشتیبانی');
+  await form.getByLabel('نشانی فرستنده').fill(MAILBOX);
+  await form.getByLabel('دریافت نامه با').selectOption('pop3');
+  await fillServer(page, 'سرور ارسال (SMTP)', mail.smtpPort);
+  await fillServer(page, 'سرور دریافت (POP3)', mail.pop3Port);
+  await expectNoAxeViolations(page);
+  await form.getByRole('button', { name: 'ذخیرهٔ نسخهٔ تازه' }).click();
+  await expect(form.getByRole('status')).toContainText('ذخیره شد');
+  const passwords = form.locator('input[type="password"]');
+  await expect(passwords).toHaveCount(2);
+  for (const input of await passwords.all()) await expect(input).toHaveValue('');
+
+  const row = page.getByRole('row', { name: /ایمیل پشتیبانی/u });
+  await row.getByRole('button', { name: 'آزمون اتصال' }).click();
+  const panel = page.getByRole('form', { name: 'آزمون اتصال ایمیل پشتیبانی' });
+  await panel.getByRole('button', { name: 'اجرای آزمون' }).click();
+  await expect(page.getByTestId('channel-outcome')).toContainText('این نسخه فعال شد');
+  const checks = panel.getByTestId('channel-checks').locator('li');
+  await expect(checks).toHaveCount(9);
+  await expect(checks.and(page.locator('[data-ok="true"]'))).toHaveCount(9);
+  await expect(panel.locator('[data-check="pop3.mailbox"]')).toContainText('POP3 · صندوق نامه');
+  await expect(panel.locator('[data-check="pop3.tls"]')).toContainText('بدون رمزنگاری');
+  await expectNoAxeViolations(page);
+  const { rows } = await pool.query<{ verified: string | null }>(
+    "SELECT capabilities->'polling'->>'verified_at' AS verified FROM chnl.account WHERE provider = 'email'",
+  );
+  expect(rows[0]?.verified).toBeTruthy();
 });

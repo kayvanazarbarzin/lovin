@@ -1,6 +1,8 @@
 // Email account settings (ADR-005 §Channel 2). Everything the driver needs lives in secrets referenced
-// by `chnl.account`: `credential_ref` holds the JSON below (SMTP + IMAP servers and logins) and
-// `webhook_secret_ref` holds the key that signs unsubscribe links. Nothing is read from env or code.
+// by `chnl.account`: `credential_ref` holds the JSON below (SMTP plus one inbound server, IMAP or
+// POP3, and how to log in) and `webhook_secret_ref` holds the key that signs unsubscribe links.
+// Nothing is read from env or code. Login is a password per server, or OAuth2 client credentials for
+// Microsoft Exchange Online (T-354): one app registration whose token opens SMTP, IMAP and POP3.
 import { readSecret, type Kek } from '@lavin/settings';
 import type { CapabilityMatrix } from '../connector.ts';
 import type { Pool } from 'pg';
@@ -12,16 +14,63 @@ const serverSchema = z.object({
   /** true = implicit TLS (465/993); false = plain, upgraded by STARTTLS when the server offers it. */
   secure: z.boolean(),
   user: z.string().min(1),
-  password: z.string().min(1),
+  /** Required with password login; unused with OAuth2. */
+  password: z.string().min(1).optional(),
 });
 export type MailServer = z.infer<typeof serverSchema>;
 
-export const emailSettingsSchema = z.object({
-  from: z.email(),
-  smtp: serverSchema,
-  imap: serverSchema,
+const pop3Schema = serverSchema.extend({
+  /** true = mail stays on the server after it is stored (each message is still read once). */
+  leave_on_server: z.boolean().default(false),
 });
+
+/** Microsoft Entra app (client credentials) allowed to use the mailbox over SMTP/IMAP/POP3. */
+export const oauth2Schema = z.object({
+  type: z.literal('oauth2'),
+  /** Directory (tenant) id or a verified domain; it becomes part of the token URL path. */
+  tenant: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$/),
+  client_id: z.string().regex(/^[A-Za-z0-9-]{1,100}$/),
+  client_secret: z.string().min(1).max(1000),
+});
+export type OAuth2Settings = z.infer<typeof oauth2Schema>;
+
+const authSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('password') }),
+  oauth2Schema,
+]);
+
+const SERVERS = ['smtp', 'imap', 'pop3'] as const;
+
+export const emailSettingsSchema = z
+  .object({
+    from: z.email(),
+    auth: authSchema.default({ type: 'password' }),
+    smtp: serverSchema,
+    imap: serverSchema.optional(),
+    pop3: pop3Schema.optional(),
+  })
+  .superRefine((settings, context) => {
+    if (Boolean(settings.imap) === Boolean(settings.pop3))
+      context.addIssue({ code: 'custom', path: ['pop3'], message: 'exactly one of imap or pop3' });
+    if (settings.auth.type !== 'password') return;
+    for (const name of SERVERS)
+      if (settings[name] && !settings[name].password)
+        context.addIssue({ code: 'custom', path: [name, 'password'], message: 'required' });
+  });
 export type EmailSettings = z.infer<typeof emailSettingsSchema>;
+export type InboundProtocol = 'imap' | 'pop3';
+
+export class EmailAccountError extends Error {}
+
+/** The inbound server the account polls. */
+export function inboundOf(settings: EmailSettings): {
+  protocol: InboundProtocol;
+  server: MailServer;
+} {
+  if (settings.pop3) return { protocol: 'pop3', server: settings.pop3 };
+  if (settings.imap) return { protocol: 'imap', server: settings.imap };
+  throw new EmailAccountError('email account has no inbound server');
+}
 
 export interface EmailAccount {
   id: string;
@@ -40,8 +89,6 @@ interface AccountRow {
   unsubscribe_name: string;
   capabilities: CapabilityMatrix;
 }
-
-export class EmailAccountError extends Error {}
 
 /** One active email account by id or by its public alias; null when there is none. */
 export async function loadEmailAccount(

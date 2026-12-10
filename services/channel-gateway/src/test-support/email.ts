@@ -12,12 +12,14 @@ export interface TestEmailAccount {
   accountId: string;
   alias: string;
   from: string;
+  /** Inbound by POP3 instead of IMAP (T-354). */
+  pop3?: { leave_on_server: boolean };
 }
 
 /** Capability matrix of an account whose text sending was verified (ADR-005 §Channel 6). */
 export const VERIFIED_TEXT = { text: { supported: true, verified_at: '2026-12-01T00:00:00Z' } };
 
-const server = (mail: StartedGreenMail, user: string, port: number) => ({
+export const greenMailServer = (mail: StartedGreenMail, user: string, port: number) => ({
   host: mail.host,
   port,
   secure: false,
@@ -31,10 +33,13 @@ export async function createEmailAccount(
   account: TestEmailAccount,
 ) {
   const { pool, kek, mail } = db;
+  const inbound = account.pop3
+    ? { pop3: { ...greenMailServer(mail, account.from, mail.pop3Port), ...account.pop3 } }
+    : { imap: greenMailServer(mail, account.from, mail.imapPort) };
   const settings = {
     from: account.from,
-    smtp: server(mail, account.from, mail.smtpPort),
-    imap: server(mail, account.from, mail.imapPort),
+    smtp: greenMailServer(mail, account.from, mail.smtpPort),
+    ...inbound,
   };
   const credential = { tenantId: account.tenantId, name: `chnl.email_${account.alias}` };
   const unsubscribe = { tenantId: account.tenantId, name: `chnl.email_${account.alias}_unsub` };

@@ -4757,7 +4757,16 @@ components:
         display_name: { type: string }
         mode: { type: string, enum: [webhook, polling] }
         business_unit_id: { type: string, format: uuid }
-        credentials: { type: object, writeOnly: true, description: 'bale/telegram: {token}; email: {from, smtp, imap}' }
+        credentials:
+          type: object
+          writeOnly: true
+          description: >-
+            bale/telegram: {token}. email (T-354): {from, auth?, smtp, imap | pop3} — servers are
+            {host, port, secure, user, password?}; pop3 adds leave_on_server (default false); auth is
+            {type: password} (default; every server needs its password) or {type: oauth2, tenant,
+            client_id, client_secret} for Exchange Online (client credentials, XOAUTH2). The
+            connection test of an email account reports one check per step: oauth2.token,
+            smtp.dns|connect|tls|auth, imap|pop3.dns|connect|tls|auth|mailbox.
     ChannelAccountUpdate:
       type: object
       required: [display_name]

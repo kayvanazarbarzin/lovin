@@ -1,5 +1,5 @@
 // GreenMail (Apache-2.0) as the test mail server for the email channel (T-112): one container with
-// SMTP and IMAP, plain text (test setup ports 3025/3143). Mail to an unknown address creates that
+// SMTP, IMAP and POP3 (T-354), plain text (test setup ports 3025/3143/3110). Mail to an unknown address creates that
 // mailbox. Logins (SMTP AUTH and IMAP) are the full address with password `secret`. `inbox` reads a
 // mailbox through GreenMail's REST API, so tests need no IMAP client.
 import { GenericContainer, Wait, type StartedNetwork } from 'testcontainers';
@@ -13,28 +13,23 @@ export interface StartedGreenMail {
   host: string;
   smtpPort: number;
   imapPort: number;
+  pop3Port: number;
   /** Mails in the address's INBOX, oldest first; `subject` is decoded. */
   inbox(address: string): Promise<{ subject: string; mimeMessage: string }[]>;
   stop(): Promise<void>;
 }
 
-/**
- * `users` are full addresses; each gets the password {@link GREENMAIL_PASSWORD}. With `network`,
- * other containers on it reach SMTP at `<alias>:3025`.
- */
-export async function startGreenMail(
-  users: string[],
-  options: { network?: StartedNetwork; alias?: string } = {},
-): Promise<StartedGreenMail> {
+async function startContainer(users: string[], options: GreenMailOptions) {
   const logins = users.map((address) => address.replace('@', `:${GREENMAIL_PASSWORD}@`));
   let image = new GenericContainer(GREENMAIL_IMAGE);
   if (options.network)
     image = image.withNetwork(options.network).withNetworkAliases(options.alias ?? 'mail');
-  const container = await image
+  return image
     .withEnvironment({
       GREENMAIL_OPTS: [
         '-Dgreenmail.setup.test.smtp',
         '-Dgreenmail.setup.test.imap',
+        '-Dgreenmail.setup.test.pop3',
         '-Dgreenmail.hostname=0.0.0.0',
         `-Dgreenmail.users=${logins.join(',')}`,
         '-Dgreenmail.users.login=email',
@@ -43,14 +38,32 @@ export async function startGreenMail(
     .withExposedPorts(
       { container: 3025, host: await freePort() },
       { container: 3143, host: await freePort() },
+      { container: 3110, host: await freePort() },
       { container: 8080, host: await freePort() },
     )
     .withWaitStrategy(Wait.forLogMessage(/Starting GreenMail API server/))
     .start();
+}
+
+interface GreenMailOptions {
+  network?: StartedNetwork;
+  alias?: string;
+}
+
+/**
+ * `users` are full addresses; each gets the password {@link GREENMAIL_PASSWORD}. With `network`,
+ * other containers on it reach SMTP at `<alias>:3025`.
+ */
+export async function startGreenMail(
+  users: string[],
+  options: GreenMailOptions = {},
+): Promise<StartedGreenMail> {
+  const container = await startContainer(users, options);
   return {
     host: container.getHost(),
     smtpPort: container.getMappedPort(3025),
     imapPort: container.getMappedPort(3143),
+    pop3Port: container.getMappedPort(3110),
     async inbox(address) {
       const api = `http://${container.getHost()}:${container.getMappedPort(8080)}`;
       const response = await fetch(`${api}/api/user/${encodeURIComponent(address)}/messages/`);

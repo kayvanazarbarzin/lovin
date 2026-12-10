@@ -14,49 +14,9 @@ import {
   type Provider,
 } from './account-model.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
+import { MAIL_SECRETS, MailCredentials } from './MailCredentials.tsx';
 
-const SECRETS = ['token', 'smtp_password', 'imap_password'];
-
-function MailServer({ prefix, creating }: { prefix: 'smtp' | 'imap'; creating: boolean }) {
-  const t = useT();
-  return (
-    <fieldset className="grid gap-3 sm:grid-cols-2">
-      <legend className="text-sm font-semibold">{t(`channels.admin.form.${prefix}`)}</legend>
-      <Input
-        name={`${prefix}_host`}
-        dir="ltr"
-        label={t('channels.admin.form.host')}
-        required={creating}
-      />
-      <Input
-        name={`${prefix}_port`}
-        type="number"
-        min={1}
-        max={65535}
-        dir="ltr"
-        label={t('channels.admin.form.port')}
-        defaultValue={prefix === 'smtp' ? 465 : 993}
-      />
-      <Input
-        name={`${prefix}_user`}
-        dir="ltr"
-        label={t('channels.admin.form.user')}
-        required={creating}
-      />
-      <Input
-        name={`${prefix}_password`}
-        type="password"
-        autoComplete="new-password"
-        label={t('channels.admin.form.password')}
-        required={creating}
-      />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name={`${prefix}_secure`} defaultChecked />
-        {t('channels.admin.form.secure')}
-      </label>
-    </fieldset>
-  );
-}
+const SECRETS = ['token', ...MAIL_SECRETS];
 
 function Credentials({ provider, creating }: { provider: Provider; creating: boolean }) {
   const t = useT();
@@ -72,22 +32,7 @@ function Credentials({ provider, creating }: { provider: Provider; creating: boo
         required={creating}
       />
     );
-  return (
-    <>
-      <p className="text-sm text-muted">
-        {t(creating ? 'channels.admin.form.mailHint' : 'channels.admin.form.keepHint')}
-      </p>
-      <Input
-        name="from"
-        type="email"
-        dir="ltr"
-        label={t('channels.admin.form.from')}
-        required={creating}
-      />
-      <MailServer prefix="smtp" creating={creating} />
-      <MailServer prefix="imap" creating={creating} />
-    </>
-  );
+  return <MailCredentials creating={creating} />;
 }
 
 function ModeField({ initial }: { initial: 'webhook' | 'polling' }) {

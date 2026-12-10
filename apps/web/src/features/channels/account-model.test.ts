@@ -1,5 +1,8 @@
+import { translator } from '@lavin/i18n';
 import { describe, expect, it } from 'vitest';
 import {
+  checkDetail,
+  checkLabel,
   createBody,
   testBody,
   updateBody,
@@ -49,6 +52,7 @@ describe('channel account model', () => {
       mode: 'polling',
       credentials: {
         from: 'support@example.com',
+        auth: { type: 'password' },
         smtp: {
           host: 'smtp.example.com',
           port: 465,
@@ -65,6 +69,60 @@ describe('channel account model', () => {
         },
       },
     });
+  });
+
+  it('builds a POP3 account that logs in to Exchange Online by OAuth2 (T-354)', () => {
+    const exchange = {
+      provider: 'email',
+      display_name: 'Exchange',
+      from: 'support@contoso.example',
+      auth: 'oauth2',
+      oauth_tenant: ' contoso.onmicrosoft.com ',
+      oauth_client_id: '11111111-2222-3333-4444-555555555555',
+      oauth_client_secret: 'app-secret',
+      inbound: 'pop3',
+      pop3_leave: 'on',
+      smtp_host: 'smtp.office365.com',
+      smtp_port: '587',
+      smtp_user: 'support@contoso.example',
+      smtp_password: 'ignored',
+      pop3_host: 'outlook.office365.com',
+      pop3_port: '995',
+      pop3_secure: 'on',
+      pop3_user: 'support@contoso.example',
+    };
+    expect(createBody(form(exchange))?.credentials).toEqual({
+      from: 'support@contoso.example',
+      auth: {
+        type: 'oauth2',
+        tenant: 'contoso.onmicrosoft.com',
+        client_id: '11111111-2222-3333-4444-555555555555',
+        client_secret: 'app-secret',
+      },
+      smtp: {
+        host: 'smtp.office365.com',
+        port: 587,
+        secure: false,
+        user: 'support@contoso.example',
+      },
+      pop3: {
+        host: 'outlook.office365.com',
+        port: 995,
+        secure: true,
+        user: 'support@contoso.example',
+        leave_on_server: true,
+      },
+    });
+    expect(createBody(form({ ...exchange, oauth_client_secret: '' }))).toBeNull();
+  });
+
+  it('labels email test steps in the user language', () => {
+    const t = translator('en');
+    expect(checkLabel({ name: 'pop3.auth', ok: false }, t)).toBe('POP3 · Sign-in');
+    expect(checkLabel({ name: 'oauth2.token', ok: true }, t)).toBe('OAuth2 · Access token');
+    expect(checkLabel({ name: 'text', ok: true }, t)).toBe('text');
+    expect(checkDetail({ name: 'smtp.tls', ok: true, detail: 'none' }, t)).toBe('Not encrypted');
+    expect(checkDetail({ name: 'imap.auth', ok: false, detail: 'NO [AUTH]' }, t)).toBe('NO [AUTH]');
   });
 
   it('refuses a provider the API cannot create or a missing credential', () => {

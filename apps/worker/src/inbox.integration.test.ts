@@ -153,7 +153,12 @@ function customerMailbox(): EmailAccount {
     id: randomUUID(),
     tenantId: seeded.tenant,
     alias: 'customer',
-    settings: { from: CUSTOMER, smtp: server(mail.smtpPort), imap: server(mail.imapPort) },
+    settings: {
+      from: CUSTOMER,
+      auth: { type: 'password' as const },
+      smtp: server(mail.smtpPort),
+      imap: server(mail.imapPort),
+    },
     unsubscribeKey: 'unused',
     capabilities: {},
   };

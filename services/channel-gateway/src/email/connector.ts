@@ -1,6 +1,7 @@
 // Email behind the ChannelConnector contract (ADR-005 §Channel 1–2): text out over SMTP, inbound by
-// IMAP polling (`pollMailbox`). Email has no push webhook, and attachments out are not built yet,
-// so those answer UNSUPPORTED_CAPABILITY.
+// IMAP or POP3 polling (`pollMailbox`). Email has no push webhook, and attachments out are not built
+// yet, so those answer UNSUPPORTED_CAPABILITY. SMTP logs in with the password or, for Exchange
+// Online, with the app's OAuth2 token (XOAUTH2, T-354).
 import nodemailer from 'nodemailer';
 import {
   rateLimitWait,
@@ -9,7 +10,8 @@ import {
   type ChannelConnector,
   type Health,
 } from '../connector.ts';
-import type { EmailAccount } from './account.ts';
+import type { EmailAccount, MailServer } from './account.ts';
+import { mailLogin, type MailLogin } from './oauth2.ts';
 
 const EMAIL_CAPABILITIES: readonly Capability[] = ['text', 'polling'];
 const VERIFY_TIMEOUT_MS = 10_000;
@@ -26,20 +28,30 @@ export interface EmailMail {
 /** Sends one mail; returns the provider message id. Replaceable so tests can count SMTP calls. */
 export type MailSender = (account: EmailAccount, mail: EmailMail) => Promise<string>;
 
-function transport(account: EmailAccount) {
-  const { smtp } = account.settings;
+/** nodemailer's auth object for a password or an OAuth2 access token. */
+export const smtpAuth = (login: MailLogin) =>
+  'password' in login
+    ? { user: login.user, pass: login.password }
+    : { type: 'OAuth2' as const, user: login.user, accessToken: login.accessToken };
+
+function smtpTransport(smtp: MailServer, login: MailLogin) {
   return nodemailer.createTransport({
     host: smtp.host,
     port: smtp.port,
     secure: smtp.secure,
-    auth: { user: smtp.user, pass: smtp.password },
+    auth: smtpAuth(login),
     connectionTimeout: VERIFY_TIMEOUT_MS,
     greetingTimeout: VERIFY_TIMEOUT_MS,
   });
 }
 
+async function transport(account: EmailAccount) {
+  const { smtp } = account.settings;
+  return smtpTransport(smtp, await mailLogin(account.settings, smtp));
+}
+
 export const smtpSender: MailSender = async (account, mail) => {
-  const smtp = transport(account);
+  const smtp = await transport(account);
   try {
     return (await smtp.sendMail(mail)).messageId;
   } finally {
@@ -49,7 +61,12 @@ export const smtpSender: MailSender = async (account, mail) => {
 
 /** SMTP login check. The error text is the server's reply or a socket code, never our password. */
 async function smtpHealth(account: EmailAccount): Promise<Health> {
-  const smtp = transport(account);
+  let smtp;
+  try {
+    smtp = await transport(account);
+  } catch (error) {
+    return { up: false, detail: (error as Error).message.slice(0, 200) };
+  }
   try {
     await smtp.verify();
     return { up: true };

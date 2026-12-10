@@ -1,6 +1,8 @@
 // Keycloak's outgoing mail server follows the notification e-mail account (T-347, owner decision
 // 2026-12-10): the active `notify.email_account` setting names a channel account whose SMTP login
-// Keycloak uses for password links. No account, or one that is not active, clears it.
+// Keycloak uses for password links. No account, or one that is not active, clears it; so does an
+// account that logs in by OAuth2 (T-354): Keycloak gets no password to use, so links are not sent and
+// the temporary password stays the way in.
 import { loadEmailAccount } from '@lavin/channel-gateway';
 import type { EventHandler } from '@lavin/events';
 import { activeValues, NOTIFY_EMAIL_ACCOUNT, type Kek } from '@lavin/settings';
@@ -29,6 +31,7 @@ export async function mailSender(deps: Omit<MailDeps, 'directory'>): Promise<Mai
   const account = id ? await loadEmailAccount(deps.pool, deps.kek, { id }) : null;
   if (!account || account.tenantId !== deps.tenantId) return null;
   const { from, smtp } = account.settings;
+  if (account.settings.auth.type !== 'password' || !smtp.password) return null;
   return {
     from,
     host: smtp.host,

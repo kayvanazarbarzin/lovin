@@ -39,11 +39,11 @@ Legend: ✅ form exists · ⚠️ partial · ❌ no form (env, CLI or SQL only) 
 | Language | User language choice | header switcher, `PUT /me/locale`; every web text through `getT`/`useT` (T-342, T-343) | ✅ | — |
 | Language | Edit a translation (e.g. fa "خانه" → "صفحه اصلی") | `/admin/translations` (T-344; UI text only, server-generated messages use the bundle) | ✅ | — |
 | Language | Admin-defined labels (pipelines, task forms, canned replies, notification templates) | `{fa, en?}` in the settings JSON (plain strings from before still load as Persian); the API answers in the user's language with Persian fallback; notification templates are bundle keys (`/admin/translations`) rendered in the reader's language | ✅ | T-352 |
-| Channels | Bale/Telegram/email accounts (create, version, test, activate, rollback) | API `/channels/accounts*` (T-202) | ❌ page | T-341 |
+| Channels | Bale/Telegram/email accounts (create, version, test, activate, rollback) | `/admin/channels` (T-341); email = SMTP + IMAP or POP3 (keep or delete on the server), password or Microsoft 365 / Exchange Online OAuth2 (client credentials), test reports every step: token, DNS, connect, TLS, sign-in, mailbox (T-354) | ✅ | T-341, T-354 |
 | Channels | Rubika/webchat accounts | SQL (API refuses these providers) | ❌ | T-341 (owner question) |
 | Channels | Bot API base URLs `BALE_/TELEGRAM_/RUBIKA_API_URL`, webhook base `CHANNEL_PUBLIC_URL` | settings `channels.bot_api_urls`, `ops.public_base_url` (critical, SSRF-guarded test; `.env` = first-boot default) | ✅ | T-350 |
 | Channels | Proxy, rate limits, broadcast cap, canned replies, first-response SLA | settings | ✅ | — |
-| Channels | `notify.email_account` / `notify.bale_account` | settings, raw uuid typed by hand | ⚠️ | T-341 (account picker) |
+| Channels | `notify.email_account` / `notify.bale_account` | settings page with an account picker (T-341); an OAuth2 account sends notifications, but Keycloak password links need a password account (T-354) | ✅ | T-341 |
 | CTI | PBX connections, test mode, follow-up, recording retention | `/admin/cti`, settings | ✅ | — |
 | CTI | Extension → user mapping | `/admin/cti`, user picker + names of mapped users | ✅ | T-346 |
 | AI | Models, remote provider, refusal topics, first responder, prompts | settings, `/admin/ai/*` | ✅ | — |

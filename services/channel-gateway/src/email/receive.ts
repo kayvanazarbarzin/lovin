@@ -1,112 +1,41 @@
-// Inbound email (ADR-005 §Channel 3 for IMAP): unseen INBOX mail → one transaction per message that
-// upserts the sender's conversation, inserts the message under the unique (tenant, account, external id)
-// index (external id = Message-ID, else IMAP uidvalidity:uid) and writes `message.received.v1` only when
-// the insert happened. The mail is flagged \Seen after it is stored, so a crash in between re-reads it
-// and the index turns the second copy into a duplicate.
-import { randomUUID } from 'node:crypto';
-import { createEvent, writeOutbox } from '@lavin/events';
+// Inbound email (ADR-005 §Channel 3): one poll of an account's inbound server. IMAP reads unseen INBOX
+// mail and flags each \Seen after it is stored (`store.ts`), so a crash in between re-reads it and the
+// unique index turns the second copy into a duplicate; external id fallback = uidvalidity:uid. POP3
+// accounts poll through `pop3-receive.ts` (T-354).
 import type { Kek } from '@lavin/settings';
 import { ImapFlow, type FetchMessageObject } from 'imapflow';
-import { simpleParser, type ParsedMail } from 'mailparser';
+import { simpleParser } from 'mailparser';
 import type { Pool } from 'pg';
 import {
   EmailAccountError,
   loadEmailAccount,
   normalizeAddress,
   type EmailAccount,
+  type MailServer,
 } from './account.ts';
+import { mailLogin, type MailLogin } from './oauth2.ts';
+import { pollPop3 } from './pop3-receive.ts';
+import { MAX_MAIL_BYTES, store, toInbound, type InboundMail, type PollResult } from './store.ts';
 
-/** Larger mails are stored from the envelope only (bounded memory per poll). */
-export const MAX_MAIL_BYTES = 25 * 1024 * 1024;
-const MAX_BODY_CHARS = 100_000;
+export { MAX_MAIL_BYTES, type PollResult } from './store.ts';
 
-interface InboundMail {
-  externalId: string;
-  from: string;
-  subject: string | null;
-  text: string | null;
-  attachments: { filename: string | null; content_type: string; size: number }[];
-  date: Date;
-}
+const IMAP_TIMEOUT_MS = 30_000;
 
-function toInbound(parsed: ParsedMail, fallbackId: string): InboundMail | null {
-  const from = parsed.from?.value[0]?.address;
-  if (!from) return null;
-  return {
-    externalId: parsed.messageId ?? fallbackId,
-    from: normalizeAddress(from),
-    subject: parsed.subject ?? null,
-    text: parsed.text?.slice(0, MAX_BODY_CHARS) ?? null,
-    attachments: parsed.attachments.map((file) => ({
-      filename: file.filename ?? null,
-      content_type: file.contentType,
-      size: file.size,
-    })),
-    date: parsed.date ?? new Date(),
-  };
-}
-
-async function store(pool: Pool, account: EmailAccount, mail: InboundMail): Promise<boolean> {
-  const tx = await pool.connect();
-  try {
-    await tx.query('BEGIN');
-    const { rows } = await tx.query<{ id: string; conversation_id: string }>(
-      `WITH conversation AS (
-         INSERT INTO chnl.conversation (tenant_id, account_id, external_chat_id, last_message_at)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (tenant_id, account_id, external_chat_id) DO UPDATE SET last_message_at =
-           greatest(chnl.conversation.last_message_at, excluded.last_message_at)
-         RETURNING id)
-       INSERT INTO chnl.message (tenant_id, conversation_id, account_id, direction, external_message_id,
-         author_type, author_id, subject, body, attachments, created_at)
-       SELECT $1, id, $2, 'in', $5, 'contact', $3, $6, $7, $8, $4 FROM conversation
-       ON CONFLICT (tenant_id, account_id, external_message_id) WHERE direction = 'in' DO NOTHING
-       RETURNING id, conversation_id`,
-      [
-        account.tenantId,
-        account.id,
-        mail.from,
-        mail.date,
-        mail.externalId,
-        mail.subject,
-        mail.text,
-        JSON.stringify(mail.attachments),
-      ],
-    );
-    const row = rows[0];
-    if (row) await writeOutbox(tx, received(account, row.id, row.conversation_id));
-    await tx.query('COMMIT');
-    return Boolean(row);
-  } catch (error) {
-    await tx.query('ROLLBACK');
-    throw error;
-  } finally {
-    tx.release();
-  }
-}
-
-function received(account: EmailAccount, messageId: string, conversationId: string) {
-  return createEvent({
-    tenant_id: account.tenantId,
-    event_type: 'message.received.v1',
-    schema_version: 1,
-    aggregate_type: 'message',
-    aggregate_id: messageId,
-    aggregate_version: 1,
-    correlation_id: randomUUID(),
-    actor: { type: 'service', id: 'channel-gateway' },
-    payload: { account_id: account.id, conversation_id: conversationId, provider: 'email' },
-  });
-}
-
-function openMailbox(account: EmailAccount) {
-  const { imap } = account.settings;
+/** An imapflow client for the server; the password or the OAuth2 token as its login. */
+export function imapClient(server: MailServer, login: MailLogin) {
+  const auth =
+    'password' in login
+      ? { user: login.user, pass: login.password }
+      : { user: login.user, accessToken: login.accessToken };
   return new ImapFlow({
-    host: imap.host,
-    port: imap.port,
-    secure: imap.secure,
-    auth: { user: imap.user, pass: imap.password },
+    host: server.host,
+    port: server.port,
+    secure: server.secure,
+    auth,
     logger: false,
+    connectionTimeout: IMAP_TIMEOUT_MS,
+    greetingTimeout: IMAP_TIMEOUT_MS,
+    socketTimeout: IMAP_TIMEOUT_MS,
   });
 }
 
@@ -134,11 +63,8 @@ async function read(client: ImapFlow, unseen: Unseen, uidValidity: bigint) {
   return toInbound(await simpleParser(fetched.source), fallbackId);
 }
 
-/** One poll of the account's INBOX: counts of stored, duplicate and skipped (no sender) mails. */
-export async function pollMailbox(pool: Pool, kek: Kek, accountId: string) {
-  const account = await loadEmailAccount(pool, kek, { id: accountId });
-  if (!account) throw new EmailAccountError('email account not found or not active');
-  const client = openMailbox(account);
+async function pollImap(pool: Pool, account: EmailAccount, imap: MailServer) {
+  const client = imapClient(imap, await mailLogin(account.settings, imap));
   await client.connect();
   const lock = await client.getMailboxLock('INBOX');
   try {
@@ -149,8 +75,18 @@ export async function pollMailbox(pool: Pool, kek: Kek, accountId: string) {
   }
 }
 
+/** One poll of the account's inbox: counts of stored, duplicate and skipped (no sender) mails. */
+export async function pollMailbox(pool: Pool, kek: Kek, accountId: string): Promise<PollResult> {
+  const account = await loadEmailAccount(pool, kek, { id: accountId });
+  if (!account) throw new EmailAccountError('email account not found or not active');
+  const { pop3, imap } = account.settings;
+  if (pop3) return pollPop3(pool, account, pop3);
+  if (imap) return pollImap(pool, account, imap);
+  throw new EmailAccountError('email account has no inbound server');
+}
+
 async function storeUnseen(pool: Pool, account: EmailAccount, client: ImapFlow) {
-  const result = { stored: 0, duplicates: 0, skipped: 0 };
+  const result: PollResult = { stored: 0, duplicates: 0, skipped: 0 };
   const uidValidity = client.mailbox === false ? 0n : client.mailbox.uidValidity;
   const unseen: Unseen[] = [];
   // imapflow cannot run other commands while a fetch is streaming: collect first.
@@ -187,6 +123,6 @@ export async function pollMailboxes(pool: Pool, kek: Kek): Promise<number> {
       failed.push(row.id);
     }
   }
-  if (failed.length) throw new Error(`IMAP poll failed for accounts ${failed.join(', ')}`);
+  if (failed.length) throw new Error(`mail poll failed for accounts ${failed.join(', ')}`);
   return stored;
 }

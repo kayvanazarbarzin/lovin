@@ -6,7 +6,13 @@ import { Button, Input } from '@lavin/ui';
 import { useState, useTransition } from 'react';
 import { rollbackAccount, testAccount } from '../../app/(app)/admin/channels/actions.ts';
 import { SelectField } from '../shell/SelectField.tsx';
-import { type AccountOutcome, type ChannelAccount, type TestCheck } from './account-model.ts';
+import {
+  checkDetail,
+  checkLabel,
+  type AccountOutcome,
+  type ChannelAccount,
+  type TestCheck,
+} from './account-model.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 
 export interface PanelProps {
@@ -19,15 +25,23 @@ function Checks({ checks }: { checks: TestCheck[] }) {
   if (checks.length === 0) return null;
   return (
     <ul data-testid="channel-checks" className="flex flex-col gap-1 text-sm">
-      {checks.map((check) => (
-        <li key={check.name} data-ok={check.ok}>
-          <span className={check.ok ? 'text-success-600' : 'text-danger-600'}>
-            {t(check.ok ? 'channels.admin.check.ok' : 'channels.admin.check.failed')}
-          </span>{' '}
-          <bdi dir="ltr">{check.name}</bdi>
-          {check.detail ? <span className="text-muted"> — {check.detail}</span> : null}
-        </li>
-      ))}
+      {checks.map((check) => {
+        const detail = checkDetail(check, t);
+        return (
+          <li key={check.name} data-ok={check.ok} data-check={check.name}>
+            <span className={check.ok ? 'text-success-600' : 'text-danger-600'}>
+              {t(check.ok ? 'channels.admin.check.ok' : 'channels.admin.check.failed')}
+            </span>{' '}
+            <bdi>{checkLabel(check, t)}</bdi>
+            {detail ? (
+              <span className="text-muted">
+                {' — '}
+                <bdi>{detail}</bdi>
+              </span>
+            ) : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }

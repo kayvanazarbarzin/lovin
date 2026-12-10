@@ -1,13 +1,17 @@
 // Test-and-activate (ADR-005 §Channel 6–7, AT-14): runs a pending account version's credentials
 // through its connector and returns the capability matrix it earned. A capability is verified only by
-// a check that exercised it: the login (`connect`) verifies the inbound path the driver uses
-// (webhook/polling); `text` needs a real test message to `recipient`. Everything else the driver
-// offers stays `supported` but unverified, i.e. off. Results never carry the credential.
+// a check that exercised it: for a bot the login (`connect`) verifies the inbound path (webhook/
+// polling); for email the inbound server's `<imap|pop3>.mailbox` step does, after a report of every
+// protocol step (`email/probe.ts`, T-354); `text` needs a real test message to `recipient`.
+// Everything else the driver offers stays `supported` but unverified, i.e. off. Results never carry
+// the credential.
 import type { Dispatcher } from 'undici';
 import { botConnector, channelPostCheck } from './bot-connector.ts';
 import type { CapabilityMatrix, ChannelConnector } from './connector.ts';
-import { emailSettingsSchema } from './email/account.ts';
+import { emailSettingsSchema, type EmailSettings } from './email/account.ts';
 import { emailConnector, type MailSender } from './email/connector.ts';
+import type { TokenOptions } from './email/oauth2.ts';
+import { probeEmail } from './email/probe.ts';
 
 export const TESTABLE_PROVIDERS = ['bale', 'telegram', 'email'] as const;
 export type TestableProvider = (typeof TESTABLE_PROVIDERS)[number];
@@ -26,6 +30,8 @@ export interface ConnectionTest {
   /** The tenant's proxy when the admin picked this provider. */
   dispatcher?: Dispatcher;
   sender?: MailSender;
+  /** OAuth2 token service of email accounts; tests point it at a stub. */
+  token?: TokenOptions;
 }
 
 export interface ConnectionCheck {
@@ -44,27 +50,14 @@ export interface ConnectionTestResult {
 const INBOUND = new Set(['webhook', 'polling']);
 const TEST_TEXT = 'آزمون اتصال لاوین — Lavin connection test';
 
-function connectorFor(test: ConnectionTest): ChannelConnector | null {
-  if (test.provider !== 'email') {
-    return botConnector({
-      provider: test.provider,
-      token: test.credential,
-      baseUrl: test.baseUrl,
-      dispatcher: test.dispatcher,
-    });
-  }
-  const settings = emailSettingsSchema.safeParse(parseJson(test.credential));
-  if (!settings.success) return null;
-  const account = {
-    id: '',
-    tenantId: '',
-    alias: '',
-    settings: settings.data,
-    unsubscribeKey: '',
-    capabilities: {},
-  };
-  return emailConnector(account, test.sender);
-}
+const unsavedAccount = (settings: EmailSettings) => ({
+  id: '',
+  tenantId: '',
+  alias: '',
+  settings,
+  unsubscribeKey: '',
+  capabilities: {},
+});
 
 function parseJson(text: string): unknown {
   try {
@@ -118,23 +111,48 @@ async function channelCheck(test: ConnectionTest, channel: string): Promise<Conn
   return { name: 'channel_post', ...result };
 }
 
-function matrix(connector: ChannelConnector, checks: ConnectionCheck[], at: string) {
+/** `inboundCheck` is the check whose pass verifies the driver's inbound path. */
+function finish(
+  connector: ChannelConnector,
+  checks: ConnectionCheck[],
+  started: number,
+  inboundCheck: string,
+): ConnectionTestResult {
+  const at = new Date().toISOString();
   const passed = new Set(checks.filter((check) => check.ok).map((check) => check.name));
-  const result: CapabilityMatrix = {};
+  const capabilities: CapabilityMatrix = {};
   for (const capability of connector.listCapabilities()) {
-    const verified = INBOUND.has(capability) ? passed.has('connect') : passed.has(capability);
-    result[capability] = { supported: true, verified_at: verified ? at : null };
+    const verified = passed.has(INBOUND.has(capability) ? inboundCheck : capability);
+    capabilities[capability] = { supported: true, verified_at: verified ? at : null };
   }
-  return result;
+  const ok = checks.every((check) => check.ok);
+  return { ok, latency_ms: Date.now() - started, checks, capabilities };
+}
+
+async function testEmail(test: ConnectionTest, started: number): Promise<ConnectionTestResult> {
+  const settings = emailSettingsSchema.safeParse(parseJson(test.credential));
+  if (!settings.success) {
+    const checks = [{ name: 'settings', ok: false, detail: 'credential format invalid' }];
+    return { ok: false, latency_ms: 0, checks, capabilities: {} };
+  }
+  const { steps, inbound } = await probeEmail(settings.data, test.token);
+  const connector = emailConnector(unsavedAccount(settings.data), test.sender);
+  const checks: ConnectionCheck[] = [...steps];
+  const smtpReady = steps.some((check) => check.name === 'smtp.auth' && check.ok);
+  if (smtpReady && test.recipient)
+    checks.push(...(await recipientChecks(connector, test.recipient)));
+  return finish(connector, checks, started, `${inbound}.mailbox`);
 }
 
 export async function testConnection(test: ConnectionTest): Promise<ConnectionTestResult> {
   const started = Date.now();
-  const connector = connectorFor(test);
-  if (!connector) {
-    const checks = [{ name: 'settings', ok: false, detail: 'credential format invalid' }];
-    return { ok: false, latency_ms: 0, checks, capabilities: {} };
-  }
+  if (test.provider === 'email') return testEmail(test, started);
+  const connector = botConnector({
+    provider: test.provider,
+    token: test.credential,
+    baseUrl: test.baseUrl,
+    dispatcher: test.dispatcher,
+  });
   const health = await connector.health();
   const checks: ConnectionCheck[] = [
     { name: 'connect', ok: health.up, ...(health.detail ? { detail: health.detail } : {}) },
@@ -142,10 +160,5 @@ export async function testConnection(test: ConnectionTest): Promise<ConnectionTe
   if (health.up && test.recipient)
     checks.push(...(await recipientChecks(connector, test.recipient)));
   if (health.up && test.channel) checks.push(await channelCheck(test, test.channel));
-  return {
-    ok: checks.every((check) => check.ok),
-    latency_ms: Date.now() - started,
-    checks,
-    capabilities: matrix(connector, checks, new Date().toISOString()),
-  };
+  return finish(connector, checks, started, 'connect');
 }

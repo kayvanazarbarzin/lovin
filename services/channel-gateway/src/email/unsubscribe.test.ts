@@ -5,6 +5,7 @@ import { unsubscribeToken, unsubscribeUrl, verifyUnsubscribeToken } from './unsu
 
 const settings = {
   from: 'sales@lavin.test',
+  auth: { type: 'password' as const },
   smtp: { host: 'mail', port: 25, secure: false, user: 'u', password: 'p' },
   imap: { host: 'mail', port: 143, secure: false, user: 'u', password: 'p' },
 };

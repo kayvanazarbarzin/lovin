@@ -3,6 +3,8 @@ import { useId } from 'react';
 
 export interface SelectFieldProps {
   label: string;
+  /** Form field name, so the value is posted with the form. */
+  name?: string;
   value: string;
   options: { value: string; label: string; disabled?: boolean }[];
   onChange: (value: string) => void;
@@ -18,6 +20,7 @@ export function SelectField(props: SelectFieldProps) {
       </label>
       <select
         id={id}
+        name={props.name}
         dir={props.dir}
         value={props.value}
         onChange={(event) => props.onChange(event.target.value)}

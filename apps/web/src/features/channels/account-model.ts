@@ -37,26 +37,88 @@ export type AccountOutcome =
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
 
-function server(form: FormData, prefix: 'smtp' | 'imap') {
+export type MailAuth = 'password' | 'oauth2';
+export type MailServerKind = 'smtp' | 'imap' | 'pop3';
+export type Inbound = 'imap' | 'pop3';
+
+/** Exchange Online servers, filled in when the admin picks OAuth2 (T-354). */
+export const EXCHANGE_ONLINE: Record<
+  MailServerKind,
+  { host: string; port: number; secure: boolean }
+> = {
+  smtp: { host: 'smtp.office365.com', port: 587, secure: false },
+  imap: { host: 'outlook.office365.com', port: 993, secure: true },
+  pop3: { host: 'outlook.office365.com', port: 995, secure: true },
+};
+export const DEFAULT_PORT: Record<MailServerKind, number> = { smtp: 465, imap: 993, pop3: 995 };
+
+function server(form: FormData, prefix: MailServerKind, auth: MailAuth) {
+  const password = String(form.get(`${prefix}_password`) ?? '');
   return {
     host: text(form, `${prefix}_host`),
     port: Number(text(form, `${prefix}_port`)),
     secure: form.get(`${prefix}_secure`) === 'on',
     user: text(form, `${prefix}_user`),
-    password: String(form.get(`${prefix}_password`) ?? ''),
+    ...(auth === 'password' ? { password } : {}),
   };
 }
 
-/** Bot token or the SMTP/IMAP settings; `undefined` when an edit leaves the credential empty. */
+function mailAuth(form: FormData, auth: MailAuth) {
+  if (auth === 'password') return { type: 'password' as const };
+  return {
+    type: 'oauth2' as const,
+    tenant: text(form, 'oauth_tenant'),
+    client_id: text(form, 'oauth_client_id'),
+    client_secret: String(form.get('oauth_client_secret') ?? ''),
+  };
+}
+
+/** SMTP plus one inbound server (IMAP or POP3), logging in by password or Exchange OAuth2. */
+function mailCredentials(form: FormData) {
+  const auth: MailAuth = text(form, 'auth') === 'oauth2' ? 'oauth2' : 'password';
+  const inbound: Inbound = text(form, 'inbound') === 'pop3' ? 'pop3' : 'imap';
+  const smtp = server(form, 'smtp', auth);
+  const box = server(form, inbound, auth);
+  const login = mailAuth(form, auth);
+  const typed = login.type === 'oauth2' ? login.client_secret : smtp.password || box.password;
+  if (!typed) return undefined;
+  const leave = { leave_on_server: form.get('pop3_leave') === 'on' };
+  return {
+    from: text(form, 'from'),
+    auth: login,
+    smtp,
+    ...(inbound === 'pop3' ? { pop3: { ...box, ...leave } } : { imap: box }),
+  };
+}
+
+/** Bot token or the mail settings; `undefined` when an edit leaves the credential empty. */
 export function credentialsOf(form: FormData, provider: Provider) {
-  if (provider !== 'email') {
-    const token = text(form, 'token');
-    return token ? { token } : undefined;
-  }
-  const smtp = server(form, 'smtp');
-  const imap = server(form, 'imap');
-  if (!smtp.password && !imap.password) return undefined;
-  return { from: text(form, 'from'), smtp, imap };
+  if (provider === 'email') return mailCredentials(form);
+  const token = text(form, 'token');
+  return token ? { token } : undefined;
+}
+
+const STEPS = new Set(['dns', 'connect', 'tls', 'auth', 'mailbox', 'token']);
+const SCOPES: Record<string, string> = {
+  smtp: 'SMTP',
+  imap: 'IMAP',
+  pop3: 'POP3',
+  oauth2: 'OAuth2',
+};
+const TLS_DETAILS = new Set(['implicit', 'starttls', 'none']);
+
+/** `IMAP · Sign-in` for an email step check (`imap.auth`); other checks keep their name. */
+export function checkLabel(check: TestCheck, t: Translate): string {
+  const [scope = '', name = ''] = check.name.split('.');
+  if (!SCOPES[scope] || !STEPS.has(name)) return check.name;
+  return `${SCOPES[scope]} · ${t(`channels.admin.step.${name}` as MessageKey)}`;
+}
+
+/** The TLS step's mode in words; any other detail as the server gave it. */
+export function checkDetail(check: TestCheck, t: Translate): string | undefined {
+  if (check.detail && check.name.endsWith('.tls') && TLS_DETAILS.has(check.detail))
+    return t(`channels.admin.tls.${check.detail}` as MessageKey);
+  return check.detail;
 }
 
 const modeOf = (form: FormData, provider: Provider) =>
