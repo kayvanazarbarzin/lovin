@@ -122,25 +122,22 @@ async function applyTestDirectory(
   await directory.applyDirectory({ ...ad, tenantId: secrets.tenantId });
 }
 
-/** On a busy CI runner the test Samba sometimes exits while it starts (Docker then reports it
- * unhealthy). Its output, with the test passwords hidden, goes to stderr, and one fresh container
- * is tried before the stack fails. */
+/** If the test Samba exits while it starts (Docker then reports it unhealthy), its output goes to
+ * stderr with the test passwords hidden. */
 async function startSamba(network: StartedNetwork, secrets: StackSecrets) {
-  for (let attempt = 1; ; attempt += 1) {
-    const output: string[] = [];
-    const environment = {
-      SAMBA_ADMIN_PASSWORD: secret(),
-      LDAP_BIND_PASSWORD: secrets.bindPassword,
-      TEST_USER_PASSWORD: secrets.adUserPassword,
-    };
-    try {
-      return await sambaContainer(network, environment, output);
-    } catch (error) {
-      const hidden = Object.values(environment);
-      const tail = hidden.reduce((text, value) => text.replaceAll(value, '***'), output.join(''));
-      console.error(`samba-ad did not start (attempt ${attempt}): ${String(error)}\n${tail}`);
-      if (attempt === 2) throw error;
-    }
+  const output: string[] = [];
+  const environment = {
+    SAMBA_ADMIN_PASSWORD: secret(),
+    LDAP_BIND_PASSWORD: secrets.bindPassword,
+    TEST_USER_PASSWORD: secrets.adUserPassword,
+  };
+  try {
+    return await sambaContainer(network, environment, output);
+  } catch (error) {
+    const hidden = Object.values(environment);
+    const text = hidden.reduce((all, value) => all.replaceAll(value, '***'), output.join(''));
+    console.error(`samba-ad did not start: ${String(error)}\n${text}`);
+    throw error;
   }
 }
 

@@ -140,14 +140,20 @@ test('Jalali range and channel filter the figures; the funnel opens the drilldow
   await expect(page.getByTestId('kpi-leads').locator('dd')).toHaveText('۱');
   await expect(page.getByTestId('kpi-conversion').locator('dd')).toHaveText('۱۰۰٪');
   await expectNoAxeViolations(page);
-  await page.getByTestId('funnel').getByRole('link', { name: /تبدیل‌شده/u }).click();
+  await page
+    .getByTestId('funnel')
+    .getByRole('link', { name: /تبدیل‌شده/u })
+    .click();
   await expect(page).toHaveURL(/\/analytics\/leads\?.*status=converted/u);
   await expect(page.getByRole('heading', { name: 'ریز لیدها' })).toBeVisible();
   await expect(page.getByRole('table')).toContainText('علی رضایی');
   await expect(page.getByRole('table')).toContainText('+989120000001');
-  await hydrated(page);
-  await page.getByRole('button', { name: 'خروجی CSV' }).click();
-  await expect(page.getByTestId('export').getByRole('status')).toHaveText('در صف ساخت…');
+  // A click before hydration is lost: click until the export reports that it was queued.
+  const queued = page.getByTestId('export').getByRole('status');
+  await expect(async () => {
+    await page.getByRole('button', { name: 'خروجی CSV' }).click();
+    await expect(queued).toHaveText('در صف ساخت…', { timeout: 2_000 });
+  }).toPass({ timeout: 60_000 });
   await expectNoAxeViolations(page);
 });
 

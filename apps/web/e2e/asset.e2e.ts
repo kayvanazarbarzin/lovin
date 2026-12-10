@@ -98,6 +98,8 @@ function png(width: number, height: number) {
 }
 
 async function expectNoAxeViolations(page: Page) {
+  // The title is streamed with the page metadata; axe reports `document-title` until it arrives.
+  await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.map((entry) => entry.id)).toEqual([]);
 }

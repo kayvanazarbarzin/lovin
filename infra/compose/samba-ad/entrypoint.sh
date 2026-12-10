@@ -10,11 +10,13 @@ if [ ! -f /var/lib/samba/private/sam.ldb ]; then
     --realm=LAVIN.TEST --domain=LAVIN --host-name=dc1 \
     --adminpass="$SAMBA_ADMIN_PASSWORD" --option="vfs objects = dfs_samba4 acl_xattr xattr_tdb"
   # Read-only bind account for Keycloak (any authenticated AD user can read users/groups).
-  samba-tool user create svc-keycloak "$LDAP_BIND_PASSWORD"
+  # `--` ends the options: a random password may start with '-', which samba-tool would otherwise
+  # read as an option and fail.
+  samba-tool user create svc-keycloak -- "$LDAP_BIND_PASSWORD"
   samba-tool user setexpiry svc-keycloak --noexpiry
   samba-tool group add lavin-sales
-  samba-tool user create ad.sales1 "$TEST_USER_PASSWORD" \
-    --given-name=Sara --surname=Test --mail-address=ad.sales1@lavin.test
+  samba-tool user create ad.sales1 \
+    --given-name=Sara --surname=Test --mail-address=ad.sales1@lavin.test -- "$TEST_USER_PASSWORD"
   samba-tool user setexpiry ad.sales1 --noexpiry
   samba-tool group addmembers lavin-sales ad.sales1
 fi
