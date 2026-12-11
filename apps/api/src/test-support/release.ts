@@ -254,17 +254,22 @@ export function releaseApi(t: ReleaseStack) {
   };
   const post = (who: TestPerson, url: string, payload: Json, ifMatch?: string) =>
     call(who, { method: 'POST', url, payload, ...(ifMatch ? { ifMatch } : {}) });
+  // Flowable can create the user task in an async job after the pump went quiet (slow CI):
+  // look again for up to 30 s before giving up.
   const openCard = async (who: TestPerson, releaseId: string, title: string) => {
-    await t.settle();
-    const board = await call(who, { method: 'GET', url: `/tasks/boards/${t.board.id}` });
-    const { columns } = board.body as unknown as { columns: { tasks: Card[] }[] };
-    const found = columns
-      .flatMap((column) => column.tasks)
-      .filter((card) => card.related?.['id'] === releaseId && card.title === title)
-      .filter((card) => card.column_id === t.board.columns['awaiting'])
-      .at(-1);
-    if (!found) throw new Error(`no "${title}" card for ${releaseId}`);
-    return found;
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      await t.settle();
+      const board = await call(who, { method: 'GET', url: `/tasks/boards/${t.board.id}` });
+      const { columns } = board.body as unknown as { columns: { tasks: Card[] }[] };
+      const found = columns
+        .flatMap((column) => column.tasks)
+        .filter((card) => card.related?.['id'] === releaseId && card.title === title)
+        .filter((card) => card.column_id === t.board.columns['awaiting'])
+        .at(-1);
+      if (found) return found;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    throw new Error(`no "${title}" card for ${releaseId}`);
   };
   const move = (who: TestPerson, card: Card, column: string, formData?: Json) =>
     post(who, `/tasks/${card.id}/transition`, {
