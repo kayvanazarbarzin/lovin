@@ -5,8 +5,11 @@ const hrefs = (permissions: Record<string, string>) =>
   visibleNavigation(permissions).map((item) => item.href);
 
 describe('permission-aware navigation', () => {
-  it('a sales agent sees no admin link', () => {
-    expect(hrefs({ 'crm.lead.view': 'assigned', 'crm.deal.view': 'own' })).toEqual(['/']);
+  it('a sales agent sees the lead link and no admin link (T-540)', () => {
+    expect(hrefs({ 'crm.lead.view': 'assigned', 'crm.deal.view': 'own' })).toEqual([
+      '/',
+      '/crm/leads',
+    ]);
   });
 
   it('CRM grants in any scope show the account and contact links (T-539)', () => {

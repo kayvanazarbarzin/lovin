@@ -28,6 +28,11 @@ export const lead = z.object({
   team_id: z.guid().nullable(),
   consent_id: z.guid().nullable(),
   duplicate_candidates: z.array(z.object({ id: z.string(), confidence: z.number() })),
+  /** GET /leads/{id} only (T-540): the active rules' base and the rules this lead matches. */
+  score_base: z.int().nullable().optional(),
+  score_reasons: z
+    .array(z.object({ field: z.enum(['source', 'status']), equals: z.string(), points: z.int() }))
+    .optional(),
   version: z.int(),
   created_at: z.string(),
 });

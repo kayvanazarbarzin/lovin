@@ -1,0 +1,73 @@
+// One lead (T-540): its fields, the score and why, duplicate candidates (open them, or merge with
+// `crm.lead.merge`), status / score / owner changes with the edit grants, and the merge history.
+// Outside the caller's scope the API answers 404 and the page shows "forbidden".
+import type { Translate } from '@lavin/i18n';
+import { notFound } from 'next/navigation';
+import {
+  DuplicateWarning,
+  LeadFields,
+  LeadHeader,
+  ScorePanel,
+} from '../../../../../features/crm/LeadDetail.tsx';
+import { LeadActions } from '../../../../../features/crm/LeadActions.tsx';
+import {
+  loadAssignees,
+  loadCandidates,
+  loadLead,
+  loadMerges,
+} from '../../../../../features/crm/lead-load.ts';
+import type { Lead, Person } from '../../../../../features/crm/lead-model.ts';
+import { MergeHistory } from '../../../../../features/crm/MergeHistory.tsx';
+import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
+import { UUID } from '../../../../../lib/api-call.ts';
+import { getLocale, getT } from '../../../../../lib/locale.ts';
+import { loadMe } from '../../../../../lib/me.ts';
+import { allows } from '../../../../../lib/navigation.ts';
+import { requireSession } from '../../../../../lib/session.ts';
+
+export const dynamic = 'force-dynamic';
+
+function ownerLabel(lead: Lead, context: { meId?: string; people: Person[]; t: Translate }) {
+  if (!lead.owner_id) return '—';
+  const known = context.people.find((person) => person.id === lead.owner_id);
+  if (known) return known.name;
+  return lead.owner_id === context.meId
+    ? context.t('crm.lead.ownerMe')
+    : context.t('crm.lead.ownerOther');
+}
+
+export default async function LeadPage(props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params;
+  if (!UUID.test(id)) notFound();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const session = await requireSession(`/crm/leads/${id}`);
+  const [lead, me] = await Promise.all([loadLead(session, id), loadMe()]);
+  if (!lead) return <Forbidden title="crm.leads.title" />;
+  const permissions = me?.permissions ?? {};
+  const canAssign = allows(permissions, 'crm.lead.assign');
+  const canMerge = allows(permissions, 'crm.lead.merge');
+  const [candidates, merges, people] = await Promise.all([
+    loadCandidates(session, lead),
+    loadMerges(session, id),
+    canAssign ? loadAssignees(session) : [],
+  ]);
+  const owner = ownerLabel(lead, { ...(me ? { meId: me.id } : {}), people, t });
+  return (
+    <main className="flex max-w-5xl flex-col gap-6 p-6">
+      <LeadHeader lead={lead} t={t} />
+      <DuplicateWarning
+        lead={lead}
+        candidates={candidates}
+        canMerge={canMerge}
+        t={t}
+        locale={locale}
+      />
+      <LeadFields lead={lead} owner={owner} t={t} locale={locale} />
+      <ScorePanel lead={lead} t={t} locale={locale} />
+      {allows(permissions, 'crm.lead.edit') ? (
+        <LeadActions lead={lead} people={canAssign ? people : null} />
+      ) : null}
+      <MergeHistory merges={merges} canRollback={canMerge} />
+    </main>
+  );
+}

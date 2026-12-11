@@ -15,7 +15,7 @@ export interface ListFilter {
   limit?: number;
 }
 
-async function readJson<T>(session: Session, path: string): Promise<T | null> {
+export async function readJson<T>(session: Session, path: string): Promise<T | null> {
   const response = await apiFetch(session, path);
   if (response.status === 403 || response.status === 404) return null;
   if (!response.ok) throw new Error(`crm ${path.split('?')[0] ?? ''}: ${response.status}`);

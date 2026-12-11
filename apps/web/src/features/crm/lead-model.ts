@@ -1,0 +1,172 @@
+// Lead pages (T-540): the API's lead shape, the list filters read from the address, and the checks
+// the server actions run before forwarding. Statuses and sources mirror `@lavin/settings` (a unit
+// test compares them); the API validates again.
+import { toLatinDigits } from '@lavin/i18n';
+
+export const LEAD_STATUSES = [
+  'new',
+  'contacted',
+  'qualified',
+  'disqualified',
+  'converted',
+] as const;
+export const LEAD_SOURCES = [
+  'website',
+  'webchat',
+  'form',
+  'bale',
+  'rubika',
+  'telegram',
+  'phone',
+  'email',
+  'manual',
+  'api',
+  'import',
+] as const;
+/** Sources a person can pick for manual entry: none of them needs a marketing consent. */
+export const MANUAL_SOURCES = ['manual', 'phone', 'email'] as const;
+export const OVERRIDE_REASONS = [
+  'sales_review',
+  'verified_information',
+  'data_correction',
+  'review_complete',
+] as const;
+
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
+export type LeadSource = (typeof LEAD_SOURCES)[number];
+export type OverrideReason = (typeof OVERRIDE_REASONS)[number];
+
+export interface Lead {
+  id: string;
+  full_name?: string;
+  phone?: string;
+  email?: string;
+  company_name?: string;
+  status: LeadStatus;
+  source: LeadSource;
+  score: number;
+  score_override: number | null;
+  owner_id: string | null;
+  duplicate_candidates: { id: string; confidence: number }[];
+  score_base?: number | null;
+  score_reasons?: { field: 'source' | 'status'; equals: string; points: number }[];
+  version: number;
+  created_at: string;
+}
+
+export interface LeadMerge {
+  id: string;
+  status: 'pending' | 'merged' | 'rolled_back';
+  merged_lead_ids: string[];
+  merged_by_name: string | null;
+  created_at: string;
+  rolled_back_at: string | null;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+}
+
+const isOneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>
+  values.includes(value as T);
+
+export const isStatus = (value: unknown): value is LeadStatus => isOneOf(LEAD_STATUSES, value);
+export const isSource = (value: unknown): value is LeadSource => isOneOf(LEAD_SOURCES, value);
+export const isOverrideReason = (value: unknown): value is OverrideReason =>
+  isOneOf(OVERRIDE_REASONS, value);
+
+/** The score people see: the manual override wins over the rules. */
+export const shownScore = (lead: Pick<Lead, 'score' | 'score_override'>) =>
+  lead.score_override ?? lead.score;
+
+export const leadName = (lead: Partial<Lead>) =>
+  lead.full_name ?? lead.company_name ?? lead.phone ?? lead.email ?? '—';
+
+type Search = Record<string, string | string[] | undefined>;
+const one = (value: string | string[] | undefined) => (typeof value === 'string' ? value : '');
+
+export function readLeadSearch(search: Search) {
+  const status = one(search['status']);
+  const source = one(search['source']);
+  return {
+    q: one(search['q']).trim().slice(0, 100),
+    mine: one(search['mine']) === '1',
+    status: isStatus(status) ? status : undefined,
+    source: isSource(source) ? source : undefined,
+    cursor: one(search['cursor']),
+  };
+}
+export type LeadFilter = ReturnType<typeof readLeadSearch>;
+
+export function leadListHref(filter: LeadFilter, cursor?: string | null) {
+  const params = new URLSearchParams();
+  if (cursor) params.set('cursor', cursor);
+  if (filter.q) params.set('q', filter.q);
+  if (filter.mine) params.set('mine', '1');
+  if (filter.status) params.set('status', filter.status);
+  if (filter.source) params.set('source', filter.source);
+  const query = params.toString();
+  return query ? `/crm/leads?${query}` : '/crm/leads';
+}
+
+export interface LeadEntry {
+  full_name: string;
+  company_name: string;
+  phone: string;
+  email: string;
+  source: (typeof MANUAL_SOURCES)[number];
+}
+
+/** The POST /leads body of a manual entry: empty fields are left out; one contact field is needed. */
+export function leadInput(entry: LeadEntry) {
+  const input: Record<string, string> = { source: entry.source };
+  for (const name of ['full_name', 'company_name', 'phone', 'email'] as const) {
+    const value = entry[name].trim();
+    if (value) input[name] = name === 'email' ? toLatinDigits(value) : value;
+  }
+  const hasContact = ['full_name', 'company_name', 'phone', 'email'].some((name) => input[name]);
+  return hasContact ? input : null;
+}
+
+/** Shape checks of the BFF actions; lengths match the API's limits. */
+export function validEntry(input: unknown): input is Record<string, string> {
+  if (typeof input !== 'object' || input === null) return false;
+  const fields = Object.entries(input as Record<string, unknown>);
+  const known = new Set(['source', 'full_name', 'company_name', 'phone', 'email']);
+  return (
+    isOneOf(MANUAL_SOURCES, (input as Record<string, unknown>)['source']) &&
+    fields.every(
+      ([name, value]) => known.has(name) && typeof value === 'string' && value.length <= 200,
+    )
+  );
+}
+
+export type LeadChange =
+  | { kind: 'status'; status: LeadStatus }
+  | { kind: 'owner'; ownerId: string }
+  | { kind: 'override'; score: number | null; reason: OverrideReason };
+
+/** The merge-patch body of one change on the lead page. */
+export function leadPatch(change: LeadChange): Record<string, unknown> {
+  if (change.kind === 'status') return { status: change.status };
+  if (change.kind === 'owner') return { owner_id: change.ownerId };
+  return { score_override: change.score, score_override_reason: change.reason };
+}
+
+/** The override typed on the page: empty clears it; otherwise a whole number 0…100. */
+export function readOverride(text: string): number | null | 'invalid' {
+  const value = toLatinDigits(text).trim();
+  if (value === '') return null;
+  if (!/^\d{1,3}$/u.test(value)) return 'invalid';
+  const score = Number(value);
+  return score <= 100 ? score : 'invalid';
+}
+
+/** Fields a merge may take from the duplicate (the API allows more; the page offers these). */
+export const MERGE_FIELDS = ['full_name', 'company_name', 'phone', 'email'] as const;
+export type MergeField = (typeof MERGE_FIELDS)[number];
+
+/** Fields where the duplicate has a value the kept lead does not share. */
+export const differing = (kept: Partial<Lead>, duplicate: Partial<Lead>) =>
+  MERGE_FIELDS.filter((field) => duplicate[field] && duplicate[field] !== kept[field]);

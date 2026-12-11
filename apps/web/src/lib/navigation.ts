@@ -16,6 +16,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { href: '/', label: 'nav.home' },
   { href: '/tasks/boards', label: 'nav.boards', permission: 'tasks.board.view' },
   { href: '/inbox', label: 'nav.inbox', permission: 'channels.message.view' },
+  { href: '/crm/leads', label: 'nav.leads', permission: 'crm.lead.view' },
   { href: '/crm/accounts', label: 'nav.accounts', permission: 'crm.account.view' },
   { href: '/crm/contacts', label: 'nav.contacts', permission: 'crm.contact.view' },
   { href: '/ai/chat', label: 'nav.aiChat', permission: 'ai.chat.use' },

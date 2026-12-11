@@ -15,8 +15,11 @@ import { createLead } from './intake.ts';
 import { dealRoutes } from './deal-routes.ts';
 import { mergeRoutes } from './merge-routes.ts';
 import { accountChoiceRoutes } from './accounts.ts';
+import { assigneeRoute } from './assignees.ts';
+import { leadMergeHistoryRoute } from './lead-merges.ts';
 import { recordRoutes } from './record-routes.ts';
 import { reportRoutes } from './report-routes.ts';
+import { scoreReasons } from './score-reasons.ts';
 import { timelineRoutes } from './timeline-routes.ts';
 import type { CrmOptions } from './options.ts';
 import { patchFields, toLead } from './lead.ts';
@@ -89,6 +92,7 @@ function readOneRoute(options: CrmOptions): FastifyPluginAsyncZod {
         if (!record) return notFound(options, request, reply, 'crm.lead.view');
         const found = toLead(access, record);
         found.duplicate_candidates = await duplicateCandidates(options.crm, access, record);
+        Object.assign(found, await scoreReasons(options.pool, access.tenantId, found));
         return reply.header('etag', `"${record.revision}"`).send(found);
       },
     );
@@ -201,6 +205,8 @@ export function crmRoutes(options: CrmOptions): FastifyPluginAsyncZod {
     await app.register(createRoute(options));
     await app.register(patchRoute(options));
     await app.register(mergeRoutes(options));
+    await app.register(leadMergeHistoryRoute(options));
+    await app.register(assigneeRoute(options));
     await app.register(dealRoutes(options));
     await app.register(recordRoutes(options));
     await app.register(accountChoiceRoutes(options));

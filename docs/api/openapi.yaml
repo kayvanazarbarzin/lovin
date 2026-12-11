@@ -312,6 +312,62 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Validation' }
 
+  /leads/{id}/merges:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [crm]
+      summary: تاریخچهٔ ادغام‌هایی که این Lead را نگه داشته‌اند، تازه‌ترین اول (T-540)
+      x-permission: crm.lead.view
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, status, merged_lead_ids, merged_by, merged_by_name, created_at, rolled_back_by, rolled_back_by_name, rolled_back_at]
+                      properties:
+                        id: { type: string, format: uuid }
+                        status: { type: string, enum: [pending, merged, rolled_back] }
+                        merged_lead_ids: { type: array, items: { type: string, format: uuid } }
+                        merged_by: { type: string, format: uuid }
+                        merged_by_name: { type: [string, 'null'] }
+                        created_at: { type: string, format: date-time }
+                        rolled_back_by: { type: [string, 'null'], format: uuid }
+                        rolled_back_by_name: { type: [string, 'null'] }
+                        rolled_back_at: { type: [string, 'null'], format: date-time }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /crm/assignees:
+    get:
+      tags: [crm]
+      summary: کاربران فعالِ تیم‌هایی که مجوز واگذاری کاربر پوشش می‌دهد — برای انتخاب مالک Lead (T-540)
+      x-permission: crm.lead.assign
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /leads/merges/{id}/rollback:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -4655,6 +4711,19 @@ components:
         team_id: { type: [string, 'null'], format: uuid }
         consent_id: { type: [string, 'null'], format: uuid }
         duplicate_candidates: { type: array, items: { type: object, properties: { id: { type: string }, confidence: { type: number } } } }
+        score_base:
+          type: [integer, 'null']
+          description: فقط در GET /leads/{id} — امتیاز پایهٔ قانون‌های فعال؛ null وقتی قانونی فعال نیست (T-540)
+        score_reasons:
+          type: array
+          description: فقط در GET /leads/{id} — قانون‌های فعالی که با منبع و وضعیت این Lead جور درمی‌آیند (T-540)
+          items:
+            type: object
+            required: [field, equals, points]
+            properties:
+              field: { type: string, enum: [source, status] }
+              equals: { type: string }
+              points: { type: integer }
         version: { type: integer }
         created_at: { type: string, format: date-time }
     LeadCreate:

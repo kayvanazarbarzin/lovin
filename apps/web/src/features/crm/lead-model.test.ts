@@ -1,0 +1,70 @@
+import { LEAD_SOURCES as API_SOURCES, LEAD_STATUSES as API_STATUSES } from '@lavin/settings';
+import { describe, expect, it } from 'vitest';
+import {
+  differing,
+  LEAD_SOURCES,
+  LEAD_STATUSES,
+  leadInput,
+  leadListHref,
+  leadPatch,
+  readLeadSearch,
+  readOverride,
+  shownScore,
+  validEntry,
+} from './lead-model.ts';
+
+describe('lead page model (T-540)', () => {
+  it('statuses and sources match the API', () => {
+    expect([...LEAD_STATUSES]).toEqual([...API_STATUSES]);
+    expect([...LEAD_SOURCES]).toEqual([...API_SOURCES]);
+  });
+
+  it('reads only known filters from the address and carries them to the next page', () => {
+    const filter = readLeadSearch({ status: 'qualified', source: 'fax', mine: '1', q: ' علی ' });
+    expect(filter).toMatchObject({ status: 'qualified', source: undefined, mine: true, q: 'علی' });
+    expect(leadListHref(filter, 'c1')).toBe(
+      `/crm/leads?cursor=c1&q=${encodeURIComponent('علی')}&mine=1&status=qualified`,
+    );
+  });
+
+  it('a manual entry needs one contact field and leaves empty ones out', () => {
+    const empty = {
+      full_name: ' ',
+      company_name: '',
+      phone: '',
+      email: '',
+      source: 'manual',
+    } as const;
+    expect(leadInput(empty)).toBeNull();
+    expect(leadInput({ ...empty, phone: '۰۹۱۲ ۱۲۳ ۴۵۶۷' })).toEqual({
+      source: 'manual',
+      phone: '۰۹۱۲ ۱۲۳ ۴۵۶۷',
+    });
+    expect(validEntry({ source: 'manual', phone: '0912' })).toBe(true);
+    expect(validEntry({ source: 'website', phone: '0912' })).toBe(false);
+    expect(validEntry({ source: 'manual', owner_id: 'x' })).toBe(false);
+  });
+
+  it('the override wins; typed overrides accept Persian digits and empty clears', () => {
+    expect(shownScore({ score: 40, score_override: 75 })).toBe(75);
+    expect(shownScore({ score: 40, score_override: null })).toBe(40);
+    expect(readOverride('۷۵')).toBe(75);
+    expect(readOverride('')).toBeNull();
+    expect(readOverride('101')).toBe('invalid');
+    expect(readOverride('7.5')).toBe('invalid');
+    expect(leadPatch({ kind: 'override', score: 75, reason: 'sales_review' })).toEqual({
+      score_override: 75,
+      score_override_reason: 'sales_review',
+    });
+    expect(leadPatch({ kind: 'owner', ownerId: 'u1' })).toEqual({ owner_id: 'u1' });
+  });
+
+  it('a merge offers only the fields where the duplicate differs', () => {
+    expect(
+      differing(
+        { full_name: 'رضا', phone: '+989121234567' },
+        { full_name: 'رضا', phone: '+989121234568', email: 'r@x.ir' },
+      ),
+    ).toEqual(['phone', 'email']);
+  });
+});
