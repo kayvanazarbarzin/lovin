@@ -1320,11 +1320,11 @@ Done when: integration: the same discount needs approval for an account in group
 Evidence:
 
 ### T-539 · CRM web: accounts and contacts (SALE-003 P0 UI gap)
-Status: todo · Size: M · Mode: single · Depends: T-500
+Status: done · Size: M · Mode: single · Depends: T-500
 Read: ADR-001 items 2 and 6 (users never use the Corteza UI); PRD SALE-003 (search); `apps/api/src/modules/crm` (records, record-routes, timeline-routes); `docs/api/openapi.yaml` `/accounts`, `/contacts`, timeline; `apps/web/src/features/tasks` (list/table patterns); `packages/ui`
 Do: `/crm/accounts` and `/crm/contacts`: list with search, filters and paging inside the caller's scope; detail page with the 360 timeline (calls, cases, messages, deals, meetings); create / edit form with If-Match (412 shows "changed by someone else"); fields hidden by field policy stay hidden; nav entries by permission (`crm.account.view`, `crm.contact.view`); Persian text via i18n keys, RTL. The F2 tasks built only the API; this closes the UI gap.
 Done when: e2e: create an account and a contact, edit with a stale version → conflict message, the detail timeline shows items from ≥ 3 sources; a sales agent sees only their team's records and gets the forbidden page on another team's record; axe 0 on list, detail and form.
-Evidence:
+Evidence: 2026-12-11 `pnpm --filter @lavin/web exec playwright test crm.e2e.ts` → 3 passed (2.4 m, real Keycloak + Corteza 2024.9.10): a sales manager creates an account (Arabic letters normalised) and from it a contact (phone typed in Persian digits → +989121234567), the contact's 360 view shows call, case, deal and task; a save on a page opened before another tab saved shows «این رکورد را کس دیگری … تغییر داده است»; a sales agent of team B sees only their own account and gets the forbidden page on team A's account and contact; axe 0 on list, form, detail and forbidden pages. API filters (owner 2026-12-11): `vitest run src/timeline.integration.test.ts` 5/5 (`account_id` lists one account's contacts, `owner_id` filters, `/accounts?account_id` → 400). Unit: web 121, api 444 (+1 skipped), i18n 21 passed; `pnpm openapi:diff` 288/291, 0 problems; eslint + `pnpm lint:deps` clean; web/api typecheck clean.
 
 ### T-540 · CRM web: leads (SALE-001, SALE-002, SALE-004 P0 UI gap)
 Status: todo · Size: M · Mode: single · Depends: T-539

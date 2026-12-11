@@ -9,6 +9,14 @@ describe('permission-aware navigation', () => {
     expect(hrefs({ 'crm.lead.view': 'assigned', 'crm.deal.view': 'own' })).toEqual(['/']);
   });
 
+  it('CRM grants in any scope show the account and contact links (T-539)', () => {
+    expect(hrefs({ 'crm.account.view': 'assigned', 'crm.contact.view': 'team' })).toEqual([
+      '/',
+      '/crm/accounts',
+      '/crm/contacts',
+    ]);
+  });
+
   it('a tenant-wide settings grant shows the settings, system and identity links; a team grant does not', () => {
     expect(hrefs({ 'admin.settings.view': 'tenant' })).toEqual([
       '/',

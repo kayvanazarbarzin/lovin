@@ -1,0 +1,60 @@
+// Server-side reads of the account and contact pages (T-539). `null` means the API refused (403)
+// or hides the record (404: absent or outside the caller's scope); the page shows "forbidden".
+import type { Session } from '../../lib/auth/store.ts';
+import { apiFetch } from '../../lib/session.ts';
+import type { CrmKind, CrmPage, CrmRecord } from './model.ts';
+
+export interface ListFilter {
+  q?: string;
+  ownerId?: string;
+  accountId?: string;
+  cursor?: string;
+  limit?: number;
+}
+
+async function readJson<T>(session: Session, path: string): Promise<T | null> {
+  const response = await apiFetch(session, path);
+  if (response.status === 403 || response.status === 404) return null;
+  if (!response.ok) throw new Error(`crm ${path.split('?')[0] ?? ''}: ${response.status}`);
+  return (await response.json()) as T;
+}
+
+export function loadPage(session: Session, kind: CrmKind, filter: ListFilter) {
+  const params = new URLSearchParams({ limit: String(filter.limit ?? 50) });
+  if (filter.q) params.set('q', filter.q);
+  if (filter.ownerId) params.set('owner_id', filter.ownerId);
+  if (filter.accountId && kind === 'contacts') params.set('account_id', filter.accountId);
+  if (filter.cursor) params.set('cursor', filter.cursor.slice(0, 2000));
+  return readJson<CrmPage>(session, `/${kind}?${params.toString()}`);
+}
+
+export function loadRecord(session: Session, kind: CrmKind, id: string) {
+  return readJson<CrmRecord>(session, `/${kind}/${id}`);
+}
+
+export interface TimelineItem {
+  type: string;
+  id: string;
+  at: string;
+  summary?: string;
+}
+
+export function loadTimeline(session: Session, contactId: string, cursor?: string) {
+  const params = new URLSearchParams({ limit: '20' });
+  if (cursor) params.set('cursor', cursor.slice(0, 1000));
+  return readJson<{ items: TimelineItem[]; next_cursor: string | null }>(
+    session,
+    `/contacts/${contactId}/timeline?${params.toString()}`,
+  );
+}
+
+/** Accounts a contact can be linked to: the first 200 in scope, plus the current one. */
+export async function accountOptions(session: Session, current?: string) {
+  const page = await loadPage(session, 'accounts', { limit: 200 });
+  const options = (page?.items ?? []).map((item) => ({ value: item.id, label: item.name ?? '' }));
+  if (current && !options.some((option) => option.value === current)) {
+    const account = await loadRecord(session, 'accounts', current);
+    options.push({ value: current, label: account?.name ?? current });
+  }
+  return options;
+}

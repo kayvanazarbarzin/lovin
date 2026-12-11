@@ -35,6 +35,7 @@
     "@lavin/api": "workspace:*",
     "@lavin/authz": "workspace:*",
     "@lavin/channel-gateway": "workspace:*",
+    "@lavin/crm-adapter": "workspace:*",
     "@lavin/cti-gateway": "workspace:*",
     "@lavin/eval-service": "workspace:*",
     "@lavin/events": "workspace:*",

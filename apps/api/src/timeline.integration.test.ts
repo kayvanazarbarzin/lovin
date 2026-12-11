@@ -121,6 +121,22 @@ describe('T-107 accounts and contacts', () => {
     expect((await call(people.outsider, 'GET /contacts')).status).toBe(403);
     expect((await call(people.outsider, 'GET /accounts')).status).toBe(403);
   });
+
+  it('T-539: filters by account and owner inside the scope', async () => {
+    const ids = async (path: string) =>
+      ((await call(people.managerA, `GET ${path}`)).body['items'] as Json[]).map(
+        (item) => item['id'],
+      );
+    expect(await ids(`/contacts?account_id=${String(account['id'])}`)).toEqual([contact['id']]);
+    expect(await ids(`/contacts?account_id=${String(otherAccount['id'])}`)).toEqual([]);
+    expect(await ids(`/accounts?owner_id=${people.managerA.id}`)).toContain(account['id']);
+    expect(await ids(`/accounts?owner_id=${people.managerB.id}`)).toEqual([]);
+    const refused = await call(
+      people.managerA,
+      `GET /accounts?account_id=${String(account['id'])}`,
+    );
+    expect(refused.status).toBe(400);
+  });
 });
 
 async function seedTimeline() {

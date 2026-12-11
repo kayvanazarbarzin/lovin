@@ -15,11 +15,23 @@ import {
   type RecordKind,
 } from './records.ts';
 
-const listQuery = z.strictObject({
+// Filters (T-539, owner 2026-12-11): exact matches inside the caller's scope; `account_id` lists
+// one account's contacts.
+const accountList = z.strictObject({
   cursor: z.string().max(2000).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   q: z.string().trim().max(200).optional(),
+  owner_id: z.guid().optional(),
 });
+const contactList = accountList.extend({ account_id: z.guid().optional() });
+type ListQuery = z.infer<typeof contactList>;
+
+function listFilters(query: ListQuery) {
+  const filters: Record<string, string> = {};
+  if (query.owner_id) filters['owner_user_id'] = query.owner_id;
+  if (query.account_id) filters['account_id'] = query.account_id;
+  return filters;
+}
 
 function permission(kind: RecordKind, action: 'view' | 'create' | 'edit') {
   return `crm.${kind.entity}.${action}` as const;
@@ -42,7 +54,8 @@ function registerList(
       config: { permission: permission(kind, 'view') },
       schema: {
         tags: ['crm'],
-        querystring: listQuery,
+        // Typed as the contact query; accounts refuse `account_id` (strict object).
+        querystring: (kind === CONTACTS ? contactList : accountList) as typeof contactList,
         response: {
           200: z.object({ items: z.array(schemas.out), next_cursor: z.string().nullable() }),
         },
@@ -53,6 +66,7 @@ function registerList(
       const page = await options.crm.list(access, kind.entity, {
         limit: request.query.limit,
         sort: 'createdAt DESC',
+        filters: listFilters(request.query),
         ...(request.query.q ? { text: request.query.q } : {}),
         ...(request.query.cursor ? { cursor: request.query.cursor } : {}),
       });
