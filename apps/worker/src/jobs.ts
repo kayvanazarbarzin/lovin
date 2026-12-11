@@ -3,6 +3,7 @@
 // reports to the health registry; stopping a job lets its current batch finish.
 import {
   backgroundConsumers,
+  customerGroupConsumer,
   documentConsumer,
   ingestPendingDocuments,
   leadScoringConsumer,
@@ -175,7 +176,10 @@ function consumers(
     ...channelConsumers(resources.channels),
   ];
   if (resources.crm)
-    definitions.push(leadScoringConsumer(resources.tenantId, resources.crm.repository));
+    definitions.push(
+      leadScoringConsumer(resources.tenantId, resources.crm.repository),
+      customerGroupConsumer(resources.tenantId),
+    );
   return Promise.all(
     definitions.map((definition) =>
       consume({

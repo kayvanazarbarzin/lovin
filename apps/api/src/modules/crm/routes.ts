@@ -13,6 +13,8 @@ import { writeAudit } from '../audit/index.ts';
 import { duplicateCandidates } from './duplicates.ts';
 import { createLead } from './intake.ts';
 import { dealRoutes } from './deal-routes.ts';
+import { groupMemberRoutes } from './group-member-routes.ts';
+import { groupRoutes } from './group-routes.ts';
 import { mergeRoutes } from './merge-routes.ts';
 import { accountChoiceRoutes } from './accounts.ts';
 import { assigneeRoute } from './assignees.ts';
@@ -212,5 +214,7 @@ export function crmRoutes(options: CrmOptions): FastifyPluginAsyncZod {
     await app.register(accountChoiceRoutes(options));
     await app.register(timelineRoutes(options));
     await app.register(reportRoutes(options));
+    await app.register(groupRoutes(options));
+    await app.register(groupMemberRoutes(options));
   };
 }

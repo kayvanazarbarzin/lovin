@@ -1,6 +1,7 @@
 // The account or contact list (T-539): search by name, "mine only", one account's contacts, and
 // paging, all inside the caller's scope (the API filters). Accounts also filter by customer type,
-// tier, industry and province and show the list labels (T-536). The create link follows the grant.
+// tier, industry and province and show the list labels (T-536), and by customer group with
+// `crm.group.view` (T-537). The create link follows the grant.
 import type { Locale, Translate } from '@lavin/i18n';
 import type { ReactNode } from 'react';
 import type { Session } from '../../lib/auth/store.ts';
@@ -12,6 +13,7 @@ import { requireSession } from '../../lib/session.ts';
 import { Forbidden } from '../shell/Forbidden.tsx';
 import {
   ACCOUNT_FILTERS,
+  type Choice,
   accountDisplay,
   FILTER_VALUE,
   NO_CHOICES,
@@ -19,6 +21,7 @@ import {
   type AccountFilter as FilterName,
 } from './account-model.ts';
 import { AccountFilterFields } from './AccountFilterFields.tsx';
+import { groupChoices } from './group-load.ts';
 import { loadChoices, loadPage, loadRecord } from './load.ts';
 import { ENTITY, type CrmKind, type CrmRecord } from './model.ts';
 import { RecordTable } from './RecordTable.tsx';
@@ -122,25 +125,50 @@ function shownBy(
   return kind === 'accounts' ? (record: CrmRecord) => accountDisplay(record, context) : undefined;
 }
 
-export async function RecordListPage({ kind, search }: { kind: CrmKind; search: Search }) {
-  const [t, locale] = await Promise.all([getT(), getLocale()]);
+/** The account filter lists; groups only with `crm.group.view`. */
+async function loadFilters(session: Session, kind: CrmKind, canGroup: boolean) {
+  if (kind !== 'accounts') return { choices: NO_CHOICES, groups: [] as Choice[] };
+  const [choices, groups] = await Promise.all([
+    loadChoices(session),
+    canGroup ? groupChoices(session) : [],
+  ]);
+  return { choices, groups };
+}
+
+async function loadList(kind: CrmKind, search: Search) {
   const session = await requireSession(`/crm/${kind}`);
   const filter = readSearch(search);
   const me = await loadMe();
+  const permissions = me?.permissions ?? {};
   const ownerId = filter.mine ? me?.id : undefined;
-  const [page, choices] = await Promise.all([
+  const canGroup = allows(permissions, 'crm.group.view');
+  // Without the grant the API refuses a group filter, so the page drops it instead of failing.
+  if (!canGroup) delete filter.exact.group;
+  const [page, filters] = await Promise.all([
     loadPage(session, kind, { ...filter, ...(ownerId ? { ownerId } : {}) }),
-    kind === 'accounts' ? loadChoices(session) : NO_CHOICES,
+    loadFilters(session, kind, canGroup),
   ]);
+  const canCreate = allows(permissions, `crm.${ENTITY[kind]}.create`);
+  return { session, filter, page, canCreate, ...filters };
+}
+
+export async function RecordListPage({ kind, search }: { kind: CrmKind; search: Search }) {
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const { session, filter, page, canCreate, choices, groups } = await loadList(kind, search);
   if (!page) return <Forbidden title={`crm.${kind}.title`} />;
   const shown = shownBy(kind, { choices, t, locale });
-  const canCreate = allows(me?.permissions ?? {}, `crm.${ENTITY[kind]}.create`);
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <ListHeader kind={kind} canCreate={canCreate} t={t} />
       <SearchForm filter={filter} t={t}>
         {kind === 'accounts' ? (
-          <AccountFilterFields choices={choices} exact={filter.exact} t={t} locale={locale} />
+          <AccountFilterFields
+            choices={choices}
+            groups={groups}
+            exact={filter.exact}
+            t={t}
+            locale={locale}
+          />
         ) : null}
       </SearchForm>
       {filter.accountId && kind === 'contacts' ? (

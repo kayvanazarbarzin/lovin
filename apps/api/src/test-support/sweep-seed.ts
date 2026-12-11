@@ -150,6 +150,11 @@ async function seedCrm(add: Add, victim: Victim): Promise<Ids> {
     status: 'merged',
     merged_by: victim.owner,
   });
+  ids['customerGroup'] = await add('sale.customer_group', {
+    key: 'sweep',
+    name: 'گروه',
+    kind: 'manual',
+  });
   ids['dashboardExport'] = await add('sale.report_export', {
     requested_by: victim.owner,
     report: 'leads',

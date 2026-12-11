@@ -15,8 +15,8 @@ export interface AccountChoices {
 }
 export const NO_CHOICES: AccountChoices = { customer_types: [], tiers: [], industries: [] };
 
-/** Filters of the account list: classification keys and the province code. */
-export const ACCOUNT_FILTERS = ['customer_type', 'tier', 'industry', 'province'] as const;
+/** Filters of the account list: classification keys, the province code and a group key (T-537). */
+export const ACCOUNT_FILTERS = ['customer_type', 'tier', 'industry', 'province', 'group'] as const;
 export type AccountFilter = (typeof ACCOUNT_FILTERS)[number];
 export const FILTER_VALUE = /^[a-z0-9_]{1,40}$/u;
 

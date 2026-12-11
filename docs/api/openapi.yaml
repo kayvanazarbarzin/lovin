@@ -484,6 +484,7 @@ paths:
         - { name: tier, in: query, description: کلید رده (T-536), schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
         - { name: industry, in: query, description: کلید صنعت (T-536), schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
         - { name: province, in: query, description: کد استان (T-536), schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
+        - { name: group, in: query, description: 'فقط اعضای این گروه مشتری، از projection (T-537؛ نیاز به crm.group.view)', schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
       responses:
         '200': { description: OK }
     post:
@@ -672,12 +673,152 @@ paths:
         '409': { $ref: '#/components/responses/TransitionRejected' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
 
+  /customer-groups:
+    get:
+      tags: [crm]
+      summary: گروه‌های مشتری tenant با تعداد اعضای داخل محدودهٔ دید حساب‌ها (T-537)
+      x-permission: crm.group.view
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CustomerGroup' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [crm]
+      summary: ساخت گروه مشتری دستی، قاعده‌ای یا ترکیبی (T-537)
+      x-permission: crm.group.manage
+      x-events: [crm.customer_group.changed.v1]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/CustomerGroupCreate' } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerGroup' } } } }
+        '409': { description: GROUP_KEY_TAKEN, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /customer-groups/preview:
+    post:
+      tags: [crm]
+      summary: حساب‌هایی که یک قاعده اکنون در بر می‌گیرد، داخل محدودهٔ دید حساب‌ها (۵۰ مورد اول به ترتیب نام) — T-537
+      x-permission: crm.group.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rule]
+              properties:
+                rule: { $ref: '#/components/schemas/CustomerGroupRule' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerGroupPreview' } } } }
+
+  /customer-groups/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [crm]
+      summary: یک گروه مشتری با قاعده‌اش؛ ETag = نسخه (T-537)
+      x-permission: crm.group.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerGroup' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [crm]
+      summary: نام یا قاعدهٔ گروه؛ هر ذخیره نسخهٔ تازه است که worker روی حساب‌ها اعمال می‌کند (T-537)
+      x-permission: crm.group.manage
+      x-events: [crm.customer_group.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/CustomerGroupPatch' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerGroup' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: 'GROUP_RULE_KIND: گروه دستی قاعده ندارد و گروه قاعده‌ای/ترکیبی بی‌قاعده نمی‌شود', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    delete:
+      tags: [crm]
+      summary: حذف گروه (کلید آزاد می‌شود و عضویت‌ها پاک می‌شوند) — T-537
+      x-permission: crm.group.manage
+      x-events: [crm.customer_group.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /customer-groups/{id}/members:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [crm]
+      summary: اعضای گروه (یا با state=excluded حساب‌های دستی کنارگذاشته) داخل محدودهٔ دید حساب‌ها، به ترتیب نام — T-537
+      x-permission: crm.group.view
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - { name: state, in: query, schema: { type: string, enum: [member, excluded], default: member } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CustomerGroupAccount' } }
+                  next_cursor: { type: [string, 'null'] }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /customer-groups/{id}/members/{accountId}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - { name: accountId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [crm]
+      summary: افزودن یا کنارگذاشتن دستی یک حساب (null = برداشتن تصمیم دستی)؛ فقط حسابی که کاربر می‌بیند — T-537
+      x-permission: crm.group.manage
+      x-events: [crm.customer_group.membership_changed.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [manual]
+              properties:
+                manual: { type: [string, 'null'], enum: [include, exclude, null] }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account_id, member]
+                properties:
+                  account_id: { type: string, format: uuid }
+                  member: { type: boolean }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'GROUP_KIND: گروه قاعده‌ای تغییر دستی نمی‌پذیرد و گروه دستی کنارگذاشتن ندارد', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
   /reports/sales/funnel:
     get:
       tags: [crm]
       summary: قیف فروش یک Pipeline (تعداد، مبلغ و مبلغ وزنی هر مرحله) فقط روی Dealهای داخل scope — SALE-009؛ نام‌ها به زبان کاربر (ui_locale ← org.locale ← fa) و در نبود انگلیسی، فارسی (T-352)
       x-permission: crm.deal.view
-      parameters: [ { name: pipeline_key, in: query, required: true, schema: { type: string, maxLength: 40 } } ]
+      parameters:
+        - { name: pipeline_key, in: query, required: true, schema: { type: string, maxLength: 40 } }
+        - { name: group, in: query, description: 'فقط Dealهای حساب‌های عضو این گروه مشتری (T-537؛ نیاز به crm.group.view)', schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SalesFunnel' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -687,7 +828,9 @@ paths:
       tags: [crm]
       summary: برد/باخت یک Pipeline (نرخ برد و علت‌های باخت) فقط روی Dealهای داخل scope — SALE-009
       x-permission: crm.deal.view
-      parameters: [ { name: pipeline_key, in: query, required: true, schema: { type: string, maxLength: 40 } } ]
+      parameters:
+        - { name: pipeline_key, in: query, required: true, schema: { type: string, maxLength: 40 } }
+        - { name: group, in: query, description: 'فقط Dealهای حساب‌های عضو این گروه مشتری (T-537؛ نیاز به crm.group.view)', schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WinLoss' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -4891,6 +5034,81 @@ components:
         owner_id: { type: [string, 'null'], format: uuid }
         version: { type: integer }
         created_at: { type: string, format: date-time }
+    CustomerGroupRule:
+      type: object
+      additionalProperties: false
+      description: مجموعه‌شرط‌ها؛ شرط‌های یک مجموعه با AND و مجموعه‌ها با OR (T-537). postal_code پیشوند است.
+      properties:
+        any:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [all]
+            properties:
+              all:
+                type: array
+                minItems: 1
+                maxItems: 10
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [attribute, op, values]
+                  properties:
+                    attribute: { type: string, enum: [customer_type, tier, industry, country, province, city, postal_code, team] }
+                    op: { type: string, enum: [in, not_in] }
+                    values: { type: array, minItems: 1, maxItems: 50, items: { type: string, maxLength: 200 } }
+    CustomerGroup:
+      type: object
+      required: [id, key, name, kind, rule, version, membership_current, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string, pattern: '^[a-z0-9_]{1,40}$' }
+        name: { type: string }
+        kind: { type: string, enum: [manual, rule, mixed] }
+        rule: { $ref: '#/components/schemas/CustomerGroupRule' }
+        version: { type: integer }
+        membership_current: { type: boolean, description: false تا وقتی worker قاعدهٔ این نسخه را روی حساب‌ها اعمال نکرده }
+        members: { type: integer, description: فقط در فهرست؛ اعضای داخل محدودهٔ دید حساب‌ها }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CustomerGroupCreate:
+      type: object
+      additionalProperties: false
+      required: [key, name, kind]
+      properties:
+        key: { type: string, pattern: '^[a-z0-9_]{1,40}$' }
+        name: { type: string, maxLength: 120 }
+        kind: { type: string, enum: [manual, rule, mixed] }
+        rule: { $ref: '#/components/schemas/CustomerGroupRule' }
+    CustomerGroupPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, maxLength: 120 }
+        rule: { $ref: '#/components/schemas/CustomerGroupRule' }
+    CustomerGroupAccount:
+      type: object
+      required: [account_id, name, source]
+      properties:
+        account_id: { type: string, format: uuid }
+        name: { type: string }
+        source: { type: string, enum: [rule, include, exclude] }
+    CustomerGroupPreview:
+      type: object
+      required: [total, items]
+      properties:
+        total: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [account_id, name]
+            properties:
+              account_id: { type: string, format: uuid }
+              name: { type: string }
     AccountCreate:
       type: object
       additionalProperties: false

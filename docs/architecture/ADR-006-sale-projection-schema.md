@@ -32,6 +32,13 @@ owner's approval.
 workflow progress and signed-link consumption in `sale.document_version`. State, audit and
 `sale.document.changed.v1` commit together. Quote and contract metadata remain in Corteza.
 
+8. **Amendment (T-537, owner 2026-12-11):** customer groups live in `sale.customer_group` and
+`sale.customer_group_member` (migration 0075), owned by the crm module. Rule members are computed
+from the account projection by an idempotent worker consumer (on `crm.account.changed.v1` and on
+each group version); manual includes/excludes are stored beside them and survive recomputes.
+Group saves write `crm.customer_group.changed.v1`, membership changes
+`crm.customer_group.membership_changed.v1`, in the same transaction.
+
 ## Alternatives considered
 
 - Read Corteza live for every list and report: too slow for reports and Timeline joins (gate 1 PoC).

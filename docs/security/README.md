@@ -1,6 +1,6 @@
 # ماتریس دسترسی (RBAC + Scope)
 
-فایل: `permission-matrix.csv` — ۱۳۱ permission × ۱۶ نقش پایه (PRD §14.2، §14.3)
+فایل: `permission-matrix.csv` — ۱۳۵ permission × ۱۶ نقش پایه (PRD §14.2، §14.3)
 
 | نماد | معنی |
 |---|---|

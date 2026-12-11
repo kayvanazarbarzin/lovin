@@ -21,6 +21,14 @@ describe('permission-aware navigation', () => {
     ]);
   });
 
+  it('a customer-group grant shows the groups link (T-537)', () => {
+    expect(hrefs({ 'crm.account.view': 'team', 'crm.group.view': 'tenant' })).toEqual([
+      '/',
+      '/crm/accounts',
+      '/crm/groups',
+    ]);
+  });
+
   it('a tenant-wide settings grant shows the settings, system and identity links; a team grant does not', () => {
     expect(hrefs({ 'admin.settings.view': 'tenant' })).toEqual([
       '/',

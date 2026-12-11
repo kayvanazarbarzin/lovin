@@ -2,7 +2,11 @@ export { API_PREFIX, buildApp, type AppOptions, type RoutePermission } from './a
 export { contractModules } from './contract-modules.ts';
 export { backgroundConsumers, PROCESS_BOARDS, type ConsumerDefinition } from './consumers.ts';
 export type { AssistDeps } from './modules/ai/index.ts';
-export { leadScoringConsumer, refreshSalesAnalytics } from './modules/crm/index.ts';
+export {
+  customerGroupConsumer,
+  leadScoringConsumer,
+  refreshSalesAnalytics,
+} from './modules/crm/index.ts';
 export { slaDueHandler } from './modules/support/index.ts';
 export { KnowledgeGateError, runKnowledgeGate, type KnowledgeGateDeps } from './knowledge-gate.ts';
 export { inboxRouter, inboxRoutes, markSlaBreaches } from './modules/inbox/index.ts';
