@@ -7,10 +7,12 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
+import { labelIn } from '@lavin/settings';
 import { userLocale } from '../orgs/index.ts';
 import { dealBoard } from './deal-board.ts';
+import { dealEditRoute } from './deal-edit.ts';
 import { createDeal, moveDeal } from './deal-service.ts';
-import { deal, dealCreate, toDeal } from './deals.ts';
+import { deal, dealCreate, pipelinesAt, toDeal } from './deals.ts';
 import type { CrmOptions } from './options.ts';
 import { idParams } from './schema.ts';
 
@@ -106,6 +108,25 @@ function readRoutes(options: CrmOptions): FastifyPluginAsyncZod {
   };
 }
 
+const pipelineList = z.object({ items: z.array(z.object({ key: z.string(), name: z.string() })) });
+
+/** GET /deals/boards (T-541): the published pipelines' keys and names, for the board picker. */
+function pipelineListRoute(options: CrmOptions): FastifyPluginAsyncZod {
+  return async (app) => {
+    const config = { permission: 'crm.deal.view' as const };
+    const schema = { tags: ['crm'], response: { 200: pipelineList } };
+    app.get('/deals/boards', { config, schema }, async (request) => {
+      const access = request.access as Access;
+      const [published, locale] = await Promise.all([
+        pipelinesAt(options.pool, access.tenantId),
+        userLocale(options.pool, access),
+      ]);
+      const pipelines = published?.pipelines ?? [];
+      return { items: pipelines.map(({ key, name }) => ({ key, name: labelIn(name, locale) })) };
+    });
+  };
+}
+
 function transitionRoute(options: CrmOptions): FastifyPluginAsyncZod {
   return async (app) => {
     const config = { permission: 'crm.deal.transition' as const };
@@ -147,7 +168,9 @@ function transitionRoute(options: CrmOptions): FastifyPluginAsyncZod {
 export function dealRoutes(options: CrmOptions): FastifyPluginAsyncZod {
   return async (app) => {
     await app.register(createRoute(options));
+    await app.register(pipelineListRoute(options));
     await app.register(readRoutes(options));
+    await app.register(dealEditRoute(options));
     await app.register(transitionRoute(options));
   };
 }

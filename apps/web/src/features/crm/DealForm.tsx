@@ -1,0 +1,145 @@
+'use client';
+// Create or edit a deal (T-541): title, amount and the linked contact / account; a new deal also
+// picks its pipeline and starts on its first stage. Editing sends only changed fields with the
+// version the page holds; the stage changes only on the board.
+import { toLatinDigits, type MessageKey } from '@lavin/i18n';
+import { Button, Input } from '@lavin/ui';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { createDeal, editDeal } from '../../app/(app)/crm/deals/actions.ts';
+import { problemKey } from '../../lib/problems.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
+import { SelectField } from '../shell/SelectField.tsx';
+import {
+  dealBody,
+  readAmount,
+  type Deal,
+  type DealEntry,
+  type PipelineItem,
+} from './deal-model.ts';
+import { Notice, type Message } from './Notice.tsx';
+import type { Option } from './RecordForm.tsx';
+
+const CODES: Readonly<Record<string, MessageKey>> = {
+  VERSION_CONFLICT: 'crm.problem.stale',
+  VALIDATION_FAILED: 'crm.problem.invalid',
+  UNKNOWN_PIPELINE: 'crm.deal.problem.pipeline',
+  UNKNOWN_CONTACT: 'crm.deal.problem.contact',
+  UNKNOWN_ACCOUNT: 'crm.deal.problem.account',
+};
+
+interface Props {
+  deal?: Deal;
+  pipelines: PipelineItem[];
+  pipelineKey?: string;
+  contacts: Option[];
+  accounts: Option[];
+}
+
+function useSave(props: Props) {
+  const router = useRouter();
+  const [base, setBase] = useState(props.deal);
+  const [message, setMessage] = useState<Message>(null);
+  const [busy, setBusy] = useState(false);
+  async function save(entry: DealEntry, pipelineKey: string) {
+    const amount = readAmount(entry.amount, toLatinDigits);
+    if (amount === 'invalid') return setMessage({ key: 'crm.deal.problem.amount', error: true });
+    const body = dealBody(entry, amount, base);
+    if (base && Object.keys(body).length === 0)
+      return setMessage({ key: 'crm.saved', error: false });
+    setBusy(true);
+    const outcome = base
+      ? await editDeal({ id: base.id, version: base.version }, body)
+      : await createDeal({ ...body, pipeline_key: pipelineKey });
+    setBusy(false);
+    if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
+    if (!base) return router.push(`/crm/deals/${outcome.value.id}`);
+    setBase(outcome.value);
+    setMessage({ key: 'crm.saved', error: false });
+    router.refresh();
+  }
+  return { save, message, busy, editing: Boolean(base) };
+}
+
+const entryOf = (deal?: Deal): DealEntry => ({
+  title: deal?.title ?? '',
+  amount: deal?.amount === null || deal?.amount === undefined ? '' : String(deal.amount),
+  contact_id: deal?.contact_id ?? '',
+  account_id: deal?.account_id ?? '',
+});
+
+function EntryFields(
+  props: Props & { entry: DealEntry; change: (name: keyof DealEntry, value: string) => void },
+) {
+  const t = useT();
+  return (
+    <>
+      <Input
+        label={t('crm.deal.title')}
+        value={props.entry.title}
+        maxLength={200}
+        required
+        onChange={(event) => props.change('title', event.target.value)}
+      />
+      <Input
+        label={t('crm.deal.amount')}
+        value={props.entry.amount}
+        inputMode="decimal"
+        dir="ltr"
+        maxLength={24}
+        onChange={(event) => props.change('amount', event.target.value)}
+      />
+      <SelectField
+        label={t('crm.deal.contact')}
+        value={props.entry.contact_id}
+        options={[{ value: '', label: t('crm.deal.noContact') }, ...props.contacts]}
+        onChange={(value) => props.change('contact_id', value)}
+      />
+      <SelectField
+        label={t('crm.field.account_id')}
+        value={props.entry.account_id}
+        options={[{ value: '', label: t('crm.noAccount') }, ...props.accounts]}
+        onChange={(value) => props.change('account_id', value)}
+      />
+    </>
+  );
+}
+
+export function DealForm(props: Props) {
+  const t = useT();
+  const [entry, setEntry] = useState(() => entryOf(props.deal));
+  const [pipelineKey, setPipelineKey] = useState(
+    props.pipelineKey ?? props.pipelines[0]?.key ?? '',
+  );
+  const { save, message, busy, editing } = useSave(props);
+  const change = (name: keyof DealEntry, value: string) =>
+    setEntry((current) => ({ ...current, [name]: value }));
+  const title = editing ? t('crm.edit') : t('crm.deals.create');
+  return (
+    <form
+      aria-label={title}
+      className="flex max-w-xl flex-col gap-3 rounded-control border border-line bg-surface p-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save(entry, pipelineKey);
+      }}
+    >
+      <h2 className="font-semibold">{title}</h2>
+      {editing ? null : (
+        <SelectField
+          label={t('crm.deal.pipeline')}
+          value={pipelineKey}
+          options={props.pipelines.map((item) => ({ value: item.key, label: item.name }))}
+          onChange={setPipelineKey}
+        />
+      )}
+      <EntryFields {...props} entry={entry} change={change} />
+      <Notice message={message} />
+      <div>
+        <Button type="submit" disabled={busy}>
+          {editing ? t('crm.save') : t('crm.create')}
+        </Button>
+      </div>
+    </form>
+  );
+}

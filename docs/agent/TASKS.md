@@ -1334,11 +1334,11 @@ Done when: e2e: a manual lead with a phone typed in Persian digits matches an ex
 Evidence: 2026-12-12 — `playwright test crm-leads.e2e.ts` 3/3 on real Keycloak + Corteza (second lead with phone `۰۹۱۲ ۱۲۳ ۴۵۶۷` shows the duplicate warning linking the first, 95%; merge page → merge → history → rollback; score reasons from the active rules; override ۷۵ shown and audited `score_override: 75, score_override_reason: sales_review`; assign to the agent; status change; the agent sees the lead and gets the forbidden page on the merge page; axe 0 on list, detail, merge and forbidden pages); `vitest run src/lead-page.integration.test.ts` 3/3 (score reasons, merge history incl. rollback and 404 + audit out of scope, assignees and 403 for the agent); unit web 130 (incl. `lead-model.test.ts`, navigation), api 447 (+1 skipped), i18n 23; `pnpm openapi:diff` 291/294, 0 problems; ESLint, Prettier, typecheck clean.
 
 ### T-541 · CRM web: deal kanban and deal detail (SALE-005, SALE-006 P0 UI gap)
-Status: todo · Size: M · Mode: single · Depends: T-539
+Status: done · Size: M · Mode: single · Depends: T-539
 Read: PRD SALE-005, SALE-006 (search); `apps/api/src/modules/crm` (deal-board, deal-routes, deal-stages); `apps/web/src/features/tasks` (board and drag-and-drop); AGENTS §4 (moves only through the transition endpoint)
 Do: `/crm/deals`: pipeline picker, board from `GET /deals/boards/{pipelineKey}`; drag and drop calls only `POST /deals/{id}/transitions` (guard refusals and 409 reasons shown, the card returns); filters and search; deal create / edit form; deal detail with timeline, documents and lost reason.
 Done when: e2e: a legal move succeeds, an illegal jump shows the guard reason and the card stays; a deal on an older pipeline version keeps its moves; keyboard move works; axe 0.
-Evidence:
+Evidence: 2026-12-12 e2e `apps/web/e2e/crm-deals.e2e.ts` 3/3 (2.9 m; real Keycloak + Corteza + projector): a drag two stages ahead shows «این انتقال در پایپ‌لاین مجاز نیست…» and the card stays on «جدید», a legal drag moves it; after v2 drops «واجد شرایط» the v1-pinned deal still shows there and moves to «پیشنهاد» by keyboard through its menu (note dialog on 409 `note_required`); a v2 deal is not offered the dropped stage, is lost with a reason that its page shows, and its title is edited there; axe 0 on board, form, dialog, detail. API integration `deal-edit.integration.test.ts` 3/3 (pipeline list, PATCH edit/clear/412/400, hidden contact 422, other team 404 + audit). Unit: web 29 files/136, api 449 + 1 skipped, i18n 23. `pnpm typecheck` 26/26, `eslint .` clean, `lint:deps` clean, `openapi:diff` 293/296 0 problems.
 
 ### T-542 · CRM web: quotes and contracts (SALE-008 P0 UI gap)
 Status: todo · Size: M · Mode: single · Depends: T-541

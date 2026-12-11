@@ -31,7 +31,8 @@
     "playwright.audit.config.ts",
     ".next-e2e-runbooks/types/**/*.ts",
     ".next-e2e-crm/types/**/*.ts",
-    ".next-e2e-crm-leads/types/**/*.ts"
+    ".next-e2e-crm-leads/types/**/*.ts",
+    ".next-e2e-crm-deals/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

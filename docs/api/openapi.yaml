@@ -551,6 +551,41 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Deal' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [crm]
+      summary: ویرایش عنوان، مبلغ و پیوند مخاطب/حساب Deal (T-541)؛ مرحله فقط با transitions عوض می‌شود
+      x-permission: crm.deal.edit
+      parameters: [ { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody: { required: true, content: { application/merge-patch+json: { schema: { $ref: '#/components/schemas/DealPatch' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Deal' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: UNKNOWN_CONTACT یا UNKNOWN_ACCOUNT — پیوندی که ویرایشگر نمی‌بیند }
+
+  /deals/boards:
+    get:
+      tags: [crm]
+      summary: کلید و نام پایپ‌لاین‌های منتشرشده برای انتخاب کانبان (T-541)؛ نام به زبان کاربر
+      x-permission: crm.deal.view
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [key, name]
+                      properties:
+                        key: { type: string }
+                        name: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /deals/boards/{pipelineKey}:
     parameters: [ { name: pipelineKey, in: path, required: true, schema: { type: string, maxLength: 40 } } ]
@@ -4944,6 +4979,15 @@ components:
         team_id: { type: [string, 'null'], format: uuid }
         version: { type: integer }
         created_at: { type: string, format: date-time }
+    DealPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        amount: { type: [number, 'null'], minimum: 0 }
+        contact_id: { type: [string, 'null'], format: uuid }
+        account_id: { type: [string, 'null'], format: uuid }
     DealCreate:
       type: object
       required: [title, pipeline_key]

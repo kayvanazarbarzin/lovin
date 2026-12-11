@@ -59,13 +59,18 @@ export async function loadChoices(session: Session): Promise<AccountChoices> {
   return (await readJson<AccountChoices>(session, '/accounts/choices')) ?? NO_CHOICES;
 }
 
-/** Accounts a contact can be linked to: the first 200 in scope, plus the current one. */
-export async function accountOptions(session: Session, current?: string) {
-  const page = await loadPage(session, 'accounts', { limit: 200 });
+/** Records a form can link to: the first 200 in scope, plus the current one. */
+export async function recordOptions(session: Session, kind: CrmKind, current?: string) {
+  const page = await loadPage(session, kind, { limit: 200 });
   const options = (page?.items ?? []).map((item) => ({ value: item.id, label: item.name ?? '' }));
   if (current && !options.some((option) => option.value === current)) {
-    const account = await loadRecord(session, 'accounts', current);
-    options.push({ value: current, label: account?.name ?? current });
+    const record = await loadRecord(session, kind, current);
+    options.push({ value: current, label: record?.name ?? current });
   }
   return options;
+}
+
+/** Accounts a contact can be linked to. */
+export function accountOptions(session: Session, current?: string) {
+  return recordOptions(session, 'accounts', current);
 }

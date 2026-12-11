@@ -22,17 +22,19 @@ async function crmRepository(corteza: CortezaStack, pool: pg.Pool) {
   await ensureCrmSchema(admin);
   const { clientId, secret } = await provisionServiceAccount(admin, 'lavin_crm');
   const token = clientCredentialsToken({ baseUrl, clientId, secret: async () => secret });
-  return cortezaCrm(cortezaClient({ baseUrl, token }), {
-    namespace: 'lavin_crm',
-    lock: advisoryLock(pool),
-  });
+  const client = cortezaClient({ baseUrl, token });
+  const crm = cortezaCrm(client, { namespace: 'lavin_crm', lock: advisoryLock(pool) });
+  return { client, crm };
 }
 
+/** `repository` also feeds the deal projection (`startProjector`) when a test reads the board. */
 export async function startCrmApi(pool: pg.Pool, keycloakUrl: string) {
   const corteza = await startCorteza();
-  const crm = await crmRepository(corteza, pool);
-  const api = await startApi(pool, keycloakUrl, (audit) => [crmRoutes({ pool, audit, crm })]);
-  return { corteza, api };
+  const repository = await crmRepository(corteza, pool);
+  const api = await startApi(pool, keycloakUrl, (audit) => [
+    crmRoutes({ pool, audit, crm: repository.crm }),
+  ]);
+  return { corteza, api, repository };
 }
 
 export interface Organization {
