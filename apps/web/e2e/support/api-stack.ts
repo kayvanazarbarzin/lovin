@@ -32,8 +32,8 @@ export async function startDatabase() {
   return database;
 }
 
-type Modules = NonNullable<Parameters<typeof buildApp>[0]['modules']>;
-type Audit = ReturnType<typeof createAuditStore>;
+export type Modules = NonNullable<Parameters<typeof buildApp>[0]['modules']>;
+export type Audit = ReturnType<typeof createAuditStore>;
 
 export async function startApi(
   pool: pg.Pool,

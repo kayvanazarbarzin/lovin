@@ -11,10 +11,11 @@ import {
   ensureCrmSchema,
   provisionServiceAccount,
   recordIdOf,
+  type CrmRepository,
 } from '@lavin/crm-adapter';
 import { startCorteza, type CortezaStack } from '@lavin/test-kit';
 import type pg from 'pg';
-import { startApi } from './api-stack.ts';
+import { startApi, type Audit, type Modules } from './api-stack.ts';
 
 async function crmRepository(corteza: CortezaStack, pool: pg.Pool) {
   const baseUrl = corteza.baseUrl;
@@ -27,12 +28,16 @@ async function crmRepository(corteza: CortezaStack, pool: pg.Pool) {
   return { client, crm };
 }
 
-/** `repository` also feeds the deal projection (`startProjector`) when a test reads the board. */
-export async function startCrmApi(pool: pg.Pool, keycloakUrl: string) {
+type Extra = (deps: { pool: pg.Pool; audit: Audit; crm: CrmRepository }) => Modules;
+
+/** `repository` also feeds the deal projection (`startProjector`) when a test reads the board;
+ * `extra` mounts more modules on the same API (e.g. the sales documents). */
+export async function startCrmApi(pool: pg.Pool, keycloakUrl: string, extra: Extra = () => []) {
   const corteza = await startCorteza();
   const repository = await crmRepository(corteza, pool);
   const api = await startApi(pool, keycloakUrl, (audit) => [
     crmRoutes({ pool, audit, crm: repository.crm }),
+    ...extra({ pool, audit, crm: repository.crm }),
   ]);
   return { corteza, api, repository };
 }

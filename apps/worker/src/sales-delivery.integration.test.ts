@@ -161,3 +161,22 @@ it('expires the signed contract link and requires a fresh approval for revised c
   expect((await post('/' + id + '/send', { version: 1 })).status).toBe(412);
   expect((await post('/' + id + '/send', { version: 2 })).status).toBe(409);
 }, 120000);
+it('answers 410 on a viewed link once its version is superseded and its run cancelled', async () => {
+  const id = await issued(2, 'quote');
+  await processEvent(id, 'draft');
+  const sent = await post('/' + id + '/send', { version: 1 });
+  const { url } = (await sent.json()) as { url: string };
+  await processEvent(id, 'sent');
+  const open = () => fetch(core.baseUrl + url, { signal: AbortSignal.timeout(20000) });
+  expect((await open()).status).toBe(200);
+  await processEvent(id, 'viewed');
+  const revised = await post('/' + id + '/versions', {
+    version: 1,
+    paragraphs: ['دوم'],
+    discount_percent: 2,
+  });
+  expect(revised.status).toBe(200);
+  await processEvent(id, 'superseded');
+  await processEvent(id, 'draft', 2);
+  expect((await open()).status).toBe(410);
+}, 120000);

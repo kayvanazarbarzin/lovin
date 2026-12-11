@@ -108,7 +108,15 @@ function caller(app: Awaited<ReturnType<typeof buildApp>>) {
       ...(body ? { payload: JSON.stringify(body) } : {}),
     });
     const etag = response.headers.etag;
-    return { status: response.statusCode, body: response.json() as Json, etag };
+    const media = String(response.headers['content-type'] ?? '');
+    const parsed = (media.includes('json') ? response.json() : {}) as Json;
+    return {
+      status: response.statusCode,
+      body: parsed,
+      etag,
+      type: media,
+      bytes: response.rawPayload,
+    };
   };
 }
 

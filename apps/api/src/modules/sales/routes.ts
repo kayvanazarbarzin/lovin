@@ -1,4 +1,3 @@
-import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -18,6 +17,8 @@ import {
 } from './documents.ts';
 import { sendVersion, useLink } from './delivery.ts';
 import { identity, latest, MATCH, recordState, type Snapshot } from './versions.ts';
+import { documentReads } from './reads.ts';
+import { caller, documentView, view } from './view.ts';
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
 const path = '/sales/documents';
@@ -25,38 +26,6 @@ const config = { permission: 'authenticated' } as const;
 const params = z.object({ id: z.guid() });
 const version = z.strictObject({ version: z.int().positive() });
 const tags = ['sales'];
-const documentView = z.object({
-  paragraphs: z.array(z.string()),
-  discount_percent: content.shape.discount_percent,
-  id: z.guid(),
-  version: z.int(),
-  kind: z.enum(['quote', 'contract']),
-  template_key: createBody.shape.template_key,
-  title: z.string(),
-  state: z.string(),
-  created_at: z.iso.datetime(),
-});
-
-function caller(request: FastifyRequest): Caller {
-  if (!request.access?.userId) throw new DocumentError(403, 'AUTHZ_DENIED');
-  return {
-    access: request.access,
-    actor: { type: 'user', id: request.access.userId, correlationId: request.id },
-  };
-}
-function view(row: Snapshot) {
-  return {
-    id: row.document_id,
-    version: row.version,
-    kind: row.kind,
-    template_key: row.template_key,
-    title: row.title,
-    paragraphs: row.paragraphs,
-    discount_percent: Number(row.discount_percent),
-    state: row.state,
-    created_at: row.created_at.toISOString(),
-  };
-}
 function drafts(app: App, options: Options) {
   const headers = z.object({ 'idempotency-key': z.uuid() });
   app.post(
@@ -224,5 +193,6 @@ export function salesRoutes(options: Options): FastifyPluginAsyncZod {
     reviews(app, options);
     sends(app, options);
     customer(app, options);
+    documentReads(app, options);
   };
 }

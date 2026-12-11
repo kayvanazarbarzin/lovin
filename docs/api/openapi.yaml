@@ -66,6 +66,22 @@ paths:
 
   /sales/documents/{id}/versions:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [sales]
+      summary: تاریخچهٔ نسخه‌های سند (T-542)
+      x-permission: authenticated
+      description: Requires scoped crm.quote.view or crm.contract.view according to document kind. Newest version first.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/SalesDocumentVersion' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [sales]
       summary: ثبت نسخهٔ جدید و لغو پیوند نسخهٔ قبلی
@@ -108,6 +124,21 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '412': { description: Stale document version }
+
+  /sales/documents/{id}/versions/{version}/pdf:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: version, in: path, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      tags: [sales]
+      summary: پیش‌نمایش PDF یک نسخه برای کارکنان (T-542)
+      x-permission: authenticated
+      description: Requires scoped crm.quote.view or crm.contract.view according to document kind. 409 DOCUMENT_PDF_NOT_READY until the version's PDF is rendered.
+      responses:
+        '200': { description: PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   /public/sales/documents/{token}:
     parameters: [ { name: token, in: path, required: true, schema: { type: string, maxLength: 128 } } ]
@@ -596,6 +627,25 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DealBoard' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /deals/{id}/documents:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [sales]
+      summary: پیش‌فاکتورها و قراردادهای یک فرصت فروش (T-542)
+      x-permission: crm.deal.view
+      description: The deal must be in the caller's scope; quotes and contracts are listed only with scoped crm.quote.view / crm.contract.view. Latest version of each document, newest first.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/SalesDocument' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 
   /deals/{id}/transitions:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -5254,6 +5304,15 @@ components:
       type: object
       required: [url, expires_at]
       properties: { url: { type: string }, expires_at: { type: string, format: date-time } }
+    SalesDocumentVersion:
+      allOf:
+        - { $ref: '#/components/schemas/SalesDocument' }
+        - type: object
+          required: [pdf_ready, link_expires_at, accepted_at]
+          properties:
+            pdf_ready: { type: boolean }
+            link_expires_at: { type: string, format: date-time, nullable: true }
+            accepted_at: { type: string, format: date-time, nullable: true }
     KnowledgeDocument:
       type: object
       required: [id, title, version, status, classification, acl_scope_type, acl_scope_ids, chunk_count]
