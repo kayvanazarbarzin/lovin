@@ -1047,4 +1047,253 @@ Done when: integration: with the gate on, a new version is not returned by `retr
 Evidence: migration 0074 (`know.document` statuses `pending_eval`/`eval_failed` + `gate_run_id` + `uploaded_by`, `know.chunk.pending_eval`, `eval.run.knowledge_candidates`) applied on fresh test DBs and locally. `knowledge-gate.integration.test.ts` 4/4 (real ingestion + the real worker step `runKnowledgeGate`; runs finished as the eval-service stores them, against an approved baseline): gate off → v1 `indexed` and answering, no run; gate on → v2 `pending_eval`, `retrieve` returns only v1 (v1 + v2 with `candidates`), the job starts one `local_chat` run as the suite owner covering v2, a document indexed meanwhile waits (still one run); run passes → v2 `indexed` and the only version answering, the next run covers the waiting document; v3 by another uploader + failing run (expectation 1 vs baseline 4) → `eval_failed`/`eval_gate_failed`, v2 still answers (also with candidates), outbox `knowledge.document.gated.v1` passed=false + `notification.requested.v1` to `lavin-ai-admins` and to the uploader (template `knowledge.gate_failed`), audit `ai.knowledge.gate_failed`; gate turned off → waiting v4 released (`indexed`, only v4 answers, no new run). Existing tests green: knowledge-ingest 5/5 (its format test takes 5.3 s with the change and 6.4 s on the stashed baseline over the same Ollama, so its limit is now 60 s), knowledge-retrieval 5/5, eval-run + eval-gate 11/11, eval-target 5/5 (answer route through the real gateway/Ollama). Units: api 443 passed/1 skipped, settings 49, worker 22, web 115, i18n 21. Lint + depcruise clean (1351 modules), typecheck api/worker/web/settings clean, `pnpm openapi:diff` 288/291 with 0 problems.
 
 ### T-500 · EXPAND F6: P1/P2 expansion (E19)
-Status: todo · Depends: F5 done and owner approval.
+Status: done · Size: S · Mode: single · Depends: F5 done (T-400…T-421) and owner approval (2026-12-11, in chat)
+Read: `docs/backlog/epics.md` E19; PRD SALE-010, SALE-011, MKT-008…011, CNT-011/012, CTI-007/008, EVL-008 and the PBX/channel expansion items (search); ADR-000; ADR-005; ADR-008; ADR-009; `docs/security/permission-matrix.csv`; `docs/compliance/LICENSE-DECISION.md`
+Do: write T-5xx tasks in this file using the same format (≤ M each), ordered by dependency; flag owner decisions (new schemas, dependencies, containers, external connectors, public API) in the tasks that need them.
+Done when: every E19 item maps to ≥ 1 task with a runnable `Done when`; field check: every block has Status/Read/Do/Done when/Evidence.
+Evidence: 2026-12-11 — T-501…T-535 below (35 tasks, all S/M; field check script: every block has Status/Read/Do/Done when/Evidence). Map: SALE-010→T-503,T-504,T-506,T-507 · SALE-011→T-509 · MKT-008→T-505,T-506,T-508 · MKT-009→T-510,T-511 · MKT-010→T-512,T-513 · MKT-011→T-514,T-515 · CNT-011→T-516,T-517,T-518 · CNT-012→T-516,T-519 · CTI-007→T-520,T-521 · CTI-008→T-517,T-522,T-523 · EVL-008→T-524,T-525 · new PBXs and networks (P2)→T-530,T-531. From PRD §4 / §19 F6: flags for P1/P2 (E04.F4)→T-501 · Jitsi advanced (E17 P1)→T-526 · AI-009→T-523 (calls), T-527 (campaign/brand; copy variants built in T-318) · smart publishing→T-528 · live agent voice→T-532 · heavy video→T-533 · plugin marketplace→T-534 · KPI-06 leftovers (worker concurrency, E04.F5 deployment controller)→T-529 · acceptance and release→T-535. Brand Asset Management and management reports (§4 P1) were built in F4 (T-312, T-314, T-319, T-328, T-330): no new task. Every F6 feature sits behind a T-501 flag (PRD §4). Owner decisions flagged: T-502 (STT engine + hardware, media and STT containers, licences), T-503 (quota permissions), T-508 (ad platform, test account, SDK), T-509 (Rahkaran API spec + test access), T-519 (local image models), T-526 (Jibri), T-529 (deployment controller), T-530…T-534 (each P2 item needs its own approval; T-532 also the TTS engine).
+
+### T-501 · Feature flags for P1/P2 features (E04.F4, PRD §4, KPI-06)
+Status: todo · Size: M · Mode: single · Depends: T-500
+Read: PRD §4 (P1/P2 rule) and §13 rows "AI/EVAL" and "استقرار/عملیات" (search); `database/migrations/0001_platform_core.sql` `conf.feature_flag`; `apps/api/src/modules/settings`; `packages/settings`; `docs/acceptance-evidence/KPI-REPORT.md` note 2
+Do: flag registry in code (key, module, default off, i18n description key) holding every F6 feature; `isEnabled(tenant, key)` reads `conf.feature_flag` (tenant row over the global row) with a short cache that the outbox event `conf.feature_flag.changed.v1` clears; an API guard answers 404 `FEATURE_DISABLED` on routes of a disabled feature, and worker jobs skip tenants where it is off; the web nav hides disabled features (the server check stays the security); admin form on `/admin/system` with `admin.settings.change`, history and audit like the other settings. A missing or disabled flag never breaks a P0 route.
+Done when: integration: flag off → the feature's route answers 404 and its job does nothing; on → both work; a toggle writes audit + outbox event in one transaction; the existing settings and health suites stay green with every flag off; e2e: toggle on the form, axe 0; KPI-REPORT note 2 no longer lists rollout flags.
+Evidence:
+
+### T-502 · ADR-010: speech and media processing (STT, FFmpeg worker, sandbox)
+Status: todo · Size: S · Mode: single · Depends: T-500
+Read: ADR-004 item 9 (Persian STT); ADR-000; ADR-008; `docs/compliance/LICENSE-DECISION.md` §3–§4; `infra/compose/docker-compose.gpu.yml`; `apps/worker/src/content-render.ts`; `services/cti-gateway/src/recordings.ts`
+Do: ADR in the project format: Persian STT engine (Whisper large-v3 on GPU, or faster-whisper / whisper.cpp on CPU), chosen by WER and real-time factor measured on a Persian sample set on the owner's hardware; media worker = separate container running FFmpeg (LGPL build, no linking) in a sandbox (no network, read-only root, CPU/memory/time/size limits, one job per process); job queue (NATS wake-up + Postgres lease, as in eval-service); transcripts live in `call` (calls) and `cntn` (content), no new schema; retention and PII rules; model files offline. Owner decisions: STT engine and hardware; the two new containers; FFmpeg and the STT engine in the license matrix.
+Done when: ADR-010 Accepted by the owner (date in the ADR); LICENSE-DECISION rows added; one DECISIONS line.
+Evidence:
+
+### T-503 · Sales quotas and territories (SALE-010)
+Status: todo · Size: M · Mode: single · Depends: T-501
+Read: PRD SALE-010 (search); ADR-006; `apps/api/src/modules/sales`; `apps/api/src/modules/analytics/deal-sections.ts`; `docs/security/permission-matrix.csv` `crm.deal.*`, `analytics.*`
+Do: migration `sale.territory` (name, rules: province / city / segment lists, version) and `sale.quota` (period month or quarter as tenant-local bounds stored as UTC instants, target amount + currency, owner = user | team | territory, version); deals get a territory from the account address when projected; API CRUD with Zod, authz and team scope; admin page under the sales settings; behind flag `sales.forecast`. Owner decision: new permissions `sales.quota.view` / `sales.quota.manage` (RBAC change) or reuse `crm.deal.approve` for managers.
+Done when: integration: CRUD with one allow, one deny and one cross-team case; an overlapping quota for the same owner and period is refused; a deal for a Tehran account lands in the Tehran territory; audit + outbox per change; e2e quota page axe 0 with Jalali period labels.
+Evidence:
+
+### T-504 · Forecast and attainment (SALE-010)
+Status: todo · Size: M · Mode: single · Depends: T-503
+Read: PRD SALE-010 (search); ADR-006; `apps/api/src/modules/analytics` (dashboard, drilldown, velocity, exports); `apps/worker/src/analytics-refresh.ts`
+Do: forecast per period and per owner / team / territory: weighted pipeline (stage probability × amount, probability from the pipeline config), commit / best case / pipeline category on the deal, closed-won to date and attainment % against the quota; weekly snapshot job (`sale.forecast_snapshot`, one row per owner and week) for the trend line; report page with drilldown to deals; CSV through the existing export job.
+Done when: integration with seeded deals: weighted, commit and attainment equal a hand-computed fixture; team scope hides other teams' deals; the snapshot job run twice keeps one row per owner and week; flag off → 404; e2e report page axe 0.
+Evidence:
+
+### T-505 · Ad spend sources and data-quality labels (MKT-008)
+Status: todo · Size: M · Mode: single · Depends: T-501
+Read: PRD MKT-008 (search); T-329 block; `apps/api/src/modules/marketing` (costs, cost-import, cost-csv, roi, roi-data); `docs/acceptance-evidence/AT-15.md`
+Do: ad account and ad set records linked to campaigns and touchpoints; daily spend, impressions and clicks imported by one CSV template per platform through the existing import pipeline, with provenance and a data-quality label (`api | import | manual | estimated`) on every figure; CAC, CPL and ROAS per campaign and channel from cost entries, leads and won revenue; a total built from mixed rows shows the weakest label; behind flag `marketing.ads`.
+Done when: integration: each template imports with provenance and a re-import of the same file changes nothing; CAC / CPL / ROAS equal a hand-computed fixture; a figure with one `estimated` row is labelled `estimated`; access follows `marketing.analytics.view` and `analytics.financial.view`; e2e axe 0.
+Evidence:
+
+### T-506 · Attribution models (MKT-008, SALE-010)
+Status: todo · Size: M · Mode: single · Depends: T-505
+Read: PRD MKT-008, SALE-010 (search); ADR-008 §2; `apps/api/src/modules/marketing` (touchpoints, short-links, lead-forms, utm, roi); `mktg.link_click`
+Do: contact journey from touchpoints, short-link clicks, lead-form submissions and UTM sources up to the won deal (lookback window setting); models first-touch, last-touch, linear, time-decay (half-life setting) and position-based (40/20/40); credit per campaign and channel stored per model in a refreshable table; the ROI and campaign pages pick the model; the page states the limits (no cross-device identity).
+Done when: integration: seeded journeys give the hand-computed credit for every model; each deal's credits sum to its amount for every model; touches outside the lookback window get no credit; e2e model switch axe 0.
+Evidence:
+
+### T-507 · Cohorts and campaign revenue in sales reports (SALE-010)
+Status: todo · Size: S · Mode: single · Depends: T-504, T-506
+Read: PRD SALE-010 (search); `apps/api/src/modules/analytics` (lead-sections, deal-sections, drilldown, exports)
+Do: cohort table (leads by creation month × months to conversion, conversion rate and revenue) with team and territory filters; revenue by campaign from the T-506 credits on the sales dashboard; drilldown and CSV export.
+Done when: integration: cohort cells equal a hand-computed fixture; team scope applies; the export has the same numbers; e2e axe 0.
+Evidence:
+
+### T-508 · Ads platform API connector (MKT-008)
+Status: todo · Size: M · Mode: single · Depends: T-505 and the owner's choice of platform
+Read: ADR-005 (connector rules); `services/channel-gateway` (adapter pattern, SSRF guard); `packages/settings` (secrets); T-505
+Do: one connector, picked by the owner (for example Yektanet, Tapsell, Google Ads or Meta), that pulls daily spend / impressions / clicks into the T-505 model with label `api`; disabled by default (cloud services are optional connectors); credentials via `conf.secret_ref`; SSRF guard; rate limit and retry with backoff; health card in the integration settings. Owner decisions: the platform, a test account, any SDK dependency.
+Done when: integration against a local stand-in built from the provider's documented API: the daily pull is idempotent; errors back off and show on the health card; secrets never appear in logs; connector off → no outbound call.
+Evidence:
+
+### T-509 · ERP Rahkaran connector, read-only by default (SALE-011)
+Status: todo · Size: M · Mode: single · Depends: T-501 and the owner's Rahkaran API documentation + test access
+Read: PRD SALE-011 (search); ADR-001; ADR-006; `apps/api/src/modules/crm`; `apps/worker/src/external-jobs.ts`
+Do: adapter in `packages/`, called only from the worker: reads customers, products / prices and invoice status into Lavin projections (never into Corteza internals); every call goes through an audited integration client (service-account actor, correlation id, request summary without PII); writes (for example creating a proforma) exist only behind a second flag and an approval step; disabled by default; secrets via `conf.secret_ref`; SSRF guard. Owner decisions: API spec, test instance, which entities sync and how often.
+Done when: integration against a stand-in built from the documented API: the read sync is idempotent; a write is refused while the write flag is off; every call writes one audit row; a failed sync keeps the previous data; flag off → no outbound call.
+Evidence:
+
+### T-510 · A/B experiments: model, assignment and stopping rule (MKT-009)
+Status: todo · Size: M · Mode: single · Depends: T-501
+Read: PRD MKT-009 (search); `apps/api/src/modules/marketing` (touchpoints, lead-forms, short-links, public-routes); `apps/api/src/modules/content/landing.ts`
+Do: migration `mktg.experiment` (target: touchpoint text | landing headline / CTA | lead-form CTA; metric: click or submission; baseline variant; split; minimum sample per arm; maximum duration; status) and `mktg.experiment_variant`; deterministic assignment by hashing the visitor or contact id with the experiment id; exposure and conversion counts; stopping rule = fixed sample size per arm, then a two-proportion z-test at the configured significance, plus a maximum-duration stop with "no winner"; the result is locked once stopped; events `marketing.experiment.started|stopped.v1`; behind flag `marketing.experiments`.
+Done when: integration: 10 000 simulated ids split within ±2 % of the configured ratio and an id always gets the same variant; seeded counts give the expected winner and the expected no-winner; no final result is shown before the sample size is reached; the public routes stay rate-limited.
+Evidence:
+
+### T-511 · A/B experiment pages (MKT-009)
+Status: todo · Size: S · Mode: single · Depends: T-510
+Read: T-510; `apps/web` campaign pages; `packages/ui`
+Do: create / start / stop on the campaign page; live counts with a "not significant yet" state; final result with its confidence interval; Persian text via i18n keys.
+Done when: e2e: create an experiment on a touchpoint, send traffic through the public route, the stopping rule shows the winner, axe 0; a user without `marketing.campaign.edit` gets 403 on start.
+Evidence:
+
+### T-512 · SEO audit of published pages (MKT-010)
+Status: todo · Size: M · Mode: single · Depends: T-501
+Read: PRD MKT-010 (search); `apps/api/src/modules/content` (landing, published, publications); `apps/web` public landing route
+Do: audit job over published public pages: title and meta description length (Persian-aware), missing or duplicate titles, absolute canonical, valid schema.org JSON-LD for the page type, `lang` / `dir` / `hreflang` for fa, image alt text, internal links (orphan pages, broken internal links); results per page with severity and a fix hint; re-run on publish; behind flag `marketing.seo`.
+Done when: integration: seeded pages with known faults → the report lists exactly those faults; a fixed page clears on re-run; drafts and private pages are never audited; e2e report page axe 0.
+Evidence:
+
+### T-513 · Sitemap, canonical and keyword mapping (MKT-010)
+Status: todo · Size: S · Mode: single · Depends: T-512
+Read: T-512; `apps/web` public routes; `apps/api/src/modules/content/published.ts`
+Do: `sitemap.xml` (plus an index above 50 000 URLs) from published public pages with `lastmod`; the public renderer emits the canonical tag; keyword → page mapping with a cannibalisation warning (one keyword on two pages) and internal-link suggestions from the mapping.
+Done when: integration: the sitemap validates against the sitemap XSD and lists only published public pages; unpublishing removes the URL; the duplicate-keyword case warns; e2e axe 0.
+Evidence:
+
+### T-514 · Nurture programs: model, enrollment and runner (MKT-011)
+Status: todo · Size: M · Mode: single · Depends: T-501
+Read: PRD MKT-011 (search); ADR-002 (when BPMN is used); `apps/api/src/modules/broadcasts`; `apps/api/src/modules/consent/record.ts`; `apps/api/src/modules/marketing/segments.ts`; `apps/worker/src/campaign-run.ts`
+Do: program = versioned list of steps (wait, send a touchpoint on a channel, branch on an event such as link clicked / form submitted / deal won, exit); enrollment by event or segment; worker runner with leases, one step per contact at a time, idempotent sends through the channel gateway; exit on conversion or unsubscribe; events `marketing.nurture.enrolled|step_sent|exited.v1`; behind flag `marketing.nurture`. One DECISIONS line on BPMN vs worker state machine (default: worker state machine).
+Done when: integration: a contact walks wait → send → branch → exit with one send per step, also when the worker is killed and restarted mid-program; an unsubscribe stops further sends; a contact without consent for the channel is skipped and logged.
+Evidence:
+
+### T-515 · Nurture caps, preferences and editor (MKT-011)
+Status: todo · Size: M · Mode: single · Depends: T-514
+Read: T-514; `apps/api/src/modules/consent`; `services/channel-gateway` (rate limits)
+Do: frequency cap per contact across all programs and broadcasts (N messages per rolling window per channel, tenant setting); quiet hours in the tenant time zone; preferred channel and topics from the consent record; rate limit per program; editor page (step list, validation, publish a new version; running enrolments keep their version).
+Done when: integration: a contact in three programs never gets more than the cap within the window; a message due in quiet hours waits for the window; editing a program leaves running enrolments unchanged; e2e editor axe 0.
+Evidence:
+
+### T-516 · Media worker with FFmpeg: clips and frames (CNT-011, CNT-012)
+Status: todo · Size: M · Mode: single · Depends: T-502
+Read: ADR-010; `apps/api/src/modules/content` (assets, renders, render-job); `packages/files`; `apps/worker/src/content-render.ts`
+Do: `services/media-worker` container as ADR-010 sets it (FFmpeg, sandbox, limits); jobs: probe, cut a long video into short clips by time ranges (optional 9:16 crop), extract frames for covers, transcode to web formats; outputs are new asset versions with the source as provenance; size and duration limits are checked before queueing; behind flag `content.media`.
+Done when: integration: a 60 s sample video gives two clips with the expected durations and aspect (checked with ffprobe); a job that tries network access fails; an oversized upload is refused before queueing; a killed job is retried once and then fails visibly.
+Evidence:
+
+### T-517 · Speech-to-text service for Persian (CNT-011, CTI-008)
+Status: todo · Size: M · Mode: single · Depends: T-502
+Read: ADR-010; ADR-004 item 9; `services/ai-gateway` (purposes, model routing); `infra/compose/docker-compose.gpu.yml`
+Do: STT container as ADR-010 sets it, reached only through the AI gateway (purpose `transcribe`); audio in → segments with timestamps and confidence; Persian normalisation (ی/ک, digits, ZWNJ) at the boundary; model files offline; queue with leases; per-tenant budget in audio minutes.
+Done when: integration: an owner-approved Persian sample set (no customer data) reaches the WER target set in ADR-010; timestamps are monotonic; the gateway refuses the purpose for a tenant without budget; the service works with the network off.
+Evidence:
+
+### T-518 · Transcripts, Persian subtitles, teleprompter and translation (CNT-011)
+Status: todo · Size: M · Mode: single · Depends: T-516, T-517
+Read: T-516; T-517; `apps/api/src/modules/content` (drafts, ai-copy); `apps/web` studio pages
+Do: transcript of a video asset, editable in the studio; SRT / WebVTT export with RTL marks and Persian line-length rules; burn-in option through the media worker; teleprompter view (font size, speed, mirror) from a script draft; translation or rewrite of a transcript or draft through the AI gateway, reviewed by a person before use.
+Done when: integration: SRT / WebVTT files parse and their timings match the transcript; the burned-in output has the same duration; a translation cannot be attached before review; e2e teleprompter and transcript editor axe 0.
+Evidence:
+
+### T-519 · Thumbnail and cover maker (CNT-012)
+Status: todo · Size: M · Mode: single · Depends: T-516
+Read: PRD CNT-012 (search); `apps/api/src/modules/content` (templates, renders, brandguard); `apps/worker/src/content-image.ts`
+Do: cover from a template + a frame picked from a video (T-516) or an uploaded image + text layers; rendered through the existing queue in the sandbox; brand guard checks (palette, fonts, logo safe area) before approval. Owner decision: local image-generation models (default: manual and template only).
+Done when: integration: a cover renders at every target size with the expected dimensions; brand guard flags an off-palette colour; the render job runs in the sandbox with limits; e2e cover editor axe 0.
+Evidence:
+
+### T-520 · Skill-based queues, callbacks and scheduled calls (CTI-007)
+Status: todo · Size: M · Mode: single · Depends: T-501
+Read: PRD CTI-007 (search); ADR-005 §CTI Gateway; T-213 block; `services/cti-gateway/src` (driver, asterisk-ami-driver, dialer); `apps/api/src/modules/cti` (dial, follow-up, extensions); `infra/compose/asterisk`
+Do: agent skills with levels mapped to queue member penalties through the PBX driver (AMI QueueAdd / QueuePenalty on Asterisk; driver capability flag); a callback request from an abandoned queue call or the caller menu → callback task on the board with a due time; scheduled calls (dial at a time in the tenant time zone) through the existing dial request flow; queue status for supervisors; behind flag `cti.queues`.
+Done when: integration with the test PBX: an agent with the skill gets the call before one without; an abandoned call creates exactly one callback task; a scheduled dial fires within 60 s of its time and never twice; a driver without the capability answers `PBX_CAPABILITY_MISSING`.
+Evidence:
+
+### T-521 · Post-call survey and supervisor monitor (CTI-007)
+Status: todo · Size: M · Mode: single · Depends: T-520
+Read: T-520; ADR-005; `apps/api/src/modules/support/csat.ts`; `docs/security/permission-matrix.csv` `cti.supervise.monitor`
+Do: post-call survey (transfer to a survey IVR in the test dialplan, DTMF 1–5) stored as CSAT on the call and its case; supervisor listen / whisper / barge through the driver (ChanSpy on Asterisk) with `cti.supervise.monitor`, team scope and audit; the agent is notified per tenant policy.
+Done when: integration: a survey answer is stored once on the call and the case; a supervisor with the permission starts listen on a team call; without it, or on another team's call → 403; every monitor start writes audit; e2e supervisor page axe 0.
+Evidence:
+
+### T-522 · Call transcription, redaction and human review (CTI-008)
+Status: todo · Size: M · Mode: single · Depends: T-517
+Read: PRD CTI-008 (search); T-517; `apps/api/src/modules/cti` (recordings, retention, recording-keys)
+Do: recordings whose tenant / queue policy allows it → transcript through the STT service; PII redaction before storage (phone, national ID, card and account numbers in Persian or Latin digits, emails); the transcript follows the recording's retention and access (`cti.recording.view`); a review queue where a person corrects the transcript; raw text never in logs; behind flag `cti.transcription`.
+Done when: integration: a sample call gives a stored transcript with no unredacted card, national-ID or phone number; access without `cti.recording.view` → 403; retention deletes the transcript with the recording; review edits are versioned and audited.
+Evidence:
+
+### T-523 · Call summary, sentiment and complaint intent (CTI-008, AI-009)
+Status: todo · Size: M · Mode: single · Depends: T-522
+Read: T-522; ADR-009; `apps/api/src/modules/ai` (gateway-chat, guard, actions); `apps/api/src/modules/eval`
+Do: from the redacted transcript: summary, sentiment and complaint intent through the AI gateway (local model), shown on the call and the case; a complaint intent suggests a case that a person confirms (never automatic); an eval suite (golden set of synthetic Persian calls) gates prompt changes.
+Done when: integration with the real local model: summary and labels are stored with the model version; no case exists without the confirm action; the eval suite runs and its gate blocks a prompt below the baseline.
+Evidence:
+
+### T-524 · Production sample evaluation (EVL-008)
+Status: todo · Size: M · Mode: single · Depends: T-501
+Read: PRD EVL-008 (search); ADR-009; `services/eval-service`; `apps/api/src/modules/eval` (runs, report, labels); `aiml.response_trace`
+Do: sampling policy per purpose / channel / team (rate, daily maximum) over `aiml.response_trace`; samples are redacted before they enter `eval`; scheduled judge runs over the samples; cohorts by channel, team, model and prompt version; human labels on samples feed the agreement report; behind flag `eval.production`.
+Done when: integration: the sample rate holds within tolerance over 1 000 seeded traces; stored samples contain none of the PII in the redaction fixture; a scheduled run scores samples per cohort; access follows `eval.run.view`.
+Evidence:
+
+### T-525 · Quality drift and token usage dashboard (EVL-008)
+Status: todo · Size: M · Mode: single · Depends: T-524
+Read: T-524; T-412 block (Alertmanager, Perses); `apps/api/src/modules/eval/report.ts`; `aiml.response_trace` token columns
+Do: drift check per cohort (score mean against the baseline window, threshold setting) that raises an alert through Alertmanager; token usage per purpose / team / channel / day from the traces; dashboard page in the app and a Perses panel.
+Done when: integration: seeded scores below the threshold fire one alert, which resolves when scores recover; token totals equal the sum of the traces; e2e dashboard axe 0.
+Evidence:
+
+### T-526 · Advanced meetings: lobby, moderators, room policy, recording (E17 P1)
+Status: todo · Size: M · Mode: single · Depends: T-501, T-502
+Read: ADR-007; `apps/api/src/modules/meetings` (jitsi, meetings); PRD §13 video-conference row (search); `docs/security/permission-matrix.csv` `meeting.*`
+Do: room policy per meeting type (lobby on, moderators = organiser and chosen invitees, guests need the invite token, maximum duration); the JWT carries the role; recording with `meeting.room.record`, retention and `meeting.recording.view`; optional transcript through T-517. Owner decision: recording service (Jibri container, Apache-2.0) and its storage.
+Done when: integration: a guest's JWT has no moderator claim and the organiser's has; a user without `meeting.room.record` cannot start recording; recordings expire by retention; e2e meeting settings axe 0.
+Evidence:
+
+### T-527 · AI suggestions for campaigns and brand (AI-009)
+Status: todo · Size: M · Mode: single · Depends: T-501
+Read: PRD AI-009 (search); `apps/api/src/modules/content/ai-copy.ts`, `brandguard.ts`; `apps/api/src/modules/marketing/campaigns.ts`; `apps/api/src/modules/ai` (actions, guard, release-*)
+Do: campaign suggestion (segment, channels, schedule, touchpoint copy) from the brief and past results, and brand-voice suggestions from the brand core, both stored as drafts a person must accept; nothing publishes or sends without human approval; prompts in the registry behind the EVAL gate.
+Done when: integration with the real local model: a suggestion is stored as a draft with provenance; accept creates the campaign steps, reject leaves nothing; publishing without approval is refused; an eval suite exists for the prompt.
+Evidence:
+
+### T-528 · Smart publishing: best-time suggestions (PRD §4 P1)
+Status: todo · Size: S · Mode: single · Depends: T-501
+Read: PRD §4 P1 row (search «انتشار هوشمند»); `apps/api/src/modules/content` (schedule-rule, publication-time, calendar); `apps/worker/src/content-metrics.ts`
+Do: engagement rate per channel and weekday / hour from content metrics over a lookback window with a minimum sample; the scheduler suggests the best free slots in the tenant time zone and shows the evidence; falls back to the tenant default when data is thin.
+Done when: integration: seeded metrics give the expected top slots; thin data returns the default with a "not enough data" reason; e2e scheduler hint axe 0.
+Evidence:
+
+### T-529 · Worker concurrency setting and deployment controller ADR (KPI-06, E04.F5)
+Status: todo · Size: S · Mode: single · Depends: T-501
+Read: `docs/acceptance-evidence/KPI-REPORT.md` note 2; DECISIONS 2026-12-08 (T-340); `apps/worker/src/config.ts`, `loop.ts`; `docs/security/permission-matrix.csv` `admin.deploy.*`
+Do: worker concurrency per job family as an admin setting (validated range, applied on the next loop without a restart); ADR draft for the allowlisted deployment controller with two-step approval (`admin.deploy.request` / `admin.deploy.approve`). Owner decision: build the controller (new service) or close E04.F5 as out of scope.
+Done when: integration: a concurrency change alters parallel jobs on the next loop and is audited; ADR status set by the owner; KPI-REPORT note 2 updated.
+Evidence:
+
+### T-530 · P2: additional PBX driver
+Status: todo · Size: M · Mode: single · Depends: owner approval of this P2 item and the PBX choice
+Read: ADR-005 §CTI Gateway; T-213 block; `services/cti-gateway/src/driver.ts`, `asterisk-ami-driver.ts`
+Do: a second `PbxDriver` for the PBX the owner picks (FreePBX and Issabel are Asterisk and need none; a non-Asterisk PBX goes through its own API); capability flags; a test image or a stand-in.
+Done when: the T-213 driver contract tests pass for the new driver; unsupported operations answer `PBX_CAPABILITY_MISSING`.
+Evidence:
+
+### T-531 · P2: new messaging channel
+Status: todo · Size: M · Mode: single · Depends: owner approval of this P2 item and the channel choice
+Read: ADR-005 §Channel Gateway; T-205 and T-208 blocks; `services/channel-gateway`
+Do: adapter for the channel the owner picks (for example Eitaa, Soroush or an SMS provider): webhook secret checked before the body is parsed, dedupe, capabilities, health; disabled by default.
+Done when: an AT-03-style test for the new channel (two identical webhooks in parallel → one message, one event) against a stand-in; capability refusals tested.
+Evidence:
+
+### T-532 · P2: live agent voice (ADR + PoC)
+Status: todo · Size: M · Mode: single · Depends: owner approval of this P2 item; T-517
+Read: ADR-004; ADR-005; ADR-010; T-517
+Do: ADR for a voice bot on the PBX (streaming STT → LLM with tools → Persian TTS), latency budget, hand-off to a person, consent notice; PoC on the test PBX. Owner decisions: TTS engine and licence, hardware.
+Done when: ADR Accepted by the owner; PoC report with measured turn latency and a working hand-off on the test PBX.
+Evidence:
+
+### T-533 · P2: heavy video production (ADR)
+Status: todo · Size: S · Mode: single · Depends: owner approval of this P2 item; T-516
+Read: ADR-010; T-516; T-518
+Do: ADR for multi-track editing and generated video on top of the media worker (hardware, licences, queue limits).
+Done when: ADR status set by the owner; follow-up tasks written if accepted.
+Evidence:
+
+### T-534 · P2: plugin marketplace (ADR)
+Status: todo · Size: S · Mode: single · Depends: owner approval of this P2 item
+Read: ADR-000; AGENTS.md §4; `packages/authz`
+Do: ADR for extension points (events, adapters, UI slots), plugin packaging and signing, sandbox and permissions, licence check against the allowlist.
+Done when: ADR status set by the owner; follow-up tasks written if accepted.
+Evidence:
+
+### T-535 · F6 acceptance and release
+Status: todo · Size: M · Mode: single · Depends: the P1 tasks of T-501…T-529 the owner keeps in scope
+Read: PRD §19 F6 row; T-420 block; `docs/acceptance-evidence/`; `docs/release/`
+Do: one evidence file per kept P1 feature (`docs/acceptance-evidence/P1-<area>.md`: command, date, result); end-of-epic suite; Persian release notes and tag `v1.1.0-rc.N`; CI green on the tag with the SBOM artifact.
+Done when: every kept P1 feature has an evidence file accepted by the owner; CI green on the tag; owner sign-off recorded.
+Evidence:
