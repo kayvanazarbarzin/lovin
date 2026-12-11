@@ -2,12 +2,15 @@
 // or hides the record (404: absent or outside the caller's scope); the page shows "forbidden".
 import type { Session } from '../../lib/auth/store.ts';
 import { apiFetch } from '../../lib/session.ts';
+import { NO_CHOICES, type AccountChoices, type AccountFilter } from './account-model.ts';
 import type { CrmKind, CrmPage, CrmRecord } from './model.ts';
 
 export interface ListFilter {
   q?: string;
   ownerId?: string;
   accountId?: string;
+  /** Account classification and province keys (T-536). */
+  exact?: Partial<Record<AccountFilter, string>>;
   cursor?: string;
   limit?: number;
 }
@@ -24,6 +27,9 @@ export function loadPage(session: Session, kind: CrmKind, filter: ListFilter) {
   if (filter.q) params.set('q', filter.q);
   if (filter.ownerId) params.set('owner_id', filter.ownerId);
   if (filter.accountId && kind === 'contacts') params.set('account_id', filter.accountId);
+  if (kind === 'accounts')
+    for (const [name, value] of Object.entries(filter.exact ?? {}))
+      if (value) params.set(name, value);
   if (filter.cursor) params.set('cursor', filter.cursor.slice(0, 2000));
   return readJson<CrmPage>(session, `/${kind}?${params.toString()}`);
 }
@@ -46,6 +52,11 @@ export function loadTimeline(session: Session, contactId: string, cursor?: strin
     session,
     `/contacts/${contactId}/timeline?${params.toString()}`,
   );
+}
+
+/** The tenant's customer types, tiers and industries; none when the API refuses. */
+export async function loadChoices(session: Session): Promise<AccountChoices> {
+  return (await readJson<AccountChoices>(session, '/accounts/choices')) ?? NO_CHOICES;
 }
 
 /** Accounts a contact can be linked to: the first 200 in scope, plus the current one. */

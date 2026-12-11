@@ -3,7 +3,7 @@
 import { formatDate, type Locale, type MessageKey, type Translate } from '@lavin/i18n';
 import { Bidi } from '@lavin/ui';
 import type { TimelineItem } from './load.ts';
-import { FIELDS, type CrmKind, type CrmRecord } from './model.ts';
+import { FIELDS, LTR_FIELDS, type CrmKind, type CrmRecord, type Shown } from './model.ts';
 
 export function RecordHeader(props: { kind: CrmKind; record: CrmRecord; t: Translate }) {
   return (
@@ -40,10 +40,13 @@ export function RecordFields(props: {
   kind: CrmKind;
   record: CrmRecord;
   account?: { id: string; name: string } | null;
+  /** What a field shows instead of its stored value (labels of list keys, T-536). */
+  shown?: Shown;
   t: Translate;
   locale: Locale;
 }) {
   const { record, t } = props;
+  const shown = props.shown ?? {};
   const fields = FIELDS[props.kind].filter((field) => field !== 'name' && field !== 'account_id');
   return (
     <dl className="grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
@@ -51,10 +54,10 @@ export function RecordFields(props: {
         <div key={field} className="contents">
           <dt className="text-muted">{t(`crm.field.${field}`)}</dt>
           <dd>
-            {field === 'phone' || field === 'email' ? (
+            {LTR_FIELDS.has(field) ? (
               <Bidi dir="ltr">{record[field] ?? '—'}</Bidi>
             ) : (
-              <bdi>{record[field] ?? '—'}</bdi>
+              <bdi>{shown[field] ?? record[field] ?? '—'}</bdi>
             )}
           </dd>
         </div>

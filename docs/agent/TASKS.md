@@ -1299,11 +1299,11 @@ Done when: every kept P1 feature has an evidence file accepted by the owner; CI 
 Evidence:
 
 ### T-536 · Customer profile: address and classification fields (SALE-010; owner 2026-12-11)
-Status: todo · Size: M · Mode: single · Depends: T-539
+Status: done · Size: M · Mode: single · Depends: T-539
 Read: `services/crm-adapter/src/schema.ts`, `mapping.ts`, `provision.ts`; `apps/api/src/modules/crm` (account routes and schemas); `docs/api/openapi.yaml` Account; `apps/web` account pages; `packages/i18n` (Persian normalisation); `packages/settings/src/catalog.ts`
 Do: the account gets optional `customer_type` (تیپ مشتری), `tier` (رده), `industry` (exists), `country` (ISO 3166-1 alpha-2, default IR), `province` (code from the list of Iran's 31 provinces when the country is IR, free text otherwise), `city`, `postal_code` (10 digits for IR; Persian/Arabic digits normalised), `address_line`; fields provisioned in the Corteza Account module (existing records keep empty values); Zod validation at the edge; the value lists for customer type, tier and industry are tenant settings with Persian labels (admin-editable, KPI-06); the province list lives in code; additive API contract + OpenAPI; account form, detail page and list filters. Public API change approved by the owner 2026-12-11 (not behind a flag: core customer data).
 Done when: integration: create and edit an account with every field through the API → Corteza → the projection carries them; an invalid postal code, unknown province or a type outside the tenant list → 422; Persian digits in the postal code are normalised; accounts without the new fields still read and edit; `pnpm openapi:diff` 0 problems; e2e account form with the new fields, axe 0.
-Evidence:
+Evidence: 2026-12-12 — `vitest run src/accounts.integration.test.ts src/timeline.integration.test.ts` 9/9 (every field through API → Corteza → projection, edits; Persian-digit postal code stored as `1314567890`; 422 `INVALID_POSTAL_CODE`/`INVALID_PROVINCE`/`UNKNOWN_CUSTOMER_TYPE`/`UNKNOWN_TIER`, `country: IRN` 400, DE→IR with a foreign province 422; stored tenant list decides; `/accounts/choices` 200 + outsider 403; account created before T-536 reads and edits); `playwright test crm.e2e.ts` 3/3 (account form with type/tier/industry/Tehran address, short postal code → message, list filters tier+province, axe 0 on list/form/detail); unit api 445 (+1 skipped), web 130, settings 51, i18n 23, crm-adapter 10; `pnpm openapi:diff` 289/292, 0 problems; typecheck web/api/settings/i18n/crm-adapter, ESLint, Prettier, `pnpm lint:deps` clean.
 
 ### T-537 · Customer groups with manual and automatic membership (owner 2026-12-11)
 Status: todo · Size: M · Mode: single · Depends: T-536

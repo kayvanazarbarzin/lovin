@@ -36,6 +36,19 @@ describe('CRM record forms', () => {
     });
   });
 
+  it('T-536: refuses a country that is not two letters and a long address', () => {
+    expect(toInput('accounts', { name: 'x', country: 'IRN' })).toMatchObject({
+      problem: 'crm.problem.tooLong',
+    });
+    expect(toInput('accounts', { name: 'x', country: 'I1' })).toMatchObject({
+      problem: 'crm.problem.country',
+    });
+    expect(toInput('accounts', { name: 'x', address_line: 'آ'.repeat(300) })).toMatchObject({
+      ok: true,
+    });
+    expect(validInput('accounts', { postal_code: '۱۳۱۴۵-۶۷۸۹۰', tier: 'key' })).toBe(true);
+  });
+
   it('refuses a bad email, a long text and an account that is not an id', () => {
     expect(toInput('contacts', { name: 'x', email: 'not-mail' })).toMatchObject({
       problem: 'crm.problem.email',
@@ -58,6 +71,7 @@ describe('CRM record forms', () => {
 
   it('a new contact starts with the account it was opened from', () => {
     expect(initialForm('contacts', undefined, ACCOUNT)).toMatchObject({ account_id: ACCOUNT });
-    expect(initialForm('accounts', undefined, ACCOUNT)).toEqual({ name: '', industry: '' });
+    expect(initialForm('accounts', undefined, ACCOUNT)).toMatchObject({ name: '', country: 'IR' });
+    expect(initialForm('accounts', undefined, ACCOUNT)).not.toHaveProperty('account_id');
   });
 });

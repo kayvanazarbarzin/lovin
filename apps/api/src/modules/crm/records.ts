@@ -9,13 +9,14 @@ import {
   type CrmRecord,
 } from '@lavin/crm-adapter';
 import { createEvent, writeOutbox } from '@lavin/events';
-import { normalizeIranPhone, normalizePersian } from '@lavin/i18n';
+import { normalizeIranPhone, normalizePersian, normalizePostalCode } from '@lavin/i18n';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { transaction } from '../../db.ts';
 import { sendProblem } from '../../problem.ts';
 import { writeAudit } from '../audit/index.ts';
+import { ACCOUNT_FIELD_SCHEMAS, ACCOUNT_FIELDS } from './accounts.ts';
 import type { CrmOptions } from './options.ts';
 
 export interface RecordKind {
@@ -31,17 +32,17 @@ export const CONTACTS: RecordKind = {
 export const ACCOUNTS: RecordKind = {
   entity: 'account',
   path: '/accounts',
-  fields: ['name', 'industry'],
+  fields: ACCOUNT_FIELDS,
 };
 
 const text = z.string().trim().min(1).max(200);
+const FIELD_SCHEMAS: Record<string, z.ZodType<string>> = {
+  ...ACCOUNT_FIELD_SCHEMAS,
+  account_id: z.guid(),
+  email: z.email().max(200),
+};
 const inputFields = (kind: RecordKind) =>
-  Object.fromEntries(
-    kind.fields.map((field) => [
-      field,
-      field === 'account_id' ? z.guid() : field === 'email' ? z.email().max(200) : text,
-    ]),
-  );
+  Object.fromEntries(kind.fields.map((field) => [field, FIELD_SCHEMAS[field] ?? text]));
 
 export const recordSchemas = (kind: RecordKind) => ({
   out: z.object({
@@ -87,15 +88,24 @@ export function toRecord(kind: RecordKind, access: Access, record: CrmRecord): R
   return applyFieldPolicy(access, `crm.${kind.entity}`, out) as RecordOutput;
 }
 
-/** API fields → Corteza fields, normalized. */
+const NORMALIZE: Record<string, (value: string) => string> = {
+  name: normalizePersian,
+  phone: normalizeIranPhone,
+  email: (value) => value.toLowerCase(),
+  country: (value) => value.toUpperCase(),
+  province: normalizePersian,
+  city: normalizePersian,
+  postal_code: normalizePostalCode,
+  address_line: normalizePersian,
+};
+
+/** API fields → Corteza fields, normalized (`name` is Corteza's `title`). */
 export function toFields(input: Record<string, unknown>) {
   const fields: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(input)) {
     const raw = typeof value === 'string' ? value : undefined;
-    if (field === 'name') fields['title'] = raw && normalizePersian(raw);
-    else if (field === 'phone') fields['phone'] = raw && normalizeIranPhone(raw);
-    else if (field === 'email') fields['email'] = raw?.toLowerCase();
-    else fields[field] = raw;
+    const normalize = NORMALIZE[field];
+    fields[field === 'name' ? 'title' : field] = raw && normalize ? normalize(raw) : raw;
   }
   return fields;
 }

@@ -3,7 +3,8 @@
 // page shows "forbidden" without telling whether the account exists.
 import type { Locale, Translate } from '@lavin/i18n';
 import { notFound } from 'next/navigation';
-import { loadPage, loadRecord } from '../../../../../features/crm/load.ts';
+import { accountDisplay } from '../../../../../features/crm/account-model.ts';
+import { loadChoices, loadPage, loadRecord } from '../../../../../features/crm/load.ts';
 import type { CrmPage } from '../../../../../features/crm/model.ts';
 import { RecordFields, RecordHeader } from '../../../../../features/crm/RecordDetail.tsx';
 import { RecordForm } from '../../../../../features/crm/RecordForm.tsx';
@@ -58,7 +59,11 @@ export default async function AccountPage(props: { params: Promise<{ id: string 
   if (!UUID.test(id)) notFound();
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   const session = await requireSession(`/crm/accounts/${id}`);
-  const [record, me] = await Promise.all([loadRecord(session, 'accounts', id), loadMe()]);
+  const [record, me, choices] = await Promise.all([
+    loadRecord(session, 'accounts', id),
+    loadMe(),
+    loadChoices(session),
+  ]);
   if (!record) return <Forbidden title="crm.accounts.title" />;
   const permissions = me?.permissions ?? {};
   const contacts = allows(permissions, 'crm.contact.view')
@@ -67,7 +72,13 @@ export default async function AccountPage(props: { params: Promise<{ id: string 
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <RecordHeader kind="accounts" record={record} t={t} />
-      <RecordFields kind="accounts" record={record} t={t} locale={locale} />
+      <RecordFields
+        kind="accounts"
+        record={record}
+        shown={accountDisplay(record, { choices, t, locale })}
+        t={t}
+        locale={locale}
+      />
       {contacts ? (
         <AccountContacts
           id={id}
@@ -78,7 +89,7 @@ export default async function AccountPage(props: { params: Promise<{ id: string 
         />
       ) : null}
       {allows(permissions, 'crm.account.edit') ? (
-        <RecordForm kind="accounts" record={record} />
+        <RecordForm kind="accounts" record={record} choices={choices} />
       ) : null}
     </main>
   );

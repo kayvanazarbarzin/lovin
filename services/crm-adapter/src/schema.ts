@@ -50,7 +50,21 @@ export const CORE_MODULES: Record<string, { name: string; fields: CortezaField[]
       { name: 'score_override', kind: 'Number', label: 'امتیاز دستی' },
     ],
   },
-  account: { name: 'Account', fields: [text('title', 'نام'), text('industry', 'صنعت')] },
+  account: {
+    name: 'Account',
+    fields: [
+      text('title', 'نام'),
+      text('industry', 'صنعت'),
+      // T-536: classification (keys of the tenant lists) and address; older records stay empty.
+      text('customer_type', 'تیپ مشتری'),
+      text('tier', 'رده'),
+      text('country', 'کشور'),
+      text('province', 'استان'),
+      text('city', 'شهر'),
+      text('postal_code', 'کد پستی'),
+      text('address_line', 'نشانی'),
+    ],
+  },
   contact: {
     name: 'Contact',
     fields: [

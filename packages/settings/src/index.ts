@@ -10,6 +10,15 @@ export {
   type ValueType,
 } from './catalog.ts';
 export { syncDefinitions } from './sync-definitions.ts';
+export {
+  CRM_LIST_DEFAULTS,
+  CUSTOMER_TIERS_KEY,
+  CUSTOMER_TYPES_KEY,
+  INDUSTRIES_KEY,
+  type CrmListItem,
+  type CrmListKey,
+} from './crm-lists.ts';
+export { crmLists, type CrmLists } from './crm-lists-read.ts';
 export { REDACTED, redactLogObject, redactUrl } from './redact.ts';
 export {
   fingerprintOf,

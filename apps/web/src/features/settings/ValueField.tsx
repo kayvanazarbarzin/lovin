@@ -14,7 +14,14 @@ interface Props {
 
 const LTR_TYPES = new Set(['url', 'duration', 'secret_ref', 'int']);
 /** Settings whose labels may be written in two languages (T-352). */
-const LABELLED_KEYS = new Set(['crm.pipelines', 'bpm.task_forms', 'inbox.canned_replies']);
+const LABELLED_KEYS = new Set([
+  'crm.pipelines',
+  'crm.customer_types',
+  'crm.customer_tiers',
+  'crm.industries',
+  'bpm.task_forms',
+  'inbox.canned_replies',
+]);
 
 function JsonField({ setting, draft, onChange, error, disabled }: Props) {
   const t = useT();

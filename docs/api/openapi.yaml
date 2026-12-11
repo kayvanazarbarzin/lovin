@@ -393,6 +393,10 @@ paths:
         - $ref: '#/components/parameters/Limit'
         - { name: q, in: query, description: جست‌وجو در نام, schema: { type: string, maxLength: 200 } }
         - { name: owner_id, in: query, description: فقط رکوردهای این مالک (T-539), schema: { type: string, format: uuid } }
+        - { name: customer_type, in: query, description: کلید تیپ مشتری (T-536), schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
+        - { name: tier, in: query, description: کلید رده (T-536), schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
+        - { name: industry, in: query, description: کلید صنعت (T-536), schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
+        - { name: province, in: query, description: کد استان (T-536), schema: { type: string, pattern: '^[a-z0-9_]{1,40}$' } }
       responses:
         '200': { description: OK }
     post:
@@ -406,6 +410,7 @@ paths:
           application/json: { schema: { $ref: '#/components/schemas/AccountCreate' } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
+        '422': { description: 'UNKNOWN_CUSTOMER_TYPE | UNKNOWN_TIER | INVALID_PROVINCE | INVALID_POSTAL_CODE (T-536)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /accounts/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -429,6 +434,25 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Account' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: 'UNKNOWN_CUSTOMER_TYPE | UNKNOWN_TIER | INVALID_PROVINCE | INVALID_POSTAL_CODE (T-536)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /accounts/choices:
+    get:
+      tags: [crm]
+      summary: فهرست‌های تیپ مشتری، رده و صنعت سازمان با برچسب به زبان کاربر (T-536)
+      x-permission: crm.account.view
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [customer_types, tiers, industries]
+                properties:
+                  customer_types: { type: array, items: { $ref: '#/components/schemas/Choice' } }
+                  tiers: { type: array, items: { $ref: '#/components/schemas/Choice' } }
+                  industries: { type: array, items: { $ref: '#/components/schemas/Choice' } }
 
   /contacts/{id}/timeline:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -4702,6 +4726,13 @@ components:
         crm_ref: { type: string }
         name: { type: string }
         industry: { type: string }
+        customer_type: { type: string }
+        tier: { type: string }
+        country: { type: string }
+        province: { type: string }
+        city: { type: string }
+        postal_code: { type: string }
+        address_line: { type: string }
         team_id: { type: [string, 'null'], format: uuid }
         owner_id: { type: [string, 'null'], format: uuid }
         version: { type: integer }
@@ -4713,6 +4744,13 @@ components:
       properties:
         name: { type: string, maxLength: 200 }
         industry: { type: string, maxLength: 200 }
+        customer_type: { type: string, pattern: '^[a-z0-9_]{1,40}$', description: 'کلید فهرست crm.customer_types (T-536)' }
+        tier: { type: string, pattern: '^[a-z0-9_]{1,40}$', description: 'کلید فهرست crm.customer_tiers' }
+        country: { type: string, pattern: '^[A-Za-z]{2}$', description: 'ISO 3166-1 alpha-2؛ در ایجاد پیش‌فرض IR' }
+        province: { type: string, maxLength: 100, description: 'وقتی کشور IR است، کد یکی از ۳۱ استان (tehran، alborz، …)؛ در غیر این صورت متن آزاد' }
+        city: { type: string, maxLength: 100 }
+        postal_code: { type: string, maxLength: 20, description: 'برای IR ده رقم؛ رقم فارسی/عربی، فاصله و خط تیره پذیرفته و یکسان‌سازی می‌شود' }
+        address_line: { type: string, maxLength: 300 }
     AccountPatch:
       type: object
       additionalProperties: false
@@ -4720,6 +4758,19 @@ components:
       properties:
         name: { type: string, maxLength: 200 }
         industry: { type: string, maxLength: 200 }
+        customer_type: { type: string, pattern: '^[a-z0-9_]{1,40}$', description: 'کلید فهرست crm.customer_types (T-536)' }
+        tier: { type: string, pattern: '^[a-z0-9_]{1,40}$', description: 'کلید فهرست crm.customer_tiers' }
+        country: { type: string, pattern: '^[A-Za-z]{2}$', description: 'ISO 3166-1 alpha-2؛ در ایجاد پیش‌فرض IR' }
+        province: { type: string, maxLength: 100, description: 'وقتی کشور IR است، کد یکی از ۳۱ استان (tehran، alborz، …)؛ در غیر این صورت متن آزاد' }
+        city: { type: string, maxLength: 100 }
+        postal_code: { type: string, maxLength: 20, description: 'برای IR ده رقم؛ رقم فارسی/عربی، فاصله و خط تیره پذیرفته و یکسان‌سازی می‌شود' }
+        address_line: { type: string, maxLength: 300 }
+    Choice:
+      type: object
+      required: [key, label]
+      properties:
+        key: { type: string }
+        label: { type: string }
     Meeting:
       type: object
       required: [id, title, related_type, related_id, contact_id, starts_at, ends_at, invitees]

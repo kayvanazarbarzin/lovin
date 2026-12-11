@@ -9,9 +9,11 @@ import { createRecord, updateRecord } from '../../app/(app)/crm/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
+import { NO_CHOICES, type AccountChoices } from './account-model.ts';
+import { AccountFields, type Change } from './AccountFields.tsx';
 import {
   initialForm,
-  TEXT_MAX,
+  maxLength,
   toInput,
   type CrmKind,
   type CrmRecord,
@@ -22,6 +24,10 @@ import {
 const CODES: Readonly<Record<string, MessageKey>> = {
   VERSION_CONFLICT: 'crm.problem.stale',
   VALIDATION_FAILED: 'crm.problem.invalid',
+  UNKNOWN_CUSTOMER_TYPE: 'crm.problem.customerType',
+  UNKNOWN_TIER: 'crm.problem.tier',
+  INVALID_PROVINCE: 'crm.problem.province',
+  INVALID_POSTAL_CODE: 'crm.problem.postalCode',
 };
 
 export interface Option {
@@ -35,6 +41,8 @@ interface Props {
   /** Accounts a contact can belong to (contacts only). */
   accounts?: Option[];
   accountId?: string;
+  /** The tenant's classification lists (accounts only). */
+  choices?: AccountChoices;
 }
 
 type Message = { key: MessageKey; error: boolean } | null;
@@ -74,17 +82,22 @@ function FormMessage({ message }: { message: Message }) {
   );
 }
 
-type Change = (name: FieldName, value: string) => void;
-
-function KindFields(props: { kind: CrmKind; form: Form; accounts: Option[]; change: Change }) {
+function KindFields(props: {
+  kind: CrmKind;
+  form: Form;
+  accounts: Option[];
+  choices: AccountChoices;
+  change: Change;
+}) {
   const t = useT();
   const field = (name: FieldName) => ({
     label: t(`crm.field.${name}`),
     value: props.form[name] ?? '',
-    maxLength: TEXT_MAX,
+    maxLength: maxLength(name),
     onChange: (event: { target: { value: string } }) => props.change(name, event.target.value),
   });
-  if (props.kind === 'accounts') return <Input {...field('industry')} />;
+  if (props.kind === 'accounts')
+    return <AccountFields form={props.form} choices={props.choices} change={props.change} />;
   return (
     <>
       <Input {...field('phone')} type="tel" dir="ltr" inputMode="tel" />
@@ -118,11 +131,17 @@ export function RecordForm(props: Props) {
       <Input
         label={t('crm.field.name')}
         value={form.name ?? ''}
-        maxLength={TEXT_MAX}
+        maxLength={maxLength('name')}
         required
         onChange={(event) => change('name', event.target.value)}
       />
-      <KindFields kind={props.kind} form={form} accounts={props.accounts ?? []} change={change} />
+      <KindFields
+        kind={props.kind}
+        form={form}
+        accounts={props.accounts ?? []}
+        choices={props.choices ?? NO_CHOICES}
+        change={change}
+      />
       <FormMessage message={message} />
       <div>
         <Button type="submit" disabled={busy}>

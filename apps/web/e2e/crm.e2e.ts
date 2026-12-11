@@ -1,8 +1,10 @@
 // T-539 in a real browser against real Keycloak and real Corteza: a sales manager of team A
-// creates an account and, from it, a contact (phone typed in Persian digits); the contact's 360
-// view shows a call, a case, a deal and a task; a save on a stale page shows the "changed by
-// someone else" message. A sales agent of team B sees only their own account and gets the
-// forbidden page on team A's account and contact. axe finds nothing on list, form and detail.
+// creates an account (T-536: type, tier, industry and a Tehran address; a short postal code is
+// refused; the list filters by tier and province) and, from it, a contact (phone typed in Persian
+// digits); the contact's 360 view shows a call, a case, a deal and a task; a save on a stale page
+// shows the "changed by someone else" message. A sales agent of team B sees only their own account
+// and gets the forbidden page on team A's account and contact. axe finds nothing on list, form and
+// detail.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -94,12 +96,26 @@ async function expectNoAxeViolations(page: Page) {
   expect(results.violations.map((entry) => entry.id)).toEqual([]);
 }
 
-async function createAccount(page: Page, name: string) {
+/** T-536: classification from the tenant's lists and an address in Tehran. */
+async function fillAccountDetails(page: Page) {
+  await page.getByLabel('تیپ مشتری', { exact: true }).selectOption({ label: 'شرکت خصوصی' });
+  await page.getByLabel('رده', { exact: true }).selectOption({ label: 'کلیدی' });
+  await expect(page.getByLabel('کشور', { exact: true })).toHaveValue('IR');
+  await page.getByLabel('استان', { exact: true }).selectOption({ label: 'تهران' });
+  await page.getByLabel('شهر', { exact: true }).fill('تهران');
+  await page.getByLabel('کد پستی', { exact: true }).fill('۱۳۱۴۵-۶۷۸۹۰');
+  await page.getByLabel('نشانی', { exact: true }).fill('خیابان آزادی، پلاک ۱۲');
+}
+
+async function createAccount(page: Page, name: string, details = false) {
   await page.getByRole('link', { name: 'حساب جدید' }).click();
   await page.waitForURL(`${base}/crm/accounts/new`);
   await hydrated(page);
   await page.getByLabel('نام', { exact: true }).fill(name);
-  await page.getByLabel('صنعت', { exact: true }).fill('نرم‌افزار');
+  await page
+    .getByLabel('صنعت', { exact: true })
+    .selectOption({ label: 'نرم‌افزار و فناوری اطلاعات' });
+  if (details) await fillAccountDetails(page);
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'ایجاد', exact: true }).click();
   await page.waitForURL(/\/crm\/accounts\/[0-9a-f-]{36}$/u);
@@ -115,8 +131,17 @@ test('a manager creates an account and a contact; the 360 view shows four source
   await hydrated(page);
   await expect(page.getByText('حسابی پیدا نشد.')).toBeVisible();
   await expectNoAxeViolations(page);
-  made.account = await createAccount(page, 'شركت لاوين');
+  made.account = await createAccount(page, 'شركت لاوين', true);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('شرکت لاوین');
+  const fields = page.locator('dl');
+  for (const text of ['شرکت خصوصی', 'کلیدی', 'نرم‌افزار و فناوری اطلاعات', '1314567890'])
+    await expect(fields).toContainText(text);
+  await expect(fields.getByText('تهران')).toHaveCount(2);
+  const edit = page.getByRole('form', { name: 'ویرایش' });
+  await edit.getByLabel('کد پستی', { exact: true }).fill('۱۲۳');
+  await edit.getByRole('button', { name: 'ذخیرهٔ تغییرات' }).click();
+  await expect(edit.getByRole('alert')).toHaveText('کد پستی ایران باید ده رقم باشد.');
+  await expectNoAxeViolations(page);
   await page.getByRole('link', { name: 'افزودن مخاطب به این حساب' }).click();
   await page.waitForURL(`${base}/crm/contacts/new?account=${made.account}`);
   await hydrated(page);
@@ -158,6 +183,20 @@ test('a save on a page opened before someone else saved shows the conflict', asy
   await hydrated(page);
   await expect(page.getByRole('table')).toContainText('علی رضایی دوم');
   await expectNoAxeViolations(page);
+  // T-536: the account list filters by tier and province and shows the list labels.
+  await page.goto(`${base}/crm/accounts`);
+  const search = page.getByRole('search');
+  await search.getByLabel('رده', { exact: true }).selectOption({ label: 'کلیدی' });
+  await search.getByLabel('استان', { exact: true }).selectOption({ label: 'تهران' });
+  await search.getByRole('button', { name: 'جست‌وجو' }).click();
+  await expect(page).toHaveURL(/tier=key/u);
+  await expect(page.getByRole('table')).toContainText('شرکت لاوین');
+  await expect(page.getByRole('table')).toContainText('شرکت خصوصی');
+  await expectNoAxeViolations(page);
+  await search.getByLabel('رده', { exact: true }).selectOption({ label: 'راهبردی' });
+  await search.getByRole('button', { name: 'جست‌وجو' }).click();
+  await expect(page).toHaveURL(/tier=strategic/u);
+  await expect(page.getByText('حسابی پیدا نشد.')).toBeVisible();
 });
 
 test('a sales agent sees only their own records and is refused team A records', async ({

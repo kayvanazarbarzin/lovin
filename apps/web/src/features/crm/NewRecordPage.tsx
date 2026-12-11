@@ -6,7 +6,7 @@ import { loadMe } from '../../lib/me.ts';
 import { allows } from '../../lib/navigation.ts';
 import { requireSession } from '../../lib/session.ts';
 import { Forbidden } from '../shell/Forbidden.tsx';
-import { accountOptions } from './load.ts';
+import { accountOptions, loadChoices } from './load.ts';
 import { ENTITY, type CrmKind } from './model.ts';
 import { RecordForm } from './RecordForm.tsx';
 
@@ -17,7 +17,10 @@ export async function NewRecordPage({ kind, account }: { kind: CrmKind; account?
   if (!allows(me?.permissions ?? {}, `crm.${ENTITY[kind]}.create`))
     return <Forbidden title={`crm.${kind}.create`} />;
   const accountId = account && UUID.test(account) ? account : undefined;
-  const accounts = kind === 'contacts' ? await accountOptions(session, accountId) : undefined;
+  const [accounts, choices] = await Promise.all([
+    kind === 'contacts' ? accountOptions(session, accountId) : undefined,
+    kind === 'accounts' ? loadChoices(session) : undefined,
+  ]);
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
@@ -29,6 +32,7 @@ export async function NewRecordPage({ kind, account }: { kind: CrmKind; account?
       <RecordForm
         kind={kind}
         {...(accounts ? { accounts } : {})}
+        {...(choices ? { choices } : {})}
         {...(accountId ? { accountId } : {})}
       />
     </main>

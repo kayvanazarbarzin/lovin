@@ -3,10 +3,30 @@
 import type { MessageKey } from '@lavin/i18n';
 
 export type CrmKind = 'accounts' | 'contacts';
-export type FieldName = 'name' | 'industry' | 'phone' | 'email' | 'account_id';
+export type FieldName = 'name' | 'phone' | 'email' | 'account_id' | AccountField;
+/** T-536: classification keys of the tenant's lists and the address. */
+export type AccountField =
+  | 'customer_type'
+  | 'tier'
+  | 'industry'
+  | 'country'
+  | 'province'
+  | 'city'
+  | 'postal_code'
+  | 'address_line';
 
 export const FIELDS: Readonly<Record<CrmKind, readonly FieldName[]>> = {
-  accounts: ['name', 'industry'],
+  accounts: [
+    'name',
+    'customer_type',
+    'tier',
+    'industry',
+    'country',
+    'province',
+    'city',
+    'postal_code',
+    'address_line',
+  ],
   contacts: ['name', 'phone', 'email', 'account_id'],
 };
 
@@ -16,18 +36,13 @@ export const ENTITY: Readonly<Record<CrmKind, 'account' | 'contact'>> = {
   contacts: 'contact',
 };
 
-export interface CrmRecord {
+export type CrmRecord = Partial<Record<FieldName, string>> & {
   id: string;
-  name?: string;
-  industry?: string;
-  phone?: string;
-  email?: string;
-  account_id?: string;
   team_id: string | null;
   owner_id: string | null;
   version: number;
   created_at: string;
-}
+};
 
 export interface CrmPage {
   items: CrmRecord[];
@@ -35,10 +50,25 @@ export interface CrmPage {
 }
 
 export type RecordForm = Partial<Record<FieldName, string>>;
+/** The text fields show instead of their stored values (labels of list keys). */
+export type Shown = Partial<Record<FieldName, string>>;
+/** Fields that read left to right in any UI language. */
+export const LTR_FIELDS: ReadonlySet<FieldName> = new Set(['phone', 'email', 'postal_code']);
 export type RecordInput = Partial<Record<FieldName, string>>;
 export type Parsed = { ok: true; input: RecordInput } | { ok: false; problem: MessageKey };
 
 export const TEXT_MAX = 200;
+const MAX: Partial<Record<FieldName, number>> = {
+  country: 2,
+  province: 100,
+  city: 100,
+  postal_code: 20,
+  address_line: 300,
+};
+export const maxLength = (field: FieldName) => MAX[field] ?? TEXT_MAX;
+/** An account created without a country is in Iran (T-536). */
+export const DEFAULT_COUNTRY = 'IR';
+const COUNTRY = /^[A-Za-z]{2}$/u;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
@@ -47,8 +77,9 @@ export const isKind = (value: unknown): value is CrmKind =>
 
 /** Why a value of a field is refused, or null when it may be sent. */
 function fieldProblem(field: FieldName, value: string): MessageKey | null {
-  if (value.length > TEXT_MAX) return 'crm.problem.tooLong';
+  if (value.length > maxLength(field)) return 'crm.problem.tooLong';
   if (field === 'email' && !EMAIL.test(value)) return 'crm.problem.email';
+  if (field === 'country' && !COUNTRY.test(value)) return 'crm.problem.country';
   if (field === 'account_id' && !UUID.test(value)) return 'crm.problem.invalid';
   return null;
 }
@@ -90,10 +121,14 @@ export function validInput(kind: CrmKind, input: unknown): input is RecordInput 
   );
 }
 
-/** The form's starting values: the record's fields, or the given account for a new contact. */
+/**
+ * The form's starting values: the record's fields; a new contact starts with the given account,
+ * a new account in Iran.
+ */
 export function initialForm(kind: CrmKind, record?: CrmRecord, accountId?: string): RecordForm {
   const form: RecordForm = {};
   for (const field of FIELDS[kind]) form[field] = record?.[field] ?? '';
   if (!record && accountId && kind === 'contacts') form.account_id = accountId;
+  if (!record && kind === 'accounts') form.country = DEFAULT_COUNTRY;
   return form;
 }

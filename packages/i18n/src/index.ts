@@ -9,6 +9,13 @@ export {
   type JalaliDateTime,
 } from './jalali.ts';
 export {
+  IRAN_PROVINCES,
+  isIranPostalCode,
+  isIranProvince,
+  normalizePostalCode,
+  type IranProvince,
+} from './iran.ts';
+export {
   defaultText,
   englishKeys,
   isMessageKey,
