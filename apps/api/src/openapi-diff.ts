@@ -1,9 +1,10 @@
 // Drift check between the OpenAPI generated from the Zod route schemas and the contract
 // docs/api/openapi.yaml: every implemented operation must exist there with the same x-permission
-// and only response codes the contract lists. Contract operations not built yet are only counted.
+// and x-feature, and only response codes the contract lists. Contract operations not built yet are only counted.
 
 interface Operation {
   'x-permission'?: string;
+  'x-feature'?: string;
   responses?: Record<string, unknown>;
 }
 export type Paths = Record<string, Record<string, Operation>>;
@@ -44,6 +45,9 @@ function compareOperation(
   if (expected['x-permission'] !== actual['x-permission']) {
     const pair = `${actual['x-permission']} ≠ contract ${expected['x-permission']}`;
     problems.push(`${name}: x-permission ${pair}`);
+  }
+  if (expected['x-feature'] !== actual['x-feature']) {
+    problems.push(`${name}: x-feature ${actual['x-feature']} ≠ contract ${expected['x-feature']}`);
   }
   const allowed = new Set(Object.keys(expected.responses ?? {}));
   for (const status of Object.keys(actual.responses ?? {})) {

@@ -33,4 +33,17 @@ describe('diffOpenApi', () => {
       'DELETE /secret: not in docs/api/openapi.yaml',
     ]);
   });
+
+  it('reports a feature flag that the contract does not name, or names differently (T-501)', () => {
+    const flagged = (feature: string) => ({
+      get: { 'x-permission': 'crm.lead.view', 'x-feature': feature, responses: { '200': {} } },
+    });
+    const withFlag: Paths = { ...contract, '/leads': flagged('feature.sales.forecast') };
+    expect(diffOpenApi(contract, { '/leads': flagged('feature.sales.forecast') }).problems).toEqual(
+      ['GET /leads: x-feature feature.sales.forecast ≠ contract undefined'],
+    );
+    expect(diffOpenApi(withFlag, { '/leads': flagged('feature.sales.other') }).problems).toEqual([
+      'GET /leads: x-feature feature.sales.other ≠ contract feature.sales.forecast',
+    ]);
+  });
 });

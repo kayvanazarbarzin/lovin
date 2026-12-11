@@ -12,6 +12,7 @@ import { liveFileServices, loadFileConfig } from '@lavin/files';
 import { serviceToken } from '@lavin/http';
 import {
   CATALOG,
+  isFeatureEnabled,
   loadKek,
   readFileEndpoints,
   readOpsSettings,
@@ -135,6 +136,7 @@ const app = await buildApp({
   resolveLocale: (access) => userLocale(pool, access),
   resolveWeekStart: (access) => weekStart(pool, access.tenantId),
   trustedProxies: config.trustedProxies,
+  features: { enabled: (tenantId, key) => isFeatureEnabled(pool, tenantId, key) },
   modules: [
     localeRoutes({ pool, audit }),
     organizationRoutes({ pool, audit }),

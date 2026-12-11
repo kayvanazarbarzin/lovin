@@ -6,6 +6,7 @@ info:
     API نسخه‌دار هسته (PRD §15). همه endpointها default-deny هستند و `x-permission` مجوز لازم را مشخص می‌کند.
     Scope رکورد (tenant/bu/team/assigned/own) سمت سرور اعمال می‌شود؛ رکورد خارج از scope همیشه `404` برمی‌گرداند
     (برای عدم افشای وجود) و در audit با outcome=denied ثبت می‌شود. این فایل پیش‌نویس قرارداد است و در پیاده‌سازی از Zod تولید/همگام می‌شود.
+    endpointهای P1/P2 که `x-feature` دارند، تا وقتی پرچم `feature.*` آن tenant خاموش است `404` با کد `FEATURE_DISABLED` برمی‌گردانند (T-501، PRD §4).
 servers:
   - url: https://{host}/api/v1
     variables:

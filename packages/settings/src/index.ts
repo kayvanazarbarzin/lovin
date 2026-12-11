@@ -188,6 +188,8 @@ export {
   type KnowledgeGate,
 } from './knowledge-gate.ts';
 export { readKnowledgeGate } from './knowledge-gate-read.ts';
+export { featureFlag, type FeatureKey } from './features.ts';
+export { isFeatureEnabled } from './features-read.ts';
 export {
   RECORDING_RETENTION_DEFAULT,
   RECORDING_RETENTION_KEY,

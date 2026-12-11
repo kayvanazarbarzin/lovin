@@ -35,7 +35,7 @@ CI run 48638026526 on d443124 passed all 17 jobs:
 2. **KPI-06 gaps.** These operations items from §13 have no admin form:
    - TLS certificates and the reverse-proxy profile: the stack has no proxy of its own, and TLS ends at the operator's proxy.
    - Worker concurrency.
-   - Rollout flags.
+   - Rollout flags. *Update 2026-12-11 (T-501, after the release):* flags are now tenant settings `feature.*`, edited on the settings form with history, audit and approval. Each P1/P2 feature adds its own flag.
    - The allowlisted deployment controller with two-step approval. It is a new service and needs owner approval (DECISIONS 2026-12-08, T-340).
 
    The public base URL, log level, telemetry endpoint, SMTP (through the mail account), backup schedule, target and retention, and the health page all have forms.

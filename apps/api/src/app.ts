@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
 import { operation, recordHttpRequest } from '@lavin/observability';
 import { hasPermission, type Access } from '@lavin/authz';
-import { redactLogObject, redactUrl } from '@lavin/settings';
+import { redactLogObject, redactUrl, type FeatureKey } from '@lavin/settings';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
   jsonSchemaTransform,
@@ -37,6 +37,8 @@ declare module 'fastify' {
   }
   interface FastifyContextConfig {
     permission?: RoutePermission;
+    /** P1/P2 feature flag (T-501): while off for the caller's tenant the route answers 404. */
+    feature?: FeatureKey;
   }
 }
 
@@ -55,6 +57,8 @@ export interface AppOptions {
   resolveWeekStart?: ResolveWeekStart;
   /** Proxy addresses/CIDRs whose X-Forwarded-For sets `request.ip`; default none. */
   trustedProxies?: string[];
+  /** Reads feature flags; without it every flagged route stays off (default deny). */
+  features?: { enabled(tenantId: string, key: FeatureKey): Promise<boolean> };
 }
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
@@ -75,6 +79,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.addHook('onRoute', (route) => {
     // Default deny starts here: a route that does not say who may call it does not start.
     if (!route.config?.permission) throw new Error(`${route.method} ${route.url}: no permission`);
+    // A flag is read per tenant, which a public route does not know.
+    if (route.config.feature && route.config.permission === 'public') {
+      throw new Error(`${route.method} ${route.url}: a public route cannot have a feature flag`);
+    }
   });
   app.addHook('onRequest', traceRequest);
   registerProblemHandlers(app);
@@ -98,7 +106,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 }
 
 /** Authentication, then the route's permission (ADR-003 §Authorization 5, endpoint guard). */
-function guard({ verifyToken, authorizer, audit }: AppOptions) {
+function guard({ verifyToken, authorizer, audit, features }: AppOptions) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const permission = request.routeOptions.config.permission;
     if (permission === 'public') return;
@@ -113,6 +121,10 @@ function guard({ verifyToken, authorizer, audit }: AppOptions) {
       return sendProblem(request, reply, { status: 401, code: 'AUTHN_REQUIRED', detail });
     }
     request.principal = result.principal;
+    const feature = request.routeOptions.config.feature;
+    if (feature && !(await features?.enabled(result.principal.tenantId, feature))) {
+      return sendProblem(request, reply, { status: 404, code: 'FEATURE_DISABLED' });
+    }
     request.access = await authorizer.access(result.principal, request.id);
     if (permission === 'authenticated') return;
     if (!permission || !hasPermission(request.access, permission)) {
@@ -177,11 +189,13 @@ function openApiOptions(issuer: string) {
       },
       security: [{ oidc: [] }],
     },
-    // Carries each route's permission into the document as `x-permission` (contract field).
+    // Carries each route's permission and feature flag into the document as `x-permission` and
+    // `x-feature` (contract fields).
     transform: (input: Parameters<typeof jsonSchemaTransform>[0]) => {
       const output = jsonSchemaTransform(input);
-      const permission = input.route.config?.permission;
-      return { ...output, schema: { ...output.schema, 'x-permission': permission } };
+      const { permission, feature } = input.route.config ?? {};
+      const flag = feature ? { 'x-feature': feature } : {};
+      return { ...output, schema: { ...output.schema, 'x-permission': permission, ...flag } };
     },
   };
 }
