@@ -1299,7 +1299,7 @@ Done when: every kept P1 feature has an evidence file accepted by the owner; CI 
 Evidence:
 
 ### T-536 · Customer profile: address and classification fields (SALE-010; owner 2026-12-11)
-Status: todo · Size: M · Mode: single · Depends: T-500
+Status: todo · Size: M · Mode: single · Depends: T-539
 Read: `services/crm-adapter/src/schema.ts`, `mapping.ts`, `provision.ts`; `apps/api/src/modules/crm` (account routes and schemas); `docs/api/openapi.yaml` Account; `apps/web` account pages; `packages/i18n` (Persian normalisation); `packages/settings/src/catalog.ts`
 Do: the account gets optional `customer_type` (تیپ مشتری), `tier` (رده), `industry` (exists), `country` (ISO 3166-1 alpha-2, default IR), `province` (code from the list of Iran's 31 provinces when the country is IR, free text otherwise), `city`, `postal_code` (10 digits for IR; Persian/Arabic digits normalised), `address_line`; fields provisioned in the Corteza Account module (existing records keep empty values); Zod validation at the edge; the value lists for customer type, tier and industry are tenant settings with Persian labels (admin-editable, KPI-06); the province list lives in code; additive API contract + OpenAPI; account form, detail page and list filters. Public API change approved by the owner 2026-12-11 (not behind a flag: core customer data).
 Done when: integration: create and edit an account with every field through the API → Corteza → the projection carries them; an invalid postal code, unknown province or a type outside the tenant list → 422; Persian digits in the postal code are normalised; accounts without the new fields still read and edit; `pnpm openapi:diff` 0 problems; e2e account form with the new fields, axe 0.
@@ -1317,4 +1317,32 @@ Status: todo · Size: M · Mode: single · Depends: T-537
 Read: T-537; `packages/bpmn/src/decisions.ts` (DMN, discount approval); `packages/bpmn/src/processes.ts` (BPM-LEAD-01 assignment); `apps/api/src/modules/support/sla-due.ts`; `apps/web` admin decisions and discount pages
 Do: a customer group becomes an input of the existing rules: DMN decisions (e.g. discount approval limits per group), lead and deal assignment (group → team / owner), and support SLA policies per group; rules reference the group key, so an account's current membership decides; the rule editors offer the tenant's groups.
 Done when: integration: the same discount needs approval for an account in group A and not in group B; a lead for an account in the Tehran group is assigned to the Tehran team; a case for a VIP-group account gets the shorter SLA; a deleted group in a rule is refused at publish; e2e rule editor axe 0.
+Evidence:
+
+### T-539 · CRM web: accounts and contacts (SALE-003 P0 UI gap)
+Status: todo · Size: M · Mode: single · Depends: T-500
+Read: ADR-001 items 2 and 6 (users never use the Corteza UI); PRD SALE-003 (search); `apps/api/src/modules/crm` (records, record-routes, timeline-routes); `docs/api/openapi.yaml` `/accounts`, `/contacts`, timeline; `apps/web/src/features/tasks` (list/table patterns); `packages/ui`
+Do: `/crm/accounts` and `/crm/contacts`: list with search, filters and paging inside the caller's scope; detail page with the 360 timeline (calls, cases, messages, deals, meetings); create / edit form with If-Match (412 shows "changed by someone else"); fields hidden by field policy stay hidden; nav entries by permission (`crm.account.view`, `crm.contact.view`); Persian text via i18n keys, RTL. The F2 tasks built only the API; this closes the UI gap.
+Done when: e2e: create an account and a contact, edit with a stale version → conflict message, the detail timeline shows items from ≥ 3 sources; a sales agent sees only their team's records and gets the forbidden page on another team's record; axe 0 on list, detail and form.
+Evidence:
+
+### T-540 · CRM web: leads (SALE-001, SALE-002, SALE-004 P0 UI gap)
+Status: todo · Size: M · Mode: single · Depends: T-539
+Read: PRD SALE-001…004 (search); `apps/api/src/modules/crm` (lead, intake, duplicates, merge-routes, scoring); `docs/api/openapi.yaml` `/leads`
+Do: `/crm/leads`: list with status / source / owner filters; manual entry with Persian / phone normalisation and the duplicate warning (link to the existing lead, merge with permission); detail with score, rule reasons and a manual override (`score_override`) with reason; assign; status changes; merge history with rollback for those allowed.
+Done when: e2e: a manual lead with a phone typed in Persian digits matches an existing lead and shows the duplicate warning; override changes the shown score and is audited; a sales agent cannot merge (403 page); axe 0.
+Evidence:
+
+### T-541 · CRM web: deal kanban and deal detail (SALE-005, SALE-006 P0 UI gap)
+Status: todo · Size: M · Mode: single · Depends: T-539
+Read: PRD SALE-005, SALE-006 (search); `apps/api/src/modules/crm` (deal-board, deal-routes, deal-stages); `apps/web/src/features/tasks` (board and drag-and-drop); AGENTS §4 (moves only through the transition endpoint)
+Do: `/crm/deals`: pipeline picker, board from `GET /deals/boards/{pipelineKey}`; drag and drop calls only `POST /deals/{id}/transitions` (guard refusals and 409 reasons shown, the card returns); filters and search; deal create / edit form; deal detail with timeline, documents and lost reason.
+Done when: e2e: a legal move succeeds, an illegal jump shows the guard reason and the card stays; a deal on an older pipeline version keeps its moves; keyboard move works; axe 0.
+Evidence:
+
+### T-542 · CRM web: quotes and contracts (SALE-008 P0 UI gap)
+Status: todo · Size: M · Mode: single · Depends: T-541
+Read: PRD SALE-008 (search); `apps/api/src/modules/sales` (documents, versions, workflow, document-link); `docs/api/openapi.yaml` quote/contract routes
+Do: on the deal page: quotes and contracts list, create from a template, version history, PDF preview, BPM approval status, send the signed link and see viewed / accepted.
+Done when: e2e: create a quote, it waits for approval, after approval the PDF opens and the link can be sent; a revised quote needs a new approval; axe 0.
 Evidence:
