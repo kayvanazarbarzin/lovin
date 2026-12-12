@@ -33,6 +33,7 @@ export function customerLinkRoute(options: MeetingOptions): FastifyPluginAsyncZo
         name: customer.display_name,
         email: customer.email,
         moderator: false,
+        lobby: meeting.guest_lobby,
       };
       const token = await options.minter.mint(access.tenantId, meeting, participant);
       if (!token)

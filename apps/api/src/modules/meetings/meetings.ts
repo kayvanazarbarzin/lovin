@@ -22,6 +22,8 @@ export interface MeetingRow {
   created_by: string;
   starts_at: Date;
   ends_at: Date;
+  /** Invited customers wait in the Jitsi lobby (T-526, the policy at creation). */
+  guest_lobby: boolean;
 }
 
 export interface InviteeRow {
@@ -30,9 +32,21 @@ export interface InviteeRow {
   user_id: string | null;
   display_name: string;
   email: string | null;
+  moderator: boolean;
 }
 
-export type InviteeInput = { user_id: string } | { name: string; email?: string | undefined };
+export type InviteeInput =
+  | { user_id: string; moderator?: boolean | undefined }
+  | { name: string; email?: string | undefined };
+
+/** T-526: a meeting with an invited customer is a customer meeting, else an internal one. */
+export const meetingType = (invitees: InviteeInput[]) =>
+  invitees.some((invitee) => 'name' in invitee) ? 'customer' : 'internal';
+
+/** The organiser and the invitees chosen as moderators moderate the room. */
+export const moderates = (meeting: MeetingRow, invitees: InviteeRow[], userId: string) =>
+  meeting.created_by === userId ||
+  invitees.some((invitee) => invitee.user_id === userId && invitee.moderator);
 
 export interface NewMeeting {
   title: string;
@@ -44,10 +58,11 @@ export interface NewMeeting {
   startsAt: string;
   endsAt: string;
   invitees: InviteeInput[];
+  guestLobby: boolean;
 }
 
 const COLUMNS = `m.id, m.room_name, m.title, m.related_type, m.related_id, m.contact_id, m.team_id,
-  m.business_unit_id, m.created_by, m.starts_at, m.ends_at`;
+  m.business_unit_id, m.created_by, m.starts_at, m.ends_at, m.guest_lobby`;
 
 /** The meeting when it is in the caller's scope for `permission` (or they are invited, for join). */
 export async function findMeeting(
@@ -78,7 +93,7 @@ export async function findMeeting(
 
 export async function inviteesOf(db: Queryable, meetingId: string) {
   const { rows } = await db.query<InviteeRow>(
-    `SELECT id, kind, user_id, display_name, email FROM meet.invitee
+    `SELECT id, kind, user_id, display_name, email, moderator FROM meet.invitee
       WHERE meeting_id = $1 ORDER BY created_at, id`,
     [meetingId],
   );
@@ -109,8 +124,8 @@ async function insertInvitees(
     const user = 'user_id' in invitee ? input.known.get(invitee.user_id) : undefined;
     const customer = 'name' in invitee ? invitee : undefined;
     await tx.query(
-      `INSERT INTO meet.invitee (tenant_id, meeting_id, kind, user_id, display_name, email)
-       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (meeting_id, user_id) DO NOTHING`,
+      `INSERT INTO meet.invitee (tenant_id, meeting_id, kind, user_id, display_name, email, moderator)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (meeting_id, user_id) DO NOTHING`,
       [
         meeting.tenantId,
         meeting.id,
@@ -118,6 +133,7 @@ async function insertInvitees(
         user?.id ?? null,
         user?.display_name ?? customer?.name ?? '',
         user ? user.email : (customer?.email ?? null),
+        'user_id' in invitee ? (invitee.moderator ?? false) : false,
       ],
     );
   }
@@ -132,8 +148,8 @@ export interface Creator {
 async function insertMeeting(tx: ClientBase, creator: Creator, input: NewMeeting) {
   const { rows } = await tx.query<MeetingRow>(
     `INSERT INTO meet.meeting AS m (tenant_id, room_name, title, related_type, related_id, contact_id,
-       team_id, business_unit_id, created_by, starts_at, ends_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${COLUMNS}`,
+       team_id, business_unit_id, created_by, starts_at, ends_at, guest_lobby)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING ${COLUMNS}`,
     [
       creator.access.tenantId,
       randomBytes(16).toString('hex'),
@@ -146,6 +162,7 @@ async function insertMeeting(tx: ClientBase, creator: Creator, input: NewMeeting
       creator.actorId,
       input.startsAt,
       input.endsAt,
+      input.guestLobby,
     ],
   );
   const row = rows[0];

@@ -26,6 +26,11 @@ import { CALL_FOLLOW_UP_KEY, callFollowUpSchema } from './call-follow-up.ts';
 import { MONITOR_NOTICE_KEY, monitorNoticeSchema } from './call-monitor.ts';
 import { PRODUCTION_SAMPLING_KEY, productionSamplingSchema } from './eval-production.ts';
 import { QUALITY_DRIFT_KEY, qualityDriftSchema } from './eval-drift.ts';
+import {
+  MAX_MINUTES_CUSTOMER_KEY,
+  MAX_MINUTES_INTERNAL_KEY,
+  meetingMinutesSchema,
+} from './meet-policy.ts';
 import { SMART_PUBLISH_KEY, smartPublishSchema } from './smart-publish.ts';
 import { RECORDING_RETENTION_KEY, recordingRetentionSchema } from './call-recording.ts';
 import { BROADCAST_CAP_KEY, broadcastCapSchema } from './broadcast-cap.ts';
@@ -77,6 +82,8 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [PRODUCTION_SAMPLING_KEY]: productionSamplingSchema,
   [QUALITY_DRIFT_KEY]: qualityDriftSchema,
   [SMART_PUBLISH_KEY]: smartPublishSchema,
+  [MAX_MINUTES_INTERNAL_KEY]: meetingMinutesSchema,
+  [MAX_MINUTES_CUSTOMER_KEY]: meetingMinutesSchema,
   ...CRM_LIST_SCHEMAS,
 };
 

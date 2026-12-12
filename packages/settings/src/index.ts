@@ -227,6 +227,8 @@ export { QUALITY_DRIFT_KEY, type QualityDrift } from './eval-drift.ts';
 export { readQualityDrift } from './eval-drift-read.ts';
 export { SMART_PUBLISH_KEY, type SmartPublish } from './smart-publish.ts';
 export { readSmartPublish } from './smart-publish-read.ts';
+export { readRoomPolicy } from './meet-policy-read.ts';
+export { GUEST_LOBBY_KEY, MAX_MINUTES_CUSTOMER_KEY, type RoomPolicy } from './meet-policy.ts';
 export {
   CONNECTION_TEST_MODE_KEY,
   CONNECTION_TEST_MODES,

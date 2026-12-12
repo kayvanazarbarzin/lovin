@@ -38,3 +38,15 @@ a new schema needs an ADR and the owner's approval.
 - + Room access is decided by Lavin's RBAC; a leaked link stops working after the meeting.
 - − The secret exists twice (`.env` for Prosody and `conf.secret_ref`); rotating means changing both.
 - − Recording (`meeting.room.record`) and Jitsi-side events (join/leave) are not covered yet.
+
+## Implementation note (T-526, 2026-12-12)
+Room policy without recording (owner 2026-12-12; recording is T-543). Moderator = the creator and
+the user invitees created with `moderator: true` (`meet.invitee.moderator`, migration 0093); the
+token's `context.user` carries `moderator` and `affiliation` (`owner` / `member`). Jitsi enforces it
+with Jicofo auto-owner off (`ENABLE_AUTO_OWNER=false`) and prosody's `token_affiliation` (shipped in
+the pinned image). A meeting with an invited customer is a customer meeting; under
+`meet.guest_lobby` (snapshot in `meet.meeting.guest_lobby`) the customer's token has `lobby: true`
+and `token_lobby_ondemand` (contrib plugin in the same image, Apache-2.0, with `persistent_lobby`)
+holds them in the lobby until a moderator admits them. `meet.max_minutes_internal` /
+`meet.max_minutes_customer` cap the length at creation (422 `MEETING_TOO_LONG`); tokens still end
+30 minutes after the meeting.

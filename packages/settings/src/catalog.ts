@@ -21,6 +21,7 @@ import { CALL_FOLLOW_UP_DEFAULT, CALL_FOLLOW_UP_KEY } from './call-follow-up.ts'
 import { MONITOR_NOTICE_DEFINITION } from './call-monitor.ts';
 import { PRODUCTION_SAMPLING_DEFINITION } from './eval-production.ts';
 import { QUALITY_DRIFT_DEFINITION } from './eval-drift.ts';
+import { ROOM_POLICY_DEFINITIONS } from './meet-policy.ts';
 import { SMART_PUBLISH_DEFINITION } from './smart-publish.ts';
 import { RECORDING_RETENTION_DEFAULT, RECORDING_RETENTION_KEY } from './call-recording.ts';
 import { CONNECTION_TEST_MODE_KEY, CONNECTION_TEST_MODES } from './call-connection-test.ts';
@@ -256,6 +257,7 @@ export const CATALOG: readonly SettingDefinition[] = [
   PRODUCTION_SAMPLING_DEFINITION,
   QUALITY_DRIFT_DEFINITION,
   SMART_PUBLISH_DEFINITION,
+  ...ROOM_POLICY_DEFINITIONS,
   ...ENDPOINT_DEFINITIONS,
   ...CRM_LIST_DEFINITIONS,
   featureFlag('feature.sales.forecast', 'سهمیه‌ها، قلمروها و پیش‌بینی فروش'),

@@ -3,6 +3,7 @@
 import type { Access } from '@lavin/authz';
 import { recordIdOf, type CrmRepository } from '@lavin/crm-adapter';
 import { normalizePersian } from '@lavin/i18n';
+import { readRoomPolicy } from '@lavin/settings';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
@@ -19,12 +20,14 @@ import {
   findMeeting,
   inviteesOf,
   JOIN,
+  meetingType,
+  moderates,
   type MeetingRow,
 } from './meetings.ts';
 
 const name = z.string().trim().min(1).max(200).transform(normalizePersian);
 const invitee = z.union([
-  z.strictObject({ user_id: z.guid() }),
+  z.strictObject({ user_id: z.guid(), moderator: z.boolean().default(false) }),
   z.strictObject({ name, email: z.email().max(200).optional() }),
 ]);
 const createBody = z
@@ -52,12 +55,14 @@ const meetingView = z.object({
   contact_id: z.guid().nullable(),
   starts_at: z.iso.datetime(),
   ends_at: z.iso.datetime(),
+  guest_lobby: z.boolean(),
   invitees: z.array(
     z.object({
       id: z.guid(),
       kind: z.enum(['user', 'customer']),
       user_id: z.guid().nullable(),
       display_name: z.string(),
+      moderator: z.boolean(),
     }),
   ),
 });
@@ -73,11 +78,13 @@ async function toView(pool: Pool, meeting: MeetingRow) {
     contact_id: meeting.contact_id,
     starts_at: meeting.starts_at.toISOString(),
     ends_at: meeting.ends_at.toISOString(),
-    invitees: invitees.map(({ id, kind, user_id, display_name }) => ({
+    guest_lobby: meeting.guest_lobby,
+    invitees: invitees.map(({ id, kind, user_id, display_name, moderator }) => ({
       id,
       kind,
       user_id,
       display_name,
+      moderator,
     })),
   };
 }
@@ -115,11 +122,39 @@ async function issueOwnToken(options: MeetingOptions, request: Request, reply: F
     id: userId,
     name: profile?.display_name ?? userId,
     email: profile?.email,
-    moderator: meeting.created_by === userId,
+    moderator: moderates(meeting, await inviteesOf(options.pool, meeting.id), userId),
   };
   const token = await options.minter.mint(access.tenantId, meeting, participant);
   if (!token) return sendProblem(request, reply, { status: 503, code: 'MEETINGS_NOT_CONFIGURED' });
   return token;
+}
+
+type CreateBody = z.infer<typeof createBody>;
+
+/** T-526: the new meeting's guest-lobby rule, or the policy's limit when it lasts too long. */
+type PolicyCheck = { ok: true; guestLobby: boolean } | { ok: false; type: string; limit: number };
+
+async function roomPolicyOf(
+  options: MeetingOptions,
+  tenantId: string,
+  body: CreateBody,
+): Promise<PolicyCheck> {
+  const policy = await readRoomPolicy(options.pool, tenantId);
+  const type = meetingType(body.invitees);
+  const limit = policy.maxMinutes[type];
+  if (Date.parse(body.ends_at) - Date.parse(body.starts_at) > limit * 60_000)
+    return { ok: false, type, limit };
+  return { ok: true, guestLobby: type === 'customer' && policy.guestLobby };
+}
+
+function tooLong(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  policy: { type: string; limit: number },
+) {
+  const detail = `a ${policy.type} meeting lasts at most ${policy.limit} minutes`;
+  const errors = [{ path: '/ends_at', message: detail }];
+  return sendProblem(request, reply, { status: 422, code: 'MEETING_TOO_LONG', detail, errors });
 }
 
 function createRoute(options: MeetingOptions): FastifyPluginAsyncZod {
@@ -135,6 +170,8 @@ function createRoute(options: MeetingOptions): FastifyPluginAsyncZod {
       });
       if (!related || !actorId)
         return sendDenied(options.audit, request, reply, { status: 404, action: CREATE });
+      const policy = await roomPolicyOf(options, access.tenantId, body);
+      if (!policy.ok) return tooLong(request, reply, policy);
       const creator = { access, actorId, correlationId: request.id };
       const meeting = await transaction(options.pool, (tx) =>
         createMeeting(tx, creator, {
@@ -147,6 +184,7 @@ function createRoute(options: MeetingOptions): FastifyPluginAsyncZod {
           startsAt: body.starts_at,
           endsAt: body.ends_at,
           invitees: body.invitees,
+          guestLobby: policy.guestLobby,
         }),
       );
       if (!meeting) return sendProblem(request, reply, { status: 422, code: 'UNKNOWN_INVITEE' });

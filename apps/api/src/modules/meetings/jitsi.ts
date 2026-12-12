@@ -21,6 +21,8 @@ export interface Participant {
   name: string;
   email?: string | null | undefined;
   moderator: boolean;
+  /** Wait in the lobby until a moderator admits them (T-526: invited customers). */
+  lobby?: boolean | undefined;
 }
 
 export interface RoomToken {
@@ -53,6 +55,21 @@ export interface Minter {
   ): Promise<RoomToken | null>;
 }
 
+/**
+ * The token's user (T-526): prosody's `token_affiliation` makes `moderator: true` (affiliation
+ * `owner`) the room's moderator and everyone else a member; `token_lobby_ondemand` holds a user
+ * with `lobby: true` in the lobby until a moderator admits them.
+ */
+function claims(participant: Participant) {
+  const { email, lobby, ...user } = participant;
+  return {
+    ...user,
+    affiliation: user.moderator ? 'owner' : 'member',
+    ...(email ? { email } : {}),
+    ...(lobby ? { lobby: true } : {}),
+  };
+}
+
 /** `config` is the `.env` default; the active `meet.jitsi` wins on every mint (T-350). */
 export function jitsiMinter(options: { pool: Pool; kek: Kek; config: JitsiConfig }): Minter {
   return {
@@ -62,10 +79,9 @@ export function jitsiMinter(options: { pool: Pool; kek: Kek; config: JitsiConfig
       if (!secret) return null;
       const config = (await readIntegrationEndpoints(options.pool)).jitsi ?? options.config;
       const { notBefore, expiresAt } = tokenWindow(meeting);
-      const { email, ...user } = participant;
       const token = await new SignJWT({
         room: meeting.room_name,
-        context: { user: { ...user, ...(email ? { email } : {}) } },
+        context: { user: claims(participant) },
       })
         .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
         .setIssuer(config.appId)

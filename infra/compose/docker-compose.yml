@@ -434,6 +434,10 @@ services:
   # Profile meet (`pnpm stack:up:meet`, ADR-007, T-124): Jitsi Meet with JWT room auth. Lavin's API
   # mints the tokens (HS256, the same secret stored as `meet.jitsi_app_secret` in conf.secret_ref);
   # anonymous and guest rooms are off. Media: UDP 10000 (open it on the server firewall).
+  # Room policy (T-526): Jicofo's auto-owner is off, so only tokens with `moderator: true` moderate
+  # (`token_affiliation`, shipped in the image); tokens with `lobby: true` (invited customers under
+  # `meet.guest_lobby`) wait in the lobby (`token_lobby_ondemand` from the image's contrib plugins,
+  # Apache-2.0, with `persistent_lobby`).
   jitsi-web:
     profiles: [meet]
     image: jitsi/web:stable-11031@sha256:2183593bbbe1b5e27c368e3737efc51915ce7742de93f594e5ca7950c864c233
@@ -454,6 +458,10 @@ services:
       JWT_ACCEPTED_AUDIENCES: jitsi
       JICOFO_AUTH_PASSWORD: ${JITSI_JICOFO_PASSWORD}
       JVB_AUTH_PASSWORD: ${JITSI_JVB_PASSWORD}
+      ENABLE_AUTO_OWNER: 'false'
+      ENABLE_LOBBY: 'true'
+      XMPP_MODULES: persistent_lobby
+      XMPP_MUC_MODULES: token_affiliation,token_lobby_ondemand
       DEFAULT_LANGUAGE: fa
       TZ: UTC
     depends_on: [jitsi-jvb]
