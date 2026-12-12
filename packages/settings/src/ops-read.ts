@@ -22,7 +22,11 @@ import {
   LOG_LEVEL_KEY,
   LOG_LEVELS,
   TELEMETRY_ENDPOINT_KEY,
+  WORKER_CONCURRENCY_DEFAULT,
+  WORKER_CONCURRENCY_KEY,
+  workerConcurrencySchema,
   type LogLevel,
+  type WorkerConcurrency,
 } from './ops.ts';
 import { activeValues } from './values.ts';
 
@@ -43,6 +47,13 @@ export async function readOpsSettings(db: Database): Promise<OpsSettings> {
     logLevel: LOG_LEVELS.find((known) => known === level) ?? 'info',
     telemetryEndpoint: endpoint.success ? endpoint.data : null,
   };
+}
+
+/** The active `ops.worker_concurrency` (T-529), else one job at a time. */
+export async function readWorkerConcurrency(db: Database): Promise<WorkerConcurrency> {
+  const values = await activeValues(db, NO_TENANT, 'prod', [WORKER_CONCURRENCY_KEY]);
+  const parsed = workerConcurrencySchema.safeParse(values.get(WORKER_CONCURRENCY_KEY)?.value);
+  return parsed.success ? parsed.data : WORKER_CONCURRENCY_DEFAULT;
 }
 
 /** The active `ops.alert_contact` addresses (T-412); none when unset or unreadable. */

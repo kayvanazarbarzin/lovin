@@ -1250,11 +1250,11 @@ Done when: integration: seeded metrics give the expected top slots; thin data re
 Evidence: 2026-12-12 — `publish-slots.integration.test.ts` 4/4 (seeded Telegram metrics → Wednesday 08:00 Tehran first with rate/samples, taken hours skipped, another unit sees only its own slots, thin data → tenant defaults with `not_enough_data`, flag off → 404 `FEATURE_DISABLED`, analytics deny → 403); e2e `publish-hint.e2e.ts` 1/1 (calendar hint shows the best time with its evidence, Bale link → defaults with the "not enough data" note; axe 0 twice); unit: API `publish-slots.test` 3/3, web calendar 5/5, settings 51/51, i18n 23/23; `pnpm openapi:diff` 0 problems; ESLint + typecheck (api, web, settings) clean.
 
 ### T-529 · Worker concurrency setting and deployment controller ADR (KPI-06, E04.F5)
-Status: todo · Size: S · Mode: single · Depends: T-501
+Status: blocked · Size: S · Mode: single · Depends: T-501
 Read: `docs/acceptance-evidence/KPI-REPORT.md` note 2; DECISIONS 2026-12-08 (T-340); `apps/worker/src/config.ts`, `loop.ts`; `docs/security/permission-matrix.csv` `admin.deploy.*`
 Do: worker concurrency per job family as an admin setting (validated range, applied on the next loop without a restart); ADR draft for the allowlisted deployment controller with two-step approval (`admin.deploy.request` / `admin.deploy.approve`). Owner decision: build the controller (new service) or close E04.F5 as out of scope.
 Done when: integration: a concurrency change alters parallel jobs on the next loop and is audited; ADR status set by the owner; KPI-REPORT note 2 updated.
-Evidence:
+Evidence: 2026-12-12 — blocked only on "ADR status set by the owner": ADR-011 (deployment controller, Proposed) needs the owner to build it (new service, profile `deploy`) or close E04.F5. Done parts: setting `ops.worker_concurrency` {render 1–8, export 1–4} (global, `admin.deploy.request`); `startLoop` option `parallel` read before every busy round; `worker-concurrency.integration.test.ts` 1/1 (widths 1 → admin PUT export 3 → next rounds run 3 side by side → back to 1; agent PUT 403; two `admin.settings.change` audit rows and two history versions); worker unit 22/22, `content-render.integration` 3/3, settings unit 51/51; ESLint + typecheck (settings, worker, api) clean; KPI-REPORT note 2 updated.
 
 ### T-530 · P2: additional PBX driver
 Status: todo · Size: M · Mode: single · Depends: owner approval of this P2 item and the PBX choice

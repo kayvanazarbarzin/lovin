@@ -2,6 +2,7 @@
 // waiting, removes the files of expired ones. Runs only with object storage.
 import { exportPendingReports, type ExportJobDeps } from '@lavin/api';
 import type { Running } from '@lavin/events';
+import { readWorkerConcurrency } from '@lavin/settings';
 import type { Health } from './health.ts';
 import { startLoop } from './loop.ts';
 
@@ -11,6 +12,7 @@ export function reportExports(deps: ExportJobDeps | null, health: Health): Runni
   if (!deps) return null;
   return startLoop({
     step: () => exportPendingReports(deps),
+    parallel: async () => (await readWorkerConcurrency(deps.pool)).export,
     idleMs: EXPORT_IDLE_MS,
     report: health.reporter('report-export'),
   });

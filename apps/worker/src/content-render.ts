@@ -12,6 +12,7 @@ import {
   type TemplateLayout,
 } from '@lavin/api';
 import type { Running } from '@lavin/events';
+import { readWorkerConcurrency } from '@lavin/settings';
 import { renderImage } from './content-image.ts';
 import { directionOf, escapeHtml } from './content-text.ts';
 import type { Health } from './health.ts';
@@ -82,6 +83,7 @@ export function contentRenders(
   if (!deps) return null;
   return startLoop({
     step: () => renderPendingContent({ ...deps, render: renderContent }),
+    parallel: async () => (await readWorkerConcurrency(deps.pool)).render,
     idleMs: RENDER_IDLE_MS,
     report: health.reporter('content-render'),
   });

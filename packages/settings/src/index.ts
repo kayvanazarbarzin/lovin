@@ -155,12 +155,15 @@ export {
   LOG_LEVEL_KEY,
   LOG_LEVELS,
   TELEMETRY_ENDPOINT_KEY,
+  WORKER_CONCURRENCY_KEY,
   type LogLevel,
+  type WorkerConcurrency,
 } from './ops.ts';
 export {
   readAlertContacts,
   readBackupSettings,
   readOpsSettings,
+  readWorkerConcurrency,
   type BackupSettings,
   type OpsSettings,
 } from './ops-read.ts';
