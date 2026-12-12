@@ -11,11 +11,8 @@ import {
   readMode,
   type CalendarData,
 } from '../../../features/calendar/calendar-model.ts';
-import {
-  PublishHint,
-  readHintChannel,
-  type PublishSlots,
-} from '../../../features/calendar/PublishHint.tsx';
+import { PublishHint } from '../../../features/calendar/PublishHint.tsx';
+import { readHintChannel, type PublishSlots } from '../../../features/calendar/publish-hint.ts';
 import { Forbidden } from '../../../features/shell/Forbidden.tsx';
 import { getLocale, getT, getWeekStart } from '../../../lib/locale.ts';
 import { apiFetch, requireSession } from '../../../lib/session.ts';

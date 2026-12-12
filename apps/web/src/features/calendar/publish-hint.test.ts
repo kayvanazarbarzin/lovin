@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ratePercent, readHintChannel } from './PublishHint.tsx';
+import { ratePercent, readHintChannel } from './publish-hint.ts';
 
 describe('publish hint helpers', () => {
   it('reads a known channel, else Telegram', () => {
