@@ -48,7 +48,8 @@ describe('Jalali ⇄ UTC', () => {
       const date = new Date(instant);
       expect(iso(fromJalali(jalaliOf(date)))).toBe(iso(date));
     }
-  });
+    // About 11 000 Intl round trips: 5.1 s on a busy CI runner (v1.1.0-rc.4), so not the 5 s default.
+  }, 30_000);
 
   it('Tehran DST (until 2022): skipped hour moves forward, repeated hour takes the earlier instant', () => {
     // 2021-03-22 00:00 +03:30 jumped to 01:00 +04:30; 00:30 never happened on 1400/01/02.
