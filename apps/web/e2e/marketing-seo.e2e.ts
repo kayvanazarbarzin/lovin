@@ -1,7 +1,8 @@
-// T-512 in a real browser against real Keycloak and the marketing API, with `feature.marketing.seo`
-// on: the public landing page carries the canonical, hreflang and JSON-LD the audit checks; a
-// marketing manager runs the SEO audit and reads the page's findings with their fixes. axe finds
-// nothing on the report.
+// T-512 and T-513 in a real browser against real Keycloak and the marketing API, with
+// `feature.marketing.seo` on: the public landing page carries the canonical, hreflang and JSON-LD
+// the audit checks and `/sitemap.xml` lists both public pages; a marketing manager runs the SEO
+// audit, reads the findings with their fixes and gives both pages the same keyword, which warns of
+// the overlap. axe finds nothing on the report.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -32,6 +33,7 @@ let base: string;
 let tenant: string;
 const unit = randomUUID();
 const code = 'SeoPage001';
+const second = 'SeoPage002';
 const manager: RealmUser = { username: 'seo1', password: randomBytes(12).toString('hex') };
 
 test.describe.configure({ mode: 'serial' });
@@ -86,6 +88,13 @@ async function seedCampaign(user: string) {
              $5, $6)`,
     [tenant, unit, campaign, code, await seedLanding(user), user],
   );
+  await pool.query(
+    `INSERT INTO mktg.lead_form (tenant_id, business_unit_id, campaign_id, code, title, fields,
+       consent_text, created_by)
+     VALUES ($1, $2, $3, $4, 'همایش فروش زمستان', '[{"name": "full_name", "required": true}]',
+             'موافقم.', $5)`,
+    [tenant, unit, campaign, second, user],
+  );
 }
 
 async function seed(subject: string) {
@@ -129,7 +138,7 @@ test.beforeAll(async () => {
   await syncDefinitions(pool, CATALOG);
   await seed(await createRealmUser(realm, manager));
   api = await startApi(pool, realm.keycloakUrl, (audit) => [
-    marketingRoutes({ pool, audit, webUrl: base }),
+    marketingRoutes({ pool, audit, webUrl: base, tenantId: tenant }),
   ]);
   web = await startWeb({ port, base, realm, cache: valkey, apiUrl: api.url, name: 'seo' });
 });
@@ -167,4 +176,20 @@ test('the public page carries its SEO facts and the audit reports its faults', a
   await expect(item).toContainText('توضیح متا (نخستین بند)');
   await expect(item).toContainText('canonical با http');
   await expectNoAxeViolations(page);
+  for (const title of ['ثبت‌نام در جشنوارهٔ نوروزی فروشگاه', 'همایش فروش زمستان']) {
+    const card = page.getByRole('listitem').filter({ hasText: title });
+    const form = card.getByRole('form', { name: `کلیدواژه‌های «${title}»` });
+    await form.getByLabel('کلیدواژه‌ها (با ویرگول یا خط جدا کنید)').fill('جشنواره نوروز');
+    await form.getByRole('button', { name: 'ذخیرهٔ کلیدواژه‌ها' }).click();
+    await expect(card).toContainText('کلیدواژه‌ها: جشنواره نوروز', { timeout: 30_000 });
+    await hydrated(page);
+  }
+  await expect(page.getByText(/هم‌پوشانی کلیدواژه/u).first()).toBeVisible();
+  await expect(page.getByText(/هم‌پوشانی کلیدواژه/u)).toHaveCount(2);
+  await expectNoAxeViolations(page);
+  const sitemap = await page.request.get(`${base}/sitemap.xml`);
+  expect(sitemap.headers()['content-type']).toContain('application/xml');
+  const xml = await sitemap.text();
+  expect(xml).toContain(`<loc>${base}/f/${code}</loc>`);
+  expect(xml).toContain(`<loc>${base}/f/${second}</loc>`);
 });

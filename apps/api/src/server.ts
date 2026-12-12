@@ -197,7 +197,7 @@ const app = await buildApp({
       campaigns: campaignVisible,
       ...(aiGateway ? { embed: gatewayEmbedder(aiGateway), gateway: aiGateway } : {}),
     }),
-    marketingRoutes({ pool, audit, crm, webUrl: config.webUrl }),
+    marketingRoutes({ pool, audit, crm, webUrl: config.webUrl, tenantId: config.tenantId }),
     analyticsRoutes({ pool, audit, files }),
     quotaRoutes({ pool, audit }),
     calendarRoutes({ pool, audit }),

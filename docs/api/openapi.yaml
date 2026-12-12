@@ -3053,6 +3053,50 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /marketing/seo/keywords:
+    get:
+      tags: [marketing]
+      summary: نگاشت کلیدواژه → صفحهٔ عمومی با هشدار هم‌پوشانی (یک کلیدواژه روی چند صفحه) و پیشنهاد پیوند درونی (T-513، MKT-010)
+      x-permission: marketing.campaign.view
+      x-feature: feature.marketing.seo
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SeoKeywordMapping' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /marketing/seo/pages/{id}/keywords:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    put:
+      tags: [marketing]
+      summary: جایگزینی کلیدواژه‌های یک صفحهٔ عمومی (id = فرم سرنخ؛ نرمال‌سازی فارسی و حروف کوچک، حداکثر ۲۰) — T-513
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.seo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [keywords]
+              properties:
+                keywords: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 100 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SeoKeywordMapping' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /public/marketing/sitemap.xml:
+    get:
+      tags: [marketing]
+      summary: sitemap.xml صفحه‌های عمومی tenant نصب (LAVIN_TENANT_ID) با lastmod؛ بالای ۵۰٬۰۰۰ نشانی، sitemapindex و ?page=N (T-513)
+      x-permission: public
+      security: []
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 10000 } }
+      responses:
+        '200': { description: sitemaps.org 0.9 urlset or sitemapindex, content: { application/xml: { schema: { type: string } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { description: Rate limited }
+
   /campaigns/{id}/experiments:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -7237,6 +7281,21 @@ components:
             version: { type: integer }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
+    SeoKeywordMapping:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [lead_form_id, url, keywords, warnings, suggestions]
+            properties:
+              lead_form_id: { type: string, format: uuid }
+              url: { type: string }
+              keywords: { type: array, items: { type: string } }
+              warnings: { type: array, items: { type: object, properties: { keyword: { type: string }, urls: { type: array, items: { type: string } } } } }
+              suggestions: { type: array, items: { type: object, properties: { keyword: { type: string }, url: { type: string } } } }
     SeoAuditReport:
       type: object
       required: [audited_at, pages]

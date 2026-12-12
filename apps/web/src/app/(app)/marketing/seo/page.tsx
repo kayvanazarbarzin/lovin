@@ -3,6 +3,7 @@
 // text, broken internal links and orphan pages — with a fix for each finding; editors re-run it.
 // While `feature.marketing.seo` is off the page says so.
 import { formatDate } from '@lavin/i18n';
+import type { KeywordMapping } from '../../../../features/marketing/SeoKeywords.tsx';
 import { SeoReport, type SeoPage } from '../../../../features/marketing/SeoReport.tsx';
 import { SeoRerun } from '../../../../features/marketing/SeoRerun.tsx';
 import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
@@ -23,8 +24,13 @@ export default async function SeoPage() {
   const session = await requireSession('/marketing/seo');
   const permissions = (await loadMe())?.permissions ?? {};
   if (!allows(permissions, 'marketing.campaign.view')) return <Forbidden title="seo.title" />;
-  const response = await apiFetch(session, '/marketing/seo/audit');
+  const [response, mapping] = await Promise.all([
+    apiFetch(session, '/marketing/seo/audit'),
+    apiFetch(session, '/marketing/seo/keywords'),
+  ]);
   const report = response.ok ? ((await response.json()) as Report) : null;
+  const keywords = mapping.ok ? ((await mapping.json()) as { items: KeywordMapping[] }).items : [];
+  const canEdit = allows(permissions, 'marketing.campaign.edit');
   const at = report?.audited_at
     ? t('seo.audited', { at: formatDate(new Date(report.audited_at), { locale, withTime: true }) })
     : t('seo.never');
@@ -39,9 +45,9 @@ export default async function SeoPage() {
           <p className="text-sm">{t('seo.note')}</p>
           <div className="flex flex-wrap items-end gap-3">
             <p className="text-sm">{at}</p>
-            {allows(permissions, 'marketing.campaign.edit') ? <SeoRerun /> : null}
+            {canEdit ? <SeoRerun /> : null}
           </div>
-          <SeoReport pages={report.pages} t={t} />
+          <SeoReport pages={report.pages} keywords={keywords} canEdit={canEdit} t={t} />
         </section>
       ) : (
         <p role="status">{t(response.status === 404 ? 'seo.disabled' : 'common.error')}</p>

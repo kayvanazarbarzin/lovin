@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lavin's schema of a sitemaps.org 0.9 sitemap index (T-513): at most 50 000 <sitemap>, each an
+     absolute <loc> and an optional <lastmod> (W3C date or datetime). -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="http://www.sitemaps.org/schemas/sitemap/0.9"
+           xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+           elementFormDefault="qualified">
+  <xs:element name="sitemapindex">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="sitemap" minOccurs="1" maxOccurs="50000">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="loc" type="loc"/>
+              <xs:element name="lastmod" type="lastmod" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:simpleType name="loc">
+    <xs:restriction base="xs:anyURI">
+      <xs:minLength value="12"/>
+      <xs:maxLength value="2048"/>
+      <xs:pattern value="https?://.+"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="lastmod">
+    <xs:union memberTypes="xs:date xs:dateTime"/>
+  </xs:simpleType>
+</xs:schema>

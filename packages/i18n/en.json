@@ -2173,5 +2173,12 @@
   "seo.finding.lang_mismatch": "Most of the page is in Latin script but it is declared Persian (fa); write the copy in Persian.",
   "seo.finding.image_alt_missing": "{value} image(s) have no alternative text; describe each image briefly.",
   "seo.finding.link_broken": "{value} internal link(s) are broken (a page that is not public or does not exist); fix or remove them.",
-  "seo.finding.page_orphan": "No other public page links here; link to it from related pages."
+  "seo.finding.page_orphan": "No other public page links here; link to it from related pages.",
+  "seo.keyword.list": "Keywords",
+  "seo.keyword.none": "no keyword set yet",
+  "seo.keyword.form": "Keywords of “{title}”",
+  "seo.keyword.label": "Keywords (separate with commas or lines)",
+  "seo.keyword.save": "Save keywords",
+  "seo.keyword.cannibal": "Keyword overlap: “{keyword}” is also set for {urls}; give each keyword to one page.",
+  "seo.keyword.suggest": "Internal link idea: this page mentions “{keyword}”; link it to {url}."
 }

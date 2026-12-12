@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Lavin's schema of a sitemaps.org 0.9 urlset (T-513), written from the protocol text: at most
+     50 000 <url>, each an absolute <loc> of at most 2 048 characters and optional <lastmod>
+     (W3C date or datetime), <changefreq> and <priority> (0.0–1.0). -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="http://www.sitemaps.org/schemas/sitemap/0.9"
+           xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+           elementFormDefault="qualified">
+  <xs:element name="urlset">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="url" minOccurs="0" maxOccurs="50000">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="loc" type="loc"/>
+              <xs:element name="lastmod" type="lastmod" minOccurs="0"/>
+              <xs:element name="changefreq" type="changefreq" minOccurs="0"/>
+              <xs:element name="priority" type="priority" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+    </xs:complexType>
+  </xs:element>
+  <xs:simpleType name="loc">
+    <xs:restriction base="xs:anyURI">
+      <xs:minLength value="12"/>
+      <xs:maxLength value="2048"/>
+      <xs:pattern value="https?://.+"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="lastmod">
+    <xs:union memberTypes="xs:date xs:dateTime"/>
+  </xs:simpleType>
+  <xs:simpleType name="changefreq">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="always"/>
+      <xs:enumeration value="hourly"/>
+      <xs:enumeration value="daily"/>
+      <xs:enumeration value="weekly"/>
+      <xs:enumeration value="monthly"/>
+      <xs:enumeration value="yearly"/>
+      <xs:enumeration value="never"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:simpleType name="priority">
+    <xs:restriction base="xs:decimal">
+      <xs:minInclusive value="0.0"/>
+      <xs:maxInclusive value="1.0"/>
+    </xs:restriction>
+  </xs:simpleType>
+</xs:schema>

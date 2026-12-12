@@ -20,15 +20,15 @@ export async function landingDraftUnit(
 }
 
 /**
- * Title and every block (type, direction, text — an image block's text is its alt text) of the
- * newest approved version, or null when no version is approved yet (the SEO audit, T-512).
+ * Title, every block (type, direction, text — an image block's text is its alt text) and the
+ * approval time of the newest approved version, or null when none is approved yet (T-512, T-513).
  */
 export async function approvedLandingContent(
   db: Queryable,
   input: { tenantId: string; draftId: string },
 ) {
-  const { rows } = await db.query<{ title: string; body: DraftBody }>(
-    `SELECT d.title, v.body
+  const { rows } = await db.query<{ title: string; body: DraftBody; approved_at: Date }>(
+    `SELECT d.title, v.body, r.updated_at AS approved_at
        FROM cntn.review r
        JOIN cntn.draft d ON d.id = r.draft_id
        JOIN cntn.draft_version v ON v.draft_id = r.draft_id AND v.number = r.version_number
@@ -39,7 +39,7 @@ export async function approvedLandingContent(
   const row = rows[0];
   if (!row) return null;
   const blocks = row.body.blocks.map(({ type, dir, text }) => ({ type, dir, text }));
-  return { title: row.title, blocks };
+  return { title: row.title, blocks, approved_at: row.approved_at };
 }
 
 /**
@@ -49,5 +49,5 @@ export async function approvedLandingContent(
 export async function approvedLanding(db: Queryable, input: { tenantId: string; draftId: string }) {
   const landing = await approvedLandingContent(db, input);
   if (!landing) return null;
-  return { ...landing, blocks: landing.blocks.filter((block) => block.type !== 'image') };
+  return { title: landing.title, blocks: landing.blocks.filter((block) => block.type !== 'image') };
 }

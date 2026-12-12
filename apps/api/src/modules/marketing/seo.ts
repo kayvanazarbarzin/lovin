@@ -20,6 +20,7 @@ interface PublicPageRow {
   code: string;
   title: string;
   landing_draft_id: string | null;
+  updated_at: Date;
 }
 
 /** The tenant's public base URL (no trailing slash). */
@@ -32,7 +33,7 @@ export async function pageBase(db: Queryable, tenantId: string, webUrl: string) 
 
 async function publicPages(db: Queryable, tenantId: string) {
   const { rows } = await db.query<PublicPageRow>(
-    `SELECT f.id, f.code, f.title, f.landing_draft_id
+    `SELECT f.id, f.code, f.title, f.landing_draft_id, f.updated_at
        FROM mktg.lead_form f JOIN mktg.campaign c ON c.id = f.campaign_id
       WHERE f.tenant_id = $1 AND f.status = 'active'
         AND c.status NOT IN ('paused', 'completed', 'cancelled')
@@ -42,14 +43,27 @@ async function publicPages(db: Queryable, tenantId: string) {
   return rows;
 }
 
-async function auditInput(db: Queryable, tenantId: string, base: string) {
-  const pages: AuditPage[] = [];
+export interface ContentPage extends AuditPage {
+  /** Last change of the page: the form's or its landing's approval, whichever is later. */
+  lastmod: Date;
+}
+
+/** Every public page of the tenant with what it renders and its content blocks. */
+export async function contentPages(db: Queryable, tenantId: string, base: string) {
+  const pages: ContentPage[] = [];
   for (const row of await publicPages(db, tenantId)) {
     const draftId = row.landing_draft_id;
     const landing = draftId ? await approvedLandingContent(db, { tenantId, draftId }) : null;
     const facts = pageFacts({ code: row.code, formTitle: row.title, landing, base });
-    pages.push({ id: row.id, code: row.code, facts, blocks: landing?.blocks ?? [] });
+    const approved = landing?.approved_at.getTime() ?? 0;
+    const lastmod = new Date(Math.max(row.updated_at.getTime(), approved));
+    pages.push({ id: row.id, code: row.code, facts, blocks: landing?.blocks ?? [], lastmod });
   }
+  return pages;
+}
+
+async function auditInput(db: Queryable, tenantId: string, base: string) {
+  const pages = await contentPages(db, tenantId, base);
   const { rows } = await db.query<{ code: string }>(
     'SELECT code FROM mktg.short_link WHERE tenant_id = $1',
     [tenantId],

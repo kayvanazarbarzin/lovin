@@ -11,6 +11,8 @@ export interface MarketingOptions {
   webUrl: string;
   /** CRM for lead form submissions; without it public forms show but do not accept submissions. */
   crm?: CrmRepository | null;
+  /** The installation's tenant (LAVIN_TENANT_ID): whose sitemap `/sitemap.xml` serves (T-513). */
+  tenantId?: string | null;
 }
 
 /** The acting user, or null for a principal without a profile (refused by the caller). */
