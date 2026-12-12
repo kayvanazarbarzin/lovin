@@ -2972,8 +2972,11 @@ paths:
     get:
       tags: [marketing]
       summary: هدایت لینک کوتاه (وب /l/{code} را به اینجا می‌فرستد)؛ یک ردیف کلیک بدون IP و user agent، فقط پرچم ربات
+      description: با visitor و آزمایش در جریانِ متن touchpoint این لینک، کلیک تبدیل آن بازدیدکنندهٔ دیده‌شده است (T-510).
       x-permission: public
       security: []
+      parameters:
+        - { name: visitor, in: query, schema: { type: string, maxLength: 128 }, description: 'شناسهٔ تصادفی بازدیدکننده یا مخاطب برای آزمایش A/B (T-510)؛ فقط hash آن نگه داشته می‌شود' }
       responses:
         '302': { description: Redirect to the target (Location) }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2984,8 +2987,11 @@ paths:
     get:
       tags: [marketing]
       summary: فرم فعال یک کمپین در جریان با متن نسخهٔ تأییدشدهٔ صفحهٔ فرود (بدون تصویر)
+      description: با آزمایش A/B روی فرم (T-510) experiment = واریانت بازدیدکننده (headline یا cta)؛ نخستین دیدن ثبت می‌شود.
       x-permission: public
       security: []
+      parameters:
+        - { name: visitor, in: query, schema: { type: string, maxLength: 128 }, description: 'شناسهٔ تصادفی بازدیدکننده یا مخاطب برای آزمایش A/B (T-510)؛ فقط hash آن نگه داشته می‌شود' }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublicLeadForm' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -3010,6 +3016,82 @@ paths:
         '422': { description: 'FIELD_REQUIRED | FIELD_NOT_IN_FORM' }
         '429': { description: Rate limited }
         '503': { description: CRM_UNAVAILABLE }
+
+  /public/marketing/experiments/{id}/variant:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string, maxLength: 64 } } ]
+    get:
+      tags: [marketing]
+      summary: واریانت متن touchpoint برای یک بازدیدکننده (T-510)؛ نخستین دیدن ثبت می‌شود؛ آزمایش متوقف‌شده برنده (یا baseline) را می‌دهد
+      x-permission: public
+      security: []
+      parameters:
+        - { name: visitor, in: query, schema: { type: string, maxLength: 128 }, description: 'شناسهٔ تصادفی بازدیدکننده یا مخاطب برای آزمایش A/B (T-510)؛ فقط hash آن نگه داشته می‌شود' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [variant, text], properties: { variant: { type: string }, text: { type: string } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { description: Rate limited }
+
+  /campaigns/{id}/experiments:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [marketing]
+      summary: آزمایش‌های A/B کمپین با شمار زندهٔ نمایش و تبدیل (T-510، MKT-009)؛ result تا توقف null است
+      x-permission: marketing.campaign.view
+      x-feature: feature.marketing.experiments
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Experiment' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [marketing]
+      summary: پیش‌نویس آزمایش A/B روی یک touchpoint (touchpoint_text، معیار کلیک) یا یک فرم (landing_headline | form_cta، معیار ارسال)
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.experiments
+      x-events: [marketing.experiment.created.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ExperimentCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Experiment' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'VALIDATION_FAILED | UNKNOWN_EXPERIMENT_SUBJECT' }
+
+  /experiments/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [marketing]
+      summary: یک آزمایش A/B با واریانت‌ها، شمارها و نتیجهٔ قفل‌شده پس از توقف (T-510)
+      x-permission: marketing.campaign.view
+      x-feature: feature.marketing.experiments
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Experiment' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /experiments/{id}/start:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [marketing]
+      summary: شروع آزمایش پیش‌نویس (T-510)؛ روی هر touchpoint و هر فرم یک آزمایش در جریان
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.experiments
+      x-events: [marketing.experiment.started.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Experiment' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'EXPERIMENT_NOT_DRAFT | EXPERIMENT_RUNNING' }
+
+  /experiments/{id}/stop:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [marketing]
+      summary: توقف دستی (T-510)؛ اگر نمونه کامل است آزمون z تصمیم می‌گیرد، وگرنه بدون برنده؛ نتیجه قفل می‌شود
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.experiments
+      x-events: [marketing.experiment.stopped.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Experiment' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: EXPERIMENT_NOT_RUNNING }
 
   /marketing/segments:
     get:
@@ -7133,6 +7215,91 @@ components:
             version: { type: integer }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
+    ExperimentCreate:
+      type: object
+      required: [name, target, min_sample, max_days, variants]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        target: { type: string, enum: [touchpoint_text, landing_headline, form_cta] }
+        touchpoint_id: { type: string, format: uuid, description: فقط و الزاماً برای touchpoint_text }
+        lead_form_id: { type: string, format: uuid, description: فقط و الزاماً برای landing_headline و form_cta }
+        min_sample: { type: integer, minimum: 10, maximum: 1000000, description: کمینهٔ نمایش هر واریانت پیش از آزمون }
+        max_days: { type: integer, minimum: 1, maximum: 180 }
+        significance: { type: number, enum: [0.01, 0.05, 0.1], default: 0.05 }
+        variants:
+          type: array
+          minItems: 2
+          maxItems: 4
+          description: کلیدهای یکتا a–d، جمع وزن‌ها ۱۰۰، دقیقاً یک baseline
+          items:
+            type: object
+            required: [key, text, weight, baseline]
+            additionalProperties: false
+            properties:
+              key: { type: string, enum: [a, b, c, d] }
+              text: { type: string, minLength: 1, maxLength: 2000 }
+              weight: { type: integer, minimum: 1, maximum: 99 }
+              baseline: { type: boolean }
+    Experiment:
+      type: object
+      required: [id, campaign_id, touchpoint_id, lead_form_id, name, target, metric, min_sample, max_days, significance, status, created_at, started_at, stopped_at, ends_at, stop_reason, sample_reached, version, variants, result]
+      properties:
+        id: { type: string, format: uuid }
+        campaign_id: { type: string, format: uuid }
+        touchpoint_id: { type: string, format: uuid, nullable: true }
+        lead_form_id: { type: string, format: uuid, nullable: true }
+        name: { type: string }
+        target: { type: string, enum: [touchpoint_text, landing_headline, form_cta] }
+        metric: { type: string, enum: [click, submission] }
+        min_sample: { type: integer }
+        max_days: { type: integer }
+        significance: { type: number }
+        status: { type: string, enum: [draft, running, stopped] }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time, nullable: true }
+        stopped_at: { type: string, format: date-time, nullable: true }
+        ends_at: { type: string, format: date-time, nullable: true }
+        stop_reason: { type: string, enum: [sample_reached, max_duration, manual], nullable: true }
+        sample_reached: { type: boolean }
+        version: { type: integer }
+        variants:
+          type: array
+          items:
+            type: object
+            required: [key, text, weight, baseline, exposures, conversions, rate]
+            properties:
+              key: { type: string }
+              text: { type: string }
+              weight: { type: integer }
+              baseline: { type: boolean }
+              exposures: { type: integer, description: بازدیدکننده/مخاطب یکتا }
+              conversions: { type: integer }
+              rate: { type: number, nullable: true }
+        result:
+          type: object
+          nullable: true
+          description: فقط پس از توقف؛ قفل‌شده
+          required: [decision, winner, reason, significance, corrected_significance, arms, comparisons]
+          properties:
+            decision: { type: string, enum: [winner, no_winner] }
+            winner: { type: string, nullable: true }
+            reason: { type: string, enum: [sample_reached, max_duration, manual] }
+            significance: { type: number }
+            corrected_significance: { type: number, description: سطح معناداری تقسیم بر شمار مقایسه‌ها (Bonferroni) }
+            arms: { type: array, items: { type: object, properties: { key: { type: string }, exposures: { type: integer }, conversions: { type: integer }, rate: { type: number } } } }
+            comparisons:
+              type: array
+              items:
+                type: object
+                properties:
+                  key: { type: string }
+                  difference: { type: number }
+                  ci_low: { type: number }
+                  ci_high: { type: number }
+                  z: { type: number }
+                  p_value: { type: number }
+                  significant: { type: boolean }
     PublicLeadForm:
       type: object
       properties:
@@ -7144,6 +7311,14 @@ components:
           properties:
             title: { type: string }
             blocks: { type: array, items: { type: object, properties: { type: { type: string }, dir: { type: string }, text: { type: string } } } }
+        experiment:
+          type: object
+          required: [id, variant]
+          properties:
+            id: { type: string, format: uuid }
+            variant: { type: string }
+            headline: { type: string, description: landing_headline — جای عنوان }
+            cta: { type: string, description: form_cta — متن دکمهٔ ارسال }
     LeadFormSubmission:
       type: object
       required: [values, consent]
@@ -7158,6 +7333,7 @@ components:
             email: { type: string, format: email, maxLength: 200 }
             company_name: { type: string, maxLength: 200 }
         consent: { type: boolean, description: تیک رضایت؛ در هر حال یک رکورد رضایت ثبت می‌شود }
+        visitor: { type: string, maxLength: 128, description: همان شناسهٔ بازدیدکنندهٔ فرم؛ ارسال تبدیل آزمایش A/B است (T-510) }
         utm: { $ref: '#/components/schemas/Utm' }
     SubmissionReceipt:
       type: object

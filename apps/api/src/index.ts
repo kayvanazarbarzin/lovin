@@ -51,6 +51,7 @@ export {
   collectContentMetrics,
   marketingRoutes,
   refreshAllAttribution,
+  stopDueExperiments,
   refreshMarketingAnalytics,
   runDueTouchpoints,
   type CampaignRunDeps,

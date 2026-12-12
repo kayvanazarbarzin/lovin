@@ -4,12 +4,23 @@
 // GET /public/marketing/forms/{code} → an active form and the approved landing content around it.
 // POST /public/marketing/forms/{code}/submissions → one lead through the CRM intake;
 // the answer never echoes personal data. Without a CRM the form shows but submissions get 503.
+// A/B experiments (T-510): `?visitor=` on the form and link routes and `visitor` in a submission
+// assign, expose and convert; GET /public/marketing/experiments/{id}/variant gives a
+// touchpoint-text variant.
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendProblem } from '../../problem.ts';
 import { clientRateLimit } from '../../rate-limit.ts';
 import { approvedLanding } from '../content/index.ts';
 import { submitFormLead, type FormLead } from '../crm/index.ts';
+import {
+  convert,
+  expose,
+  formExperiment,
+  formVariant,
+  linkExperiment,
+  publicExperiment,
+} from './experiment-traffic.ts';
 import { findPublicForm, FORM_FIELDS, type PublicForm } from './lead-forms.ts';
 import type { MarketingOptions } from './options.ts';
 import { utm } from './schemas.ts';
@@ -19,6 +30,7 @@ const tags = ['marketing'];
 const config = { permission: 'public' as const };
 const FORM_CODE = /^[0-9A-Za-z]{10}$/u;
 const formParams = z.object({ code: z.string().max(64) });
+const visitorQuery = z.object({ visitor: z.string().max(128).optional() });
 
 const values = z.strictObject({
   full_name: z.string().trim().min(1).max(200).optional(),
@@ -26,7 +38,12 @@ const values = z.strictObject({
   email: z.email().max(200).optional(),
   company_name: z.string().trim().min(1).max(200).optional(),
 });
-const submission = z.strictObject({ values, consent: z.boolean(), utm: utm.default({}) });
+const submission = z.strictObject({
+  values,
+  consent: z.boolean(),
+  utm: utm.default({}),
+  visitor: z.string().max(128).optional(),
+});
 const submissionHeaders = z.object({ 'idempotency-key': z.string().min(8).max(128).optional() });
 const publicForm = z.object({
   title: z.string(),
@@ -38,6 +55,14 @@ const publicForm = z.object({
       blocks: z.array(z.object({ type: z.string(), dir: z.string(), text: z.string() })),
     })
     .nullable(),
+  experiment: z
+    .object({
+      id: z.guid(),
+      variant: z.string(),
+      headline: z.string().optional(),
+      cta: z.string().optional(),
+    })
+    .optional(),
 });
 
 /** A value for a field the form does not ask for, or a missing required one. */
@@ -78,6 +103,7 @@ function linkRoute(app: Parameters<FastifyPluginAsyncZod>[0], options: Marketing
     tags,
     security: [],
     params: z.object({ code: z.string().max(64) }),
+    querystring: visitorQuery,
     response: { 302: z.null().describe('Redirect to the target (Location)') },
   };
   app.get('/public/marketing/links/:code', { config, schema }, async (request, reply) => {
@@ -88,13 +114,21 @@ function linkRoute(app: Parameters<FastifyPluginAsyncZod>[0], options: Marketing
     const bot = isBot(request.headers['user-agent']);
     const target = SHORT_CODE.test(code) ? await followLink(options.pool, { code, bot }) : null;
     if (!target) return sendProblem(request, reply, { status: 404, code: 'NOT_FOUND' });
+    const experiment = await linkExperiment(options.pool, code);
+    if (experiment) await convert(options.pool, experiment, request.query.visitor);
     return reply.redirect(target, 302);
   });
 }
 
 function formRoute(app: Parameters<FastifyPluginAsyncZod>[0], options: MarketingOptions) {
   const admit = clientRateLimit({ perMinute: 60 });
-  const schema = { tags, security: [], params: formParams, response: { 200: publicForm } };
+  const schema = {
+    tags,
+    security: [],
+    params: formParams,
+    querystring: visitorQuery,
+    response: { 200: publicForm },
+  };
   app.get('/public/marketing/forms/:code', { config, schema }, async (request, reply) => {
     reply.header('cache-control', 'no-store');
     if (!admit(request.ip))
@@ -107,7 +141,14 @@ function formRoute(app: Parameters<FastifyPluginAsyncZod>[0], options: Marketing
       ? await approvedLanding(options.pool, { tenantId: form.tenant_id, draftId })
       : null;
     const { title, fields, consent_text } = form;
-    return reply.send({ title, fields, consent_text, landing });
+    const experiment = await formVariant(options.pool, form.id, request.query.visitor);
+    return reply.send({
+      title,
+      fields,
+      consent_text,
+      landing,
+      ...(experiment ? { experiment } : {}),
+    });
   });
 }
 
@@ -141,13 +182,44 @@ function submitRoute(app: Parameters<FastifyPluginAsyncZod>[0], options: Marketi
       );
       if (result.kind === 'conflict')
         return sendProblem(request, reply, { status: 409, code: result.code });
+      const experiment = result.kind === 'created' && (await formExperiment(options.pool, form.id));
+      if (experiment) await convert(options.pool, experiment, request.body.visitor);
       return reply.code(result.kind === 'created' ? 201 : 200).send({ status: 'received' });
+    },
+  );
+}
+
+function variantRoute(app: Parameters<FastifyPluginAsyncZod>[0], options: MarketingOptions) {
+  const admit = clientRateLimit({ perMinute: 60 });
+  const variant = z.object({ variant: z.string(), text: z.string() });
+  const schema = {
+    tags,
+    security: [],
+    params: z.object({ id: z.string().max(64) }),
+    querystring: visitorQuery,
+    response: { 200: variant },
+  };
+  app.get(
+    '/public/marketing/experiments/:id/variant',
+    { config, schema },
+    async (request, reply) => {
+      reply.header('cache-control', 'no-store');
+      if (!admit(request.ip))
+        return sendProblem(request, reply, { status: 429, code: 'RATE_LIMITED' });
+      const { id } = request.params;
+      const row = z.guid().safeParse(id).success
+        ? await publicExperiment(options.pool, id)
+        : undefined;
+      if (!row) return sendProblem(request, reply, { status: 404, code: 'NOT_FOUND' });
+      const chosen = await expose(options.pool, row, request.query.visitor);
+      return reply.send({ variant: chosen.key, text: chosen.text });
     },
   );
 }
 
 export function publicMarketingRoutes(options: MarketingOptions): FastifyPluginAsyncZod {
   return async (app) => {
+    variantRoute(app, options);
     linkRoute(app, options);
     formRoute(app, options);
     submitRoute(app, options);

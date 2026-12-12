@@ -16,4 +16,5 @@ export { refreshMarketingAnalytics } from './analytics.ts';
 export { ATTRIBUTION_FEATURE, refreshAllAttribution } from './attribution-data.ts';
 export { ATTRIBUTION_MODELS, type AttributionModel } from './attribution.ts';
 export { creditsByCampaign, lastRefresh } from './attribution-report.ts';
+export { stopDueExperiments } from './experiment-stop.ts';
 export { collectContentMetrics, type MetricsDeps } from './content-metrics.ts';

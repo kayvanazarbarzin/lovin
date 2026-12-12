@@ -18,7 +18,7 @@ export interface Actor {
 }
 
 export type Entity =
-  'workspace' | 'campaign' | 'touchpoint' | 'segment' | 'short_link' | 'lead_form';
+  'workspace' | 'campaign' | 'touchpoint' | 'segment' | 'short_link' | 'lead_form' | 'experiment';
 
 export type UpdateResult<Row> =
   | { kind: 'updated'; row: Row }
@@ -94,7 +94,7 @@ export interface Change {
   entity: Entity;
   /** Audit action; default: the campaign create/edit permission. */
   action?: string;
-  kind: 'created' | 'updated';
+  kind: 'created' | 'updated' | 'started' | 'stopped';
   id: string;
   version: number;
   payload: Record<string, unknown>;

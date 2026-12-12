@@ -250,6 +250,7 @@ describe('worker crash and restart (T-101)', () => {
         'content-review-starter',
         'cti-follow-up',
         'engine-relay',
+        'experiment-stop',
         'external:ai.release.check',
         'external:ai.release.evaluate',
         'external:ai.release.rollback',

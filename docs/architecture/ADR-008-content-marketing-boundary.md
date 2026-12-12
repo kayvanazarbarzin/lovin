@@ -140,3 +140,13 @@ hourly; or `POST /reports/marketing/attribution/refresh`) replaces a tenant's ro
 transaction. Journeys read `sale.crm_record`, `sale.lead_merge`, the audit trail of deal moves and
 `chnl.broadcast_recipient` read-only (§3). Behind `feature.marketing.attribution`; settings key
 `marketing.attribution`; no new schema, permission or dependency.
+
+## Amendment 3 (T-510, 2026-12-12) — A/B experiments
+`mktg` gains `experiment` (per campaign: one touchpoint — target touchpoint_text, metric click —
+or one lead form — landing_headline | form_cta, metric submission; minimum sample per arm,
+maximum duration, significance 0.01|0.05|0.10, status draft|running|stopped, a result written once
+at the stop), `experiment_variant` (keys a–d, weights summing to 100, one baseline; never edited)
+and `experiment_exposure` (one row per experiment and subject hash: sha256 of the experiment id and
+the visitor or contact id — the id itself is not stored — with its variant and conversion time) —
+migration 0082. The public form, short-link and new variant routes assign, expose and convert;
+events `marketing.experiment.created|started|stopped.v1`. Behind `feature.marketing.experiments`.
