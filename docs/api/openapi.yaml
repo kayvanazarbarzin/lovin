@@ -3162,6 +3162,179 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignRoiReport' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /marketing/ad-platforms:
+    get:
+      tags: [marketing]
+      summary: پلتفرم‌های تبلیغاتی و سرستون قالب CSV هر یک (T-505، MKT-008)
+      x-permission: marketing.analytics.view
+      x-feature: feature.marketing.ads
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [platform, template]
+                      properties:
+                        platform: { $ref: '#/components/schemas/AdPlatform' }
+                        template: { type: string, description: سطر سرستون قالب قابل‌دانلود }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /marketing/ad-accounts:
+    get:
+      tags: [marketing]
+      summary: حساب‌های تبلیغاتی با مجموعه‌های تبلیغشان (T-505) — حساب‌ها در محدودهٔ واحد، مجموعه‌ها در محدودهٔ کمپین
+      x-permission: marketing.analytics.view
+      x-feature: feature.marketing.ads
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdAccountWithSets' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [marketing]
+      summary: افزودن حساب تبلیغاتی در یک واحد (T-505)؛ utm_source پیش‌فرض = نام پلتفرم
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.ads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [business_unit_id, platform, external_id, name, currency]
+              properties:
+                business_unit_id: { type: string, format: uuid }
+                platform: { $ref: '#/components/schemas/AdPlatform' }
+                external_id: { type: string, minLength: 1, maxLength: 100 }
+                name: { type: string, minLength: 1, maxLength: 200 }
+                currency: { type: string, pattern: '^[A-Z]{3}$' }
+                utm_source: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/AdAccount' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /marketing/ad-sets:
+    post:
+      tags: [marketing]
+      summary: افزودن مجموعهٔ تبلیغ یک حساب برای یک کمپین (و اختیاری یک touchpoint آن) — T-505
+      description: >-
+        نیازمند ویرایش کمپین و حساب؛ ارز حساب باید ارز کمپین باشد (422 CURRENCY_MISMATCH)؛ touchpoint کمپین دیگر → 422 UNKNOWN_TOUCHPOINT؛
+        شناسهٔ تکراری در همان حساب → 409 AD_SET_EXISTS.
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.ads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ad_account_id, campaign_id, external_id, name]
+              properties:
+                ad_account_id: { type: string, format: uuid }
+                campaign_id: { type: string, format: uuid }
+                touchpoint_id: { type: string, format: uuid }
+                external_id: { type: string, minLength: 1, maxLength: 100 }
+                name: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/AdSet' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /marketing/ad-sets/{id}/figures/{day}:
+    put:
+      tags: [marketing]
+      summary: ثبت دستی ارقام روزانهٔ یک مجموعهٔ تبلیغ (T-505) — برچسب manual یا estimated
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.ads
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: day, in: path, required: true, schema: { type: string, format: date } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [spend, impressions, clicks, source]
+              properties:
+                spend: { type: string, pattern: '^\d{1,16}(\.\d{1,2})?$' }
+                impressions: { type: integer, minimum: 0 }
+                clicks: { type: integer, minimum: 0 }
+                source: { type: string, minLength: 1, maxLength: 100 }
+                estimated: { type: boolean, default: false }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { type: object, required: [changed], properties: { changed: { type: boolean } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /marketing/ad-accounts/{id}/import:
+    post:
+      tags: [marketing]
+      summary: ورود گزارش روزانهٔ پلتفرم از CSV با قالب همان پلتفرم (T-505) — همه یا هیچ؛ ورود دوبارهٔ همان فایل چیزی را تغییر نمی‌دهد
+      description: >-
+        سرستون در سطر اول؛ ستون‌ها طبق قالب پلتفرم (GET /marketing/ad-platforms)؛ ستون‌های دیگر نادیده گرفته می‌شوند. ستون اختیاری
+        estimated/برآورد (بله/خیر). روز جلالی یا میلادی، ارقام و جداکننده‌های فارسی پذیرفته‌اند. حداکثر ۱ مگابایت و ۵۰۰۰ ردیف.
+        هر ردیف خراب → 422 INVALID_ROWS با /rows/<ردیف>/<ستون> (invalid_date، invalid_amount، invalid_count، invalid_flag،
+        duplicate_row، unknown_ad_set، currency_mismatch، …) و هیچ ردیفی ذخیره نمی‌شود. برچسب import یا estimated، منبع csv:<پلتفرم>.
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.ads
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { text/csv: { schema: { type: string } } } }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [import_id, rows, changed]
+                properties:
+                  import_id: { type: string, format: uuid }
+                  rows: { type: integer }
+                  changed: { type: integer, description: ردیف‌های افزوده یا تغییرکرده }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Validation' }
+
+  /reports/marketing/ads:
+    get:
+      tags: [marketing]
+      summary: گزارش تبلیغات به تفکیک کمپین و کانال (UTM source) — نمایش، کلیک، لید، هزینه، CPL، CAC، ROAS با برچسب کیفیت داده (T-505)
+      description: >-
+        لید و Deal برنده با انتساب first-touch (پیش‌فرض) یا last-touch و کانال = UTM source همان لمس. هزینه = ارقام روزانهٔ تبلیغ
+        (کانال = utm_source حساب) + هزینه‌های ثبت‌شدهٔ کمپین (touchpoint → UTM source آن؛ بدون touchpoint → کانال ''). هر عدد برچسب دارد؛
+        عدد ساخته از ردیف‌های مختلط ضعیف‌ترین برچسب را می‌گیرد (estimated < manual < import < api)؛ شمارش‌ها و درآمد CRM = api.
+        هزینه، CPL، won و CAC فقط با analytics.financial.view روی کمپین؛ revenue و ROAS افزون بر آن با مبلغ Deal قابل‌دید. بدون ردیف = null.
+      x-permission: marketing.analytics.view
+      x-feature: feature.marketing.ads
+      parameters:
+        - { name: model, in: query, schema: { type: string, enum: [first_touch, last_touch], default: first_touch } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdReport' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /reports/dashboard:
     get:
       tags: [analytics]
@@ -7123,6 +7296,102 @@ components:
               entries: { type: integer }
               last_recorded_at: { type: string, format: date-time }
         as_of: { type: string, format: date-time }
+    AdPlatform: { type: string, enum: [yektanet, tapsell, google_ads, meta, other] }
+    AdLabel: { type: string, enum: [api, import, manual, estimated] }
+    AdAccount:
+      type: object
+      required: [id, business_unit_id, platform, external_id, name, currency, utm_source, created_by, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        platform: { $ref: '#/components/schemas/AdPlatform' }
+        external_id: { type: string }
+        name: { type: string }
+        currency: { type: string }
+        utm_source: { type: string, description: کانالی که هزینهٔ حساب زیر آن گزارش می‌شود }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+    AdSet:
+      type: object
+      required: [id, ad_account_id, campaign_id, touchpoint_id, external_id, name, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        ad_account_id: { type: string, format: uuid }
+        campaign_id: { type: string, format: uuid }
+        touchpoint_id: { type: string, format: uuid, nullable: true }
+        external_id: { type: string }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+    AdAccountWithSets:
+      allOf:
+        - { $ref: '#/components/schemas/AdAccount' }
+        - type: object
+          required: [ad_sets]
+          properties:
+            ad_sets: { type: array, items: { $ref: '#/components/schemas/AdSet' } }
+    AdFigure:
+      type: object
+      required: [value, label, source]
+      properties:
+        value: { type: number, nullable: true, description: null = نامعلوم (بدون ردیف) }
+        label: { allOf: [{ $ref: '#/components/schemas/AdLabel' }], nullable: true }
+        source: { type: string, enum: [crm, ads, computed] }
+        formula: { type: string }
+    AdSpendFigure:
+      allOf:
+        - { $ref: '#/components/schemas/AdFigure' }
+        - type: object
+          required: [provenance]
+          properties:
+            provenance:
+              type: array
+              items:
+                type: object
+                required: [source, label, rows, amount]
+                properties:
+                  source: { type: string }
+                  label: { $ref: '#/components/schemas/AdLabel' }
+                  rows: { type: integer }
+                  amount: { type: number }
+    AdFigures:
+      type: object
+      required: [impressions, clicks, leads]
+      properties:
+        impressions: { $ref: '#/components/schemas/AdFigure' }
+        clicks: { $ref: '#/components/schemas/AdFigure' }
+        leads: { $ref: '#/components/schemas/AdFigure' }
+        spend: { $ref: '#/components/schemas/AdSpendFigure' }
+        cost_per_lead: { $ref: '#/components/schemas/AdFigure' }
+        won: { $ref: '#/components/schemas/AdFigure' }
+        cac: { $ref: '#/components/schemas/AdFigure' }
+        revenue: { $ref: '#/components/schemas/AdFigure' }
+        roas: { $ref: '#/components/schemas/AdFigure' }
+    AdReport:
+      type: object
+      required: [model, as_of, campaigns]
+      properties:
+        model: { type: string, enum: [first_touch, last_touch] }
+        as_of: { type: string, format: date-time }
+        campaigns:
+          type: array
+          items:
+            type: object
+            required: [campaign_id, name, status, currency, channels, total]
+            properties:
+              campaign_id: { type: string, format: uuid }
+              name: { type: string }
+              status: { type: string }
+              currency: { type: string }
+              channels:
+                type: array
+                items:
+                  allOf:
+                    - type: object
+                      required: [channel]
+                      properties:
+                        channel: { type: string, description: UTM source؛ '' = نامشخص }
+                    - { $ref: '#/components/schemas/AdFigures' }
+              total: { $ref: '#/components/schemas/AdFigures' }
     CampaignRoiReport:
       type: object
       required: [model, default_model, as_of, campaigns, unknown]

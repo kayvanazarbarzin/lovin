@@ -1,7 +1,10 @@
 // Marketing API (ADR-008 §2, T-320, T-322, T-321): workspaces, campaigns, their touchpoints and
 // segments, short links and lead forms, the public routes behind printed links and forms, and the
-// performance of published content (T-327), campaign costs and the ROI report (T-329).
+// performance of published content (T-327), campaign costs and the ROI report (T-329), ad spend
+// sources and the ad report (T-505).
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { adReportRoutes } from './ad-report-routes.ts';
+import { adRoutes } from './ad-routes.ts';
 import { campaignRoutes } from './campaign-routes.ts';
 import { contentMetricRoutes } from './content-metric-routes.ts';
 import { costRoutes } from './cost-routes.ts';
@@ -24,5 +27,7 @@ export function marketingRoutes(options: MarketingOptions): FastifyPluginAsyncZo
     await app.register(contentMetricRoutes(options));
     await app.register(costRoutes(options));
     await app.register(roiRoutes(options));
+    await app.register(adRoutes(options));
+    await app.register(adReportRoutes(options));
   };
 }

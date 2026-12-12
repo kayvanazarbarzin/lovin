@@ -2,7 +2,8 @@
 // attribution and the unknown bucket agree exactly. A person's touches are the lead records naming
 // an existing campaign; a lead merged into another touches for the lead it was merged into (as the
 // `mktg.campaign_touch` view, T-328). First-touch = the campaign of the earliest touch, last-touch
-// = of the latest (ties by record id). Reads other schemas read-only (ADR-008 §3).
+// = of the latest (ties by record id); each also names the UTM source of that touch (T-505 channel
+// figures). Reads other schemas read-only (ADR-008 §3).
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { Pool } from 'pg';
 import { campaignScope } from './campaigns.ts';
@@ -11,14 +12,15 @@ import { FINANCIAL } from './costs.ts';
 const ANALYTICS = 'marketing.analytics.view';
 
 /** Kept lead of a (possibly merged) lead record id held in `${column}`. */
-const kept = (column: string) => `LEFT JOIN LATERAL (
+export const kept = (column: string) => `LEFT JOIN LATERAL (
     SELECT lm.kept_record_id FROM sale.lead_merge lm
      WHERE lm.tenant_id = $1 AND lm.status = 'merged' AND ${column} = ANY (lm.merged_record_ids)
      ORDER BY lm.created_at DESC LIMIT 1) m ON true`;
 
-const ATTRIBUTION = `touch AS (
+export const ATTRIBUTION = `touch AS (
     SELECT coalesce(m.kept_record_id, r.record_id) AS lead_record_id, c.id AS campaign_id,
-           coalesce(r.created_at, r.changed_at) AS touched_at, r.record_id
+           coalesce(r.created_at, r.changed_at) AS touched_at, r.record_id,
+           lower(btrim(coalesce(r.fields ->> 'utm_source', ''))) AS source
       FROM sale.crm_record r
       JOIN mktg.campaign c
         ON c.tenant_id = r.tenant_id AND c.id::text = lower(r.fields ->> 'campaign_id')
@@ -28,12 +30,17 @@ const ATTRIBUTION = `touch AS (
   attribution AS (
     SELECT lead_record_id,
            (array_agg(campaign_id ORDER BY touched_at, record_id))[1] AS first_touch,
-           (array_agg(campaign_id ORDER BY touched_at DESC, record_id DESC))[1] AS last_touch
+           (array_agg(campaign_id ORDER BY touched_at DESC, record_id DESC))[1] AS last_touch,
+           (array_agg(source ORDER BY touched_at, record_id))[1] AS first_touch_source,
+           (array_agg(source ORDER BY touched_at DESC, record_id DESC))[1] AS last_touch_source
       FROM touch GROUP BY lead_record_id)`;
 
 export interface Touches {
   first_touch: string | null;
   last_touch: string | null;
+  /** UTM source of the first / last touch ('' = none). */
+  first_touch_source?: string | null;
+  last_touch_source?: string | null;
 }
 
 export interface LeadGroup extends Touches {
@@ -76,7 +83,7 @@ export async function touchesOf(pool: Pool, tenantId: string, leadRecordIds: str
        SELECT i.n, coalesce(m.kept_record_id, i.lead_record_id) AS lead_record_id
          FROM unnest($2::text[]) WITH ORDINALITY AS i(lead_record_id, n)
          ${kept('i.lead_record_id')})
-     SELECT a.first_touch, a.last_touch
+     SELECT a.first_touch, a.last_touch, a.first_touch_source, a.last_touch_source
        FROM linked LEFT JOIN attribution a ON a.lead_record_id = linked.lead_record_id
       ORDER BY linked.n`,
     [tenantId, leadRecordIds],

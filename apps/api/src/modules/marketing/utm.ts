@@ -7,7 +7,7 @@ export const UTM_PARTS = ['source', 'medium', 'campaign', 'term', 'content'] as 
 export type UtmPart = (typeof UTM_PARTS)[number];
 export type Utm = Partial<Record<UtmPart, string>>;
 
-const normalizeUtmValue = (value: string) =>
+export const normalizeUtmValue = (value: string) =>
   normalizePersian(value).trim().toLowerCase().replace(/\s+/gu, '_').slice(0, 200);
 
 /** Normalized parts; parts that end up empty are dropped. */

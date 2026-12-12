@@ -17,6 +17,11 @@ const PROBLEMS: Record<string, MessageKey> = {
   UNKNOWN_LANDING_DRAFT: 'marketing.problem.reference',
   SEGMENT_CHANNEL_MISMATCH: 'marketing.problem.segmentChannel',
   FORM_INVALID: 'marketing.problem.reason',
+  AD_ACCOUNT_EXISTS: 'ads.problem.accountExists',
+  AD_SET_EXISTS: 'ads.problem.setExists',
+  CURRENCY_MISMATCH: 'ads.problem.currency',
+  UNKNOWN_TOUCHPOINT: 'marketing.problem.reference',
+  INVALID_ROWS: 'ads.problem.rows',
 };
 
 /** Why the campaign rules refused a card move (`detail` of 409 TRANSITION_REJECTED). */

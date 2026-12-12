@@ -245,4 +245,5 @@ export const CATALOG: readonly SettingDefinition[] = [
   ...ENDPOINT_DEFINITIONS,
   ...CRM_LIST_DEFINITIONS,
   featureFlag('feature.sales.forecast', 'سهمیه‌ها، قلمروها و پیش‌بینی فروش'),
+  featureFlag('feature.marketing.ads', 'هزینهٔ تبلیغات، CAC، CPL و ROAS'),
 ];

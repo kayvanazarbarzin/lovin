@@ -123,3 +123,11 @@ schemas added to `packages/events` when each task builds them.
 ## Owner approval
 Given 2026-12-06: content owner = C; schema `mktg` as in §2; new schema `cntn`; analytics as
 views/materialized views inside owning schemas (§3); no containers or dependencies.
+
+## Amendment 1 (T-505, 2026-12-12) — ad spend sources
+`mktg` gains `ad_account` (platform, platform id, unit, currency, `utm_source` = the channel its
+spend is reported under), `ad_set` (credited to one campaign and optionally one touchpoint) and
+`ad_metric` (one row per ad set and tenant-local day: spend, impressions, clicks, `label`
+api|import|manual|estimated, `source`, `import_id`) — migration 0079. Unlike `cost_entry`, a daily
+row is replaced by a newer figure for the same day (platforms revise recent days); imports and hand
+entries are audited. Behind `feature.marketing.ads`; no new schema, permission or dependency.
