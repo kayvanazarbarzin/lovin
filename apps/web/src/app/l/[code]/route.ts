@@ -5,9 +5,14 @@ import { publicApi } from '../../../lib/public-api.ts';
 
 const noStore = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
 
-export async function GET(_request: Request, context: { params: Promise<{ code: string }> }) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+
+export async function GET(request: Request, context: { params: Promise<{ code: string }> }) {
   const { code } = await context.params;
-  const upstream = await publicApi(`/marketing/links/${encodeURIComponent(code)}`).catch(
+  // A nurture message's tracked link names its enrolment (T-514); nothing else is passed on.
+  const nurture = new URL(request.url).searchParams.get('nurture');
+  const query = nurture && UUID.test(nurture) ? `?nurture=${nurture}` : '';
+  const upstream = await publicApi(`/marketing/links/${encodeURIComponent(code)}${query}`).catch(
     () => null,
   );
   const location = upstream?.status === 302 ? upstream.headers.get('location') : null;

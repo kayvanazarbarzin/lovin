@@ -126,3 +126,26 @@ export async function wonAtOf(pool: Pool, tenantId: string, recordIds: string[])
   );
   return new Map(rows.map((row) => [row.record_id, row.won_at]));
 }
+
+/** Whether a deal naming the contact was won at or after `since` (nurture branches, T-514). */
+export async function contactWonSince(
+  pool: Pool,
+  input: { tenantId: string; contactRecordId: string; since: Date },
+) {
+  const contact = recordAggregateId(input.tenantId, 'contact', input.contactRecordId);
+  const { rows } = await pool.query<Row>(
+    `SELECT d.record_id, d.pipeline_key, d.pipeline_version, d.stage, d.amount::text AS amount,
+            r.fields ->> 'lead_id' AS lead_id, r.fields ->> 'contact_id' AS contact_id,
+            true AS in_scope
+       FROM sale.deal d
+       JOIN sale.crm_record r
+         ON r.tenant_id = d.tenant_id AND r.entity = 'deal' AND r.record_id = d.record_id
+      WHERE d.tenant_id = $1 AND lower(r.fields ->> 'contact_id') = $2`,
+    [input.tenantId, contact],
+  );
+  const stageOf = await dealStageResolver(pool, input.tenantId, rows);
+  const won = rows.filter((row) => stageOf(row)?.outcome === 'won').map((row) => row.record_id);
+  if (!won.length) return false;
+  const wonAt = await wonAtOf(pool, input.tenantId, won);
+  return [...wonAt.values()].some((at) => at.getTime() >= input.since.getTime());
+}

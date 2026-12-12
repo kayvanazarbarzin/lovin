@@ -18,7 +18,14 @@ export interface Actor {
 }
 
 export type Entity =
-  'workspace' | 'campaign' | 'touchpoint' | 'segment' | 'short_link' | 'lead_form' | 'experiment';
+  | 'workspace'
+  | 'campaign'
+  | 'touchpoint'
+  | 'segment'
+  | 'short_link'
+  | 'lead_form'
+  | 'experiment'
+  | 'nurture_program';
 
 export type UpdateResult<Row> =
   | { kind: 'updated'; row: Row }

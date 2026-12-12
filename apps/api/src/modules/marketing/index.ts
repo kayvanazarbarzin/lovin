@@ -18,4 +18,6 @@ export { ATTRIBUTION_MODELS, type AttributionModel } from './attribution.ts';
 export { creditsByCampaign, lastRefresh } from './attribution-report.ts';
 export { stopDueExperiments } from './experiment-stop.ts';
 export { SEO_EVENTS, seoAuditConsumer } from './seo.ts';
+export { NURTURE_TRIGGERS, nurtureEnrollConsumer } from './nurture.ts';
+export { runNurture } from './nurture-runner.ts';
 export { collectContentMetrics, type MetricsDeps } from './content-metrics.ts';

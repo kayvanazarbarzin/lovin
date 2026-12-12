@@ -264,6 +264,8 @@ describe('worker crash and restart (T-101)', () => {
         'inbox-sla',
         'knowledge-gate',
         'notify-fanout',
+        'nurture-enroll',
+        'nurture-runner',
         'outbox-relay',
         'sales-document-workflow',
         'seo-audit',

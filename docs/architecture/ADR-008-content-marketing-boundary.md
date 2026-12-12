@@ -161,3 +161,13 @@ page; the worker consumer `seo-audit` re-runs the tenant's audit on `content.rev
 `marketing.lead_form.created|updated.v1` and `marketing.campaign.updated.v1`. Base = tenant setting
 `ops.public_base_url`, else `LAVIN_WEB_URL` (now also read by the worker). Behind
 `feature.marketing.seo`.
+
+## Amendment 5 (T-514, 2026-12-12) — nurture programs
+`mktg` gains `nurture_program` (unit, status, optional trigger event and conversion exit),
+`nurture_version` (immutable step lists), `nurture_enrollment` (one per program and CRM contact,
+its version, step, next run and lease), `nurture_step_log` (one row per step run — its key makes a
+repeated step impossible) and `nurture_event` (tracked link clicks) — migration 0085. The runner is
+a worker state machine, not a BPMN process (DECISIONS): each step runs in one transaction with its
+log row, its `message.send.requested.v1` (client_msg_id derived from enrolment and step) and the
+events `marketing.nurture.enrolled|step_sent|exited.v1`. Consent and addresses come from the
+broadcasts module's audience statement. Behind `feature.marketing.nurture`.

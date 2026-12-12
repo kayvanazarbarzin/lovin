@@ -3097,6 +3097,86 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { description: Rate limited }
 
+  /marketing/nurture-programs:
+    get:
+      tags: [marketing]
+      summary: برنامه‌های nurture در scope واحد با گام‌های نسخهٔ جاری و شمار ثبت‌نام‌ها (T-514، MKT-011)
+      x-permission: marketing.campaign.view
+      x-feature: feature.marketing.nurture
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/NurtureProgram' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [marketing]
+      summary: برنامهٔ پیش‌نویس با نسخهٔ ۱ گام‌ها (wait | send | branch | exit؛ branch فقط رو به جلو) — T-514
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.nurture
+      x-events: [marketing.nurture_program.created.v1]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NurtureProgramCreate' } } } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/NurtureProgram' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /marketing/nurture-programs/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [marketing]
+      summary: یک برنامهٔ nurture (T-514)
+      x-permission: marketing.campaign.view
+      x-feature: feature.marketing.nurture
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NurtureProgram' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /marketing/nurture-programs/{id}/activate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [marketing]
+      summary: فعال‌سازی برنامه (ثبت‌نام و اجرا فقط در حالت فعال) — T-514
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.nurture
+      x-events: [marketing.nurture_program.updated.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NurtureProgram' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /marketing/nurture-programs/{id}/pause:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [marketing]
+      summary: توقف موقت برنامه؛ ثبت‌نام‌های در جریان تا فعال‌شدن دوباره منتظر می‌مانند — T-514
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.nurture
+      x-events: [marketing.nurture_program.updated.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NurtureProgram' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /marketing/nurture-programs/{id}/enrollments:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [marketing]
+      summary: ثبت‌نام مخاطبان CRM یا اعضای نسخهٔ یک سگمنت در برنامهٔ فعال؛ هر مخاطب یک بار در هر برنامه (T-514)
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.nurture
+      x-events: [marketing.nurture.enrolled.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: دقیقاً یکی از contact_ids یا segment_version_id
+              properties:
+                contact_ids: { type: array, maxItems: 1000, items: { type: string, pattern: '^\\d{1,19}$' } }
+                segment_version_id: { type: string, format: uuid }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [enrolled], properties: { enrolled: { type: integer } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: PROGRAM_NOT_ACTIVE }
+        '422': { description: 'VALIDATION_FAILED | UNKNOWN_SEGMENT_VERSION' }
+
   /campaigns/{id}/experiments:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -7281,6 +7361,39 @@ components:
             version: { type: integer }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
+    NurtureStep:
+      type: object
+      description: >-
+        wait {hours} | send {channel email|bale|telegram|rubika, account_id, subject?, text (با {{link}} برای لینک ردیابی‌شده), link_code?} |
+        branch {event link_clicked|form_submitted|deal_won, within_hours, then, else} | exit
+      required: [type]
+      properties:
+        type: { type: string, enum: [wait, send, branch, exit] }
+      additionalProperties: true
+    NurtureProgramCreate:
+      type: object
+      required: [business_unit_id, name, steps]
+      properties:
+        business_unit_id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        trigger_event: { type: string, enum: [lead.created.v1, deal.won.v1], nullable: true }
+        exit_on: { type: string, enum: [deal_won, form_submitted], nullable: true }
+        steps: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/NurtureStep' } }
+    NurtureProgram:
+      type: object
+      required: [id, business_unit_id, name, status, trigger_event, exit_on, current_version, version, created_at, steps, enrollments]
+      properties:
+        id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        name: { type: string }
+        status: { type: string, enum: [draft, active, paused] }
+        trigger_event: { type: string, nullable: true }
+        exit_on: { type: string, nullable: true }
+        current_version: { type: integer }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        steps: { type: array, items: { $ref: '#/components/schemas/NurtureStep' } }
+        enrollments: { type: object, properties: { active: { type: integer }, exited: { type: integer } } }
     SeoKeywordMapping:
       type: object
       required: [items]

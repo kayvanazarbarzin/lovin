@@ -6,7 +6,7 @@
 // the answer never echoes personal data. Without a CRM the form shows but submissions get 503.
 // A/B experiments (T-510): `?visitor=` on the form and link routes and `visitor` in a submission
 // assign, expose and convert; GET /public/marketing/experiments/{id}/variant gives a
-// touchpoint-text variant.
+// touchpoint-text variant. `?nurture=<enrolment>` on a link records a nurture click (T-514).
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendProblem } from '../../problem.ts';
@@ -22,6 +22,7 @@ import {
   publicExperiment,
 } from './experiment-traffic.ts';
 import { findPublicForm, FORM_FIELDS, type PublicForm } from './lead-forms.ts';
+import { recordNurtureClick } from './nurture.ts';
 import { pageBase } from './seo.ts';
 import { pageFacts } from './seo-page.ts';
 import type { MarketingOptions } from './options.ts';
@@ -114,7 +115,7 @@ function linkRoute(app: Parameters<FastifyPluginAsyncZod>[0], options: Marketing
     tags,
     security: [],
     params: z.object({ code: z.string().max(64) }),
-    querystring: visitorQuery,
+    querystring: visitorQuery.extend({ nurture: z.guid().optional() }),
     response: { 302: z.null().describe('Redirect to the target (Location)') },
   };
   app.get('/public/marketing/links/:code', { config, schema }, async (request, reply) => {
@@ -127,6 +128,7 @@ function linkRoute(app: Parameters<FastifyPluginAsyncZod>[0], options: Marketing
     if (!target) return sendProblem(request, reply, { status: 404, code: 'NOT_FOUND' });
     const experiment = await linkExperiment(options.pool, code);
     if (experiment) await convert(options.pool, experiment, request.query.visitor);
+    if (request.query.nurture) await recordNurtureClick(options.pool, request.query.nurture);
     return reply.redirect(target, 302);
   });
 }
