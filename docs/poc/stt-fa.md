@@ -52,3 +52,25 @@ The small and medium weights come from `Systran/faster-whisper-*`. The large-v3-
 1. **Sample set:** accept FLEURS fa (CC-BY-4.0) as the T-517 sample set, or provide a Mozilla Data Collective account for Common Voice.
 2. **Model for the CPU default:** large-v3-turbo is recommended. It must be added to the licence matrix (MIT, the same family as large-v3, which is already listed).
 3. **WER target for the T-517 acceptance test** on this sample set and normalisation. For example, a target of 25% or lower with large-v3-turbo leaves room for changes in hardware and versions; the measured value is 20.1%.
+
+## Persian fine-tunes (2026-12-12, after the owner set the target)
+
+The owner chose large-v3-turbo with a **WER target of 10% or lower**. The base model measured 20.1%, so two Persian fine-tunes that already ship in CTranslate2 format were measured. Both runs used the same 100 files, script and settings as above.
+
+| Model (int8) | Base and training data (model card) | Licence | WER | CER | RTF (8 threads) |
+|---|---|---|---|---|---|
+| `MohammadBeigi/faster-whisper-large-v3-turbo-persian-int8` | `givia/whisper-large-v3-turbo-persian`: about 260 h of Persian (YouTube/YODAS2, Neyshekar, Common Voice 26, Mana-TTS) **and FLEURS-train** | CC-BY-4.0 | **7.5%** | **2.8%** | 0.50 |
+| `AmirMohseni/whisper-large-v3-persian-ct2-int8` | large-v3 trained on Common Voice 17 only | Apache-2.0 | 22.7% | 5.5% | 1.27 |
+
+Reading these results:
+
+- **The Persian turbo is the only model under 10%.** It is also slightly faster than the base turbo.
+- **Its 7.5% is not an independent check.** The model was trained on FLEURS-train, so FLEURS-test is the same kind of speech for it. Its own card reports a mean WER of 12.4% over its four test sets.
+- **The Common Voice model shows the out-of-domain picture.** For it, FLEURS is new data. It scores worse than the base turbo on words but better on letters, and it is slower than real time on CPU.
+- **The licence needs an owner decision.** CC-BY-4.0 is not on the licence allowlist. It allows commercial use but requires attribution, and the attribution would go in the product's notices. The conversion is by a third party; for clear provenance, the weights could be converted from `givia/whisper-large-v3-turbo-persian` at image build time.
+
+### Owner decisions still needed for T-517
+
+1. **Licence:** accept CC-BY-4.0 for `givia/whisper-large-v3-turbo-persian`, the only measured model that meets the 10% target.
+2. **Independent test set:** provide one in which the model has not seen the speech. For example, 30 to 60 minutes of the organisation's own Persian audio with checked transcripts and no customer data.
+3. **Alternative:** keep the base large-v3-turbo (MIT) and set a target it can meet, such as 25% or lower.

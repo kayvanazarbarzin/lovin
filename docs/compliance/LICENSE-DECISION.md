@@ -71,6 +71,7 @@
 | FFmpeg (بیلد LGPL، بدون `--enable-gpl`/`nonfree`) | LGPL-2.1-or-later | ✅ | فقط اجرا به‌صورت برنامهٔ جدا در کانتینر `media-worker` با sandbox؛ بدون link (ADR-010، تأیید مالک 2026-12-11) |
 | faster-whisper / CTranslate2 | MIT / MIT | ✅ | STT فارسی روی CPU، پیش‌فرض، کانتینر `stt-service` (ADR-010، تأیید مالک 2026-12-11) |
 | Whisper large-v3 (کد و وزن‌های مدل) | MIT | ✅ | پروفایل GPU سرویس STT؛ فایل مدل آفلاین (ADR-010، تأیید مالک 2026-12-11) |
+| Whisper large-v3-turbo (وزن‌های مدل، نسخهٔ CTranslate2) | MIT | ✅ | مدل پیش‌فرض CPU سرویس STT؛ فایل مدل آفلاین (`docs/poc/stt-fa.md`، تأیید مالک 2026-12-12) |
 
 ## ۴. کنترل CI (AT-20)
 - تولید `SBOM.json` (CycloneDX) در هر build.

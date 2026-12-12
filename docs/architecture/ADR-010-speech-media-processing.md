@@ -56,6 +56,11 @@ licence posture (AGPL/GPL code may not be linked). No schema exists for media jo
 Given 2026-12-11: both engines, selectable (default CPU with faster-whisper; a GPU profile runs
 Whisper large-v3); both containers (STT service, media worker) approved; FFmpeg (LGPL build, no
 linking), faster-whisper/CTranslate2 and Whisper large-v3 added to the licence matrix.
+Given 2026-12-12 (after the T-517 measurement, `docs/poc/stt-fa.md`): sample set = Google FLEURS
+`fa_ir` test (CC-BY-4.0; Common Voice now needs an account); CPU default model **Whisper
+large-v3-turbo** (int8, MIT, added to the licence matrix); **WER target ≤ 10%** on that set with the
+normalisation of `docs/poc/stt-fa.md`. Measured on 2026-12-12: large-v3-turbo 20.1%, so the target
+is not met yet (see T-517).
 
 ## Implementation notes (T-516, 2026-12-12)
 - `services/media-worker`: FFmpeg 7.1 compiled from the pinned source tarball (sha256 in the
