@@ -14,6 +14,7 @@ import {
   type ConsumerDefinition,
   type DirectorySyncDeps,
   type IngestDeps,
+  type MediaRunDeps,
   type ExportJobDeps,
   type RenderJobDeps,
   type RetentionDeps,
@@ -55,6 +56,7 @@ import { contentPublishing } from './content-publish.ts';
 import { contentRenders } from './content-render.ts';
 import { directorySync } from './directory-sync.ts';
 import { marketingConsumers, marketingLoops } from './marketing-loops.ts';
+import { mediaJobs } from './media-jobs.ts';
 import { forecastSnapshots } from './forecast-snapshot.ts';
 import { knowledgeGate } from './knowledge-gate.ts';
 import { reportExports } from './report-export.ts';
@@ -89,6 +91,8 @@ export interface Resources {
   knowledgeIngestion: IngestDeps | null;
   /** Template renders (T-317); null without object storage. */
   contentRender: Omit<RenderJobDeps, 'render'> | null;
+  /** Sandboxed FFmpeg jobs (T-516); null without MEDIA_JOBS_DIR and object storage. */
+  mediaJobs: MediaRunDeps | null;
   /** CSV exports of the dashboard (T-331); null without object storage. */
   reportExport: ExportJobDeps | null;
   /** AI first responder in channel conversations (T-309); null without the AI gateway. */
@@ -283,6 +287,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     knowledgeIngestion(resources, health),
     knowledgeGate(resources, health),
     contentRenders(resources.contentRender, health),
+    mediaJobs(resources.mediaJobs, health),
     reportExports(resources.reportExport, health),
     contentPublishing(resources, health),
     campaignRun(resources, health),

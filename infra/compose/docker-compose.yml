@@ -73,6 +73,31 @@ services:
   # and restic snapshots of the objects, workflow definitions and realm export, under BACKUP_DIR (a
   # local disk or NAS, writable by uid 999); the admin sets the folder below it, the schedule and
   # retention in `ops.backup_*`. The backup key (BACKUP_KEY_FILE) is separate from the KEK.
+  # T-516, ADR-010 §2: FFmpeg (LGPL build, no network protocols) in a sandbox — no network at all,
+  # read-only root, non-root, no capabilities, CPU/memory/pids limits, one job per process with a
+  # wall-time limit. The worker hands it jobs as directories in MEDIA_JOBS_DIR (a tmpfs on the host).
+  media-worker:
+    profiles: [media]
+    build:
+      context: ../../services/media-worker
+    image: lavin-media-worker:local
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    pids_limit: 256
+    mem_limit: 2g
+    cpus: 2
+    environment:
+      MEDIA_JOBS_DIR: /jobs
+      MEDIA_WALL_SECONDS: ${MEDIA_WALL_SECONDS:-600}
+      MEDIA_MAX_OUTPUT_MB: ${MEDIA_MAX_OUTPUT_MB:-500}
+    volumes:
+      - ${MEDIA_JOBS_DIR:-./media-jobs}:/jobs
+
   backup:
     profiles: [backup]
     build:

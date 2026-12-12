@@ -15,6 +15,9 @@ const envSchema = z.object({
   LAVIN_TENANT_ID: z.uuid(),
   // The web app's address: base of public pages unless the tenant sets one (SEO audit, T-512).
   LAVIN_WEB_URL: z.url().default('http://localhost:3000'),
+  // Directory shared with the sandboxed media runner (T-516); media jobs are off without it.
+  MEDIA_JOBS_DIR: z.string().min(1).optional(),
+  MEDIA_RESULT_TIMEOUT_SECONDS: z.coerce.number().int().positive().default(900),
   // Key-encryption key file for conf.secret_ref (connector credentials such as the Corteza token).
   LAVIN_KEK_FILE: z.string().min(1).optional(),
   // Flowable engine database (reads and marks `lavin_outbox`); without a password the relay is off.
@@ -172,6 +175,9 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   return {
     tenantId: e.LAVIN_TENANT_ID,
     webUrl: e.LAVIN_WEB_URL,
+    media: e.MEDIA_JOBS_DIR
+      ? { jobsDir: e.MEDIA_JOBS_DIR, resultTimeoutMs: e.MEDIA_RESULT_TIMEOUT_SECONDS * 1000 }
+      : null,
     database: {
       host: e.POSTGRES_HOST,
       port: e.POSTGRES_PORT,

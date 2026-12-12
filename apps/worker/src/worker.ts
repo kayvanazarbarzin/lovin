@@ -242,7 +242,7 @@ async function workerFiles(config: WorkerConfig, lavin: pg.Pool) {
   return liveFileServices({ boot: config.files, read });
 }
 
-/** Jobs on stored files: antivirus scan, recording retention, template renders, exports. */
+/** Jobs on stored files: antivirus scan, recording retention, template renders, exports, media. */
 function fileJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
   if (!files) {
     return {
@@ -250,6 +250,7 @@ function fileJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
       recordingRetention: null,
       contentRender: null,
       reportExport: null,
+      mediaJobs: null,
     };
   }
   const { store, clamd } = files;
@@ -258,6 +259,7 @@ function fileJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
     recordingRetention: { pool: lavin, store },
     contentRender: { pool: lavin, tenantId: config.tenantId, store },
     reportExport: { pool: lavin, tenantId: config.tenantId, store },
+    mediaJobs: config.media ? { pool: lavin, store, ...config.media } : null,
   };
 }
 

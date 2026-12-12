@@ -56,3 +56,15 @@ licence posture (AGPL/GPL code may not be linked). No schema exists for media jo
 Given 2026-12-11: both engines, selectable (default CPU with faster-whisper; a GPU profile runs
 Whisper large-v3); both containers (STT service, media worker) approved; FFmpeg (LGPL build, no
 linking), faster-whisper/CTranslate2 and Whisper large-v3 added to the licence matrix.
+
+## Implementation notes (T-516, 2026-12-12)
+- `services/media-worker`: FFmpeg 7.1 compiled from the pinned source tarball (sha256 in the
+  Dockerfile) with `--disable-gpl --disable-nonfree --disable-network`, linking only libvpx and
+  libopus (BSD); WebM (VP9/Opus) for clips and transcodes, JPEG frames. The image's runner
+  (`src/main.ts`) watches the shared jobs directory and runs each job in its own process
+  (`src/run-job.ts`) with a wall-time limit; inputs are opened with `-protocol_whitelist file`.
+- Compose service `media-worker` (profile `media`): `network_mode: none`, read-only root, uid 1000,
+  `cap_drop: ALL`, `no-new-privileges`, pids/memory/CPU limits; `${MEDIA_JOBS_DIR}` is the only
+  shared path. The Lavin worker (`MEDIA_JOBS_DIR` set) is the side with network: it claims
+  `cntn.media_job` rows (migration 0087), downloads the input, hands the directory over and stores
+  the outputs as new assets (`derived_from`, `media_job_id`).

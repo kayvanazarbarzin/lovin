@@ -2232,6 +2232,42 @@ paths:
         '422': { description: 'FILE_INFECTED | FILE_EMPTY | UNKNOWN_BUSINESS_UNIT' }
         '503': { description: 'SCANNER_UNAVAILABLE | STORAGE_NOT_CONFIGURED' }
 
+  /assets/{id}/media-jobs:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: کارهای رسانه‌ای یک دارایی با وضعیت، نتیجه (دارایی‌های تازه با مدت و اندازه) یا خطا (T-516)
+      x-permission: content.asset.view
+      x-feature: feature.content.media
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/MediaJob' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [content]
+      summary: صف‌کردن probe، برش (بازه‌های زمانی، برش اختیاری ۹:۱۶)، فریم یا تبدیل WebM روی نسخهٔ جاری دارایی ویدئو/صوت (T-516، ADR-010)
+      description: >-
+        محدودیت‌ها پیش از صف: حجم ورودی ≤ ۵۰۰ مگابایت، حداکثر ۲۰ بازه هر کدام ≤ ۶۰۰ ثانیه، مدت ≤ ۳ ساعت وقتی probe آن را سنجیده است. FFmpeg در
+        کانتینر بدون شبکه اجرا می‌شود؛ کاری که پاسخ نگیرد یا شکست بخورد یک بار دیگر اجرا و سپس با خطا failed می‌شود. خروجی‌ها دارایی‌های تازه با derived_from هستند.
+      x-permission: content.asset.upload
+      x-feature: feature.content.media
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [probe, clips, frames, transcode] }
+                ranges: { type: array, minItems: 1, maxItems: 20, items: { type: object, required: [start, end], properties: { start: { type: number, minimum: 0 }, end: { type: number } } }, description: فقط clips }
+                crop_9_16: { type: boolean, default: false, description: فقط clips }
+                at: { type: array, minItems: 1, maxItems: 20, items: { type: number, minimum: 0 }, description: فقط frames (ثانیه) }
+      responses:
+        '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/MediaJob' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { description: 'MEDIA_TOO_LARGE | MEDIA_TOO_LONG' }
+        '422': { description: 'VALIDATION_FAILED | MEDIA_NOT_VIDEO | MEDIA_RANGE_OUTSIDE' }
+
   /assets/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -7421,6 +7457,21 @@ components:
         created_at: { type: string, format: date-time }
         steps: { type: array, items: { $ref: '#/components/schemas/NurtureStep' } }
         enrollments: { type: object, properties: { active: { type: integer }, exited: { type: integer } } }
+    MediaJob:
+      type: object
+      required: [id, asset_id, asset_version, kind, params, status, attempts, error, result, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        asset_id: { type: string, format: uuid }
+        asset_version: { type: integer }
+        kind: { type: string, enum: [probe, clips, frames, transcode] }
+        params: { type: object, additionalProperties: true }
+        status: { type: string, enum: [queued, running, done, failed] }
+        attempts: { type: integer }
+        error: { type: string, nullable: true, description: 'MEDIA_TIMEOUT | MEDIA_UNREADABLE | MEDIA_FAILED | MEDIA_OUTPUT_TOO_LARGE' }
+        result: { type: object, nullable: true, additionalProperties: true, description: '{input: probe, outputs: [{asset_id, duration, width, height}]}' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     SeoKeywordMapping:
       type: object
       required: [items]

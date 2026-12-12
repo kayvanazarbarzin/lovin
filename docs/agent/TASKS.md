@@ -1159,18 +1159,18 @@ Done when: integration: a contact in three programs never gets more than the cap
 Evidence: 2026-12-12 — migration 0086; setting `marketing.quiet_hours`; `nurture-gates.ts` (preferred channel, quiet hours, program hourly limit, shared cap under the tenant lock, topics), audience statement counts broadcasts + nurture per channel, versions route; web `/marketing/nurture` + `/marketing/nurture/[id]` editor. Integration `marketing-nurture-limits.integration.test.ts` 4/4 (contact in three one-send programs gets 2 = the cap, the third waits and still waits 2 h later; quiet window ±60 min around now holds the send until its end and sends a minute after; publishing v2 leaves the running enrolment sending 'نسخهٔ یک' while a new enrolment sends 'نسخهٔ دو'; bale preferred over email, topic 'tech' vs consent topics ['sports'] → topic_opt_out); `marketing-nurture` 3/3, `broadcast` + `segment` green (14 total); e2e `marketing-nurture.e2e.ts` 1/1 (create with wait + send, open, add exit, publish → version ۲, axe 0 ×2); unit: API 30 files / 535 + 1 skipped, web 164 (new `nurture-model.test.ts` 2); `db:test-migrations` 10/10; `openapi:diff` 346/349, 0 problems; `lint:deps` clean (1615 modules); ESLint, Prettier, typecheck (api, web, worker) clean.
 
 ### T-516 · Media worker with FFmpeg: clips and frames (CNT-011, CNT-012)
-Status: todo · Size: M · Mode: single · Depends: T-502
+Status: done · Size: M · Mode: single · Depends: T-502
 Read: ADR-010; `apps/api/src/modules/content` (assets, renders, render-job); `packages/files`; `apps/worker/src/content-render.ts`
 Do: `services/media-worker` container as ADR-010 sets it (FFmpeg, sandbox, limits); jobs: probe, cut a long video into short clips by time ranges (optional 9:16 crop), extract frames for covers, transcode to web formats; outputs are new asset versions with the source as provenance; size and duration limits are checked before queueing; behind flag `content.media`.
 Done when: integration: a 60 s sample video gives two clips with the expected durations and aspect (checked with ffprobe); a job that tries network access fails; an oversized upload is refused before queueing; a killed job is retried once and then fails visibly.
-Evidence:
+Evidence: 2026-12-12 — `services/media-worker` (Dockerfile: FFmpeg 7.1 LGPL from pinned source, `-buildconf` shows --disable-gpl/--disable-network, protocols list has no http/tcp; runner `main.ts` + `run-job.ts`, argv builders `commands.ts` unit 3/3), compose service `media-worker` (profile `media`, network none, read-only, cap_drop ALL, limits; `docker compose config` valid), `pnpm stack:up:media`; migration 0087; content `media-jobs.ts`, `media-run.ts`, routes `POST|GET /assets/{id}/media-jobs`; worker loop `media-jobs` (MEDIA_JOBS_DIR). Integration `apps/worker/src/media-jobs.integration.test.ts` 4/4 with the real image run `--network none`: 60 s sample → two clips 10 s and 15 s (ffprobe), 9:16 at 360 px high, derived assets; an HLS playlist pointing at http fails (MEDIA_UNREADABLE) after 2 attempts; 600 MB input → 413 MEDIA_TOO_LARGE, no row; a job no runner answers is queued again once, then failed MEDIA_TIMEOUT (visible in GET). `asset` integration 6/6, worker integration 4/4, unit: API 30 files / 537 + 1 skipped, worker 22; `db:test-migrations` 10/10; `openapi:diff` 348/351, 0 problems; `lint:deps` clean (1625 modules); ESLint, Prettier, typecheck clean.
 
 ### T-517 · Speech-to-text service for Persian (CNT-011, CTI-008)
-Status: todo · Size: M · Mode: single · Depends: T-502
+Status: blocked · Size: M · Mode: single · Depends: T-502
 Read: ADR-010; ADR-004 item 9; `services/ai-gateway` (purposes, model routing); `infra/compose/docker-compose.gpu.yml`
 Do: STT container as ADR-010 sets it, reached only through the AI gateway (purpose `transcribe`); audio in → segments with timestamps and confidence; Persian normalisation (ی/ک, digits, ZWNJ) at the boundary; model files offline; queue with leases; per-tenant budget in audio minutes.
 Done when: integration: an owner-approved Persian sample set (no customer data) reaches the WER target set in ADR-010; timestamps are monotonic; the gateway refuses the purpose for a tenant without budget; the service works with the network off.
-Evidence:
+Evidence: 2026-12-12 — blocked: needs the owner-approved Persian sample set and the WER target (ADR-010 sets none); see STATE open questions.
 
 ### T-518 · Transcripts, Persian subtitles, teleprompter and translation (CNT-011)
 Status: todo · Size: M · Mode: single · Depends: T-516, T-517

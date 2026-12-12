@@ -48,6 +48,7 @@
     "stack:up:ai": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile ai up -d",
     "stack:up:bpm": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile bpm up -d --wait --build",
     "stack:up:meet": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile meet up -d",
+    "stack:up:media": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile media up -d --build media-worker",
     "stack:up:av": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile av up -d",
     "stack:up:obs": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile obs up -d",
     "stack:up:backup": "docker compose --env-file .env -f infra/compose/docker-compose.yml --profile core --profile backup up -d --wait --build backup",

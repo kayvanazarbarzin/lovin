@@ -256,4 +256,5 @@ export const CATALOG: readonly SettingDefinition[] = [
   featureFlag('feature.marketing.experiments', 'آزمایش A/B عنوان، دکمه و متن'),
   featureFlag('feature.marketing.seo', 'ممیزی سئو، نقشهٔ سایت و نگاشت کلیدواژه'),
   featureFlag('feature.marketing.nurture', 'برنامه‌های پرورش مخاطب (nurture)'),
+  featureFlag('feature.content.media', 'برش ویدئو، فریم و تبدیل قالب (FFmpeg)'),
 ];
