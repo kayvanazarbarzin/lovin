@@ -1,7 +1,8 @@
 // The allowed audience on one channel (T-211 rules; ADR-008 §2 "one audience function", T-322):
 // for every candidate contact the address that reaches them on the channel and, if they must not
 // get a marketing message, why — no or withdrawn marketing consent, no address, or the tenant
-// frequency cap. The segment preview and the broadcast fan-out both run this one statement, so a
+// frequency cap, counted per channel over broadcasts and nurture messages (T-515). The segment
+// preview and the broadcast fan-out both run this one statement, so a
 // preview counts exactly the contacts a fan-out would send to.
 import type { SqlFragment } from '@lavin/authz';
 import type { BroadcastCap } from '@lavin/settings';
@@ -33,7 +34,8 @@ const ADDRESSED = `
       FROM candidate c
     )`;
 
-/** Per candidate: the deciding consent and the requested sends inside the cap period ($3 days). */
+/** Per candidate: the deciding consent and the messages it was sent on the channel inside the cap
+ * period ($3 days) — broadcasts and nurture steps together (T-515; reads mktg's log, read-only). */
 const JUDGED = `
     judged AS (
       SELECT a.contact_id, a.address,
@@ -43,8 +45,14 @@ const JUDGED = `
                  OR (a.address IS NOT NULL AND k.address = a.address))
           ORDER BY k.recorded_at DESC, k.id DESC LIMIT 1) AS granted,
         (SELECT count(*) FROM chnl.broadcast_recipient s
+           JOIN chnl.broadcast b ON b.id = s.broadcast_id
+           JOIN chnl.account ac ON ac.id = b.account_id
           WHERE s.tenant_id = $1 AND s.crm_contact_id = a.contact_id AND s.status = 'requested'
-            AND s.created_at > now() - make_interval(days => $3)) AS recent
+            AND ac.provider = $2 AND s.created_at > now() - make_interval(days => $3))
+        + (SELECT count(*) FROM mktg.nurture_step_log l
+             JOIN mktg.nurture_enrollment e ON e.id = l.enrollment_id
+            WHERE l.tenant_id = $1 AND e.crm_contact_id = a.contact_id AND l.outcome = 'sent'
+              AND l.channel = $2 AND l.created_at > now() - make_interval(days => $3)) AS recent
       FROM addressed a
     )`;
 

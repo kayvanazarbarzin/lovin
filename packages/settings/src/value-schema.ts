@@ -32,7 +32,12 @@ import { CHANNEL_RATE_LIMITS_KEY, channelRateLimitsSchema } from './channel-rate
 import { CRM_LIST_SCHEMAS } from './crm-lists.ts';
 import { ASSIGNMENT_RULES_KEY, assignmentRulesSchema } from './assignment-rules.ts';
 import { LEAD_SCORING_KEY, leadScoringSchema } from './lead-scoring.ts';
-import { ATTRIBUTION_KEY, attributionSchema } from './marketing.ts';
+import {
+  ATTRIBUTION_KEY,
+  attributionSchema,
+  QUIET_HOURS_KEY,
+  quietHoursSchema,
+} from './marketing.ts';
 import { PIPELINES_KEY, pipelinesSchema } from './pipelines.ts';
 import { TASK_FORMS_KEY, taskFormsSchema } from './task-forms.ts';
 
@@ -60,6 +65,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [AI_REFUSAL_TOPICS_KEY]: aiRefusalTopicsSchema,
   [AI_FIRST_RESPONDER_KEY]: aiFirstResponderSchema,
   [ATTRIBUTION_KEY]: attributionSchema,
+  [QUIET_HOURS_KEY]: quietHoursSchema,
   ...ENDPOINT_SCHEMAS,
   ...OPS_SCHEMAS,
   ...EVAL_SCHEMAS,

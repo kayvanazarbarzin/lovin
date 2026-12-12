@@ -13,7 +13,6 @@ import { transaction } from '../../db.ts';
 import {
   emit,
   exit,
-  judge,
   later,
   log,
   moveTo,
@@ -21,6 +20,7 @@ import {
   type Context,
   type Enrollment,
 } from './nurture-context.ts';
+import { sendGate } from './nurture-gates.ts';
 import { happened } from './nurture-signals.ts';
 import { after, messageText, steps as stepsSchema, type Step } from './nurture-steps.ts';
 import { pageBase } from './seo.ts';
@@ -60,13 +60,16 @@ async function waitStep(context: Context, step: Step & { type: 'wait' }) {
 }
 
 /** The send request (the channel gateway's at-most-once key is `client_msg_id`). */
-async function requestSend(context: Context, step: Step & { type: 'send' }, address: string) {
+type Chosen = { channel: string; accountId: string; address: string };
+
+async function requestSend(context: Context, step: Step & { type: 'send' }, chosen: Chosen) {
   const { row } = context;
+  const { address } = chosen;
   const messageId = uuidOf(`nurture:${row.id}:${row.step_index}`);
   const base = await pageBase(context.tx, row.tenant_id, context.webUrl);
   const text = messageText({ step, base, enrollmentId: row.id });
   const target =
-    step.channel === 'email'
+    chosen.channel === 'email'
       ? { to: address, subject: step.subject ?? null, purpose: 'marketing' }
       : { chat_id: address };
   await writeOutbox(
@@ -81,8 +84,8 @@ async function requestSend(context: Context, step: Step & { type: 'send' }, addr
       correlation_id: messageId,
       actor: { type: 'system', id: 'nurture' },
       payload: {
-        channel: step.channel,
-        account_id: step.account_id,
+        channel: chosen.channel,
+        account_id: chosen.accountId,
         text,
         ...target,
         client_msg_id: messageId,
@@ -94,20 +97,21 @@ async function requestSend(context: Context, step: Step & { type: 'send' }, addr
 
 async function sendStep(context: Context, step: Step & { type: 'send' }) {
   const { row } = context;
-  const { address, reason } = await judge(context, step.channel);
-  if (reason === 'opted_out') {
-    await log(context, { kind: 'send', outcome: 'skipped', reason });
+  const gate = await sendGate(context, step, context.program);
+  if (gate.kind === 'later') return later(context, gate.at);
+  if (gate.kind === 'unsubscribed') {
+    await log(context, { kind: 'send', outcome: 'skipped', reason: 'opted_out' });
     return exit(context, 'unsubscribed');
   }
-  if (reason || !address) {
-    await log(context, { kind: 'send', outcome: 'skipped', reason: reason ?? 'no_address' });
+  if (gate.kind === 'skip') {
+    await log(context, { kind: 'send', outcome: 'skipped', reason: gate.reason });
     return moveTo(context, row.step_index + 1);
   }
-  const messageId = await requestSend(context, step, address);
-  await log(context, { kind: 'send', outcome: 'sent', messageId });
+  const messageId = await requestSend(context, step, gate);
+  await log(context, { kind: 'send', outcome: 'sent', messageId, channel: gate.channel });
   await emit(context, 'marketing.nurture.step_sent.v1', {
     step_index: row.step_index,
-    channel: step.channel,
+    channel: gate.channel,
     message_id: messageId,
   });
   context.afterSend?.();
@@ -157,10 +161,17 @@ async function runOne(context: Context, exitOn: string | null) {
 
 async function lockedStep(tx: ClientBase, id: string, owner: string) {
   const { rows } = await tx.query<
-    Enrollment & { steps: unknown; exit_on: string | null; program_status: string }
+    Enrollment & {
+      steps: unknown;
+      exit_on: string | null;
+      program_status: string;
+      topic: string | null;
+      max_per_hour: number | null;
+    }
   >(
     `SELECT e.id, e.tenant_id, e.program_id, e.version_number, e.crm_contact_id, e.step_index,
-            e.step_started_at, e.entered_at, v.steps, p.exit_on, p.status AS program_status
+            e.step_started_at, e.entered_at, v.steps, p.exit_on, p.status AS program_status,
+            p.topic, p.max_per_hour
        FROM mktg.nurture_enrollment e
        JOIN mktg.nurture_program p ON p.id = e.program_id
        JOIN mktg.nurture_version v ON v.program_id = e.program_id AND v.number = e.version_number
@@ -179,7 +190,7 @@ export async function runStep(
   return transaction(pool, async (tx) => {
     const found = await lockedStep(tx, id, input.owner);
     if (!found) return false;
-    const { steps, exit_on: exitOn, program_status: status, ...row } = found;
+    const { steps, exit_on: exitOn, program_status: status, topic, max_per_hour, ...row } = found;
     const context: Context = {
       tx,
       pool,
@@ -187,6 +198,7 @@ export async function runStep(
       steps: stepsSchema.parse(steps),
       now: input.now,
       webUrl: input.webUrl,
+      program: { topic, maxPerHour: max_per_hour },
       afterSend: input.afterSend,
     };
     if (status !== 'active') {

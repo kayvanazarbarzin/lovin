@@ -1,6 +1,8 @@
 // Nurture program writes and views (T-514): create (draft + version 1 of the steps, in a unit the
 // caller edits), activate / pause, enrol contacts or a segment's current version (active programs
-// only). Every write is audited with `marketing.nurture_program.created|updated.v1`.
+// only); publish a new version of the steps (T-515: running enrolments keep the version they
+// started on, new ones get the new one). Every write is audited with
+// `marketing.nurture_program.created|updated.v1`.
 import type { Queryable } from '@lavin/events';
 import type { ClientBase } from 'pg';
 import { z } from 'zod';
@@ -21,6 +23,8 @@ export const programCreate = z.strictObject({
   name: z.string().trim().min(1).max(200),
   trigger_event: z.enum(NURTURE_TRIGGERS).nullable().default(null),
   exit_on: z.enum(['deal_won', 'form_submitted']).nullable().default(null),
+  topic: z.string().trim().min(1).max(50).nullable().default(null),
+  max_per_hour: z.int().min(1).max(100_000).nullable().default(null),
   steps,
 });
 
@@ -31,6 +35,8 @@ export const programView = z.object({
   status: z.enum(['draft', 'active', 'paused']),
   trigger_event: z.string().nullable(),
   exit_on: z.string().nullable(),
+  topic: z.string().nullable(),
+  max_per_hour: z.int().nullable(),
   current_version: z.int(),
   version: z.int(),
   created_at: z.iso.datetime(),
@@ -82,13 +88,16 @@ export async function createProgram(
   if (!(await rowAllowed(tx, actor.access, unit))) return null;
   const { rows } = await tx.query<ProgramRow>(
     `INSERT INTO mktg.nurture_program AS p (tenant_id, business_unit_id, name, trigger_event, exit_on,
-       created_by) VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${PROGRAM_COLUMNS}`,
+       topic, max_per_hour, created_by) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+     RETURNING ${PROGRAM_COLUMNS}`,
     [
       actor.access.tenantId,
       body.business_unit_id,
       body.name,
       body.trigger_event,
       body.exit_on,
+      body.topic,
+      body.max_per_hour,
       actor.actorId,
     ],
   );
@@ -142,4 +151,28 @@ export async function enrollInto(
     contacts = segment.contactIds;
   }
   return { enrolled: await enroll(tx, program, contacts) };
+}
+
+/** A new version of the steps becomes current; enrolments already running keep theirs. */
+export async function publishVersion(
+  tx: ClientBase,
+  actor: Actor,
+  input: { id: string; steps: z.infer<typeof steps> },
+) {
+  const found = await findProgram(tx, actor.access, { id: input.id, permission: EDIT, lock: true });
+  if (!found) return null;
+  const number = found.current_version + 1;
+  await tx.query(
+    `INSERT INTO mktg.nurture_version (program_id, number, tenant_id, steps, created_by)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [found.id, number, found.tenant_id, json(input.steps), actor.actorId],
+  );
+  const { rows } = await tx.query<ProgramRow>(
+    `UPDATE mktg.nurture_program AS p SET current_version = $2, updated_at = now(),
+       version = p.version + 1 WHERE p.id = $1 RETURNING ${PROGRAM_COLUMNS}`,
+    [found.id, number],
+  );
+  const row = rows[0] as ProgramRow;
+  await recordChange(tx, actor, change(row, 'updated', { current_version: number }));
+  return row;
 }

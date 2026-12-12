@@ -227,6 +227,8 @@ export {
 export { readBroadcastCap } from './broadcast-cap-read.ts';
 export { ATTRIBUTION_DEFAULT, ATTRIBUTION_KEY, type AttributionSettings } from './marketing.ts';
 export { readAttributionSettings } from './attribution-read.ts';
+export { QUIET_HOURS_KEY, type QuietHours } from './marketing.ts';
+export { readQuietHours } from './quiet-hours-read.ts';
 export {
   CHANNEL_FORMATS_DEFAULT,
   CHANNEL_FORMATS_KEY,

@@ -24,13 +24,15 @@ export interface ProgramRow {
   status: 'draft' | 'active' | 'paused';
   trigger_event: string | null;
   exit_on: string | null;
+  topic: string | null;
+  max_per_hour: number | null;
   current_version: number;
   created_at: Date;
   version: string;
 }
 
 export const PROGRAM_COLUMNS = `p.id, p.tenant_id, p.business_unit_id, p.name, p.status,
-  p.trigger_event, p.exit_on, p.current_version, p.created_at, p.version`;
+  p.trigger_event, p.exit_on, p.topic, p.max_per_hour, p.current_version, p.created_at, p.version`;
 
 export const programScope = (access: Access, permission: string, firstParameter: number) =>
   scopeFilter(access, permission, {

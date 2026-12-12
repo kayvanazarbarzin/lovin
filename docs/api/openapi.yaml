@@ -3153,6 +3153,28 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NurtureProgram' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /marketing/nurture-programs/{id}/versions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [marketing]
+      summary: انتشار نسخهٔ تازهٔ گام‌ها (T-515)؛ ثبت‌نام‌های در جریان نسخهٔ خود را نگه می‌دارند و ثبت‌نام‌های بعدی نسخهٔ تازه را می‌گیرند
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.nurture
+      x-events: [marketing.nurture_program.updated.v1]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [steps]
+              properties:
+                steps: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/NurtureStep' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/NurtureProgram' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: VALIDATION_FAILED }
+
   /marketing/nurture-programs/{id}/enrollments:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -7364,7 +7386,8 @@ components:
     NurtureStep:
       type: object
       description: >-
-        wait {hours} | send {channel email|bale|telegram|rubika, account_id, subject?, text (با {{link}} برای لینک ردیابی‌شده), link_code?} |
+        wait {hours} | send {channel email|bale|telegram|rubika, account_id, subject?, text (با {{link}} برای لینک ردیابی‌شده), link_code?,
+        alternatives? [{channel, account_id}] — کانال ترجیحی مخاطب برنده است (T-515)} |
         branch {event link_clicked|form_submitted|deal_won, within_hours, then, else} | exit
       required: [type]
       properties:
@@ -7378,10 +7401,12 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         trigger_event: { type: string, enum: [lead.created.v1, deal.won.v1], nullable: true }
         exit_on: { type: string, enum: [deal_won, form_submitted], nullable: true }
+        topic: { type: string, maxLength: 50, nullable: true, description: 'T-515: ارسال فقط به مخاطبانی که رضایتشان این موضوع را دارد (topics خالی = همه)' }
+        max_per_hour: { type: integer, minimum: 1, maximum: 100000, nullable: true, description: سقف ارسال ساعتی برنامه (T-515) }
         steps: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/NurtureStep' } }
     NurtureProgram:
       type: object
-      required: [id, business_unit_id, name, status, trigger_event, exit_on, current_version, version, created_at, steps, enrollments]
+      required: [id, business_unit_id, name, status, trigger_event, exit_on, topic, max_per_hour, current_version, version, created_at, steps, enrollments]
       properties:
         id: { type: string, format: uuid }
         business_unit_id: { type: string, format: uuid }
@@ -7389,6 +7414,8 @@ components:
         status: { type: string, enum: [draft, active, paused] }
         trigger_event: { type: string, nullable: true }
         exit_on: { type: string, nullable: true }
+        topic: { type: string, nullable: true }
+        max_per_hour: { type: integer, nullable: true }
         current_version: { type: integer }
         version: { type: integer }
         created_at: { type: string, format: date-time }

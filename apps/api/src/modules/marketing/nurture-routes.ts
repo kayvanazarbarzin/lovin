@@ -22,9 +22,11 @@ import {
   enrollInto,
   programCreate,
   programView,
+  publishVersion,
   setStatus,
   toView,
 } from './nurture-service.ts';
+import { steps } from './nurture-steps.ts';
 import { actorOf, type MarketingOptions } from './options.ts';
 import { EDIT, VIEW } from './records.ts';
 
@@ -131,11 +133,29 @@ function enrollRoute(app: App, options: MarketingOptions) {
   );
 }
 
+function versionRoute(app: App, options: MarketingOptions) {
+  const body = z.object({ steps });
+  const schema = { tags, params, body, response: { 200: programView } };
+  app.post(
+    '/marketing/nurture-programs/:id/versions',
+    { config: write, schema },
+    async (request, reply) => {
+      const actor = actorOf(request);
+      const input = { id: request.params.id, steps: request.body.steps };
+      const row =
+        actor && (await transaction(options.pool, (tx) => publishVersion(tx, actor, input)));
+      if (!row) return sendDenied(options.audit, request, reply, { status: 404, action: EDIT });
+      return toView(options.pool, row);
+    },
+  );
+}
+
 export function nurtureRoutes(options: MarketingOptions): FastifyPluginAsyncZod {
   return async (app) => {
     listRoutes(app, options);
     readRoute(app, options);
     statusRoutes(app, options);
     enrollRoute(app, options);
+    versionRoute(app, options);
   };
 }

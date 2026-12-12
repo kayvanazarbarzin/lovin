@@ -42,7 +42,8 @@
     ".next-e2e-attribution/types/**/*.ts",
     ".next-e2e-cohorts/types/**/*.ts",
     ".next-e2e-experiments/types/**/*.ts",
-    ".next-e2e-seo/types/**/*.ts"
+    ".next-e2e-seo/types/**/*.ts",
+    ".next-e2e-nurture/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

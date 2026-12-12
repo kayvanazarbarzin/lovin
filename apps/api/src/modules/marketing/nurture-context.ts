@@ -5,7 +5,6 @@
 import { createHash } from 'node:crypto';
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { ClientBase, Pool } from 'pg';
-import { audienceQuery } from '../broadcasts/index.ts';
 import type { Step } from './nurture-steps.ts';
 
 export interface Enrollment {
@@ -26,6 +25,8 @@ export interface Context {
   steps: Step[];
   now: Date;
   webUrl: string;
+  /** The program's topic and hourly send limit (T-515). */
+  program: { topic: string | null; maxPerHour: number | null };
   afterSend?: (() => void) | undefined;
 }
 
@@ -54,11 +55,17 @@ export async function emit(context: Context, type: string, payload: Record<strin
 
 export async function log(
   context: Context,
-  entry: { kind: Step['type']; outcome: string; reason?: string; messageId?: string },
+  entry: {
+    kind: Step['type'];
+    outcome: string;
+    reason?: string;
+    messageId?: string;
+    channel?: string;
+  },
 ) {
   await context.tx.query(
     `INSERT INTO mktg.nurture_step_log (enrollment_id, step_index, tenant_id, kind, outcome, reason,
-       message_id) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING`,
+       message_id, channel) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING`,
     [
       context.row.id,
       context.row.step_index,
@@ -67,6 +74,7 @@ export async function log(
       entry.outcome,
       entry.reason ?? null,
       entry.messageId ?? null,
+      entry.channel ?? null,
     ],
   );
 }
@@ -99,20 +107,3 @@ export const later = (context: Context, at: Date) =>
       WHERE id = $1`,
     [context.row.id, at],
   );
-
-export async function judge(context: Context, channel: string) {
-  const audience = audienceQuery({
-    tenantId: context.row.tenant_id,
-    channel,
-    cap: { max_messages: 1_000_000, period_days: 1 },
-    candidates: (first) => ({
-      text: `SELECT $${first}::text AS contact_id`,
-      values: [context.row.crm_contact_id],
-    }),
-  });
-  const { rows } = await context.tx.query<{ address: string | null; reason: string | null }>(
-    audience.text,
-    audience.values,
-  );
-  return rows[0] ?? { address: null, reason: 'no_address' };
-}

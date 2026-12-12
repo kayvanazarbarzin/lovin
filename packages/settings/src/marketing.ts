@@ -39,3 +39,25 @@ export const ATTRIBUTION_DEFINITION: SettingDefinition = {
   defaultValue: ATTRIBUTION_DEFAULT,
   labelFa: 'پنجرهٔ بازنگری و نیمه‌عمر مدل‌های انتساب',
 };
+
+/**
+ * Quiet hours (T-515, MKT-011): no nurture message goes out between `start` and `end` (HH:MM in
+ * the tenant's time zone; start after end spans midnight); a message due then waits for `end`.
+ * Unset = no quiet hours.
+ */
+export const QUIET_HOURS_KEY = 'marketing.quiet_hours';
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/u);
+export const quietHoursSchema = z
+  .strictObject({ start: clock, end: clock })
+  .refine((value) => value.start !== value.end, { message: 'start and end must differ' });
+export type QuietHours = z.infer<typeof quietHoursSchema>;
+
+export const QUIET_HOURS_DEFINITION: SettingDefinition = {
+  key: QUIET_HOURS_KEY,
+  valueType: 'json',
+  scope: 'tenant',
+  sensitivity: 'normal',
+  requiresRestart: false,
+  requiredPermission: 'admin.settings.change',
+  labelFa: 'ساعات سکوت پیام‌های بازاریابی',
+};

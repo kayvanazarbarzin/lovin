@@ -23,6 +23,11 @@ export const step = z.discriminatedUnion('type', [
       .string()
       .regex(/^[0-9A-Za-z]{8}$/u)
       .optional(),
+    // Other channels the contact may prefer (T-515): the first one their consent prefers wins.
+    alternatives: z
+      .array(z.strictObject({ channel: z.enum(CHANNELS), account_id: z.guid() }))
+      .max(3)
+      .optional(),
   }),
   z.strictObject({
     type: z.literal('branch'),
