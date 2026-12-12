@@ -7,6 +7,8 @@ import type { Ids } from './sweep-insert.ts';
 /** Longest prefix first: `/leads/merges/{id}` before `/leads/{id}`. */
 const RESOURCES: [prefix: string, params: Record<string, string>][] = [
   ['/sales/documents/{id}', { id: 'salesDocument', version: 'one' }],
+  ['/sales/territories/{id}', { id: 'territory' }],
+  ['/sales/quotas/{id}', { id: 'quota' }],
   ['/customer-groups/{id}', { id: 'customerGroup', accountId: 'account' }],
   ['/notifications/{id}', { id: 'notification' }],
   ['/leads/merges/{id}', { id: 'leadMerge' }],

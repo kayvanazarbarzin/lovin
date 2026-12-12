@@ -1,0 +1,51 @@
+'use server';
+// BFF actions of the quota page (T-503). The API checks the permissions, the team scope, the owner,
+// overlaps and the version; these check the shape and forward with the session's token.
+import { revalidatePath } from 'next/cache';
+import {
+  validQuota,
+  validTerritory,
+  type Quota,
+  type QuotaInput,
+  type Territory,
+} from '../../../../../features/sales/quota-model.ts';
+import { callApi, post, UUID, type Outcome } from '../../../../../lib/api-call.ts';
+
+const page = '/admin/settings/quotas';
+const invalid = { ok: false, status: 400, code: 'VALIDATION_FAILED' } as const;
+
+async function refreshed<T>(outcome: Promise<Outcome<T>>) {
+  const result = await outcome;
+  if (result.ok) revalidatePath(page);
+  return result;
+}
+
+export async function createTerritory(input: {
+  name: string;
+  group_ids: string[];
+}): Promise<Outcome<Territory>> {
+  if (!validTerritory(input)) return invalid;
+  return refreshed(callApi('/sales/territories', post(input)));
+}
+
+export async function createQuota(input: QuotaInput): Promise<Outcome<Quota>> {
+  if (!validQuota(input)) return invalid;
+  return refreshed(callApi('/sales/quotas', post(input)));
+}
+
+export async function removeItem(
+  kind: 'territories' | 'quotas',
+  target: { id: string; version: number },
+): Promise<Outcome<unknown>> {
+  const shaped =
+    (kind === 'territories' || kind === 'quotas') &&
+    UUID.test(target.id) &&
+    Number.isSafeInteger(target.version);
+  if (!shaped) return invalid;
+  return refreshed(
+    callApi(`/sales/${kind}/${target.id}`, {
+      method: 'DELETE',
+      headers: { 'if-match': `"${target.version}"` },
+    }),
+  );
+}

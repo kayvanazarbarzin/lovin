@@ -65,7 +65,7 @@ import {
 import { aiRoutes, liveGateway, RELEASE_CARD, releaseHook } from './modules/ai/index.ts';
 import { gatewayEmbedder, knowledgeRoutes } from './modules/knowledge/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
-import { salesRoutes } from './modules/sales/index.ts';
+import { quotaRoutes, salesRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
 import { jitsiMinter, meetingRoutes } from './modules/meetings/index.ts';
 import { notifyRoutes } from './modules/notify/index.ts';
@@ -199,6 +199,7 @@ const app = await buildApp({
     }),
     marketingRoutes({ pool, audit, crm, webUrl: config.webUrl }),
     analyticsRoutes({ pool, audit, files }),
+    quotaRoutes({ pool, audit }),
     calendarRoutes({ pool, audit }),
     aiRoutes({
       pool,

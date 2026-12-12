@@ -22,7 +22,7 @@ import { settingsRoutes } from './modules/settings/index.ts';
 import { systemRoutes } from './modules/system/index.ts';
 import { createTranslationCache, translationRoutes } from './modules/translations/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
-import { salesRoutes } from './modules/sales/index.ts';
+import { quotaRoutes, salesRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
 import { meetingRoutes } from './modules/meetings/index.ts';
 import { notifyRoutes } from './modules/notify/index.ts';
@@ -87,6 +87,7 @@ export function contractModules({ pool, audit, kek, unreachableEngines }: Contra
     evalRoutes({ pool, audit, assist: engine }),
     crmRoutes({ pool, audit, crm }),
     salesRoutes({ pool, audit, crm, kek }),
+    quotaRoutes({ pool, audit }),
     meetingRoutes({ pool, audit, crm, minter: { mint: async () => null } }),
   ];
 }

@@ -20,6 +20,7 @@ export async function seedVictim(db: pg.Pool, victim: Victim): Promise<Ids> {
     await seedCrm(add, victim),
     await seedMeeting(add, victim),
   );
+  Object.assign(ids, await seedQuotas(add, victim, ids['customerGroup'] ?? ''));
   Object.assign(ids, await seedAi(add, victim, await seedEval(add, victim)));
   Object.assign(ids, await seedContent(add, { ...victim, account: ids['channelAccount'] ?? '' }));
   return ids;
@@ -161,6 +162,23 @@ async function seedCrm(add: Add, victim: Victim): Promise<Ids> {
     query: {},
   });
   return ids;
+}
+
+/** A territory of the victim's group and a quota of its team (T-503). */
+async function seedQuotas(add: Add, victim: Victim, group: string): Promise<Ids> {
+  const territory = await add('sale.territory', { name: 'قلمرو', group_ids: [group] });
+  const quota = await add('sale.quota', {
+    team_id: victim.team,
+    owner_type: 'team',
+    owner_id: victim.team,
+    period_kind: 'month',
+    period_year: 1405,
+    period_number: 7,
+    starts_at: new Date('2026-09-22T20:30:00Z'),
+    ends_at: new Date('2026-10-22T20:30:00Z'),
+    target_amount: 1000,
+  });
+  return { territory, quota };
 }
 
 async function seedMeeting(add: Add, victim: Victim): Promise<Ids> {

@@ -10,7 +10,7 @@ export {
 export { slaDueHandler } from './modules/support/index.ts';
 export { KnowledgeGateError, runKnowledgeGate, type KnowledgeGateDeps } from './knowledge-gate.ts';
 export { inboxRouter, inboxRoutes, markSlaBreaches } from './modules/inbox/index.ts';
-export { documentConsumer, salesRoutes } from './modules/sales/index.ts';
+export { documentConsumer, quotaRoutes, salesRoutes } from './modules/sales/index.ts';
 export { createTokenVerifier, type Principal, type VerifyToken } from './auth.ts';
 export { databaseCheck, natsCheck, type ReadinessCheck } from './health.ts';
 export { serviceToken } from '@lavin/http';

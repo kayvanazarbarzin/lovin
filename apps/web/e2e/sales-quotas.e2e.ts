@@ -1,0 +1,136 @@
+// T-503 in a real browser against real Keycloak and the API on a migrated database, with
+// `feature.sales.forecast` on: an administrator makes a territory from a customer group, gives the
+// team a monthly quota and the territory a quarterly one (both labelled in Jalali), is refused an
+// overlapping quota and the deletion of a territory that still has a quota. axe finds nothing.
+import type { ChildProcess } from 'node:child_process';
+import AxeBuilder from '@axe-core/playwright';
+import { quotaRoutes } from '@lavin/api';
+import { CATALOG, syncDefinitions } from '@lavin/settings';
+import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
+import { expect, test, type Page } from '@playwright/test';
+import pg from 'pg';
+import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
+import { startDatabase } from './support/api-stack.ts';
+import { seedOrganization, startCrmApi } from './support/crm-stack.ts';
+import { breakGlassSubject, signIn, startValkey, startWeb, stopWeb } from './support/web-stack.ts';
+
+disableRyukOnWindows();
+let realm: RealmStack;
+let database: Awaited<ReturnType<typeof startDatabase>>;
+let pool: pg.Pool;
+let backend: Awaited<ReturnType<typeof startCrmApi>>;
+let valkey: Awaited<ReturnType<typeof startValkey>>;
+let web: ChildProcess;
+let base: string;
+
+test.describe.configure({ mode: 'serial' });
+
+/** The break-glass user as super_admin, one customer group and the feature flag on. */
+async function seed() {
+  const org = await seedOrganization(pool, realm.secrets.tenantId);
+  const { rows } = await pool.query<{ id: string }>(
+    `INSERT INTO orgs.user_profile (tenant_id, keycloak_sub, username, display_name, source)
+     VALUES ($1, $2, 'breakglass', 'breakglass', 'local') RETURNING id`,
+    [org.tenant, await breakGlassSubject(realm)],
+  );
+  const userId = rows[0]?.id ?? '';
+  await pool.query(
+    `INSERT INTO auth.role_binding (tenant_id, principal_type, principal_id, role_id, scope_type, scope_id)
+     SELECT $1, 'user', $2, id, 'tenant', NULL FROM auth.role WHERE tenant_id IS NULL AND key = 'super_admin'`,
+    [org.tenant, userId],
+  );
+  await pool.query(
+    `INSERT INTO sale.customer_group (tenant_id, key, name, kind)
+     VALUES ($1, 'tehran', 'مشتریان تهران', 'manual')`,
+    [org.tenant],
+  );
+  await syncDefinitions(pool, CATALOG);
+  await pool.query(
+    `INSERT INTO conf.value (key, tenant_id, environment, value, version, status, actor_id)
+     VALUES ('feature.sales.forecast', $1, 'prod', 'true', 1, 'active', $2)`,
+    [org.tenant, userId],
+  );
+}
+
+test.beforeAll(async () => {
+  test.setTimeout(900_000);
+  const port = await freePort();
+  base = `http://localhost:${port}`;
+  [realm, valkey, database] = await Promise.all([
+    startRealmStack({ LAVIN_WEB_URL: base }),
+    startValkey(),
+    startDatabase(),
+  ]);
+  pool = new pg.Pool({ ...database.app, max: 6 });
+  backend = await startCrmApi(pool, realm.keycloakUrl, ({ pool: db, audit }) => [
+    quotaRoutes({ pool: db, audit }),
+  ]);
+  await seed();
+  const name = 'sales-quotas';
+  web = await startWeb({ port, base, realm, cache: valkey, apiUrl: backend.api.url, name });
+});
+
+test.afterAll(async () => {
+  stopWeb(web);
+  await backend?.api.app.close();
+  await pool?.end();
+  await Promise.all([
+    database?.container.stop(),
+    backend?.corteza.stop(),
+    realm?.stop(),
+    valkey?.container.stop(),
+  ]);
+});
+
+async function expectNoAxeViolations(page: Page) {
+  await expect(page).toHaveTitle(/\S/u);
+  await page.waitForLoadState('networkidle');
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.map((entry) => entry.id)).toEqual([]);
+}
+
+async function addQuota(page: Page, quota: { type: string; owner: string; period: string[] }) {
+  const form = page.getByRole('form', { name: 'سهمیهٔ تازه' });
+  await form.getByLabel('نوع صاحب سهمیه').selectOption({ label: quota.type });
+  if (quota.type !== 'تیم') await form.getByLabel('تیم مسئول').selectOption({ label: 'تیم الف' });
+  await form.getByLabel('صاحب سهمیه', { exact: true }).selectOption({ label: quota.owner });
+  const [kind = 'ماه', number = ''] = quota.period;
+  await form.getByLabel('نوع دوره').selectOption({ label: kind });
+  await form.getByLabel(kind, { exact: true }).selectOption({ label: number });
+  await form.getByLabel('مبلغ هدف (ریال)').fill('۵٬۰۰۰٬۰۰۰٬۰۰۰');
+  await form.getByRole('button', { name: 'ثبت سهمیه' }).click();
+  return form;
+}
+
+test('territories and quotas with Jalali periods, overlaps refused', async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/admin/settings/quotas`, realm);
+  // The sign-in return path drops the query: open the fixed year afterwards.
+  await page.goto(`${base}/admin/settings/quotas?year=1405`);
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByRole('heading', { name: 'سهمیه‌ها و قلمروهای فروش' })).toBeVisible();
+
+  const territory = page.getByRole('form', { name: 'قلمرو تازه' });
+  await territory.getByLabel('نام قلمرو').fill('قلمرو تهران');
+  await territory.getByLabel('مشتریان تهران').check();
+  await territory.getByRole('button', { name: 'ساخت قلمرو' }).click();
+  await expect(territory.getByText('قلمرو ساخته شد.')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'قلمرو تهران', exact: true })).toBeVisible();
+
+  const monthly = await addQuota(page, { type: 'تیم', owner: 'تیم الف', period: ['ماه', 'مهر'] });
+  await expect(monthly.getByText('سهمیه ثبت شد.')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'مهر ۱۴۰۵', exact: true })).toBeVisible();
+  await addQuota(page, { type: 'قلمرو', owner: 'قلمرو تهران', period: ['فصل', 'فصل ۳'] });
+  await expect(page.getByRole('cell', { name: 'فصل ۳ ۱۴۰۵', exact: true })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  await expectNoAxeViolations(page);
+
+  const again = await addQuota(page, { type: 'تیم', owner: 'تیم الف', period: ['ماه', 'مهر'] });
+  await expect(again.getByRole('alert')).toHaveText(
+    'این صاحب در همین بازهٔ زمانی سهمیهٔ دیگری دارد.',
+  );
+  await page.getByRole('button', { name: 'حذف قلمرو تهران' }).click();
+  await expect(page.getByText('این قلمرو سهمیهٔ فعال دارد و حذف نمی‌شود.')).toBeVisible();
+  await page.getByRole('button', { name: 'حذف تیم: تیم الف' }).click();
+  await expect(page.getByRole('cell', { name: 'مهر ۱۴۰۵', exact: true })).toHaveCount(0);
+});

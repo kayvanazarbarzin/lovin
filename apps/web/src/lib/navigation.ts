@@ -93,6 +93,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
     label: 'discount.title',
     permission: 'bpm.definition.design',
   },
+  { href: '/admin/settings/quotas', label: 'quota.title', permission: 'sales.quota.view' },
 ];
 
 export function allows(permissions: Permissions, permission: string, scope?: 'tenant'): boolean {

@@ -16,6 +16,7 @@ import {
   weekStart,
 } from '@lavin/api';
 import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
+import { isFeatureEnabled } from '@lavin/settings';
 import { MIGRATIONS_DIR, startLavinDatabase, withClient } from '@lavin/test-kit';
 import type pg from 'pg';
 import { migrate } from '../../../../tools/db-migrate/src/index.ts';
@@ -63,6 +64,7 @@ export async function startApi(
     // /translations/{locale} gives the tenant's text overrides read on every page load.
     resolveLocale: (access) => userLocale(pool, access),
     resolveWeekStart: (access) => weekStart(pool, access.tenantId),
+    features: { enabled: (tenantId, key) => isFeatureEnabled(pool, tenantId, key) },
     modules: [
       localeRoutes({ pool, audit }),
       translationRoutes({ pool, audit, cache: createTranslationCache(pool) }),

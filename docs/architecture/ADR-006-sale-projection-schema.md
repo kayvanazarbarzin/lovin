@@ -42,6 +42,14 @@ Group saves write `crm.customer_group.changed.v1`, membership changes
    nullable) records the deal a sales document version belongs to, so the quote approval decision
    reads the current customer groups of the deal's account from the projection when the version's
    process starts (quotes themselves are not projected). Versions issued earlier have none.
+10. **Amendment (T-503, owner 2026-12-11/12):** `sale.territory` and `sale.quota` (migration 0077)
+    belong to the sales module, behind `feature.sales.forecast`. A territory is a tenant-wide set of
+    customer groups; a deal's territory is derived on read from the account's current group
+    membership (no stored link), so it moves with the account. A quota targets one owner (user,
+    team, territory or customer group) over a Jalali month or quarter of the tenant's time zone,
+    stored as UTC bounds, and names a responsible team that carries its team scope. Overlapping
+    live quotas of one owner are refused under a per-owner advisory lock (no `btree_gist`). Saves
+    write `sale.territory.changed.v1` / `sale.quota.changed.v1` in the same transaction.
 
 ## Alternatives considered
 

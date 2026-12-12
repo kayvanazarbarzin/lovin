@@ -13,7 +13,7 @@ import {
   ensureCrmSchema,
   provisionServiceAccount,
 } from '@lavin/crm-adapter';
-import { CATALOG, kekFromBytes, syncDefinitions } from '@lavin/settings';
+import { CATALOG, isFeatureEnabled, kekFromBytes, syncDefinitions } from '@lavin/settings';
 import {
   createPerson,
   createTestIssuer,
@@ -144,6 +144,7 @@ export async function startCrmApi(extraModules: ExtraModules = () => []) {
     audit,
     readiness: {},
     issuer: issuer.issuer,
+    features: { enabled: (tenantId, key) => isFeatureEnabled(pool, tenantId, key) },
     modules: [
       crmRoutes({ pool, audit, crm: projection.crm }),
       settingsRoutes({ pool, audit, definitions: CATALOG, kek: kekFromBytes(randomBytes(32)) }),

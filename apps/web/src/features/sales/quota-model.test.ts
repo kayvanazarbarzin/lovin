@@ -1,0 +1,43 @@
+import { translator } from '@lavin/i18n';
+import { describe, expect, it } from 'vitest';
+import {
+  monthName,
+  periodLabel,
+  typedNumber,
+  validPeriod,
+  validQuota,
+  validTerritory,
+} from './quota-model.ts';
+
+const id = '00000000-0000-4000-8000-000000000001';
+
+describe('quota model', () => {
+  it('labels Jalali months and quarters in both languages', () => {
+    const fa = translator('fa');
+    expect(periodLabel({ kind: 'month', year: 1405, number: 7 }, fa, 'fa')).toBe('مهر ۱۴۰۵');
+    expect(periodLabel({ kind: 'month', year: 1405, number: 12 }, fa, 'fa')).toBe('اسفند ۱۴۰۵');
+    expect(periodLabel({ kind: 'quarter', year: 1405, number: 3 }, fa, 'fa')).toBe('فصل ۳ ۱۴۰۵');
+    const en = translator('en');
+    expect(periodLabel({ kind: 'quarter', year: 1405, number: 3 }, en, 'en')).toBe('Q3 1405');
+    expect(monthName(1, 'fa')).toBe('فروردین');
+  });
+
+  it('checks the period, the quota and the territory input', () => {
+    expect(typedNumber('۵٬۰۰۰٬۰۰۰')).toBe(5_000_000);
+    expect(typedNumber('۱۲a')).toBeNaN();
+    expect(validPeriod({ kind: 'quarter', year: 1405, number: 5 })).toBe(false);
+    expect(validPeriod({ kind: 'month', year: 1405, number: 12 })).toBe(true);
+    const quota = {
+      owner_type: 'team' as const,
+      owner_id: id,
+      period: { kind: 'month' as const, year: 1405, number: 7 },
+      target_amount: 10,
+    };
+    expect(validQuota(quota)).toBe(true);
+    expect(validQuota({ ...quota, target_amount: 0 })).toBe(false);
+    expect(validQuota({ ...quota, team_id: 'x' })).toBe(false);
+    expect(validTerritory({ name: 'تهران', group_ids: [id] })).toBe(true);
+    expect(validTerritory({ name: ' ', group_ids: [id] })).toBe(false);
+    expect(validTerritory({ name: 'تهران', group_ids: [id, id] })).toBe(false);
+  });
+});

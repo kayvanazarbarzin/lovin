@@ -26,6 +26,7 @@ import { LEAD_SCORING_KEY, LEAD_SCORING_TEST } from './lead-scoring.ts';
 import { ASSIGNMENT_RULES_KEY, ASSIGNMENT_RULES_TEST } from './assignment-rules.ts';
 import { PIPELINES_KEY } from './pipelines.ts';
 import { TASK_FORMS_KEY } from './task-forms.ts';
+import { featureFlag } from './features.ts';
 
 export type { SettingDefinition, Sensitivity, ValueType } from './definition.ts';
 export { SETTING_KEY, valueSchema } from './value-schema.ts';
@@ -243,4 +244,5 @@ export const CATALOG: readonly SettingDefinition[] = [
   ...EVAL_SETTING_DEFINITIONS,
   ...ENDPOINT_DEFINITIONS,
   ...CRM_LIST_DEFINITIONS,
+  featureFlag('feature.sales.forecast', 'سهمیه‌ها، قلمروها و پیش‌بینی فروش'),
 ];

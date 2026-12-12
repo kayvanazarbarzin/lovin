@@ -41,6 +41,8 @@ crm.deal.edit,crm,no,T,,,,M,A,,,,,,,,,,
 crm.deal.transition,crm,no,T,,,,M,A,,,,,,,,,,
 crm.deal.approve,crm,no,T,,,,M,,,,,,,,,,,
 crm.deal.export,crm,yes,T,,,,M,,,,,,,,,,,
+sales.quota.view,sales,no,T,,,,M,,,,,,,,,M,,
+sales.quota.manage,sales,no,T,,,,M,,,,,,,,,,,
 crm.quote.view,crm,no,T,,,,M,A,,,,,,,,,,O
 crm.quote.create,crm,no,T,,,,M,A,,,,,,,,,,
 crm.quote.edit,crm,no,T,,,,M,A,,,,,,,,,,

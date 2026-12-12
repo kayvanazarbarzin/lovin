@@ -87,6 +87,7 @@ export async function startSweepApp() {
     audit,
     readiness: {},
     issuer: issuer.issuer,
+    features: { enabled: async () => true }, // every flag on: sweep authz behind each (T-501)
     modules: contractModules({
       pool,
       audit,
@@ -96,8 +97,7 @@ export async function startSweepApp() {
   });
   await app.ready();
   const stop = async () => {
-    await app.close();
-    await pool.end();
+    await Promise.all([app.close(), pool.end()]);
     await database.container.stop();
   };
   return { app, pool, people, ids, stop };

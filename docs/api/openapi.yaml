@@ -140,6 +140,189 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /sales/territories:
+    get:
+      tags: [sales]
+      summary: قلمروهای فروش tenant، هر یک مجموعه‌ای از گروه‌های مشتری (T-503)
+      x-permission: sales.quota.view
+      x-feature: feature.sales.forecast
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Territory' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [sales]
+      summary: ساخت قلمرو از گروه‌های مشتری زنده (T-503)
+      x-permission: sales.quota.manage
+      x-feature: feature.sales.forecast
+      x-events: [sale.territory.changed.v1]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/TerritoryCreate' } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Territory' } } } }
+        '409': { description: TERRITORY_NAME_TAKEN, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '422': { description: 'UNKNOWN_GROUP: گروهی از فهرست وجود ندارد یا حذف شده', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /sales/territories/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [sales]
+      summary: ویرایش نام یا گروه‌های قلمرو (T-503)
+      x-permission: sales.quota.manage
+      x-feature: feature.sales.forecast
+      x-events: [sale.territory.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/TerritoryPatch' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Territory' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: TERRITORY_NAME_TAKEN, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: UNKNOWN_GROUP, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    delete:
+      tags: [sales]
+      summary: حذف قلمرو؛ قلمرویی که سهمیهٔ زنده دارد حذف نمی‌شود (T-503)
+      x-permission: sales.quota.manage
+      x-feature: feature.sales.forecast
+      x-events: [sale.territory.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: TERRITORY_IN_USE, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
+  /sales/territories/{id}/deals:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [sales]
+      summary: معامله‌هایی که حسابشان اکنون عضو یکی از گروه‌های قلمرو است، داخل محدودهٔ crm.deal.view (۲۰۰ مورد آخر) — T-503
+      x-permission: sales.quota.view
+      x-feature: feature.sales.forecast
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/TerritoryDeal' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /sales/quotas:
+    get:
+      tags: [sales]
+      summary: سهمیه‌های فروش داخل محدودهٔ تیمی sales.quota.view (تیم مسئول هر سهمیه) — T-503
+      x-permission: sales.quota.view
+      x-feature: feature.sales.forecast
+      parameters:
+        - { name: year, in: query, schema: { type: integer, minimum: 1300, maximum: 1600 }, description: سال شمسی دوره }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/Quota' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [sales]
+      summary: ساخت سهمیه برای کاربر، تیم، قلمرو یا گروه مشتری در یک ماه یا فصل شمسی (T-503)
+      description: >-
+        The responsible team (`team_id`) must be in the caller's sales.quota.manage scope (403
+        otherwise); a user owner must be a member of it; a team owner is its own team. A quota
+        overlapping in time a live quota of the same owner is refused with 409 QUOTA_OVERLAP.
+      x-permission: sales.quota.manage
+      x-feature: feature.sales.forecast
+      x-events: [sale.quota.changed.v1]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/QuotaCreate' } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Quota' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { description: QUOTA_OVERLAP, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '422': { description: 'QUOTA_TEAM: تیم مسئول نامعتبر است؛ QUOTA_OWNER: صاحب سهمیه وجود ندارد یا عضو تیم نیست', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /sales/quota-teams:
+    get:
+      tags: [sales]
+      summary: تیم‌هایی که کاربر می‌تواند برایشان سهمیه بگذارد (محدودهٔ sales.quota.manage) با اعضای فعال هر تیم — T-503
+      x-permission: sales.quota.manage
+      x-feature: feature.sales.forecast
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, members]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        members:
+                          type: array
+                          items:
+                            type: object
+                            required: [id, name]
+                            properties: { id: { type: string, format: uuid }, name: { type: string } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /sales/quotas/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    patch:
+      tags: [sales]
+      summary: ویرایش دوره، مبلغ یا ارز سهمیه (T-503)
+      x-permission: sales.quota.manage
+      x-feature: feature.sales.forecast
+      x-events: [sale.quota.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/QuotaPatch' } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Quota' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: QUOTA_OVERLAP, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+    delete:
+      tags: [sales]
+      summary: حذف سهمیه (T-503)
+      x-permission: sales.quota.manage
+      x-feature: feature.sales.forecast
+      x-events: [sale.quota.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
   /public/sales/documents/{token}:
     parameters: [ { name: token, in: path, required: true, schema: { type: string, maxLength: 128 } } ]
     get:
@@ -5099,6 +5282,81 @@ components:
       properties:
         name: { type: string, maxLength: 120 }
         rule: { $ref: '#/components/schemas/CustomerGroupRule' }
+    Territory:
+      type: object
+      required: [id, name, groups, version, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        groups:
+          type: array
+          description: گروه‌های زندهٔ قلمرو
+          items:
+            type: object
+            required: [id, key, name]
+            properties: { id: { type: string, format: uuid }, key: { type: string }, name: { type: string } }
+        version: { type: integer }
+        updated_at: { type: string, format: date-time }
+    TerritoryCreate:
+      type: object
+      additionalProperties: false
+      required: [name, group_ids]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        group_ids: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+    TerritoryPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        group_ids: { type: array, minItems: 1, maxItems: 20, uniqueItems: true, items: { type: string, format: uuid } }
+    TerritoryDeal:
+      type: object
+      required: [id, title, stage, owner_id, team_id]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        stage: { type: string }
+        owner_id: { type: [string, 'null'], format: uuid }
+        team_id: { type: [string, 'null'], format: uuid }
+    QuotaPeriod: { type: object, additionalProperties: false, required: [kind, year, number], properties: { kind: { type: string, enum: [month, quarter] }, year: { type: integer, minimum: 1300, maximum: 1600, description: سال شمسی }, number: { type: integer, minimum: 1, maximum: 12, description: شمارهٔ ماه (۱ تا ۱۲) یا فصل (۱ تا ۴) } } }
+    Quota:
+      type: object
+      required: [id, owner_type, owner_id, owner_name, team_id, team_name, period, starts_at, ends_at, target_amount, currency, version, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        owner_type: { type: string, enum: [user, team, territory, group] }
+        owner_id: { type: string, format: uuid }
+        owner_name: { type: [string, 'null'] }
+        team_id: { type: string, format: uuid, description: تیم مسئول؛ محدودهٔ تیمی روی آن اعمال می‌شود }
+        team_name: { type: string }
+        period: { $ref: '#/components/schemas/QuotaPeriod' }
+        starts_at: { type: string, format: date-time, description: نخستین لحظهٔ دوره در منطقهٔ زمانی tenant }
+        ends_at: { type: string, format: date-time, description: نخستین لحظهٔ پس از دوره }
+        target_amount: { type: number, exclusiveMinimum: 0 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        version: { type: integer }
+        updated_at: { type: string, format: date-time }
+    QuotaCreate:
+      type: object
+      additionalProperties: false
+      required: [owner_type, owner_id, period, target_amount]
+      properties:
+        owner_type: { type: string, enum: [user, team, territory, group] }
+        owner_id: { type: string, format: uuid }
+        team_id: { type: string, format: uuid, description: تیم مسئول؛ برای سهمیهٔ تیم همان تیم است و می‌تواند نیاید }
+        period: { $ref: '#/components/schemas/QuotaPeriod' }
+        target_amount: { type: number, exclusiveMinimum: 0, maximum: 1000000000000000 }
+        currency: { type: string, pattern: '^[A-Z]{3}$', default: IRR }
+    QuotaPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        period: { $ref: '#/components/schemas/QuotaPeriod' }
+        target_amount: { type: number, exclusiveMinimum: 0, maximum: 1000000000000000 }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
     CustomerGroupAccount:
       type: object
       required: [account_id, name, source]
