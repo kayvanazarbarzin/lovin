@@ -2,14 +2,27 @@
 // are reviewed and tested without running anything. Every input is opened with only the `file`
 // protocol (the build has no network protocols either); clips and transcodes become WebM (VP9 +
 // Opus, both BSD-licensed, linked into an LGPL build), frames JPEG. A clip may be cropped to 9:16
-// around the centre with an even width.
-export type JobKind = 'probe' | 'clips' | 'frames' | 'transcode';
+// around the centre with an even width. A cover (T-519) scales and crops the background (an image,
+// or the frame at `at` of a video) to each size and lays that size's text overlay (a transparent
+// PNG drawn by the Lavin worker) on top, as PNG.
+export type JobKind = 'probe' | 'clips' | 'frames' | 'transcode' | 'cover';
+
+export interface CoverSize {
+  name: string;
+  width: number;
+  height: number;
+  /** File name of the size's overlay inside the job directory. */
+  overlay: string;
+}
 
 export interface JobSpec {
   kind: JobKind;
   ranges?: { start: number; end: number }[];
   crop916?: boolean;
   at?: number[];
+  /** Cover: the frame of a video background, in seconds. */
+  frame?: number | null;
+  sizes?: CoverSize[];
 }
 
 const INPUT = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-protocol_whitelist', 'file'];
@@ -46,7 +59,26 @@ export interface Command {
   output: string;
 }
 
-export function commandsOf(spec: JobSpec, input: string, out: string): Command[] {
+function coverCommands(spec: JobSpec, dir: string): Command[] {
+  const seek = spec.frame ? ['-ss', seconds(spec.frame)] : [];
+  return (spec.sizes ?? []).map((size) => {
+    const output = `${dir}/out/cover-${size.name}.png`;
+    const { width: w, height: h } = size;
+    const filter = `[0:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}[bg];[bg][1:v]overlay=0:0`;
+    const background = [...INPUT, ...seek, '-i', `${dir}/input`];
+    const overlay = ['-protocol_whitelist', 'file', '-i', `${dir}/${size.overlay}`];
+    return {
+      output,
+      args: [...background, ...overlay, '-filter_complex', filter, '-frames:v', '1', '-y', output],
+    };
+  });
+}
+
+/** The commands of a job whose files are `<dir>/input` (and overlays) with outputs in `<dir>/out`. */
+export function commandsOf(spec: JobSpec, dir: string): Command[] {
+  const input = `${dir}/input`;
+  const out = `${dir}/out`;
+  if (spec.kind === 'cover') return coverCommands(spec, dir);
   if (spec.kind === 'clips')
     return (spec.ranges ?? []).map((range, index) => {
       const output = `${out}/clip-${index + 1}.webm`;

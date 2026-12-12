@@ -28,4 +28,9 @@ export type { TemplateLayout } from './template-schema.ts';
 export { approvedLanding, approvedLandingContent, landingDraftUnit } from './landing.ts';
 export { calendarContent, unscheduledContent, type ContentItemRow } from './calendar.ts';
 export type { CampaignCheck } from './asset-http.ts';
-export { runMediaJob, type MediaRunDeps } from './media-run.ts';
+export {
+  runMediaJob,
+  type CoverOverlay,
+  type CoverOverlayInput,
+  type MediaRunDeps,
+} from './media-run.ts';

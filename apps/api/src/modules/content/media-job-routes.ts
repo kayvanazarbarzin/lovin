@@ -24,7 +24,7 @@ const jobView = z.object({
   id: z.guid(),
   asset_id: z.guid(),
   asset_version: z.int(),
-  kind: z.enum(['probe', 'clips', 'frames', 'transcode']),
+  kind: z.enum(['probe', 'clips', 'frames', 'transcode', 'cover']),
   params: z.record(z.string(), z.unknown()),
   status: z.enum(['queued', 'running', 'done', 'failed']),
   attempts: z.int(),

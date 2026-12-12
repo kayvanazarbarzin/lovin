@@ -2,7 +2,9 @@
 // file and `job.json` to the sandboxed runner as a directory under the shared jobs directory, and
 // waits for `result.json`. Outputs become new assets of the source's unit (owner = who asked),
 // naming their source and job, with the job's result, in one transaction. No result in time, or a
-// failed result, puts the job back once; the second time it fails with its error.
+// failed result, puts the job back once; the second time it fails with its error. A cover (T-519)
+// first gets its text overlays from the injected renderer, which also says where the text landed
+// for the logo-safe-area check; the job's result carries all of its brand guard checks.
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -10,7 +12,25 @@ import { join } from 'node:path';
 import type { ObjectStore } from '@lavin/files';
 import type { ClientBase, Pool } from 'pg';
 import { transaction } from '../../db.ts';
+import { logoCheck, mergeChecks, type CoverCheck, type Rect } from './cover-guard.ts';
 import { claimMediaJob, MAX_ATTEMPTS, retryOrFail, type MediaJobRow } from './media-jobs.ts';
+
+export interface CoverSizeParams {
+  name: string;
+  width: number;
+  height: number;
+  safe_area: { top: number; bottom: number; start: number; end: number };
+}
+
+export interface CoverOverlayInput {
+  size: CoverSizeParams;
+  layout: { text_color: string; accent: string; font_size: number; align: 'start' | 'center' };
+  layers: { text: string; role: 'title' | 'subtitle'; color?: string }[];
+  logo: boolean;
+}
+
+/** Draws one size's text as a transparent PNG; `boxes` are where the text landed. */
+export type CoverOverlay = (input: CoverOverlayInput) => Promise<{ png: Buffer; boxes: Rect[] }>;
 
 export interface MediaRunDeps {
   pool: Pool;
@@ -20,6 +40,8 @@ export interface MediaRunDeps {
   resultTimeoutMs: number;
   leaseMs?: number;
   pollMs?: number;
+  /** The text overlay renderer of covers (satori in the worker); covers fail without it. */
+  coverOverlay?: CoverOverlay | undefined;
 }
 
 interface Output {
@@ -49,21 +71,55 @@ async function waitForResult(
   return null;
 }
 
-async function handOver(deps: MediaRunDeps, job: MediaJobRow, dir: string) {
+/** Writes each size's overlay and the cover's job.json; returns the logo checks. */
+async function coverHandOver(deps: MediaRunDeps, job: MediaJobRow, dir: string) {
+  if (!deps.coverOverlay) throw new Error('MEDIA_COVER_UNAVAILABLE');
+  const params = job.params as unknown as Omit<CoverOverlayInput, 'size'> & {
+    sizes: CoverSizeParams[];
+    frame_at: number | null;
+  };
+  const checks: CoverCheck[] = [];
+  const sizes = [];
+  for (const size of params.sizes) {
+    const drawn = await deps.coverOverlay({ ...params, size });
+    await writeFile(join(dir, `overlay-${size.name}.png`), drawn.png);
+    checks.push(
+      logoCheck({ logo: params.logo, boxes: drawn.boxes, width: size.width, size: size.name }),
+    );
+    sizes.push({
+      name: size.name,
+      width: size.width,
+      height: size.height,
+      overlay: `overlay-${size.name}.png`,
+    });
+  }
+  await writeFile(
+    join(dir, 'job.json'),
+    JSON.stringify({ kind: 'cover', frame: params.frame_at, sizes }),
+  );
+  return checks;
+}
+
+async function handOver(deps: MediaRunDeps, job: MediaJobRow, dir: string): Promise<CoverCheck[]> {
   const { rows } = await deps.pool.query<{ object_key: string }>(
     'SELECT object_key FROM cntn.asset_version WHERE asset_id = $1 AND number = $2',
     [job.asset_id, job.asset_version],
   );
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'input'), await deps.store.get(String(rows[0]?.object_key)));
+  if (job.kind === 'cover') return coverHandOver(deps, job, dir);
   const { ranges, crop_9_16: crop916, at } = job.params as Record<string, unknown>;
   await writeFile(join(dir, 'job.json'), JSON.stringify({ kind: job.kind, ranges, crop916, at }));
+  return [];
 }
 
 const OUTPUT = {
   webm: { kind: 'video', fileType: 'webm', mime: 'video/webm', label: 'قطعهٔ' },
   jpg: { kind: 'image', fileType: 'jpeg', mime: 'image/jpeg', label: 'فریم' },
+  png: { kind: 'image', fileType: 'png', mime: 'image/png', label: 'کاور' },
 } as const;
+const typeOf = (file: string) =>
+  OUTPUT[file.endsWith('.jpg') ? 'jpg' : file.endsWith('.png') ? 'png' : 'webm'];
 
 async function saveOutput(
   tx: ClientBase,
@@ -71,7 +127,7 @@ async function saveOutput(
   input: { output: Output; key: string; index: number },
 ) {
   const { output, key, index } = input;
-  const type = OUTPUT[output.file.endsWith('.jpg') ? 'jpg' : 'webm'];
+  const type = typeOf(output.file);
   const { rows } = await tx.query<{ id: string; title: string }>(
     `INSERT INTO cntn.asset (tenant_id, business_unit_id, kind, title, owner_id, usage_rights, tags,
        derived_from, media_job_id)
@@ -109,12 +165,12 @@ async function saveOutput(
 async function finish(
   deps: MediaRunDeps,
   job: MediaJobRow,
-  input: { dir: string; result: Result & { ok: true } },
+  input: { dir: string; result: Result & { ok: true }; checks: CoverCheck[] },
 ) {
   const keys: string[] = [];
   for (const output of input.result.outputs) {
     const key = `${job.tenant_id}/assets/${randomUUID()}`;
-    const type = OUTPUT[output.file.endsWith('.jpg') ? 'jpg' : 'webm'];
+    const type = typeOf(output.file);
     await deps.store.put(key, await readFile(join(input.dir, output.file)), type.mime);
     keys.push(key);
   }
@@ -125,9 +181,25 @@ async function finish(
     await tx.query(
       `UPDATE cntn.media_job SET status = 'done', result = $2, lease_until = NULL, updated_at = now()
         WHERE id = $1`,
-      [job.id, JSON.stringify({ input: input.result.input, outputs })],
+      [
+        job.id,
+        JSON.stringify({ input: input.result.input, outputs, ...checksOf(job, input.checks) }),
+      ],
     );
   });
+}
+
+/** A cover's brand guard checks: those made when asked plus the logo checks of every size. */
+function checksOf(job: MediaJobRow, logo: CoverCheck[]) {
+  if (job.kind !== 'cover') return {};
+  const asked = (job.params['checks'] as CoverCheck[] | undefined) ?? [];
+  const checks = mergeChecks([...asked, ...logo]);
+  const status = checks.some((check) => check.status === 'fail')
+    ? 'fail'
+    : checks.some((check) => check.status === 'warn')
+      ? 'warn'
+      : 'pass';
+  return { checks, brandguard: status };
 }
 
 /** One job, if any is due; false when the queue is empty. */
@@ -140,12 +212,12 @@ export async function runMediaJob(deps: MediaRunDeps) {
   }
   const dir = join(deps.jobsDir, `${job.id}-${job.attempts}`);
   try {
-    await handOver(deps, job, dir);
+    const checks = await handOver(deps, job, dir);
     const result = await waitForResult(dir, deps.resultTimeoutMs, deps.pollMs ?? 500);
     if (!result) await retryOrFail(deps.pool, job, 'MEDIA_TIMEOUT');
     else if (!result.ok)
       await retryOrFail(deps.pool, job, result.error.split(':')[0] ?? 'MEDIA_FAILED');
-    else await finish(deps, job, { dir, result });
+    else await finish(deps, job, { dir, result, checks });
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }

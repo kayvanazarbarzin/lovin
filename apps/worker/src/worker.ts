@@ -32,6 +32,7 @@ import { leadHandlers } from './handlers.ts';
 import { startJobs } from './jobs.ts';
 import { alertsHandler } from './alert-mail.ts';
 import { startOpsMetrics } from './ops-metrics.ts';
+import { renderCoverOverlay } from './content-cover.ts';
 
 export type Log = (job: string, error: unknown) => void;
 
@@ -259,7 +260,9 @@ function fileJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
     recordingRetention: { pool: lavin, store },
     contentRender: { pool: lavin, tenantId: config.tenantId, store },
     reportExport: { pool: lavin, tenantId: config.tenantId, store },
-    mediaJobs: config.media ? { pool: lavin, store, ...config.media } : null,
+    mediaJobs: config.media
+      ? { pool: lavin, store, ...config.media, coverOverlay: renderCoverOverlay }
+      : null,
   };
 }
 

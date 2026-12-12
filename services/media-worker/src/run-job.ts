@@ -20,7 +20,7 @@ function runJob(dir: string) {
   const source = probe(input);
   mkdirSync(`${dir}/out`, { recursive: true });
   const outputs = [];
-  for (const command of commandsOf(spec, input, `${dir}/out`)) {
+  for (const command of commandsOf(spec, dir)) {
     const run = spawnSync('ffmpeg', command.args, { encoding: 'utf8' });
     if (run.status !== 0) throw new Error(`MEDIA_FAILED: ${run.stderr.trim().slice(0, 300)}`);
     const bytes = statSync(command.output).size;

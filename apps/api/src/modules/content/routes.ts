@@ -38,6 +38,7 @@ import { publicationRoutes } from './publication-routes.ts';
 import { scheduleRoutes } from './schedule-routes.ts';
 import { batchRoutes } from './draft-batch-routes.ts';
 import { templateRoutes } from './template-routes.ts';
+import { coverRoutes } from './covers.ts';
 import { mediaJobRoutes } from './media-job-routes.ts';
 
 /** Object storage + scanner for assets (without it uploads and downloads answer 503), etc. */
@@ -169,5 +170,6 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(aiCopyRoutes(options));
     await app.register(brandguardRoutes(options));
     await app.register(mediaJobRoutes(options));
+    await app.register(coverRoutes(options));
   };
 }

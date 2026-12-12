@@ -37,7 +37,7 @@ export interface MediaJobRow {
   business_unit_id: string;
   asset_id: string;
   asset_version: number;
-  kind: MediaJobInput['kind'];
+  kind: MediaJobInput['kind'] | 'cover';
   params: Record<string, unknown>;
   status: 'queued' | 'running' | 'done' | 'failed';
   attempts: number;

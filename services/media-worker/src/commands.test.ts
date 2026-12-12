@@ -12,13 +12,13 @@ describe('media job commands', () => {
         ],
         crop916: true,
       },
-      '/jobs/a/input',
-      '/jobs/a/out',
+      '/jobs/a',
     );
     expect(first?.output).toBe('/jobs/a/out/clip-1.webm');
     expect(first?.args).toEqual(
       expect.arrayContaining(['-protocol_whitelist', 'file', '-ss', '0.000', '-to', '10.000']),
     );
+    expect(first?.args).toContain('/jobs/a/input');
     expect(second?.args).toEqual(
       expect.arrayContaining([
         '-ss',
@@ -29,19 +29,44 @@ describe('media job commands', () => {
         'crop=trunc(ih*9/16/2)*2:ih',
       ]),
     );
-    const plain = commandsOf({ kind: 'clips', ranges: [{ start: 0, end: 1 }] }, 'i', 'o');
+    const plain = commandsOf({ kind: 'clips', ranges: [{ start: 0, end: 1 }] }, 'd');
     expect(plain[0]?.args).not.toContain('-vf');
   });
 
   it('extracts frames and transcodes', () => {
-    expect(commandsOf({ kind: 'frames', at: [1, 2] }, 'i', 'o').map((c) => c.output)).toEqual([
-      'o/frame-1.jpg',
-      'o/frame-2.jpg',
+    expect(commandsOf({ kind: 'frames', at: [1, 2] }, 'd').map((c) => c.output)).toEqual([
+      'd/out/frame-1.jpg',
+      'd/out/frame-2.jpg',
     ]);
-    expect(commandsOf({ kind: 'transcode' }, 'i', 'o')[0]?.args).toEqual(
+    expect(commandsOf({ kind: 'transcode' }, 'd')[0]?.args).toEqual(
       expect.arrayContaining(['-c:v', 'libvpx-vp9', '-c:a', 'libopus']),
     );
-    expect(commandsOf({ kind: 'probe' }, 'i', 'o')).toEqual([]);
+    expect(commandsOf({ kind: 'probe' }, 'd')).toEqual([]);
+  });
+
+  it("lays each size's overlay on the cropped background frame", () => {
+    const [story] = commandsOf(
+      {
+        kind: 'cover',
+        frame: 12,
+        sizes: [{ name: 'story', width: 1080, height: 1920, overlay: 'overlay-story.png' }],
+      },
+      '/jobs/c',
+    );
+    expect(story?.output).toBe('/jobs/c/out/cover-story.png');
+    expect(story?.args).toEqual(
+      expect.arrayContaining([
+        '-ss',
+        '12.000',
+        '/jobs/c/input',
+        '/jobs/c/overlay-story.png',
+        '-frames:v',
+        '1',
+      ]),
+    );
+    expect(story?.args.join(' ')).toContain(
+      'scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920',
+    );
   });
 
   it('reads ffprobe output', () => {

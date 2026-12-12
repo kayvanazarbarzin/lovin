@@ -2,9 +2,10 @@
 // (services/media-worker: FFmpeg 7.1 LGPL, no network protocols, run with no network), a migrated
 // DB and S3. A 60 s sample gives two 9:16 clips of the expected durations (ffprobe in the runner);
 // a job whose input reaches for the network fails; an oversized input is refused before queueing;
-// a job no runner answers is taken again once, then fails visibly.
+// a job no runner answers is taken again once, then fails visibly. T-519: a cover renders at every
+// target size in the sandbox (no network interface) and the brand guard flags an off-palette colour.
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -28,7 +29,9 @@ import {
 import pg from 'pg';
 import { GenericContainer, type StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { renderCoverOverlay } from './content-cover.ts';
 import { migratedDatabase } from './test-support/bpm.ts';
+import { sampleVideo, seedAsset, seedCoverBrand, type AssetFile } from './test-support/media.ts';
 
 disableRyukOnWindows();
 const IMAGE = 'lavin-media-worker:test';
@@ -41,40 +44,26 @@ let app: Awaited<ReturnType<typeof buildApp>>;
 let jobsDir: string;
 let writer: TestPerson;
 const tenant = randomUUID();
-const ids = { unit: '' };
+const ids = { unit: '', template: '', sample: '' };
 type Json = Record<string, unknown>;
 
 const one = async (sql: string, values: unknown[]) =>
   String((await pool.query<{ id: string }>(sql, values)).rows[0]?.id);
 
-/** An asset whose version 1 is `body` (stored in S3 unless `size` fakes a size). */
-async function asset(
-  title: string,
-  input: { body?: Buffer; size?: number; fileType: string; media: string },
-) {
-  const id = await one(
-    `INSERT INTO cntn.asset (tenant_id, business_unit_id, kind, title, owner_id)
-     VALUES ($1, $2, 'video', $3, $4) RETURNING id`,
-    [tenant, ids.unit, title, writer.id],
-  );
-  const key = `${tenant}/assets/${randomUUID()}`;
-  if (input.body) await store.put(key, input.body, input.media);
-  await pool.query(
-    `INSERT INTO cntn.asset_version (tenant_id, asset_id, number, object_key, file_name, file_type,
-       media_type, size_bytes, scan_status, created_by)
-     VALUES ($1, $2, 1, $3, $4, $5, $6, $7, 'clean', $8)`,
-    [
-      tenant,
-      id,
-      key,
-      `${title}.${input.fileType}`,
-      input.fileType,
-      input.media,
-      input.size ?? input.body?.length ?? 1,
-      writer.id,
-    ],
-  );
-  return id;
+/** A video asset whose version 1 is `body` (stored in S3 unless `size` fakes a size). */
+const asset = (title: string, file: AssetFile) =>
+  seedAsset({ pool, store }, { tenant, unit: ids.unit, owner: writer.id, title }, file);
+
+/** A brand with an approved white-and-orange palette (its approver is a second person). */
+async function seedBrand(issuer: Awaited<ReturnType<typeof createTestIssuer>>) {
+  const approver = await createPerson(pool, issuer, {
+    tenantId: tenant,
+    role: 'brand_approver',
+    businessUnitId: ids.unit,
+    scope: { type: 'business_unit', id: ids.unit },
+  });
+  const seed = { tenant, unit: ids.unit, writer: writer.id, approver: approver.id };
+  ids.template = await seedCoverBrand(pool, seed);
 }
 
 async function seed(issuer: Awaited<ReturnType<typeof createTestIssuer>>) {
@@ -96,6 +85,7 @@ async function seed(issuer: Awaited<ReturnType<typeof createTestIssuer>>) {
      VALUES ('feature.content.media', $1, 'prod', 'true', 1, 'active', $2, now())`,
     [tenant, writer.id],
   );
+  await seedBrand(issuer);
 }
 
 beforeAll(async () => {
@@ -157,6 +147,7 @@ const deps = (dir = jobsDir, resultTimeoutMs = 120_000) => ({
   jobsDir: dir,
   resultTimeoutMs,
   pollMs: 200,
+  coverOverlay: renderCoverOverlay,
 });
 const job = async (id: unknown) =>
   (
@@ -166,36 +157,7 @@ const job = async (id: unknown) =>
     )
   ).rows[0] as Json;
 
-/** A 60 s 640×360 test video with a tone, made by the runner image's FFmpeg. */
-async function sample() {
-  const made = await runner.exec([
-    'ffmpeg',
-    '-hide_banner',
-    '-loglevel',
-    'error',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc=duration=60:size=640x360:rate=25',
-    '-f',
-    'lavfi',
-    '-i',
-    'sine=frequency=440:duration=60',
-    '-c:v',
-    'libvpx-vp9',
-    '-deadline',
-    'realtime',
-    '-cpu-used',
-    '8',
-    '-c:a',
-    'libopus',
-    '-shortest',
-    '-y',
-    '/jobs/sample.webm',
-  ]);
-  expect(made.exitCode, made.output).toBe(0);
-  return readFileSync(join(jobsDir, 'sample.webm'));
-}
+const sample = () => sampleVideo(runner, jobsDir);
 
 describe('T-516 media jobs', () => {
   it('cuts a 60 s video into two 9:16 clips of the expected durations', async () => {
@@ -204,6 +166,7 @@ describe('T-516 media jobs', () => {
       fileType: 'webm',
       media: 'video/webm',
     });
+    ids.sample = video;
     const queued = await queue(video, {
       kind: 'clips',
       ranges: [
@@ -297,5 +260,47 @@ describe('T-516 media jobs', () => {
       error: 'MEDIA_TIMEOUT',
     });
     rmSync(silent, { recursive: true, force: true });
+  });
+
+  it('renders a cover at every size in the sandbox and flags an off-palette colour', async () => {
+    const reply = await app.inject({
+      method: 'POST',
+      url: '/api/v1/content/covers',
+      headers: writer.headers,
+      payload: {
+        template_id: ids.template,
+        background_asset_id: ids.sample,
+        frame_at: 5,
+        layers: [
+          { text: 'جشنوارهٔ زمستان', role: 'title' },
+          { text: 'تا ۳۰٪ تخفیف', role: 'subtitle', color: '#ff00ff' },
+        ],
+        logo: true,
+        sizes: ['story', 'post', 'thumbnail'],
+      },
+    });
+    expect(reply.statusCode, reply.body).toBe(202);
+    const cover = reply.json() as { id: string; params: Json };
+    expect(cover.params['checks']).toEqual(
+      expect.arrayContaining([
+        { key: 'palette', status: 'fail', reasons: [{ code: 'off_palette', value: '#ff00ff' }] },
+        { key: 'fonts', status: 'pass', reasons: [] },
+      ]),
+    );
+    expect(await runMediaJob(deps())).toBe(true);
+    const done = await job(cover.id);
+    expect(done['status'], JSON.stringify(done)).toBe('done');
+    const result = done['result'] as { outputs: Json[]; checks: Json[]; brandguard: string };
+    expect(result.outputs.map((item) => [item['width'], item['height']])).toEqual([
+      [1080, 1920],
+      [1080, 1080],
+      [1280, 720],
+    ]);
+    expect(result.brandguard).toBe('fail');
+    expect(result.checks).toEqual(
+      expect.arrayContaining([{ key: 'logo_safe_area', status: 'pass', reasons: [] }]),
+    );
+    const net = await runner.exec(['sh', '-c', 'ls /sys/class/net']);
+    expect(net.output.trim()).toBe('lo');
   });
 });

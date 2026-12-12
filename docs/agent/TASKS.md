@@ -1180,11 +1180,11 @@ Done when: integration: SRT / WebVTT files parse and their timings match the tra
 Evidence:
 
 ### T-519 · Thumbnail and cover maker (CNT-012)
-Status: todo · Size: M · Mode: single · Depends: T-516
+Status: done · Size: M · Mode: single · Depends: T-516
 Read: PRD CNT-012 (search); `apps/api/src/modules/content` (templates, renders, brandguard); `apps/worker/src/content-image.ts`
 Do: cover from a template + a frame picked from a video (T-516) or an uploaded image + text layers; rendered through the existing queue in the sandbox; brand guard checks (palette, fonts, logo safe area) before approval. Owner decision: local image-generation models (default: manual and template only).
 Done when: integration: a cover renders at every target size with the expected dimensions; brand guard flags an off-palette colour; the render job runs in the sandbox with limits; e2e cover editor axe 0.
-Evidence:
+Evidence: 2026-12-12 — `apps/worker` `media-jobs.integration.test.ts` 5/5 with the real runner image (cover test: story 1080×1920, post 1080×1080, thumbnail 1280×720 PNG outputs checked by dimensions; title colour #ff00ff → palette `fail`, `result.brandguard` = fail, logo safe area pass; runner `ls /sys/class/net` = `lo` only, container network none, read-only, limits); `apps/api` `content-covers.integration.test.ts` 3/3 (creator 202 + off-palette flagged, analyst 403, other unit 404, nothing queued; audio background 422); unit `cover-guard.test.ts` 4/4, media-worker `commands.test.ts` 4/4, web `cover-model.test.ts` 4/4; e2e `content-covers.e2e.ts` 1/1 (real Keycloak, cover queued + palette reason shown, axe 0 before and after); `pnpm lint` + `pnpm typecheck` green; `pnpm openapi:diff` 349/352, 0 problems; `pnpm db:test-migrations` 10/10. Image generation models: not used (owner default manual + template).
 
 ### T-520 · Skill-based queues, callbacks and scheduled calls (CTI-007)
 Status: todo · Size: M · Mode: single · Depends: T-501

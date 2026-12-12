@@ -34,6 +34,8 @@ export {
   retryPublishCloses,
   runMediaJob,
   type ContentRenderer,
+  type CoverOverlay,
+  type CoverOverlayInput,
   type ImageCanvas,
   type MediaRunDeps,
   type PublishJobDeps,

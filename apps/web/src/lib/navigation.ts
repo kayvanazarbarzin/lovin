@@ -25,6 +25,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { href: '/knowledge', label: 'nav.knowledge', permission: 'ai.knowledge.view' },
   { href: '/content/brands', label: 'nav.brands', permission: 'content.brand.view' },
   { href: '/content/assets', label: 'nav.assets', permission: 'content.asset.view' },
+  { href: '/content/covers', label: 'cover.title', permission: 'content.asset.upload' },
   { href: '/content/briefs', label: 'nav.briefs', permission: 'content.brand.view' },
   { href: '/content/ideas', label: 'nav.ideas', permission: 'content.brand.view' },
   { href: '/content/drafts', label: 'nav.drafts', permission: 'content.draft.view' },

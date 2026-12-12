@@ -2268,6 +2268,58 @@ paths:
         '413': { description: 'MEDIA_TOO_LARGE | MEDIA_TOO_LONG' }
         '422': { description: 'VALIDATION_FAILED | MEDIA_NOT_VIDEO | MEDIA_RANGE_OUTSIDE' }
 
+  /content/covers:
+    post:
+      tags: [content]
+      summary: صف‌کردن جلد و تصویر بندانگشتی از قالب برند، پس‌زمینه (تصویر یا فریم ویدئو) و لایه‌های متن در اندازه‌های هدف (T-519، CNT-012)
+      description: >-
+        بررسی برند (پالت رنگ هستهٔ تأییدشده، فونت Vazirmatn) پیش از صف اجرا و در params.checks برمی‌گردد؛ بررسی حریم لوگو پس از چیدن متن
+        در نتیجهٔ کار می‌آید و result.brandguard خلاصهٔ pass/warn/fail است. ترکیب در کانتینر رسانه‌ای بدون شبکه انجام می‌شود (kind = cover) و
+        خروجی‌ها دارایی‌های تصویری تازه با derived_from هستند. مدل تولید تصویر به کار نمی‌رود.
+      x-permission: content.asset.upload
+      x-feature: feature.content.media
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [template_id, background_asset_id, layers, sizes]
+              properties:
+                template_id: { type: string, format: uuid }
+                background_asset_id: { type: string, format: uuid }
+                frame_at: { type: number, minimum: 0, maximum: 36000, description: ثانیهٔ فریم وقتی پس‌زمینه ویدئو است }
+                layers:
+                  type: array
+                  minItems: 1
+                  maxItems: 4
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [text, role]
+                    properties:
+                      text: { type: string, minLength: 1, maxLength: 300 }
+                      role: { type: string, enum: [title, subtitle] }
+                      color: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+                      font: { type: string, maxLength: 60 }
+                logo: { type: boolean, default: false }
+                sizes: { type: array, minItems: 1, maxItems: 4, items: { type: string, enum: [story, post, carousel, thumbnail] } }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status, params]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string }
+                  params: { type: object, additionalProperties: true, description: '{frame_at, sizes, layout, layers, logo, checks: [{key, status, reasons}]}' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'VALIDATION_FAILED | COVER_BACKGROUND_NOT_IMAGE | COVER_OTHER_UNIT' }
+
   /assets/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -7464,7 +7516,7 @@ components:
         id: { type: string, format: uuid }
         asset_id: { type: string, format: uuid }
         asset_version: { type: integer }
-        kind: { type: string, enum: [probe, clips, frames, transcode] }
+        kind: { type: string, enum: [probe, clips, frames, transcode, cover] }
         params: { type: object, additionalProperties: true }
         status: { type: string, enum: [queued, running, done, failed] }
         attempts: { type: integer }
