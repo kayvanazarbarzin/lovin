@@ -36,7 +36,7 @@ CI run 48638026526 on d443124 passed all 17 jobs:
    - TLS certificates and the reverse-proxy profile: the stack has no proxy of its own, and TLS ends at the operator's proxy.
    - Worker concurrency. *Update 2026-12-12 (T-529):* setting `ops.worker_concurrency` (content renders 1–8, report exports 1–4) in the admin settings editor, with history and audit; the worker reads it before every busy round, so a change applies without a restart. Media jobs stay one at a time (ADR-010 sandbox: one job per runner process) (`apps/worker/src/worker-concurrency.integration.test.ts`).
    - Rollout flags. *Update 2026-12-11 (T-501, after the release):* flags are now tenant settings `feature.*`, edited on the settings form with history, audit and approval. Each P1/P2 feature adds its own flag.
-   - The allowlisted deployment controller with two-step approval. It is a new service and needs owner approval (DECISIONS 2026-12-08, T-340). *Update 2026-12-12 (T-529):* drafted as ADR-011 (Proposed); the owner decides whether to build it or close E04.F5 as out of scope.
+   - The allowlisted deployment controller with two-step approval. It is a new service and needs owner approval (DECISIONS 2026-12-08, T-340). *Update 2026-12-12 (T-529):* drafted as ADR-011; *owner decision 2026-12-12:* Rejected — not built, E04.F5 closed as out of scope; host changes stay with the operator's runbooks.
 
    The public base URL, log level, telemetry endpoint, SMTP (through the mail account), backup schedule, target and retention, and the health page all have forms.
 3. **Channel providers.** The AT-03 and AT-04 runs use local stand-ins for the Bale and Rubika Bot APIs. A check against the real providers needs test bot tokens from the owner.

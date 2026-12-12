@@ -1107,14 +1107,14 @@ Status: todo · Size: M · Mode: single · Depends: T-505 and the owner's choice
 Read: ADR-005 (connector rules); `services/channel-gateway` (adapter pattern, SSRF guard); `packages/settings` (secrets); T-505
 Do: one connector, picked by the owner (for example Yektanet, Tapsell, Google Ads or Meta), that pulls daily spend / impressions / clicks into the T-505 model with label `api`; disabled by default (cloud services are optional connectors); credentials via `conf.secret_ref`; SSRF guard; rate limit and retry with backoff; health card in the integration settings. Owner decisions: the platform, a test account, any SDK dependency.
 Done when: integration against a local stand-in built from the provider's documented API: the daily pull is idempotent; errors back off and show on the health card; secrets never appear in logs; connector off → no outbound call.
-Evidence:
+Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
 
 ### T-509 · ERP Rahkaran connector, read-only by default (SALE-011)
 Status: todo · Size: M · Mode: single · Depends: T-501 and the owner's Rahkaran API documentation + test access
 Read: PRD SALE-011 (search); ADR-001; ADR-006; `apps/api/src/modules/crm`; `apps/worker/src/external-jobs.ts`
 Do: adapter in `packages/`, called only from the worker: reads customers, products / prices and invoice status into Lavin projections (never into Corteza internals); every call goes through an audited integration client (service-account actor, correlation id, request summary without PII); writes (for example creating a proforma) exist only behind a second flag and an approval step; disabled by default; secrets via `conf.secret_ref`; SSRF guard. Owner decisions: API spec, test instance, which entities sync and how often.
 Done when: integration against a stand-in built from the documented API: the read sync is idempotent; a write is refused while the write flag is off; every call writes one audit row; a failed sync keeps the previous data; flag off → no outbound call.
-Evidence:
+Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
 
 ### T-510 · A/B experiments: model, assignment and stopping rule (MKT-009)
 Status: done · Size: M · Mode: single · Depends: T-501
@@ -1170,7 +1170,7 @@ Status: blocked · Size: M · Mode: single · Depends: T-502
 Read: ADR-010; ADR-004 item 9; `services/ai-gateway` (purposes, model routing); `infra/compose/docker-compose.gpu.yml`
 Do: STT container as ADR-010 sets it, reached only through the AI gateway (purpose `transcribe`); audio in → segments with timestamps and confidence; Persian normalisation (ی/ک, digits, ZWNJ) at the boundary; model files offline; queue with leases; per-tenant budget in audio minutes.
 Done when: integration: an owner-approved Persian sample set (no customer data) reaches the WER target set in ADR-010; timestamps are monotonic; the gateway refuses the purpose for a tenant without budget; the service works with the network off.
-Evidence: 2026-12-12 — blocked: needs the owner-approved Persian sample set and the WER target (ADR-010 sets none); see STATE open questions.
+Evidence: 2026-12-12 — blocked: needs the WER target. Owner 2026-12-12: sample set = Mozilla Common Voice fa (CC0) approved; the agent measures WER of the CPU models (faster-whisper small / medium) on it and reports, then the owner sets the target and the model size.
 
 ### T-518 · Transcripts, Persian subtitles, teleprompter and translation (CNT-011)
 Status: todo · Size: M · Mode: single · Depends: T-516, T-517
@@ -1229,11 +1229,11 @@ Done when: integration: seeded scores below the threshold fire one alert, which 
 Evidence: 2026-12-12 `eval-drift.integration.test.ts` 2/2 (20 telegram samples, 10 moved to the baseline window, recent scored 0.5 → drift items exactly [telegram/ai.reply current 0.5×10, baseline 1×10, drop 0.5, drifting]; `/ai/usage` sums equal the trace sums; analyst usage 403, viewer drift 403; real Prometheus + Alertmanager: LavinEvalQualityDrift fired once for channel telegram, resolved after scores recovered); e2e `eval-quality` 1/1 axe 0; unit settings 51, i18n 23, api eval/ai 68, web 12; `pnpm obs:rules:test` SUCCESS; lint + typecheck 27/27 green; `openapi:diff` 0 problems.
 
 ### T-526 · Advanced meetings: lobby, moderators, room policy, recording (E17 P1)
-Status: blocked · Size: M · Mode: single · Depends: T-501, T-502
+Status: doing · Size: M · Mode: single · Depends: T-501, T-502
 Read: ADR-007; `apps/api/src/modules/meetings` (jitsi, meetings); PRD §13 video-conference row (search); `docs/security/permission-matrix.csv` `meeting.*`
 Do: room policy per meeting type (lobby on, moderators = organiser and chosen invitees, guests need the invite token, maximum duration); the JWT carries the role; recording with `meeting.room.record`, retention and `meeting.recording.view`; optional transcript through T-517. Owner decision: recording service (Jibri container, Apache-2.0) and its storage.
 Done when: integration: a guest's JWT has no moderator claim and the organiser's has; a user without `meeting.room.record` cannot start recording; recordings expire by retention; e2e meeting settings axe 0.
-Evidence: 2026-12-12 — blocked: recording (half of `Done when`) needs the owner decision on the recording service (Jibri container) and its storage + default retention; see STATE open questions. Not started, so room policy and recording land together.
+Evidence: owner 2026-12-12: recording stays off for now (no Jibri container); build the room policy now (lobby, moderators, invite-token guests, maximum duration, role in the JWT). The recording checks of `Done when` move to T-543.
 
 ### T-527 · AI suggestions for campaigns and brand (AI-009)
 Status: done · Size: M · Mode: single · Depends: T-501
@@ -1250,53 +1250,53 @@ Done when: integration: seeded metrics give the expected top slots; thin data re
 Evidence: 2026-12-12 — `publish-slots.integration.test.ts` 4/4 (seeded Telegram metrics → Wednesday 08:00 Tehran first with rate/samples, taken hours skipped, another unit sees only its own slots, thin data → tenant defaults with `not_enough_data`, flag off → 404 `FEATURE_DISABLED`, analytics deny → 403); e2e `publish-hint.e2e.ts` 1/1 (calendar hint shows the best time with its evidence, Bale link → defaults with the "not enough data" note; axe 0 twice); unit: API `publish-slots.test` 3/3, web calendar 5/5, settings 51/51, i18n 23/23; `pnpm openapi:diff` 0 problems; ESLint + typecheck (api, web, settings) clean.
 
 ### T-529 · Worker concurrency setting and deployment controller ADR (KPI-06, E04.F5)
-Status: blocked · Size: S · Mode: single · Depends: T-501
+Status: done · Size: S · Mode: single · Depends: T-501
 Read: `docs/acceptance-evidence/KPI-REPORT.md` note 2; DECISIONS 2026-12-08 (T-340); `apps/worker/src/config.ts`, `loop.ts`; `docs/security/permission-matrix.csv` `admin.deploy.*`
 Do: worker concurrency per job family as an admin setting (validated range, applied on the next loop without a restart); ADR draft for the allowlisted deployment controller with two-step approval (`admin.deploy.request` / `admin.deploy.approve`). Owner decision: build the controller (new service) or close E04.F5 as out of scope.
 Done when: integration: a concurrency change alters parallel jobs on the next loop and is audited; ADR status set by the owner; KPI-REPORT note 2 updated.
-Evidence: 2026-12-12 — blocked only on "ADR status set by the owner": ADR-011 (deployment controller, Proposed) needs the owner to build it (new service, profile `deploy`) or close E04.F5. Done parts: setting `ops.worker_concurrency` {render 1–8, export 1–4} (global, `admin.deploy.request`); `startLoop` option `parallel` read before every busy round; `worker-concurrency.integration.test.ts` 1/1 (widths 1 → admin PUT export 3 → next rounds run 3 side by side → back to 1; agent PUT 403; two `admin.settings.change` audit rows and two history versions); worker unit 22/22, `content-render.integration` 3/3, settings unit 51/51; ESLint + typecheck (settings, worker, api) clean; KPI-REPORT note 2 updated.
+Evidence: 2026-12-12 — owner decision 2026-12-12: ADR-011 **Rejected** (no deployment controller; E04.F5 closed as out of scope; host changes stay with the operator's runbooks). Done parts: setting `ops.worker_concurrency` {render 1–8, export 1–4} (global, `admin.deploy.request`); `startLoop` option `parallel` read before every busy round; `worker-concurrency.integration.test.ts` 1/1 (widths 1 → admin PUT export 3 → next rounds run 3 side by side → back to 1; agent PUT 403; two `admin.settings.change` audit rows and two history versions); worker unit 22/22, `content-render.integration` 3/3, settings unit 51/51; ESLint + typecheck (settings, worker, api) clean; KPI-REPORT note 2 updated.
 
 ### T-530 · P2: additional PBX driver
 Status: todo · Size: M · Mode: single · Depends: owner approval of this P2 item and the PBX choice
 Read: ADR-005 §CTI Gateway; T-213 block; `services/cti-gateway/src/driver.ts`, `asterisk-ami-driver.ts`
 Do: a second `PbxDriver` for the PBX the owner picks (FreePBX and Issabel are Asterisk and need none; a non-Asterisk PBX goes through its own API); capability flags; a test image or a stand-in.
 Done when: the T-213 driver contract tests pass for the new driver; unsupported operations answer `PBX_CAPABILITY_MISSING`.
-Evidence:
+Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
 
 ### T-531 · P2: new messaging channel
 Status: todo · Size: M · Mode: single · Depends: owner approval of this P2 item and the channel choice
 Read: ADR-005 §Channel Gateway; T-205 and T-208 blocks; `services/channel-gateway`
 Do: adapter for the channel the owner picks (for example Eitaa, Soroush or an SMS provider): webhook secret checked before the body is parsed, dedupe, capabilities, health; disabled by default.
 Done when: an AT-03-style test for the new channel (two identical webhooks in parallel → one message, one event) against a stand-in; capability refusals tested.
-Evidence:
+Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
 
 ### T-532 · P2: live agent voice (ADR + PoC)
 Status: todo · Size: M · Mode: single · Depends: owner approval of this P2 item; T-517
 Read: ADR-004; ADR-005; ADR-010; T-517
 Do: ADR for a voice bot on the PBX (streaming STT → LLM with tools → Persian TTS), latency budget, hand-off to a person, consent notice; PoC on the test PBX. Owner decisions: TTS engine and licence, hardware.
 Done when: ADR Accepted by the owner; PoC report with measured turn latency and a working hand-off on the test PBX.
-Evidence:
+Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
 
 ### T-533 · P2: heavy video production (ADR)
 Status: todo · Size: S · Mode: single · Depends: owner approval of this P2 item; T-516
 Read: ADR-010; T-516; T-518
 Do: ADR for multi-track editing and generated video on top of the media worker (hardware, licences, queue limits).
 Done when: ADR status set by the owner; follow-up tasks written if accepted.
-Evidence:
+Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
 
 ### T-534 · P2: plugin marketplace (ADR)
 Status: todo · Size: S · Mode: single · Depends: owner approval of this P2 item
 Read: ADR-000; AGENTS.md §4; `packages/authz`
 Do: ADR for extension points (events, adapters, UI slots), plugin packaging and signing, sandbox and permissions, licence check against the allowlist.
 Done when: ADR status set by the owner; follow-up tasks written if accepted.
-Evidence:
+Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
 
 ### T-535 · F6 acceptance and release
 Status: todo · Size: M · Mode: single · Depends: the P1 tasks of T-501…T-529 the owner keeps in scope
 Read: PRD §19 F6 row; T-420 block; `docs/acceptance-evidence/`; `docs/release/`
 Do: one evidence file per kept P1 feature (`docs/acceptance-evidence/P1-<area>.md`: command, date, result); end-of-epic suite; Persian release notes and tag `v1.1.0-rc.N`; CI green on the tag with the SBOM artifact.
 Done when: every kept P1 feature has an evidence file accepted by the owner; CI green on the tag; owner sign-off recorded.
-Evidence:
+Evidence: Owner 2026-12-12: v1.1.0 ships the P1 tasks done by then (T-526 without recording included); T-508, T-509, T-517/T-518/T-522/T-523, T-543 (recording) and P2 T-530…T-534 move to a later release.
 
 ### T-536 · Customer profile: address and classification fields (SALE-010; owner 2026-12-11)
 Status: done · Size: M · Mode: single · Depends: T-539
@@ -1346,3 +1346,10 @@ Read: PRD SALE-008 (search); `apps/api/src/modules/sales` (documents, versions, 
 Do: on the deal page: quotes and contracts list, create from a template, version history, PDF preview, BPM approval status, send the signed link and see viewed / accepted.
 Done when: e2e: create a quote, it waits for approval, after approval the PDF opens and the link can be sent; a revised quote needs a new approval; axe 0.
 Evidence: 2026-12-12 e2e `apps/web/e2e/crm-documents.e2e.ts` 4/4 (2.9 m; real Keycloak + Corteza + Flowable quote process/discount rule, document worker in-process, PDF printed by Chromium): an agent makes a 12 % quote from the deal page and it shows «در انتظار تأیید مدیر»; the manager approves, the PDF opens, the link is issued and the customer page `/d/{token}` opens (state «مشتری آن را دید»); a revision (15 %) needs a new approval, history shows v1 «جایگزین‌شده با نسخهٔ جدید» and the old link says it is no longer valid; after the new approval the customer accepts and the deal page shows «مشتری پذیرفت»; axe 0 on deal, form, document and customer pages. API integration `sales-reads.integration.test.ts` 2/2 (deal list newest first, outsider 403, other team 404 + audit; history; PDF 409 before rendering then 200 `application/pdf`, unknown version 404); worker `sales-delivery.integration.test.ts` 4/4 (new: a viewed link answers 410 once its version is superseded and its run cancelled); `security-sweep.integration.test.ts` 1/1. Unit: web 30 files/142, api 452 + 1 skipped, i18n 23. Typecheck clean, `eslint` clean, `lint:deps` clean, `openapi:diff` 296/299 0 problems.
+
+### T-543 · Meeting recording with Jibri (E17 P1, split from T-526)
+Status: todo · Size: M · Mode: single · Depends: T-526, owner decision on the recording service and storage
+Read: ADR-007; T-526 block; `apps/api/src/modules/meetings`; `docs/security/permission-matrix.csv` `meeting.*`
+Do: recording with `meeting.room.record` (Jibri container, Apache-2.0, one recorder per concurrent recording), storage and retention the owner picks, `meeting.recording.view`; optional transcript through T-517.
+Done when: integration: a user without `meeting.room.record` cannot start recording; recordings expire by retention; e2e recording list axe 0.
+Evidence: Deferred (owner 2026-12-12): recording stays off; not in v1.1.0.

@@ -1,6 +1,8 @@
 # ADR-011 — Allowlisted deployment controller with two-step approval (E04.F5)
 
-- Status: Proposed (T-529, 2026-12-12) — the owner decides: build it, or close E04.F5 as out of scope
+- Status: **Rejected** (owner decision 2026-12-12, T-529) — no deployment controller is built; E04.F5 is
+  closed as out of scope. Host-level changes stay with the operator (runbooks, CLI); the panel never
+  changes the host.
 - Refs: ADR-000, ADR-003 (RBAC), DECISIONS 2026-12-08 (T-340 bootstrap tier), PRD §13 «محدودیت صریح», KPI-REPORT note 2
 
 ## Context
@@ -41,3 +43,8 @@ settings. The controller is the last KPI-06 gap that needs code (note 2).
 
 ## Owner approval needed
 Yes — it adds a privileged service and public endpoints, and changes the security boundary of the host.
+
+## Owner decision (2026-12-12)
+Rejected: the gain is small next to a privileged service with access to the container runtime.
+`admin.deploy.request` / `admin.deploy.approve` keep guarding operations settings only. Reopen with a
+new ADR if host changes from the panel are ever needed.
