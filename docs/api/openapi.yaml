@@ -2314,6 +2314,7 @@ paths:
       tags: [content]
       summary: پیشنهاد لحن برند با مدل محلی (prompt content.brand_voice) به‌صورت نسخهٔ پیش‌نویس Brand Core با منشأ ai؛ تأیید با نفر دوم — T-527
       x-permission: content.brand.manage
+      x-feature: feature.ai.suggestions
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/BrandCoreVersion' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -3114,6 +3115,7 @@ paths:
       tags: [marketing]
       summary: پیشنهادهای AI یک کمپین (جدیدترین اول) — T-527
       x-permission: marketing.campaign.view
+      x-feature: feature.ai.suggestions
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CampaignSuggestion' } } } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -3121,6 +3123,7 @@ paths:
       tags: [marketing]
       summary: پیشنهاد برنامهٔ کمپین (کانال، روز، بخش مخاطب، متن) از بریف، Brand Core تأییدشده و نتایج گذشته با مدل محلی (prompt marketing.campaign_plan)؛ فقط پیش‌نویس ذخیره می‌شود
       x-permission: marketing.campaign.edit
+      x-feature: feature.ai.suggestions
       requestBody:
         required: true
         content:
@@ -3148,6 +3151,7 @@ paths:
       tags: [marketing]
       summary: پذیرش پیشنهاد — هر گام یک touchpoint با پیش‌نویس محتوای AI (تا ذخیرهٔ نسخهٔ انسانی وارد بازبینی نمی‌شود)
       x-permission: marketing.campaign.edit
+      x-feature: feature.ai.suggestions
       x-events: [marketing.touchpoint.created.v1, content.draft.changed.v1]
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SuggestionDecision' } } } }
@@ -3163,6 +3167,7 @@ paths:
       tags: [marketing]
       summary: رد پیشنهاد — چیز دیگری تغییر نمی‌کند
       x-permission: marketing.campaign.edit
+      x-feature: feature.ai.suggestions
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SuggestionDecision' } } } }
         '404': { $ref: '#/components/responses/NotFound' }

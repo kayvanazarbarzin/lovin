@@ -31,6 +31,8 @@ import {
 
 const tags = ['marketing'];
 const path = '/campaigns/:id/suggestions';
+/** Off by default (T-501, PRD §4): the routes answer 404 `FEATURE_DISABLED` until a tenant turns it on. */
+const FEATURE = 'feature.ai.suggestions' as const;
 const idParams = z.object({ id: z.guid() });
 const itemParams = z.object({ id: z.guid(), suggestionId: z.guid() });
 const createBody = z.strictObject({
@@ -117,7 +119,8 @@ async function suggest(options: MarketingOptions, request: Request, reply: Fasti
 function createRoutes(options: MarketingOptions): FastifyPluginAsyncZod {
   return async (app) => {
     const schema = { tags, params: idParams, body: createBody, response: { 201: suggestionView } };
-    app.post(path, { config: { permission: EDIT }, schema }, async (request, reply) => {
+    const write = { permission: EDIT, feature: FEATURE } as const;
+    app.post(path, { config: write, schema }, async (request, reply) => {
       try {
         return await suggest(options, request, reply);
       } catch (error) {
@@ -130,7 +133,8 @@ function createRoutes(options: MarketingOptions): FastifyPluginAsyncZod {
       params: idParams,
       response: { 200: z.object({ items: z.array(suggestionView) }) },
     };
-    app.get(path, { config: { permission: VIEW }, schema: list }, async (request, reply) => {
+    const read = { permission: VIEW, feature: FEATURE } as const;
+    app.get(path, { config: read, schema: list }, async (request, reply) => {
       const actor = actorOf(request);
       const id = request.params.id;
       const campaign =
@@ -155,7 +159,8 @@ function decideRoute(
   return async (app) => {
     const schema = { tags, params: itemParams, response: { 200: decided } };
     const url = `${path}/:suggestionId/${status === 'accepted' ? 'accept' : 'reject'}`;
-    app.post(url, { config: { permission: EDIT }, schema }, async (request, reply) => {
+    const config = { permission: EDIT, feature: FEATURE } as const;
+    app.post(url, { config, schema }, async (request, reply) => {
       const actor = actorOf(request);
       const input = { campaignId: request.params.id, id: request.params.suggestionId, status };
       const result: Decision = actor

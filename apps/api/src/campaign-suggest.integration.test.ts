@@ -131,6 +131,13 @@ beforeAll(async () => {
     ];
   });
   await seed();
+  const off = await suggest(); // `feature.ai.suggestions` is off by default (T-501)
+  expect([off.statusCode, off.json().code]).toEqual([404, 'FEATURE_DISABLED']);
+  await stack.pool.query(
+    `INSERT INTO conf.value (key, tenant_id, environment, value, version, status, actor_id,
+       activated_at) VALUES ('feature.ai.suggestions', $1, 'prod', 'true', 1, 'active', $2, now())`,
+    [stack.tenant, people.manager.id],
+  );
   ids.prompt = await activate('marketing.campaign_plan', PLAN_PROMPT);
   await activate('content.brand_voice', VOICE_PROMPT);
 }, 900_000);

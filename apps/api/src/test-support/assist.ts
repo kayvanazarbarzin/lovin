@@ -9,6 +9,7 @@ import { Writable } from 'node:stream';
 import { buildServer, ollamaDriver, serviceTokenVerifier } from '@lavin/ai-gateway';
 import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
+import { CATALOG, isFeatureEnabled, syncDefinitions } from '@lavin/settings';
 import {
   createPerson,
   MIGRATIONS_DIR,
@@ -128,6 +129,7 @@ export async function startAssistStack(
 ): Promise<AssistStack> {
   const db = await startLavinDatabase();
   const org = await prepareOrg(db, issuer);
+  await syncDefinitions(org.pool, CATALOG); // feature flags are settings rows (T-501)
   const { gateway, client } = await startAiGateway(org.pool, issuer, org.tenant);
   const audit = createAuditStore(org.pool);
   const { logs, stream } = captureLogs();
@@ -140,6 +142,7 @@ export async function startAssistStack(
     audit,
     readiness: {},
     issuer: issuer.issuer,
+    features: { enabled: (tenantId, key) => isFeatureEnabled(org.pool, tenantId, key) },
     logger: { level: 'info', stream },
     modules: [
       aiRoutes({

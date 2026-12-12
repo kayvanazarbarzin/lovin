@@ -104,6 +104,9 @@ async function handle(options: ContentDeps, request: Request, reply: FastifyRepl
   return reply.code(201).send(toView(saved));
 }
 
+/** Off by default (T-501, PRD §4); the campaign suggestions in `marketing` share the flag. */
+const FEATURE = 'feature.ai.suggestions' as const;
+
 export function voiceSuggestRoute(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     const schema = {
@@ -113,7 +116,7 @@ export function voiceSuggestRoute(options: ContentDeps): FastifyPluginAsyncZod {
     };
     app.post(
       '/brands/:id/core/voice-suggestion',
-      { config: { permission: MANAGE }, schema },
+      { config: { permission: MANAGE, feature: FEATURE }, schema },
       async (request, reply) => {
         try {
           return await handle(options, request, reply);
