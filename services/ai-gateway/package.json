@@ -9,8 +9,9 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --exclude \"**/*.integration.test.ts\"",
-    "test:integration": "vitest run integration --testTimeout=600000 --hookTimeout=300000",
-    "bench:llm": "node src/bench/llm-bench.ts"
+    "test:integration": "vitest run integration --exclude \"**/transcribe.integration.test.ts\" --testTimeout=600000 --hookTimeout=300000",
+    "bench:llm": "node src/bench/llm-bench.ts",
+    "test:stt": "vitest run transcribe.integration --reporter=verbose --testTimeout=7200000 --hookTimeout=1800000"
   },
   "dependencies": {
     "@lavin/i18n": "workspace:*",
@@ -23,6 +24,7 @@
   "devDependencies": {
     "@lavin/authz": "workspace:*",
     "@lavin/test-kit": "workspace:*",
-    "@types/pg": "^8.23.1"
+    "@types/pg": "^8.23.1",
+    "testcontainers": "^12.2.2"
   }
 }

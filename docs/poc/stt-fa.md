@@ -69,7 +69,13 @@ Reading these results:
 - **The Common Voice model shows the out-of-domain picture.** For it, FLEURS is new data. It scores worse than the base turbo on words but better on letters, and it is slower than real time on CPU.
 - **The licence needs an owner decision.** CC-BY-4.0 is not on the licence allowlist. It allows commercial use but requires attribution, and the attribution would go in the product's notices. The conversion is by a third party; for clear provenance, the weights could be converted from `givia/whisper-large-v3-turbo-persian` at image build time.
 
-### Owner decisions still needed for T-517
+### Owner decisions (2026-12-12)
+
+- **Licence:** CC-BY-4.0 accepted. The default model is the Persian turbo, `MohammadBeigi/faster-whisper-large-v3-turbo-persian-int8` at revision `a965a9c`, unchanged. Its attribution is in `services/stt-service/NOTICE`.
+- **Python:** PSF-2.0 is allowed for the STT container (CPython, typing_extensions).
+- **Independent test set:** not provided yet. The T-517 check stays on FLEURS-test. A set of the organisation's own audio can be added to the same test later.
+
+### Questions that were put to the owner for T-517
 
 1. **Licence:** accept CC-BY-4.0 for `givia/whisper-large-v3-turbo-persian`, the only measured model that meets the 10% target.
 2. **Independent test set:** provide one in which the model has not seen the speech. For example, 30 to 60 minutes of the organisation's own Persian audio with checked transcripts and no customer data.

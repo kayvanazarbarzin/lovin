@@ -1,6 +1,7 @@
 // Entry point. From repo root: `pnpm ai:dev` (reads .env; Ollama from `pnpm stack:up:ai`).
 // Env: OIDC_ISSUER (or KEYCLOAK_PORT), OIDC_JWKS_URL, LAVIN_APP_DB_PASSWORD, OLLAMA_URL,
-// optional VLLM_URL, LAVIN_KEK_FILE (remote API key), AI_GATEWAY_PORT. The active `ai.ollama_url` /
+// optional VLLM_URL, LAVIN_KEK_FILE (remote API key), AI_GATEWAY_PORT, STT_JOBS_DIR (the STT
+// runner's job directory, T-517; with STT_WAIT_SECONDS, STT_MAX_SECONDS). The active `ai.ollama_url` /
 // `ai.vllm_url` settings win over OLLAMA_URL / VLLM_URL per call (T-350). Logs are JSON lines
 // without request bodies.
 import { loadKek } from '@lavin/settings';
@@ -30,6 +31,13 @@ const issuer =
   env['OIDC_ISSUER'] ?? `http://localhost:${env['KEYCLOAK_PORT'] ?? 8080}/realms/lavin`;
 const vllmUrl = env['VLLM_URL'];
 const kekFile = env['LAVIN_KEK_FILE'];
+const sttJobsDir = env['STT_JOBS_DIR'];
+const seconds = (name: string) => (env[name] ? Number(env[name]) : undefined);
+const stt = sttJobsDir && {
+  jobsDir: sttJobsDir,
+  waitMs: (seconds('STT_WAIT_SECONDS') ?? 3_600) * 1000,
+  maxSeconds: seconds('STT_MAX_SECONDS') ?? 7_200,
+};
 
 const app = buildServer({
   pool,
@@ -40,6 +48,7 @@ const app = buildServer({
   ollama: ollamaDriver({ baseUrl: env['OLLAMA_URL'] ?? 'http://127.0.0.1:11434' }),
   ...(vllmUrl ? { vllm: openAiCompatibleDriver({ baseUrl: vllmUrl, label: 'vllm' }) } : {}),
   ...(kekFile ? { kek: await loadKek(kekFile) } : {}),
+  ...(stt ? { stt } : {}),
   version: env['LAVIN_VERSION'] ?? null,
   onError: (error) =>
     console.error(

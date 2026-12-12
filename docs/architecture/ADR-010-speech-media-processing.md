@@ -60,7 +60,10 @@ Given 2026-12-12 (after the T-517 measurement, `docs/poc/stt-fa.md`): sample set
 `fa_ir` test (CC-BY-4.0; Common Voice now needs an account); CPU default model **Whisper
 large-v3-turbo** (int8, MIT, added to the licence matrix); **WER target ≤ 10%** on that set with the
 normalisation of `docs/poc/stt-fa.md`. Measured on 2026-12-12: large-v3-turbo 20.1%, so the target
-is not met yet (see T-517).
+is not met yet (see T-517). Then, the same day: default model = the Persian fine-tune of
+large-v3-turbo (givia, CTranslate2 int8 by MohammadBeigi, revision `a965a9c`, **CC-BY-4.0** with
+attribution; 7.5% WER, trained partly on FLEURS train); **PSF-2.0** allowed (CPython,
+typing_extensions) for the STT container.
 
 ## Implementation notes (T-516, 2026-12-12)
 - `services/media-worker`: FFmpeg 7.1 compiled from the pinned source tarball (sha256 in the
@@ -73,3 +76,23 @@ is not met yet (see T-517).
   shared path. The Lavin worker (`MEDIA_JOBS_DIR` set) is the side with network: it claims
   `cntn.media_job` rows (migration 0087), downloads the input, hands the directory over and stores
   the outputs as new assets (`derived_from`, `media_job_id`).
+
+## Implementation notes (T-517, 2026-12-13; deviations approved with the T-517 plan)
+- `services/stt-service` is a Python 3.12 runner (faster-whisper 1.2.1, CTranslate2 4.9.3, wheels
+  pinned by hash), not an HTTP server: like the media worker it has **no network**
+  (`network_mode: none`) and takes jobs as directories under `STT_JOBS_DIR` (`audio.wav`, then
+  `job.json`; `taken` claimed exclusively; `result.json` written atomically). One job at a time,
+  oldest first. PyAV is not installed (it bundles linked FFmpeg libraries); an empty `av` module
+  satisfies faster-whisper's import, and the runner decodes WAV with the standard library.
+- Callers use the AI gateway only: `POST /v1/transcribe` (service token) takes a WAV of PCM16,
+  mono, 16 kHz (other audio is converted by the media worker first) and answers segments
+  `{start, end, text, confidence}`, text through `normalizePersian`, starts never before the
+  previous end. Not an object key: reading (encrypted) recordings stays with the consumer.
+- Budget: `ai.stt_minutes_per_month` (tenant, default 0 = refused) per Jalali month in Tehran;
+  usage is `aiml.response_trace.audio_ms` (migration 0094), reserved under a per-tenant advisory
+  lock before the job and removed if it fails.
+- The model is chosen per install by mount and env (`STT_MODEL_DIR`, `STT_MODEL_NAME`), not by the
+  `media.stt` setting: the runner has no database. `pnpm stt:fetch-model` downloads the pinned
+  revision once, every file checked by sha256.
+- Lease queues live in the consumers' schemas (§3, T-518/T-522). The GPU engine moves to T-544
+  (CUDA runtime libraries are under NVIDIA's licence, not on the allowlist).

@@ -272,6 +272,7 @@ export {
   AI_PURPOSES,
   AI_REFUSAL_TOPICS_KEY,
   AI_REMOTE_PROVIDER_KEY,
+  AI_STT_MINUTES_KEY,
   aiModelsSchema,
   aiRefusalTopicsSchema,
   aiRemoteProviderSchema,
@@ -287,6 +288,7 @@ export {
   readAiModels,
   readAiRefusalTopics,
   readAiRemoteProvider,
+  readSttMinutes,
   type RemoteProviderState,
 } from './ai-read.ts';
 export { maskPii, PII_KINDS, type PiiKind } from './pii.ts';

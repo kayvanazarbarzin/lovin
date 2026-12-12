@@ -56,3 +56,8 @@ infra/compose/backups/
 
 # Load-test reports (pnpm load:run)
 output/load/
+
+# STT model and sample set (pnpm stt:fetch-model / stt:fetch-samples) and its job hand-over directory
+infra/compose/stt-models/
+infra/compose/stt-samples/
+infra/compose/stt-jobs/

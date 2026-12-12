@@ -1,0 +1,22 @@
+Lavin speech-to-text service — third-party notices
+
+Speech model (default, mounted at /model; not part of this image):
+  "whisper-large-v3-turbo-persian" by givia
+    https://huggingface.co/givia/whisper-large-v3-turbo-persian
+    Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+    https://creativecommons.org/licenses/by/4.0/
+  CTranslate2 int8 conversion "faster-whisper-large-v3-turbo-persian-int8" by MohammadBeigi
+    https://huggingface.co/MohammadBeigi/faster-whisper-large-v3-turbo-persian-int8
+    (revision a965a9c36c1d65eedc5d51e14dac7bc14042e02e), CC BY 4.0
+  Based on OpenAI Whisper large-v3-turbo, MIT licence (https://github.com/openai/whisper).
+  Lavin uses the model unchanged.
+
+Software in this image:
+  faster-whisper (MIT), CTranslate2 (MIT), tokenizers (Apache-2.0), huggingface_hub (Apache-2.0),
+  hf-xet (Apache-2.0), NumPy (BSD-3-Clause and others), tqdm (MPL-2.0 and MIT), PyYAML (MIT),
+  packaging (Apache-2.0 or BSD-2-Clause), filelock (MIT), fsspec (BSD-3-Clause), click
+  (BSD-3-Clause), anyio (MIT), h11 (MIT), httpcore2 and httpx2 (BSD-3-Clause), idna
+  (BSD-3-Clause), truststore (MIT), typing_extensions (PSF-2.0), CPython (PSF-2.0).
+  PyAV and FFmpeg are deliberately not installed.
+
+Test data (not shipped): Google FLEURS (fa_ir), CC BY 4.0, https://huggingface.co/datasets/google/fleurs

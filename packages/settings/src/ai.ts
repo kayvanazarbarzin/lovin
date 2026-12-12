@@ -10,6 +10,9 @@ export const AI_REMOTE_PROVIDER_KEY = 'ai.remote_provider';
  * answer sentence containing one is dropped. Matched after Persian normalization, case-insensitive. */
 export const AI_REFUSAL_TOPICS_KEY = 'ai.refusal_topics';
 export const aiRefusalTopicsSchema = z.array(z.string().trim().min(2).max(200)).max(200);
+/** Speech-to-text budget (T-517): audio minutes per Jalali month; 0 (the default) refuses STT. */
+export const AI_STT_MINUTES_KEY = 'ai.stt_minutes_per_month';
+export const aiSttMinutesSchema = z.int().min(0).max(1_000_000);
 
 export const AI_PROVIDERS = ['ollama', 'vllm', 'openai_compatible_remote'] as const;
 export type AiProvider = (typeof AI_PROVIDERS)[number];
@@ -119,5 +122,15 @@ export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     requiredPermission: 'ai.model.configure',
     defaultValue: AI_FIRST_RESPONDER_DEFAULT,
     labelFa: 'پاسخ‌گوی نخست هوش مصنوعی در کانال‌ها',
+  },
+  {
+    key: AI_STT_MINUTES_KEY,
+    valueType: 'int',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'ai.model.configure',
+    defaultValue: 0,
+    labelFa: 'سقف دقیقه‌های تبدیل گفتار به متن در ماه',
   },
 ];

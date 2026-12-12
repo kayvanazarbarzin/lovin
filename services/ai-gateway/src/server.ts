@@ -1,11 +1,11 @@
 // AI gateway HTTP API (ADR-004 §1). Service tokens only. `POST /v1/chat` streams Server-Sent
-// Events (`delta`, then `done` or `error`); `/v1/embed` and `/v1/rerank` answer JSON. Every
-// successful call writes one aiml.response_trace row with the caller's correlation id.
+// Events (`delta`, then `done` or `error`); `/v1/embed` and `/v1/rerank` (vectors.ts) and
+// `/v1/transcribe` (transcribe.ts, T-517) answer JSON. Every successful call writes one
+// aiml.response_trace row with the caller's correlation id.
 import { randomUUID } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import type { VerifyServiceToken } from './auth.ts';
 import {
   activePrompt,
   enginesReady,
@@ -13,19 +13,15 @@ import {
   promptVersion,
   resolveModel,
   writeTrace,
-  type GatewayDeps,
   type TraceEntry,
 } from './gateway.ts';
-import { UpstreamError, type ChatEvent, type Usage } from './provider.ts';
+import { UpstreamError, type ChatEvent } from './provider.ts';
+import { problem, upstreamSignal, usageJson } from './reply.ts';
+import type { ServerOptions } from './options.ts';
+import { registerTranscribe } from './transcribe.ts';
+import { embed, rerank } from './vectors.ts';
 
-export interface ServerOptions extends GatewayDeps {
-  verify: VerifyServiceToken;
-  /** Upper bound for one upstream call (CPU chat can take minutes). */
-  timeoutMs?: number;
-  onError?: (error: unknown) => void;
-  /** The release shown on the system status page (LAVIN_VERSION, T-351). */
-  version?: string | null;
-}
+export type { ServerOptions } from './options.ts';
 
 const message = z.strictObject({
   role: z.enum(['system', 'user', 'assistant']),
@@ -73,11 +69,6 @@ const chatBody = z
     'prompt_version_id needs prompt_key',
   );
 type ChatBody = z.infer<typeof chatBody>;
-const embedBody = z.strictObject({ texts: z.array(z.string().max(20_000)).min(1).max(64) });
-const rerankBody = z.strictObject({
-  query: z.string().min(1).max(20_000),
-  documents: z.array(z.string().max(20_000)).min(1).max(100),
-});
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -110,11 +101,12 @@ export function buildServer(options: ServerOptions) {
   app.post('/v1/chat', (request, reply) => chat(options, request, reply));
   app.post('/v1/embed', (request, reply) => embed(options, request, reply));
   app.post('/v1/rerank', (request, reply) => rerank(options, request, reply));
+  registerTranscribe(app, options);
   app.setErrorHandler(async (error, _request, reply) => {
     if (error instanceof UpstreamError) return problem(reply, 502, 'UPSTREAM_FAILED');
-    if ((error as { statusCode?: number }).statusCode === 400) {
-      return problem(reply, 400, 'INVALID_REQUEST');
-    }
+    const status = (error as { statusCode?: number }).statusCode;
+    if (status === 400) return problem(reply, 400, 'INVALID_REQUEST');
+    if (status === 415) return problem(reply, 415, 'UNSUPPORTED_MEDIA_TYPE');
     options.onError?.(error);
     return problem(reply, 500, 'INTERNAL');
   });
@@ -132,15 +124,6 @@ async function readiness(options: ServerOptions, reply: FastifyReply) {
   const ready = await enginesReady(options);
   return reply.code(ready ? 200 : 503).send({ status: ready ? 'ok' : 'unavailable' });
 }
-
-function problem(reply: FastifyReply, status: number, code: string, extra?: object) {
-  return reply
-    .code(status)
-    .type('application/problem+json')
-    .send({ status, code, ...extra });
-}
-
-const signal = (options: ServerOptions) => AbortSignal.timeout(options.timeoutMs ?? 600_000);
 
 /** Applies the named prompt's active (or given) version: system message, purpose, default params. */
 async function withPrompt(options: ServerOptions, tenantId: string, data: ChatBody) {
@@ -182,7 +165,7 @@ async function chat(options: ServerOptions, request: FastifyRequest, reply: Fast
       messages: input.messages,
       ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
       ...(input.max_tokens !== undefined ? { maxTokens: input.max_tokens } : {}),
-      signal: AbortSignal.any([signal(options), disconnected.signal]),
+      signal: AbortSignal.any([upstreamSignal(options), disconnected.signal]),
     })
     [Symbol.asyncIterator]();
   // The first event is awaited before the stream opens, so a dead runtime is a plain 502.
@@ -253,54 +236,4 @@ async function pipeEvents(
     send('error', { code: error instanceof UpstreamError ? 'UPSTREAM_FAILED' : 'INTERNAL' });
   }
   raw.end();
-}
-
-function usageJson(usage: Usage) {
-  return {
-    model_version: usage.modelVersion,
-    input_tokens: usage.inputTokens,
-    output_tokens: usage.outputTokens,
-  };
-}
-
-async function embed(options: ServerOptions, request: FastifyRequest, reply: FastifyReply) {
-  const body = embedBody.safeParse(request.body);
-  if (!body.success) return problem(reply, 400, 'INVALID_REQUEST');
-  const resolved = await resolveModel(options, request.tenantId, 'embed');
-  if (!resolved.ok)
-    return problem(reply, resolved.status, resolved.code, { reason: resolved.reason });
-  const started = performance.now();
-  const result = await resolved.provider.embed({
-    model: resolved.model,
-    texts: body.data.texts,
-    signal: signal(options),
-  });
-  const traceId = await writeTrace(options.pool, {
-    tenantId: request.tenantId,
-    correlationId: request.id,
-    usage: result.usage,
-    durationMs: performance.now() - started,
-  });
-  return { vectors: result.vectors, trace_id: traceId, ...usageJson(result.usage) };
-}
-
-async function rerank(options: ServerOptions, request: FastifyRequest, reply: FastifyReply) {
-  const body = rerankBody.safeParse(request.body);
-  if (!body.success) return problem(reply, 400, 'INVALID_REQUEST');
-  const resolved = await resolveModel(options, request.tenantId, 'rerank');
-  if (!resolved.ok)
-    return problem(reply, resolved.status, resolved.code, { reason: resolved.reason });
-  const started = performance.now();
-  const result = await resolved.provider.rerank({
-    model: resolved.model,
-    ...body.data,
-    signal: signal(options),
-  });
-  const traceId = await writeTrace(options.pool, {
-    tenantId: request.tenantId,
-    correlationId: request.id,
-    usage: result.usage,
-    durationMs: performance.now() - started,
-  });
-  return { scores: result.scores, trace_id: traceId, ...usageJson(result.usage) };
 }

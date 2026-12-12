@@ -12,9 +12,11 @@ import {
   AI_MODELS_KEY,
   AI_REFUSAL_TOPICS_KEY,
   AI_REMOTE_PROVIDER_KEY,
+  AI_STT_MINUTES_KEY,
   aiModelsSchema,
   aiRefusalTopicsSchema,
   aiRemoteProviderSchema,
+  aiSttMinutesSchema,
 } from './ai.ts';
 import {
   allowedTypesSchema,
@@ -74,6 +76,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [AI_REMOTE_PROVIDER_KEY]: aiRemoteProviderSchema,
   [AI_REFUSAL_TOPICS_KEY]: aiRefusalTopicsSchema,
   [AI_FIRST_RESPONDER_KEY]: aiFirstResponderSchema,
+  [AI_STT_MINUTES_KEY]: aiSttMinutesSchema,
   [ATTRIBUTION_KEY]: attributionSchema,
   [QUIET_HOURS_KEY]: quietHoursSchema,
   ...ENDPOINT_SCHEMAS,

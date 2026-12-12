@@ -71,11 +71,13 @@
 | FFmpeg (بیلد LGPL، بدون `--enable-gpl`/`nonfree`) | LGPL-2.1-or-later | ✅ | فقط اجرا به‌صورت برنامهٔ جدا در کانتینر `media-worker` با sandbox؛ بدون link (ADR-010، تأیید مالک 2026-12-11) |
 | faster-whisper / CTranslate2 | MIT / MIT | ✅ | STT فارسی روی CPU، پیش‌فرض، کانتینر `stt-service` (ADR-010، تأیید مالک 2026-12-11) |
 | Whisper large-v3 (کد و وزن‌های مدل) | MIT | ✅ | پروفایل GPU سرویس STT؛ فایل مدل آفلاین (ADR-010، تأیید مالک 2026-12-11) |
-| Whisper large-v3-turbo (وزن‌های مدل، نسخهٔ CTranslate2) | MIT | ✅ | مدل پیش‌فرض CPU سرویس STT؛ فایل مدل آفلاین (`docs/poc/stt-fa.md`، تأیید مالک 2026-12-12) |
+| Whisper large-v3-turbo (وزن‌های مدل، نسخهٔ CTranslate2) | MIT | ✅ | مدل پایهٔ STT؛ فایل مدل آفلاین (`docs/poc/stt-fa.md`، تأیید مالک 2026-12-12) |
+| Whisper large-v3-turbo فارسی‌شده (givia؛ تبدیل CTranslate2 int8 از MohammadBeigi، نسخهٔ `a965a9c`) | CC-BY-4.0 | ✅ | مدل پیش‌فرض CPU سرویس STT (WER ۷٫۵٪ روی FLEURS)؛ بدون تغییر؛ ذکر نام سازنده در `services/stt-service/NOTICE` الزامی است (تأیید مالک 2026-12-12، T-517) |
+| CPython 3.12 و بسته‌های سرویس STT (`services/stt-service/requirements.txt`) | PSF-2.0 (CPython، typing_extensions)؛ بقیه MIT / Apache-2.0 / BSD-3-Clause / MPL-2.0 AND MIT (tqdm)؛ numpy: BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | ✅ | فقط داخل کانتینر `stt`؛ PyAV (کتابخانه‌های FFmpeg لینک‌شده) و onnxruntime نصب نمی‌شوند (T-517) |
 
 ## ۴. کنترل CI (AT-20)
 - تولید `SBOM.json` (CycloneDX) در هر build.
-- allowlist مجوز: `MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, PostgreSQL, OFL-1.1, 0BSD, MPL-2.0 (فقط بدون تغییر), Zlib` (Zlib: تأیید مالک 2026-12-05 برای pako از طریق mammoth، T-304).
+- allowlist مجوز: `MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, PostgreSQL, OFL-1.1, 0BSD, MPL-2.0 (فقط بدون تغییر), Zlib` (Zlib: تأیید مالک 2026-12-05 برای pako از طریق mammoth، T-304)، `PSF-2.0` (تأیید مالک 2026-12-12: CPython و typing_extensions در کانتینر STT، T-517).
 - اصلاح برچسب مبهم (`licenseCorrections` در `license-policy.json`): `duck` برچسب «BSD» دارد؛ متن LICENSE آن BSD-2-Clause است (بررسی و تأیید مالک 2026-12-05).
 - هر مجوز ناشناخته/AGPL/SSPL/BUSL/Commons-Clause → شکست release gate.
 

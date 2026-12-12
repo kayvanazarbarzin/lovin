@@ -98,6 +98,44 @@ services:
     volumes:
       - ${MEDIA_JOBS_DIR:-./media-jobs}:/jobs
 
+  # Persian speech to text (T-517, ADR-010): no network; the AI gateway hands jobs over through
+  # ${STT_JOBS_DIR} (set the same path for `pnpm ai:dev`). The model is mounted read-only from
+  # ${STT_MODEL_DIR}, fetched once by `pnpm stt:fetch-model`.
+  stt:
+    profiles: [stt]
+    build:
+      context: ../../services/stt-service
+    image: lavin-stt:local
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    pids_limit: 256
+    mem_limit: 4g
+    cpus: ${STT_CPUS:-4}
+    environment:
+      STT_JOBS_DIR: /jobs
+      STT_MODEL_DIR: /model
+      STT_MODEL_NAME: ${STT_MODEL_NAME:-faster-whisper-large-v3-turbo-persian-int8@a965a9c}
+      STT_THREADS: ${STT_CPUS:-4}
+    volumes:
+      - ${STT_JOBS_DIR:-./stt-jobs}:/jobs
+      - ${STT_MODEL_DIR:-./stt-models}:/model:ro
+
+  # One-off, with network: the pinned model and the FLEURS sample set, each file checked by sha256.
+  stt-fetch:
+    profiles: [stt-fetch]
+    image: lavin-stt:local
+    build:
+      context: ../../services/stt-service
+    user: root
+    volumes:
+      - ${STT_MODEL_DIR:-./stt-models}:/models
+      - ./stt-samples:/samples
+
   backup:
     profiles: [backup]
     build:

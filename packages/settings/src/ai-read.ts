@@ -8,9 +8,11 @@ import {
   AI_MODELS_KEY,
   AI_REFUSAL_TOPICS_KEY,
   AI_REMOTE_PROVIDER_KEY,
+  AI_STT_MINUTES_KEY,
   aiModelsSchema,
   aiRefusalTopicsSchema,
   aiRemoteProviderSchema,
+  aiSttMinutesSchema,
   type AiFirstResponder,
   type AiRemoteProvider,
   type ResolvedAiModels,
@@ -71,4 +73,12 @@ export async function readAiFirstResponder(
   const values = await activeValues(db, tenantId, 'prod', [AI_FIRST_RESPONDER_KEY]);
   const parsed = aiFirstResponderSchema.safeParse(values.get(AI_FIRST_RESPONDER_KEY)?.value);
   return parsed.success ? parsed.data : AI_FIRST_RESPONDER_DEFAULT;
+}
+
+/** The tenant's speech-to-text budget in audio minutes per Jalali month (`ai.stt_minutes_per_month`),
+ * else 0: no budget, so the AI gateway refuses transcription. */
+export async function readSttMinutes(db: Database, tenantId: string): Promise<number> {
+  const values = await activeValues(db, tenantId, 'prod', [AI_STT_MINUTES_KEY]);
+  const parsed = aiSttMinutesSchema.safeParse(values.get(AI_STT_MINUTES_KEY)?.value);
+  return parsed.success ? parsed.data : 0;
 }
