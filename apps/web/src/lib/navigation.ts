@@ -88,6 +88,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { href: '/admin/ai/prompts', label: 'nav.aiPrompts', permission: 'ai.prompt.view' },
   // Every role with run view also has suite view (matrix); runs are reached from their suite.
   { href: '/eval', label: 'nav.eval', permission: 'eval.suite.view' },
+  { href: '/eval/quality', label: 'nav.evalQuality', permission: 'eval.run.view' },
   {
     href: '/admin/ai/models',
     label: 'nav.aiModels',

@@ -14,6 +14,7 @@ export {
   runProductionEval,
   type ProductionEvalDeps,
 } from './production-eval.ts';
+export { sampleQuality, startQualityMetrics, type QualityMetricsDeps } from './quality-metrics.ts';
 export { inboxRouter, inboxRoutes, markSlaBreaches } from './modules/inbox/index.ts';
 export {
   documentConsumer,

@@ -204,3 +204,25 @@ tests:
           - exp_labels: { severity: critical, kind: database }
             exp_annotations:
               summary: No successful database backup within 1.5 times the backup interval.
+  - name: a quality drop at the threshold fires per cohort and resolves when scores recover
+    interval: 1m
+    input_series:
+      - series: lavin_eval_quality_drop{channel="telegram", purpose="ai.reply"}
+        values: 0.02x5 0.3x10 0x10
+      - series: lavin_eval_quality_drop{channel="app", purpose="ai.reply"}
+        values: 0.05x25
+      - series: lavin_eval_drift_threshold
+        values: 0.1x25
+    alert_rule_test:
+      - eval_time: 7m
+        alertname: LavinEvalQualityDrift
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: LavinEvalQualityDrift
+        exp_alerts:
+          - exp_labels: { severity: warning, channel: telegram, purpose: ai.reply }
+            exp_annotations:
+              summary: Answer quality on telegram (ai.reply) fell below its baseline by the drift threshold or more.
+      - eval_time: 20m
+        alertname: LavinEvalQualityDrift
+        exp_alerts: []

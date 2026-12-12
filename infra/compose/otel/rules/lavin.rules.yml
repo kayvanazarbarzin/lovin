@@ -4,6 +4,7 @@
 # (apps/worker/src/ops-metrics.ts; the backup gauges come from the backup agent's run log, T-413).
 # Thresholds: NFR-004 latency, NFR-007 backups. Unit tests:
 # lavin.rules.test.yml (promtool). Persian rule names for the mail: `ops.alert.rule.<alert>`.
+# AI answer quality (T-525): the worker's quality gauges (apps/api/src/quality-metrics.ts).
 groups:
   - name: lavin-api
     rules:
@@ -116,3 +117,17 @@ groups:
           severity: critical
         annotations:
           summary: No operations metrics arrive; the worker or its telemetry export is down.
+  - name: lavin-ai-quality
+    rules:
+      - alert: LavinEvalQualityDrift
+        # T-525 (EVL-008): the worker exports, per channel and purpose with enough judged production
+        # samples in both windows (eval.quality_drift), how far the recent mean score (0–1) fell
+        # below the baseline, and the tenant's threshold. It resolves when the mean recovers.
+        expr: |
+          max by (channel, purpose) (lavin_eval_quality_drop)
+            >= on () group_left () max(lavin_eval_drift_threshold)
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Answer quality on {{ $labels.channel }} ({{ $labels.purpose }}) fell below its baseline by the drift threshold or more.'

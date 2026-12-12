@@ -69,3 +69,10 @@ sampled ones redacted (`maskPii` + long digit runs) in `eval.production_sample` 
 row it read. A scheduled run reuses the runner unchanged: the production suite's owner adds a
 `production` suite version (one case per sample, keyed by its id) and starts a `fixture` run with
 the recorded answers, so judges, labels and the agreement report apply as for golden sets.
+
+**Implementation note (T-525).** Drift compares the mean judged score per (channel, purpose) in the
+last `window_days` with the `baseline_days` before it (`eval.quality_drift`; both windows need
+`min_samples`). The worker exports only bounded-label gauges (`lavin.eval.quality_drop`,
+`lavin.eval.drift_threshold`, `lavin.ai.tokens_24h`); the alert `LavinEvalQualityDrift` lives in
+Prometheus with the other rules. Token usage per day/purpose/channel/team is read from
+`aiml.response_trace` and needs a tenant-wide `ai.prompt.view` grant.

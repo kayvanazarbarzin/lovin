@@ -1,5 +1,6 @@
 # "Lavin overview" (T-412): the signals of the alert rules (infra/compose/otel/rules) on one page —
-# API traffic, errors and latency; event delivery; provider health and operations. Queries use the
+# API traffic, errors and latency; event delivery; provider health and operations; AI answer
+# quality drift and model tokens (T-525). Queries use the
 # default Prometheus datasource. Panel titles are Persian (what operators read).
 kind: Dashboard
 metadata:
@@ -150,6 +151,39 @@ spec:
                 spec:
                   query: count by (alertname) (ALERTS{alertstate="firing"})
                   seriesNameFormat: '{{alertname}}'
+    quality_drop:
+      kind: Panel
+      spec:
+        display: { name: افت امتیاز پاسخ‌ها نسبت به دورهٔ پایه (کانال / هدف) }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max by (channel, purpose) (lavin_eval_quality_drop)
+                  seriesNameFormat: '{{channel}} / {{purpose}}'
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: max(lavin_eval_drift_threshold)
+                  seriesNameFormat: آستانه
+    ai_tokens:
+      kind: Panel
+      spec:
+        display: { name: توکن‌های مدل در ۲۴ ساعت گذشته (هدف / کانال) }
+        plugin: { kind: TimeSeriesChart, spec: {} }
+        queries:
+          - kind: TimeSeriesQuery
+            spec:
+              plugin:
+                kind: PrometheusTimeSeriesQuery
+                spec:
+                  query: sum by (purpose, channel) (lavin_ai_tokens_24h)
+                  seriesNameFormat: '{{purpose}} / {{channel}}'
   layouts:
     - kind: Grid
       spec:
@@ -173,3 +207,9 @@ spec:
           - { x: 0, y: 0, width: 10, height: 8, content: { $ref: '#/spec/panels/providers' } }
           - { x: 10, y: 0, width: 4, height: 8, content: { $ref: '#/spec/panels/sla' } }
           - { x: 14, y: 0, width: 10, height: 8, content: { $ref: '#/spec/panels/alerts' } }
+    - kind: Grid
+      spec:
+        display: { title: کیفیت و مصرف هوش مصنوعی }
+        items:
+          - { x: 0, y: 0, width: 12, height: 8, content: { $ref: '#/spec/panels/quality_drop' } }
+          - { x: 12, y: 0, width: 12, height: 8, content: { $ref: '#/spec/panels/ai_tokens' } }

@@ -1222,11 +1222,11 @@ Done when: integration: the sample rate holds within tolerance over 1 000 seeded
 Evidence: 2026-12-12 — `eval-production.integration` 4/4 (1 000 seeded traces with kept exchanges: telegram rule rate 0.2 → sample count within ±40 of 160 with a seeded draw, app rule daily_max 30 → exactly 30, every exchange deleted; no sample holds any value of the PII fixture (phones in Latin/Persian/+98, national id, card, email, IBAN, account number); one scheduled `fixture` run of the production suite judged by the runner, `GET /eval/production/cohorts` per channel with judged = samples and a mean score; analyst in the suite's unit sees the same, analyst of another unit none, viewer 403, other tenant 404 FEATURE_DISABLED; no second run before `run_every_hours`); gateway `production.integration` 2/2 (context → purpose/channel/team on the trace; exchange kept only with the flag on and only for calls with context); unit `production-sampling.test` 3/3; regression eval-run/suite/labels/report, knowledge-gate, responder, assist integration 32/32 (a first parallel run had one transient failure, the rerun was green); `pnpm lint`, `pnpm typecheck`, `openapi:diff` 0 problems.
 
 ### T-525 · Quality drift and token usage dashboard (EVL-008)
-Status: todo · Size: M · Mode: single · Depends: T-524
+Status: done · Size: M · Mode: single · Depends: T-524
 Read: T-524; T-412 block (Alertmanager, Perses); `apps/api/src/modules/eval/report.ts`; `aiml.response_trace` token columns
 Do: drift check per cohort (score mean against the baseline window, threshold setting) that raises an alert through Alertmanager; token usage per purpose / team / channel / day from the traces; dashboard page in the app and a Perses panel.
 Done when: integration: seeded scores below the threshold fire one alert, which resolves when scores recover; token totals equal the sum of the traces; e2e dashboard axe 0.
-Evidence:
+Evidence: 2026-12-12 `eval-drift.integration.test.ts` 2/2 (20 telegram samples, 10 moved to the baseline window, recent scored 0.5 → drift items exactly [telegram/ai.reply current 0.5×10, baseline 1×10, drop 0.5, drifting]; `/ai/usage` sums equal the trace sums; analyst usage 403, viewer drift 403; real Prometheus + Alertmanager: LavinEvalQualityDrift fired once for channel telegram, resolved after scores recovered); e2e `eval-quality` 1/1 axe 0; unit settings 51, i18n 23, api eval/ai 68, web 12; `pnpm obs:rules:test` SUCCESS; lint + typecheck 27/27 green; `openapi:diff` 0 problems.
 
 ### T-526 · Advanced meetings: lobby, moderators, room policy, recording (E17 P1)
 Status: todo · Size: M · Mode: single · Depends: T-501, T-502

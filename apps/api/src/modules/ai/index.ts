@@ -20,3 +20,4 @@ export { judgeTone, TONE_PROMPT, type ToneVerdict } from './tone.ts';
 export { uncitedClaims } from './guard/claims.ts';
 export { evalAnswer, type EvalAnswer } from './eval-answer.ts';
 export { dropExchanges, takeExchanges, type Exchange } from './exchanges.ts';
+export { tokensLastDay } from './usage.ts';

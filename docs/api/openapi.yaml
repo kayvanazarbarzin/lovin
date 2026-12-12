@@ -4850,6 +4850,58 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { description: INVALID_PERIOD, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
+  /eval/production/drift:
+    get:
+      tags: [eval]
+      summary: افت کیفیت هر cohort (کانال و هدف) نسبت به دورهٔ پایه طبق eval.quality_drift (T-525، EVL-008)
+      description: >-
+        میانگین امتیاز (۰ تا ۱) نمونه‌های داوری‌شدهٔ window_days اخیر در برابر baseline_days پیش از آن؛ drifting وقتی هر دو دوره
+        دست‌کم min_samples نمونه دارند و افت ≥ threshold است. فقط اجراهای suiteهای داخل scope مجوز eval.run.view.
+        همین عدد را worker به‌صورت metric می‌فرستد و هشدار LavinEvalQualityDrift از آن فعال و رفع می‌شود.
+      x-permission: eval.run.view
+      x-feature: feature.eval.production
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/QualityDrift' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /ai/usage:
+    get:
+      tags: [ai]
+      summary: مصرف توکن مدل‌ها به تفکیک روز (منطقهٔ زمانی سازمان)، هدف، کانال و تیم از traceها (T-525، EVL-008)
+      description: همهٔ فراخوانی‌ها (واقعی و داخلی) یک بار شمرده می‌شوند؛ مجوز ai.prompt.view با grant کل سازمان لازم است (وگرنه 403). پیش‌فرض ۷ روز گذشته، حداکثر ۹۲ روز.
+      x-permission: ai.prompt.view
+      x-feature: feature.eval.production
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [day, purpose, channel, team_id, team_name, calls, input_tokens, output_tokens]
+                      properties:
+                        day: { type: string, format: date }
+                        purpose: { type: [string, 'null'] }
+                        channel: { type: [string, 'null'] }
+                        team_id: { type: [string, 'null'], format: uuid }
+                        team_name: { type: [string, 'null'] }
+                        calls: { type: integer }
+                        input_tokens: { type: number }
+                        output_tokens: { type: number }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: INVALID_PERIOD, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
   /admin/settings:
     get:
       tags: [admin]
@@ -8515,15 +8567,39 @@ components:
         version: { type: integer, description: نسخهٔ ردیف برای If-Match }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    QualityDrift:
+      type: object
+      required: [threshold, window_days, baseline_days, min_samples, items]
+      properties:
+        threshold: { type: number }
+        window_days: { type: integer }
+        baseline_days: { type: integer }
+        min_samples: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [channel, purpose, current_mean, current_samples, baseline_mean, baseline_samples, drop, drifting]
+            properties:
+              channel: { type: string }
+              purpose: { type: [string, 'null'] }
+              current_mean: { type: [number, 'null'] }
+              current_samples: { type: integer }
+              baseline_mean: { type: [number, 'null'] }
+              baseline_samples: { type: integer }
+              drop: { type: [number, 'null'] }
+              drifting: { type: boolean }
     ProductionCohort:
       type: object
-      required: [purpose, channel, team_id, model_version, prompt_version_id, samples, judged, passed, mean_score]
+      required: [purpose, channel, team_id, team_name, model_version, prompt_version_id, prompt_version, samples, judged, passed, mean_score]
       properties:
         purpose: { type: [string, 'null'], description: کلید prompt }
         channel: { type: string }
         team_id: { type: [string, 'null'], format: uuid }
+        team_name: { type: [string, 'null'] }
         model_version: { type: string }
         prompt_version_id: { type: [string, 'null'], format: uuid }
+        prompt_version: { type: [integer, 'null'] }
         samples: { type: integer }
         judged: { type: integer }
         passed: { type: integer }

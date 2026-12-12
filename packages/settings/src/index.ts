@@ -220,6 +220,8 @@ export {
   type SamplingRule,
 } from './eval-production.ts';
 export { readProductionSampling } from './eval-production-read.ts';
+export { QUALITY_DRIFT_KEY, type QualityDrift } from './eval-drift.ts';
+export { readQualityDrift } from './eval-drift-read.ts';
 export {
   CONNECTION_TEST_MODE_KEY,
   CONNECTION_TEST_MODES,

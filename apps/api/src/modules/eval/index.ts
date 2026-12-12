@@ -9,3 +9,4 @@ export {
   type ExchangeInput,
 } from './production-sampling.ts';
 export { startProductionRun } from './production-run.ts';
+export { tenantDrift, type DriftRow } from './production-drift.ts';

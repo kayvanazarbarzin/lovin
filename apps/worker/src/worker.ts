@@ -15,6 +15,7 @@ import {
   liveGateway,
   serviceToken,
   slaDueHandler,
+  startQualityMetrics,
 } from '@lavin/api';
 import { channelThrottle } from '@lavin/channel-gateway';
 import { connectEventBus, type EventBus } from '@lavin/events';
@@ -208,10 +209,11 @@ interface OpsInput {
   health: ReturnType<typeof createHealth>;
 }
 
-/** The health port, with Alertmanager's webhook, and the ops metrics the alert rules read (T-412). */
+/** The health port, with Alertmanager's webhook, and the metrics the alert rules read (T-412, T-525). */
 async function startOps(config: WorkerConfig, input: OpsInput, log: Log) {
   const { lavin, bus, valkey, health } = input;
   const metrics = startOpsMetrics({ pool: lavin, bus, valkey, aiGatewayUrl: config.aiGatewayUrl });
+  const quality = startQualityMetrics({ pool: lavin, tenantId: config.tenantId });
   const served = await serveHealth(
     () => ({ ...health.snapshot({ nats: !bus.connection.isClosed() }), version: config.version }),
     config.health,
@@ -221,6 +223,7 @@ async function startOps(config: WorkerConfig, input: OpsInput, log: Log) {
     url: served.url,
     stop() {
       metrics.stop();
+      quality.stop();
       served.server.close();
     },
   };

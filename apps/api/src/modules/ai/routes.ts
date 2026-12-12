@@ -10,6 +10,7 @@ import { assistRoutes, type AssistConfig } from './assist-routes.ts';
 import * as registry from './registry.ts';
 import type { EvalRunStarter } from './release-propose.ts';
 import { releaseRoutes } from './release-routes.ts';
+import { usageRoutes } from './usage.ts';
 import { findPrompt, listPrompts } from './repo.ts';
 import {
   draftBody,
@@ -167,5 +168,6 @@ export function aiRoutes(options: AiOptions): FastifyPluginAsyncZod {
     releaseRoutes(app, options);
     assistRoutes(app, options);
     agentRoutes(app, options);
+    usageRoutes(app, options);
   };
 }
