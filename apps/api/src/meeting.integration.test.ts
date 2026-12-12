@@ -2,7 +2,8 @@
 // the deal contact's timeline; room tokens (HS256, the Jitsi app secret from conf.secret_ref) open
 // only that meeting's room and expire; a user without `meeting.room.join` gets 403, another team 404.
 // T-526 room policy: the organiser and chosen invitees get the moderator role, everyone else is a
-// member; invited customers wait in the lobby; `meet.*` settings cap the length per meeting type.
+// member; invited customers wait in the lobby; `meet.*` settings cap the length per meeting type —
+// all only while `feature.meetings.room_policy` is on.
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   GUEST_LOBBY_KEY,
@@ -13,7 +14,7 @@ import {
 } from '@lavin/settings';
 import { createPerson, disableRyukOnWindows } from '@lavin/test-kit';
 import { decodeJwt, jwtVerify } from 'jose';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { JITSI_SECRET, jitsiMinter, meetingRoutes } from './modules/meetings/index.ts';
 import { startCrmApi, type Json } from './test-support/crm.ts';
 
@@ -203,60 +204,86 @@ async function setPolicy(key: string, value: unknown, version: number) {
 }
 
 describe('room policy (T-526)', () => {
-  it('organiser and chosen invitees moderate; others are members; customers wait in the lobby', async () => {
-    const body = meetingBody(1, 'جلسه با مدیر دوم');
-    body.invitees = [
+  it('keeps the T-124 behaviour while feature.meetings.room_policy is off', async () => {
+    const long = { ...meetingBody(9), ends_at: new Date(Date.now() + 16 * HOUR).toISOString() };
+    long.invitees = [
       { user_id: people.agentA.id, moderator: true },
-      { user_id: people.outsider.id },
-      { name: 'سارا احمدی', email: 'sara@example.test' },
-    ] as typeof body.invitees;
-    const created = await call(sales, 'POST /meetings', body);
+      long.invitees[1],
+    ] as typeof long.invitees;
+    const created = await call(sales, 'POST /meetings', long);
     expect(created.status).toBe(201);
-    expect(created.body['guest_lobby']).toBe(true);
-    const id = String(created.body['id']);
-    const rows = created.body['invitees'] as Json[];
-    // Invitees of one meeting share created_at, so the list order is not the input order.
-    const moderators = rows.filter((row) => row['moderator']).map((row) => row['user_id']);
-    expect(rows).toHaveLength(3);
-    expect(moderators).toEqual([people.agentA.id]);
-    expect(await tokenOf(sales, id)).toMatchObject({ moderator: true, affiliation: 'owner' });
-    expect(await tokenOf(people.agentA, id)).toMatchObject({
-      moderator: true,
-      affiliation: 'owner',
-    });
-    const member = await tokenOf(people.outsider, id);
-    expect(member).toMatchObject({ moderator: false, affiliation: 'member' });
-    expect(member).not.toHaveProperty('lobby');
-    const customer = rows.find((row) => row['kind'] === 'customer');
-    const link = await call(
-      sales,
-      `POST /meetings/${id}/invitees/${String(customer?.['id'])}/link`,
-    );
-    expect(userOf(String(link.body['token']))).toMatchObject({
-      moderator: false,
-      affiliation: 'member',
-      lobby: true,
-    });
-    const customerModerator = { name: 'مهمان', moderator: true };
-    const refused = await call(sales, 'POST /meetings', { ...body, invitees: [customerModerator] });
-    expect(refused.status).toBe(400);
+    expect(created.body['guest_lobby']).toBe(false);
+    expect((created.body['invitees'] as Json[]).map((row) => row['moderator'])).toEqual([
+      false,
+      false,
+    ]);
+    const token = await tokenOf(people.agentA, String(created.body['id']));
+    expect(token).toMatchObject({ moderator: false, affiliation: 'member' });
   });
 
-  it('caps the length per meeting type and follows the guest lobby setting', async () => {
-    const long = { ...meetingBody(5), ends_at: new Date(Date.now() + 8 * HOUR).toISOString() };
-    const refused = await call(sales, 'POST /meetings', long);
-    expect(refused.status).toBe(422);
-    expect(refused.body['code']).toBe('MEETING_TOO_LONG');
-    const internal = await call(sales, 'POST /meetings', { ...long, invitees: [] });
-    expect(internal.status).toBe(201);
-    expect(internal.body['guest_lobby']).toBe(false);
-    await setPolicy(MAX_MINUTES_CUSTOMER_KEY, 240, 0);
-    await setPolicy(GUEST_LOBBY_KEY, false, 0);
-    const allowed = await call(sales, 'POST /meetings', long);
-    expect(allowed.status).toBe(201);
-    expect(allowed.body['guest_lobby']).toBe(false);
-    const customer = (allowed.body['invitees'] as Json[]).find((row) => row['kind'] === 'customer');
-    const link = `POST /meetings/${String(allowed.body['id'])}/invitees/${String(customer?.['id'])}/link`;
-    expect(userOf(String((await call(sales, link)).body['token']))).not.toHaveProperty('lobby');
+  describe('with the flag on', () => {
+    beforeAll(() => setPolicy('feature.meetings.room_policy', true, 0));
+
+    it('organiser and chosen invitees moderate; others are members; customers wait in the lobby', async () => {
+      const body = meetingBody(1, 'جلسه با مدیر دوم');
+      body.invitees = [
+        { user_id: people.agentA.id, moderator: true },
+        { user_id: people.outsider.id },
+        { name: 'سارا احمدی', email: 'sara@example.test' },
+      ] as typeof body.invitees;
+      const created = await call(sales, 'POST /meetings', body);
+      expect(created.status).toBe(201);
+      expect(created.body['guest_lobby']).toBe(true);
+      const id = String(created.body['id']);
+      const rows = created.body['invitees'] as Json[];
+      // Invitees of one meeting share created_at, so the list order is not the input order.
+      const moderators = rows.filter((row) => row['moderator']).map((row) => row['user_id']);
+      expect(rows).toHaveLength(3);
+      expect(moderators).toEqual([people.agentA.id]);
+      expect(await tokenOf(sales, id)).toMatchObject({ moderator: true, affiliation: 'owner' });
+      expect(await tokenOf(people.agentA, id)).toMatchObject({
+        moderator: true,
+        affiliation: 'owner',
+      });
+      const member = await tokenOf(people.outsider, id);
+      expect(member).toMatchObject({ moderator: false, affiliation: 'member' });
+      expect(member).not.toHaveProperty('lobby');
+      const customer = rows.find((row) => row['kind'] === 'customer');
+      const link = await call(
+        sales,
+        `POST /meetings/${id}/invitees/${String(customer?.['id'])}/link`,
+      );
+      expect(userOf(String(link.body['token']))).toMatchObject({
+        moderator: false,
+        affiliation: 'member',
+        lobby: true,
+      });
+      const customerModerator = { name: 'مهمان', moderator: true };
+      const refused = await call(sales, 'POST /meetings', {
+        ...body,
+        invitees: [customerModerator],
+      });
+      expect(refused.status).toBe(400);
+    });
+
+    it('caps the length per meeting type and follows the guest lobby setting', async () => {
+      const long = { ...meetingBody(5), ends_at: new Date(Date.now() + 8 * HOUR).toISOString() };
+      const refused = await call(sales, 'POST /meetings', long);
+      expect(refused.status).toBe(422);
+      expect(refused.body['code']).toBe('MEETING_TOO_LONG');
+      const internal = await call(sales, 'POST /meetings', { ...long, invitees: [] });
+      expect(internal.status).toBe(201);
+      expect(internal.body['guest_lobby']).toBe(false);
+      await setPolicy(MAX_MINUTES_CUSTOMER_KEY, 240, 0);
+      await setPolicy(GUEST_LOBBY_KEY, false, 0);
+      const allowed = await call(sales, 'POST /meetings', long);
+      expect(allowed.status).toBe(201);
+      expect(allowed.body['guest_lobby']).toBe(false);
+      const customer = (allowed.body['invitees'] as Json[]).find(
+        (row) => row['kind'] === 'customer',
+      );
+      const link = `POST /meetings/${String(allowed.body['id'])}/invitees/${String(customer?.['id'])}/link`;
+      expect(userOf(String((await call(sales, link)).body['token']))).not.toHaveProperty('lobby');
+    });
   });
 });

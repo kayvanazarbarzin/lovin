@@ -49,4 +49,7 @@ the pinned image). A meeting with an invited customer is a customer meeting; und
 and `token_lobby_ondemand` (contrib plugin in the same image, Apache-2.0, with `persistent_lobby`)
 holds them in the lobby until a moderator admits them. `meet.max_minutes_internal` /
 `meet.max_minutes_customer` cap the length at creation (422 `MEETING_TOO_LONG`); tokens still end
-30 minutes after the meeting.
+30 minutes after the meeting. All of this sits behind the tenant flag `feature.meetings.room_policy`
+(off by default, PRD §4): while it is off a new meeting stores no chosen moderators, no guest lobby
+and no length cap, so only the organiser moderates (the T-124 token rule). Auto-owner stays off in
+both cases, so a guest never becomes owner by joining first.

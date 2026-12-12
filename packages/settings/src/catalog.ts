@@ -274,4 +274,8 @@ export const CATALOG: readonly SettingDefinition[] = [
   featureFlag('feature.cti.monitor', 'نظرسنجی پس از تماس و شنود، نجوا و ورود سرپرست به تماس'),
   featureFlag('feature.eval.production', 'ارزیابی نمونه‌های واقعی پاسخ‌های هوش مصنوعی'),
   featureFlag('feature.content.smart_publish', 'پیشنهاد بهترین زمان انتشار از روی بازدهی گذشته'),
+  featureFlag(
+    'feature.meetings.room_policy',
+    'مدیران انتخابی، اتاق انتظار مهمان و سقف مدت جلسهٔ آنلاین',
+  ),
 ];

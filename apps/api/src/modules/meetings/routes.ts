@@ -3,7 +3,7 @@
 import type { Access } from '@lavin/authz';
 import { recordIdOf, type CrmRepository } from '@lavin/crm-adapter';
 import { normalizePersian } from '@lavin/i18n';
-import { readRoomPolicy } from '@lavin/settings';
+import { isFeatureEnabled, readRoomPolicy } from '@lavin/settings';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
@@ -131,20 +131,30 @@ async function issueOwnToken(options: MeetingOptions, request: Request, reply: F
 
 type CreateBody = z.infer<typeof createBody>;
 
-/** T-526: the new meeting's guest-lobby rule, or the policy's limit when it lasts too long. */
-type PolicyCheck = { ok: true; guestLobby: boolean } | { ok: false; type: string; limit: number };
+/** T-526 rules apply only while this flag is on; off keeps the T-124 behaviour (PRD §4). */
+const ROOM_POLICY_FEATURE = 'feature.meetings.room_policy' as const;
+
+/** T-526: the new meeting's lobby and moderator rules, or the policy's limit when it lasts too long. */
+type PolicyCheck =
+  | { ok: true; guestLobby: boolean; moderators: boolean }
+  | { ok: false; type: string; limit: number };
+
+const withoutModerator = (invitee: CreateBody['invitees'][number]) =>
+  'user_id' in invitee ? { ...invitee, moderator: false } : invitee;
 
 async function roomPolicyOf(
   options: MeetingOptions,
   tenantId: string,
   body: CreateBody,
 ): Promise<PolicyCheck> {
+  if (!(await isFeatureEnabled(options.pool, tenantId, ROOM_POLICY_FEATURE)))
+    return { ok: true, guestLobby: false, moderators: false };
   const policy = await readRoomPolicy(options.pool, tenantId);
   const type = meetingType(body.invitees);
   const limit = policy.maxMinutes[type];
   if (Date.parse(body.ends_at) - Date.parse(body.starts_at) > limit * 60_000)
     return { ok: false, type, limit };
-  return { ok: true, guestLobby: type === 'customer' && policy.guestLobby };
+  return { ok: true, guestLobby: type === 'customer' && policy.guestLobby, moderators: true };
 }
 
 function tooLong(
@@ -183,7 +193,7 @@ function createRoute(options: MeetingOptions): FastifyPluginAsyncZod {
           businessUnitId: related.record.businessUnitId,
           startsAt: body.starts_at,
           endsAt: body.ends_at,
-          invitees: body.invitees,
+          invitees: policy.moderators ? body.invitees : body.invitees.map(withoutModerator),
           guestLobby: policy.guestLobby,
         }),
       );

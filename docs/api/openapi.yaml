@@ -1622,12 +1622,12 @@ paths:
                   maxItems: 50
                   items:
                     oneOf:
-                      - { type: object, required: [user_id], properties: { user_id: { type: string, format: uuid }, moderator: { type: boolean, default: false, description: 'مدیر جلسه در کنار برگزارکننده (T-526)' } } }
+                      - { type: object, required: [user_id], properties: { user_id: { type: string, format: uuid }, moderator: { type: boolean, default: false, description: 'مدیر جلسه در کنار برگزارکننده (T-526؛ فقط وقتی feature.meetings.room_policy روشن است، وگرنه false ذخیره می‌شود)' } } }
                       - { type: object, required: [name], properties: { name: { type: string, maxLength: 200 }, email: { type: string, format: email } } }
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Meeting' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'UNKNOWN_INVITEE — کاربر دعوت‌شده فعال نیست یا در tenant نیست؛ MEETING_TOO_LONG — بیشتر از سقف meet.max_minutes_internal یا meet.max_minutes_customer (T-526)' }
+        '422': { description: 'UNKNOWN_INVITEE — کاربر دعوت‌شده فعال نیست یا در tenant نیست؛ MEETING_TOO_LONG — بیشتر از سقف meet.max_minutes_internal یا meet.max_minutes_customer (T-526، وقتی feature.meetings.room_policy روشن است)' }
 
   /meetings/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -6442,7 +6442,7 @@ components:
         contact_id: { type: [string, 'null'], format: uuid, description: مخاطب Deal؛ جلسه در Timeline او دیده می‌شود }
         starts_at: { type: string, format: date-time }
         ends_at: { type: string, format: date-time }
-        guest_lobby: { type: boolean, description: 'مشتری دعوت‌شده تا پذیرش مدیر در اتاق انتظار می‌ماند (قاعدهٔ meet.guest_lobby هنگام ساخت، T-526)' }
+        guest_lobby: { type: boolean, description: 'مشتری دعوت‌شده تا پذیرش مدیر در اتاق انتظار می‌ماند (قاعدهٔ meet.guest_lobby هنگام ساخت، T-526؛ با feature.meetings.room_policy خاموش همیشه false)' }
         invitees:
           type: array
           items:
