@@ -225,6 +225,8 @@ export {
   type BroadcastCap,
 } from './broadcast-cap.ts';
 export { readBroadcastCap } from './broadcast-cap-read.ts';
+export { ATTRIBUTION_DEFAULT, ATTRIBUTION_KEY, type AttributionSettings } from './marketing.ts';
+export { readAttributionSettings } from './attribution-read.ts';
 export {
   CHANNEL_FORMATS_DEFAULT,
   CHANNEL_FORMATS_KEY,

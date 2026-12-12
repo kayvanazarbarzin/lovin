@@ -131,3 +131,12 @@ spend is reported under), `ad_set` (credited to one campaign and optionally one 
 api|import|manual|estimated, `source`, `import_id`) — migration 0079. Unlike `cost_entry`, a daily
 row is replaced by a newer figure for the same day (platforms revise recent days); imports and hand
 entries are audited. Behind `feature.marketing.ads`; no new schema, permission or dependency.
+
+## Amendment 2 (T-506, 2026-12-12) — attribution credits
+`mktg` gains `attribution_credit` (per tenant, model, won deal, campaign and channel: credit,
+share, touches, won instant) and `attribution_refresh` (when and with which lookback/half-life the
+tenant's credits were last computed) — migration 0080. The table is derived: a refresh (worker,
+hourly; or `POST /reports/marketing/attribution/refresh`) replaces a tenant's rows in one
+transaction. Journeys read `sale.crm_record`, `sale.lead_merge`, the audit trail of deal moves and
+`chnl.broadcast_recipient` read-only (§3). Behind `feature.marketing.attribution`; settings key
+`marketing.attribution`; no new schema, permission or dependency.

@@ -239,6 +239,7 @@ describe('worker crash and restart (T-101)', () => {
         'ai-release-starter',
         'analytics-changes',
         'analytics-refresh',
+        'attribution-refresh',
         'broadcast-fanout',
         'campaign-review-starter',
         'campaign-run',

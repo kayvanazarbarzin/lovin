@@ -4,22 +4,27 @@
 // intake). Which link was used goes back with the deal, so the report can show it as provenance.
 // Won = the deal's stage has outcome `won` (deal-stages.ts).
 import { scopeFilter, type Access } from '@lavin/authz';
-import { recordIdOf } from '@lavin/crm-adapter';
+import { recordAggregateId, recordIdOf } from '@lavin/crm-adapter';
 import type { Pool } from 'pg';
 import { dealStageResolver } from './deal-stages.ts';
 
 export type DealLeadLink = 'lead_id' | 'contact_match';
 
 export interface WonDeal {
+  /** Corteza record id of the deal. */
+  recordId: string;
   amount: number;
   /** Corteza record id of the linked lead (it may have been merged into another since). */
   leadRecordId: string | null;
   link: DealLeadLink | null;
+  /** Corteza record id of the deal's contact, if it names one. */
+  contactRecordId: string | null;
   /** Inside the caller's scope of the permission the caller asked about. */
   inScope: boolean;
 }
 
 interface Row {
+  record_id: string;
   pipeline_key: string;
   pipeline_version: number;
   stage: string;
@@ -40,7 +45,7 @@ async function dealRows(pool: Pool, access: Access, permission: string) {
     firstParameter: 2,
   });
   const { rows } = await pool.query<Row>(
-    `SELECT d.pipeline_key, d.pipeline_version, d.stage, d.amount::text AS amount,
+    `SELECT d.record_id, d.pipeline_key, d.pipeline_version, d.stage, d.amount::text AS amount,
             r.fields ->> 'lead_id' AS lead_id, r.fields ->> 'contact_id' AS contact_id,
             (${scope.text}) AS in_scope
        FROM sale.deal d
@@ -90,10 +95,34 @@ export async function wonDeals(pool: Pool, access: Access, permission: string) {
   return deals.map(({ row, lead, contact }): WonDeal => {
     const viaContact = contact ? (matched.get(contact) ?? null) : null;
     return {
+      recordId: row.record_id,
       amount: Number(row.amount ?? 0),
       leadRecordId: lead ?? viaContact,
       link: lead ? 'lead_id' : viaContact ? 'contact_match' : null,
+      contactRecordId: contact,
       inScope: row.in_scope,
     };
   });
+}
+
+/**
+ * When each won deal was won: its last accepted move onto its current stage (audit trail), else
+ * its last change (a deal created on a won stage, or moved before audits named the stage).
+ */
+export async function wonAtOf(pool: Pool, tenantId: string, recordIds: string[]) {
+  const aggregateIds = recordIds.map((id) => recordAggregateId(tenantId, 'deal', id));
+  const { rows } = await pool.query<{ record_id: string; won_at: Date }>(
+    `SELECT r.record_id,
+            coalesce((SELECT max(a.occurred_at) FROM logs.audit_event a
+                       WHERE a.tenant_id = r.tenant_id AND a.entity_type = 'deal'
+                         AND a.entity_id = w.aggregate_id AND a.outcome = 'success'
+                         AND a.action = 'crm.deal.transition'
+                         AND a.changes ->> 'to_stage' = r.fields ->> 'stage'),
+                     r.changed_at) AS won_at
+       FROM unnest($2::text[], $3::text[]) AS w(record_id, aggregate_id)
+       JOIN sale.crm_record r
+         ON r.tenant_id = $1 AND r.entity = 'deal' AND r.record_id = w.record_id`,
+    [tenantId, recordIds, aggregateIds],
+  );
+  return new Map(rows.map((row) => [row.record_id, row.won_at]));
 }

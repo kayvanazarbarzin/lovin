@@ -50,6 +50,7 @@ export {
   campaignVisible,
   collectContentMetrics,
   marketingRoutes,
+  refreshAllAttribution,
   refreshMarketingAnalytics,
   runDueTouchpoints,
   type CampaignRunDeps,

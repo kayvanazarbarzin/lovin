@@ -54,6 +54,7 @@ import { contentMetrics } from './content-metrics.ts';
 import { contentPublishing } from './content-publish.ts';
 import { contentRenders } from './content-render.ts';
 import { directorySync } from './directory-sync.ts';
+import { attributionRefresh } from './attribution-refresh.ts';
 import { forecastSnapshots } from './forecast-snapshot.ts';
 import { knowledgeGate } from './knowledge-gate.ts';
 import { reportExports } from './report-export.ts';
@@ -287,6 +288,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     contentMetrics(resources, health),
     analytics.job,
     forecastSnapshots(resources, health),
+    attributionRefresh(resources, health),
     channelHealth(resources.channels, health),
     inboxSla(resources, health),
     directorySync(resources.directorySync, health),

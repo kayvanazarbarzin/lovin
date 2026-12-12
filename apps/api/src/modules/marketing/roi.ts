@@ -5,7 +5,11 @@
 // costs name `cost_entry` with a sum per source, derived figures name `computed` with the formula.
 // Leads without a campaign touch, and won deals without a lead or whose lead has none, form the
 // `unknown` bucket. A campaign without cost entries has cost `null` (unknown), never 0.
+// Multi-touch models (T-506) credit revenue from the attribution table (`credits`, one amount per
+// deal and campaign); their leads are counted by first touch (`leads_model`), and a won deal in
+// scope without credit falls into the unknown bucket.
 import type { DealLeadLink } from '../crm/index.ts';
+import type { AttributionModel } from './attribution.ts';
 import type { CampaignItem, CostGroup, LeadGroup, Touches } from './roi-data.ts';
 
 export const MODELS = ['first_touch', 'last_touch'] as const;
@@ -13,6 +17,7 @@ export type Model = (typeof MODELS)[number];
 export const DEFAULT_MODEL: Model = 'first_touch';
 
 export interface AttributedDeal {
+  recordId: string;
   amount: number;
   link: DealLeadLink | null;
   /** Inside the caller's financial deal scope (decides the unknown bucket only). */
@@ -20,8 +25,16 @@ export interface AttributedDeal {
   touches: Touches | null;
 }
 
+export interface DealCredit {
+  deal_record_id: string;
+  campaign_id: string;
+  amount: number;
+}
+
 export interface RoiInput {
-  model: Model;
+  model: AttributionModel;
+  /** Multi-touch models only: the stored credits. */
+  credits: DealCredit[] | null;
   asOf: Date;
   campaigns: CampaignItem[];
   leads: LeadGroup[];
@@ -50,6 +63,29 @@ const emptyTally = (): Tally => ({
 });
 const round = (value: number, digits: number) => Math.round(value * 10 ** digits) / 10 ** digits;
 
+const leadsModel = (model: AttributionModel): Model =>
+  model === 'last_touch' ? 'last_touch' : 'first_touch';
+
+function creditDeals(input: RoiInput, tallyOf: (campaign: string | null) => Tally) {
+  const byDeal = new Map<string, DealCredit[]>();
+  for (const credit of input.credits ?? [])
+    byDeal.set(credit.deal_record_id, [...(byDeal.get(credit.deal_record_id) ?? []), credit]);
+  for (const deal of input.deals) {
+    const credits = byDeal.get(deal.recordId);
+    if (!credits) {
+      if (deal.inScope) addDeal(tallyOf(null), deal, deal.amount);
+      continue;
+    }
+    for (const credit of credits) addDeal(tallyOf(credit.campaign_id), deal, credit.amount);
+  }
+}
+
+function addDeal(tally: Tally, deal: AttributedDeal, amount: number) {
+  tally.revenue += amount;
+  tally.deals += 1;
+  tally.links[deal.link ?? 'none'] += 1;
+}
+
 function tallies(input: RoiInput) {
   const byCampaign = new Map<string, Tally>();
   const unknown = emptyTally();
@@ -59,20 +95,22 @@ function tallies(input: RoiInput) {
     byCampaign.set(campaign, tally);
     return tally;
   };
+  const model = leadsModel(input.model);
   for (const group of input.leads) {
-    const campaign = group[input.model];
+    const campaign = group[model];
     if (!campaign && !group.in_scope) continue;
     const tally = tallyOf(campaign);
     tally.leads += group.leads;
     tally.converted += group.converted;
   }
+  if (input.credits) {
+    creditDeals(input, tallyOf);
+    return { byCampaign, unknown };
+  }
   for (const deal of input.deals) {
-    const campaign = deal.touches?.[input.model] ?? null;
+    const campaign = deal.touches?.[model] ?? null;
     if (!campaign && !deal.inScope) continue;
-    const tally = tallyOf(campaign);
-    tally.revenue += deal.amount;
-    tally.deals += 1;
-    tally.links[deal.link ?? 'none'] += 1;
+    addDeal(tallyOf(campaign), deal, deal.amount);
   }
   return { byCampaign, unknown };
 }
@@ -148,6 +186,7 @@ export function buildRoiReport(input: RoiInput) {
   return {
     model: input.model,
     default_model: DEFAULT_MODEL,
+    leads_model: leadsModel(input.model),
     as_of: asOf,
     campaigns: input.campaigns.map((campaign) =>
       campaignRow(input, campaign, byCampaign.get(campaign.id) ?? emptyTally()),

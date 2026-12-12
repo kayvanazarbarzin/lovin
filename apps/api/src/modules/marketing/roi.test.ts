@@ -23,11 +23,17 @@ const leads: LeadGroup[] = [
 ];
 const touches = { first_touch: 'A', last_touch: 'B' };
 const deals: AttributedDeal[] = [
-  { amount: 1000, link: 'lead_id', inScope: true, touches },
-  { amount: 500, link: 'contact_match', inScope: false, touches },
-  { amount: 300, link: null, inScope: true, touches: null },
-  { amount: 700, link: 'lead_id', inScope: true, touches: { first_touch: null, last_touch: null } },
-  { amount: 9999, link: null, inScope: false, touches: null },
+  { recordId: '1', amount: 1000, link: 'lead_id', inScope: true, touches },
+  { recordId: '2', amount: 500, link: 'contact_match', inScope: false, touches },
+  { recordId: '3', amount: 300, link: null, inScope: true, touches: null },
+  {
+    recordId: '4',
+    amount: 700,
+    link: 'lead_id',
+    inScope: true,
+    touches: { first_touch: null, last_touch: null },
+  },
+  { recordId: '5', amount: 9999, link: null, inScope: false, touches: null },
 ];
 const costs: CostGroup[] = [
   { campaign_id: 'A', source: 'invoice', amount: '600.00', entries: 2, last_recorded_at: asOf },
@@ -35,6 +41,7 @@ const costs: CostGroup[] = [
 ];
 const input = (patch: Partial<RoiInput> = {}): RoiInput => ({
   model: 'first_touch',
+  credits: null,
   asOf,
   campaigns: [campaign('A'), campaign('B')],
   leads,
@@ -93,6 +100,20 @@ describe('buildRoiReport', () => {
       converted: { value: 2 },
       revenue: { value: 1500 },
     });
+  });
+
+  it('multi-touch models credit the stored amounts and count leads by first touch', () => {
+    const credits = [
+      { deal_record_id: '1', campaign_id: 'A', amount: 600 },
+      { deal_record_id: '1', campaign_id: 'B', amount: 400 },
+      { deal_record_id: '2', campaign_id: 'B', amount: 500 },
+    ];
+    const report = buildRoiReport(input({ model: 'linear', credits }));
+    expect(report.leads_model).toBe('first_touch');
+    const [a, b] = report.campaigns;
+    expect(a).toMatchObject({ leads: { value: 3 }, revenue: { value: 600, deals: 1 } });
+    expect(b).toMatchObject({ leads: { value: 1 }, revenue: { value: 900, deals: 2 } });
+    expect(report.unknown).toMatchObject({ revenue: { value: 1000, deals: 2 } });
   });
 
   it('hides money outside the financial scope and when deal amounts are masked', () => {

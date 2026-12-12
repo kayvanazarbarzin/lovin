@@ -2,7 +2,7 @@
 // conf.value). Values are parsed with `valueSchema` (value-schema.ts) before a version is stored.
 import type { SettingDefinition } from './definition.ts';
 import { SCHEDULE_FREEZE_DEFINITION } from './content-schedule.ts';
-import { SHORT_LINK_BASE_DEFINITION } from './marketing.ts';
+import { ATTRIBUTION_DEFINITION, SHORT_LINK_BASE_DEFINITION } from './marketing.ts';
 import { EVAL_SETTING_DEFINITIONS } from './knowledge-gate.ts';
 import { OPS_SETTING_DEFINITIONS } from './ops.ts';
 import { ENDPOINT_DEFINITIONS } from './integration-endpoints.ts';
@@ -239,6 +239,7 @@ export const CATALOG: readonly SettingDefinition[] = [
   },
   ...AI_SETTING_DEFINITIONS,
   SHORT_LINK_BASE_DEFINITION,
+  ATTRIBUTION_DEFINITION,
   SCHEDULE_FREEZE_DEFINITION,
   ...OPS_SETTING_DEFINITIONS,
   ...EVAL_SETTING_DEFINITIONS,
@@ -246,4 +247,5 @@ export const CATALOG: readonly SettingDefinition[] = [
   ...CRM_LIST_DEFINITIONS,
   featureFlag('feature.sales.forecast', 'سهمیه‌ها، قلمروها و پیش‌بینی فروش'),
   featureFlag('feature.marketing.ads', 'هزینهٔ تبلیغات، CAC، CPL و ROAS'),
+  featureFlag('feature.marketing.attribution', 'مدل‌های انتساب درآمد به کمپین و کانال'),
 ];

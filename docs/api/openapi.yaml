@@ -3154,13 +3154,55 @@ paths:
         انتساب برای هر شخص: لمس‌ها = رکوردهای لیدی که کمپین موجودی را نام می‌برند (لید ادغام‌شده برای لید نگه‌داشته‌شده). درآمد = Dealهای برنده
         که از راه lead_id یا تطبیق تلفن/ایمیل مخاطب Deal با لید به یک شخص می‌رسند (links). هزینه و CPL فقط با analytics.financial.view روی کمپین؛
         درآمد و ROI افزون بر آن با مبلغ Deal قابل‌دید. کمپین بدون هزینهٔ ثبت‌شده cost=null (نامعلوم، نه ۰).
+        مدل‌های linear، time_decay و position_based (T-506، فقط با پرچم feature.marketing.attribution، وگرنه 404 FEATURE_DISABLED)
+        درآمد را از اعتبارهای آخرین بازسازی جدول انتساب می‌خوانند؛ لیدها در این مدل‌ها با first-touch شمرده می‌شوند (leads_model).
       x-permission: marketing.analytics.view
       parameters:
-        - { name: model, in: query, schema: { type: string, enum: [first_touch, last_touch], default: first_touch } }
+        - { name: model, in: query, schema: { type: string, enum: [first_touch, last_touch, linear, time_decay, position_based], default: first_touch } }
         - { name: campaign_id, in: query, schema: { type: string, format: uuid } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignRoiReport' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /reports/marketing/attribution:
+    get:
+      tags: [marketing]
+      summary: انتساب درآمد Dealهای برنده به کمپین و کانال با یک مدل (T-506، MKT-008، SALE-010)
+      description: >-
+        از آخرین بازسازی جدول mktg.attribution_credit. سفر هر شخص: رکوردهای لیدی که کمپینی را نام می‌برند (کانال = UTM source) و پیام‌های
+        پخش touchpoint به مخاطب Deal (کانال = UTM source touchpoint یا کانال آن)، در پنجرهٔ بازنگری پیش از برد. deals = جمع سهم‌ها.
+        revenue فقط با analytics.financial.view روی کمپین و مبلغ Deal قابل‌دید؛ unattributed فقط برای دارندهٔ analytics.financial.view.
+      x-permission: marketing.analytics.view
+      x-feature: feature.marketing.attribution
+      parameters:
+        - { name: model, in: query, schema: { $ref: '#/components/schemas/AttributionModel' } }
+        - { name: campaign_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AttributionReport' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /reports/marketing/attribution/refresh:
+    post:
+      tags: [marketing]
+      summary: بازسازی جدول انتساب tenant همین حالا (T-506)؛ بازسازی کمتر از یک دقیقه پیش همان را برمی‌گرداند
+      x-permission: marketing.analytics.view
+      x-feature: feature.marketing.attribution
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [refreshed_at, lookback_days, half_life_days]
+                properties:
+                  refreshed_at: { type: string, format: date-time }
+                  lookback_days: { type: integer }
+                  half_life_days: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /marketing/ad-platforms:
     get:
@@ -7392,12 +7434,53 @@ components:
                         channel: { type: string, description: UTM source؛ '' = نامشخص }
                     - { $ref: '#/components/schemas/AdFigures' }
               total: { $ref: '#/components/schemas/AdFigures' }
+    AttributionModel: { type: string, enum: [first_touch, last_touch, linear, time_decay, position_based], default: first_touch }
+    AttributionCredit:
+      type: object
+      required: [deals, touches]
+      properties:
+        deals: { type: number, description: جمع سهم Dealها (دو رقم اعشار) }
+        touches: { type: integer }
+        revenue: { type: number }
+    AttributionReport:
+      type: object
+      required: [model, refreshed_at, lookback_days, half_life_days, campaigns]
+      properties:
+        model: { $ref: '#/components/schemas/AttributionModel' }
+        refreshed_at: { type: string, format: date-time, nullable: true }
+        lookback_days: { type: integer, nullable: true }
+        half_life_days: { type: integer, nullable: true }
+        campaigns:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/AttributionCredit'
+              - type: object
+                required: [campaign_id, name, currency, channels]
+                properties:
+                  campaign_id: { type: string, format: uuid }
+                  name: { type: string }
+                  currency: { type: string }
+                  channels:
+                    type: array
+                    items:
+                      allOf:
+                        - $ref: '#/components/schemas/AttributionCredit'
+                        - { type: object, required: [channel], properties: { channel: { type: string } } }
+        unattributed:
+          type: object
+          required: [deals]
+          properties:
+            deals: { type: integer }
+            revenue: { type: number }
     CampaignRoiReport:
       type: object
-      required: [model, default_model, as_of, campaigns, unknown]
+      required: [model, default_model, leads_model, as_of, campaigns, unknown]
       properties:
-        model: { type: string, enum: [first_touch, last_touch] }
+        model: { $ref: '#/components/schemas/AttributionModel' }
         default_model: { type: string, enum: [first_touch, last_touch] }
+        leads_model: { type: string, enum: [first_touch, last_touch] }
+        credits_refreshed_at: { type: string, format: date-time, nullable: true, description: فقط برای مدل‌های چندلمسی }
         as_of: { type: string, format: date-time }
         campaigns:
           type: array
