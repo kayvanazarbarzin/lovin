@@ -86,7 +86,8 @@ const injected = (suite: { cases: Record<string, unknown>[] }) => {
 const cli = (...args: string[]) =>
   spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8' });
 
-describe('fixture suites and pnpm eval:gate', () => {
+// Each case spawns the gate CLI (Node start-up): 1.5 s locally, 5.2 s on a busy CI runner (main 87239ed).
+describe('fixture suites and pnpm eval:gate', { timeout: 30_000 }, () => {
   it('passes the repo fixture suite', async () => {
     const { key, report } = await gateFile(SMOKE);
     expect([key, report.passed, report.cases.done]).toEqual(['gate-smoke', true, 8]);
