@@ -215,7 +215,10 @@ describe('room policy (T-526)', () => {
     expect(created.body['guest_lobby']).toBe(true);
     const id = String(created.body['id']);
     const rows = created.body['invitees'] as Json[];
-    expect(rows.map((row) => row['moderator'])).toEqual([true, false, false]);
+    // Invitees of one meeting share created_at, so the list order is not the input order.
+    const moderators = rows.filter((row) => row['moderator']).map((row) => row['user_id']);
+    expect(rows).toHaveLength(3);
+    expect(moderators).toEqual([people.agentA.id]);
     expect(await tokenOf(sales, id)).toMatchObject({ moderator: true, affiliation: 'owner' });
     expect(await tokenOf(people.agentA, id)).toMatchObject({
       moderator: true,
