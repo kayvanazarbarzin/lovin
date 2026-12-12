@@ -60,14 +60,17 @@ export async function accessible(
   return row;
 }
 type Issue = z.infer<typeof createBody>;
-type NewVersion = Pick<Snapshot, 'document_id' | 'kind' | 'template_key' | 'title' | 'version'> &
+type NewVersion = Pick<
+  Snapshot,
+  'document_id' | 'kind' | 'template_key' | 'title' | 'version' | 'deal_id'
+> &
   z.infer<typeof content>;
 export async function insertVersion(tx: PoolClient, caller: Caller, issue: NewVersion) {
   const {
     rows: [row],
   } = await tx.query<Snapshot>(
-    `INSERT INTO sale.document_version(tenant_id,document_id,version,kind,template_key,title,paragraphs,discount_percent)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING ${FIELDS}`,
+    `INSERT INTO sale.document_version(tenant_id,document_id,version,kind,template_key,title,paragraphs,discount_percent,deal_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${FIELDS}`,
     [
       caller.access.tenantId,
       issue.document_id,
@@ -77,6 +80,7 @@ export async function insertVersion(tx: PoolClient, caller: Caller, issue: NewVe
       issue.title,
       issue.paragraphs,
       issue.discount_percent,
+      issue.deal_id,
     ],
   );
   if (!row) throw new Error('Missing document version');

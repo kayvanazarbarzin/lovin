@@ -14,6 +14,8 @@ export { fromWorkflowXml } from './import.ts';
 export { simulateWorkflow } from './simulate.ts';
 export type { SampleVariables } from './conditions.ts';
 export {
+  decisionGroups,
+  GROUP_VARIABLE,
   toDmnXml,
   validateDecisionTable,
   type DecisionInput,
@@ -21,6 +23,7 @@ export {
   type DecisionRule,
   type DecisionTable,
   type HitPolicy,
+  type InputType,
   type ValueType,
 } from './dmn.ts';
 export { evaluateDecision, type DecisionResult } from './dmn-evaluate.ts';

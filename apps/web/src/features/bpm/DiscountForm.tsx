@@ -6,13 +6,16 @@ import type { MessageKey, Translate } from '@lavin/i18n';
 import { Button, Input, Select } from '@lavin/ui';
 import { approveDiscount, saveDiscount } from '../../app/(app)/admin/settings/discounts/actions.ts';
 import { discountPercent, policyTable, routes, type Band } from './discount-policy.ts';
+import { GroupSelect, type GroupChoices } from '../crm/GroupSelect.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
 const routeLabel = (route: string, t: Translate) =>
   t(route === 'none' ? 'discount.direct' : 'discount.manager');
-const blank = (): Band => ({ limit: '', route: '' });
+const blank = (): Band => ({ group: '', limit: '', route: '' });
+type Groups = GroupChoices;
 interface Props {
   initial: Band[];
+  groups: Groups;
   canDeploy: boolean;
   pendingId?: string;
 }
@@ -40,31 +43,65 @@ function RouteSelect({ value, onChange }: { value: string; onChange: (value: str
 
 type BandEditor = { bands: Band[]; change: (bands: Band[]) => void; locked: boolean };
 
-function BandFields({ bands, change, locked }: BandEditor) {
+interface RowProps {
+  band: Band;
+  /** The final row has no limit or group: every other discount. */
+  final: boolean;
+  only: boolean;
+  groups: Groups;
+  update: (patch: Partial<Band>) => void;
+  remove: () => void;
+}
+
+function BandRow({ band, final, only, groups, update, remove }: RowProps) {
+  const t = useT();
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      {final ? (
+        <span>{t(only ? 'discount.every' : 'discount.remaining')}</span>
+      ) : (
+        <>
+          <GroupSelect
+            label={t('discount.group')}
+            empty={t('discount.everyone')}
+            value={band.group}
+            groups={groups}
+            onChange={(group) => update({ group })}
+          />
+          <Input
+            label={t('discount.limit')}
+            value={band.limit}
+            inputMode="decimal"
+            onChange={(event) => update({ limit: event.target.value })}
+          />
+        </>
+      )}
+      <RouteSelect value={band.route} onChange={(route) => update({ route })} />
+      {!final && (
+        <Button variant="ghost" onClick={remove}>
+          {t('bpm.decisions.removeRule')}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function BandFields({ bands, change, locked, groups }: BandEditor & { groups: Groups }) {
   const t = useT();
   const update = (index: number, patch: Partial<Band>) =>
     change(bands.map((band, i) => (i === index ? { ...band, ...patch } : band)));
   return (
     <fieldset disabled={locked} className="grid gap-3">
       {bands.map((band, index) => (
-        <div key={index} className="flex flex-wrap items-end gap-3">
-          {index + 1 < bands.length ? (
-            <Input
-              label={t('discount.limit')}
-              value={band.limit}
-              inputMode="decimal"
-              onChange={(event) => update(index, { limit: event.target.value })}
-            />
-          ) : (
-            <span>{t(bands.length === 1 ? 'discount.every' : 'discount.remaining')}</span>
-          )}
-          <RouteSelect value={band.route} onChange={(route) => update(index, { route })} />
-          {index + 1 < bands.length && (
-            <Button variant="ghost" onClick={() => change(bands.filter((_, i) => i !== index))}>
-              {t('bpm.decisions.removeRule')}
-            </Button>
-          )}
-        </div>
+        <BandRow
+          key={index}
+          band={band}
+          final={index + 1 === bands.length}
+          only={bands.length === 1}
+          groups={groups}
+          update={(patch) => update(index, patch)}
+          remove={() => change(bands.filter((_, i) => i !== index))}
+        />
       ))}
       {bands.length > 1 && (
         <Button onClick={() => change([...bands.slice(0, -1), blank(), ...bands.slice(-1)])}>
@@ -164,25 +201,33 @@ function FormButtons({
   );
 }
 
-export function DiscountForm({ initial, canDeploy, pendingId }: Props) {
+export function DiscountForm({ initial, groups, canDeploy, pendingId }: Props) {
   const t = useT();
   const [bands, change] = useState(initial);
   const [sample, setSample] = useState('۱۰');
+  const [sampleGroup, setSampleGroup] = useState('');
   const table = policyTable(bands);
   const percent = discountPercent(sample);
-  const outcome =
-    table && percent !== null && evaluateDecision(table, { discountPercent: percent });
+  const variables = { discountPercent: percent, customerGroups: sampleGroup ? [sampleGroup] : [] };
+  const outcome = table && percent !== null && evaluateDecision(table, variables);
   const { run, approve, busy, message } = useDiscountActions(bands, percent, pendingId);
   return (
     <section className="grid gap-4">
       <RuleType bands={bands} change={change} locked={busy || !!pendingId} />
-      <BandFields bands={bands} change={change} locked={busy || !!pendingId} />
+      <BandFields bands={bands} change={change} locked={busy || !!pendingId} groups={groups} />
       {!table && <p role="alert">{t('discount.invalid')}</p>}
       <Input
         label={t('discount.sample')}
         inputMode="decimal"
         value={sample}
         onChange={(e) => setSample(e.target.value)}
+      />
+      <GroupSelect
+        label={t('discount.sampleGroup')}
+        empty={t('discount.everyone')}
+        value={sampleGroup}
+        groups={groups}
+        onChange={setSampleGroup}
       />
       {outcome && <output>{routeLabel(String(outcome.outputs['approver']), t)}</output>}
       <FormButtons

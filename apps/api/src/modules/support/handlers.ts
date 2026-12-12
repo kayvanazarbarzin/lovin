@@ -5,6 +5,7 @@
 import { createEvent, writeOutbox, type EventHandler } from '@lavin/events';
 import type { ClientBase } from 'pg';
 import { writeAudit } from '../audit/index.ts';
+import { recordGroups } from '../crm/index.ts';
 
 export const COMPLAINT_PROCESS = 'BPM-COMPLAINT-01';
 export const SUPERVISORS = 'lavin-support-supervisors';
@@ -19,8 +20,13 @@ export interface ProcessStarter {
 
 /** The case row locked (closing locks it too), so start and close never interleave. */
 async function lockCase(tx: ClientBase, caseId: string, tenantId: string) {
-  const { rows } = await tx.query<{ status: string; process_instance_id: string | null }>(
-    'SELECT status, process_instance_id FROM care.ticket WHERE id = $1 AND tenant_id = $2 FOR UPDATE',
+  const { rows } = await tx.query<{
+    status: string;
+    process_instance_id: string | null;
+    crm_contact_id: string | null;
+  }>(
+    `SELECT status, process_instance_id, crm_contact_id FROM care.ticket
+      WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
     [caseId, tenantId],
   );
   return rows[0];
@@ -37,8 +43,15 @@ export function startComplaint(engine: ProcessStarter): EventHandler {
       lavinTeamId: event.payload['team_id'] ?? '',
       lavinRelatedType: 'case',
       lavinRelatedId: caseId,
-      // Input of the `complaint-severity` decision that sets the SLA timer.
+      // Inputs of the `complaint-severity` decision that sets the SLA timer: the severity and the
+      // current groups of the contact's account (T-538).
       severity: event.payload['severity'] ?? 'medium',
+      customerGroups: current.crm_contact_id
+        ? await recordGroups(tx, event.tenant_id, {
+            entity: 'contact',
+            recordId: current.crm_contact_id,
+          })
+        : [],
     };
     const instance = await engine.start(COMPLAINT_PROCESS, variables, caseId);
     await tx.query(

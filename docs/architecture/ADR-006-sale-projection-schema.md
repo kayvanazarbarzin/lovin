@@ -38,6 +38,10 @@ from the account projection by an idempotent worker consumer (on `crm.account.ch
 each group version); manual includes/excludes are stored beside them and survive recomputes.
 Group saves write `crm.customer_group.changed.v1`, membership changes
 `crm.customer_group.membership_changed.v1`, in the same transaction.
+9. **Amendment (T-538, owner 2026-12-12):** `sale.document_version.deal_id` (migration 0076,
+   nullable) records the deal a sales document version belongs to, so the quote approval decision
+   reads the current customer groups of the deal's account from the projection when the version's
+   process starts (quotes themselves are not projected). Versions issued earlier have none.
 
 ## Alternatives considered
 

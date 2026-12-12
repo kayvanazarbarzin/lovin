@@ -45,6 +45,7 @@ export function toLead(access: Access, record: CrmRecord): Lead {
     utm: utmOf(f),
     score: Math.min(100, Math.max(0, integer(f['score']) ?? 0)),
     score_override: integer(f['score_override']),
+    account_id: uuid(f['account_id']),
     owner_id: uuid(record.ownerUserId),
     team_id: uuid(record.teamId),
     consent_id: uuid(f['consent_id']),
@@ -64,6 +65,7 @@ export function createFields(input: LeadCreate): Record<string, unknown> {
   const fields: Record<string, unknown> = {
     full_name: name(input.full_name),
     company_name: name(input.company_name),
+    account_id: input.account_id,
     phone: phone(input.phone),
     email: input.email?.trim().toLowerCase(),
     source: input.source,
@@ -84,5 +86,6 @@ export function patchFields(input: LeadPatch): Record<string, unknown> {
   if (input.full_name !== undefined) fields['full_name'] = fields['title'] = name(input.full_name);
   if (input.status !== undefined) fields['status'] = input.status;
   if (input.score_override !== undefined) fields['score_override'] = input.score_override;
+  if (input.account_id !== undefined) fields['account_id'] = input.account_id;
   return fields;
 }

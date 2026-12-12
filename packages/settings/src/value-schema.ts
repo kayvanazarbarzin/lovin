@@ -30,6 +30,7 @@ import { CHANNEL_FORMATS_KEY, channelFormatsSchema } from './channel-formats.ts'
 import { CHANNEL_PROXY_KEY, channelProxySchema } from './channel-proxy.ts';
 import { CHANNEL_RATE_LIMITS_KEY, channelRateLimitsSchema } from './channel-rate-limits.ts';
 import { CRM_LIST_SCHEMAS } from './crm-lists.ts';
+import { ASSIGNMENT_RULES_KEY, assignmentRulesSchema } from './assignment-rules.ts';
 import { LEAD_SCORING_KEY, leadScoringSchema } from './lead-scoring.ts';
 import { PIPELINES_KEY, pipelinesSchema } from './pipelines.ts';
 import { TASK_FORMS_KEY, taskFormsSchema } from './task-forms.ts';
@@ -42,6 +43,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [FILES_MAX_UPLOAD_MB]: maxUploadSchema,
   [FILES_ALLOWED_TYPES]: allowedTypesSchema,
   [LEAD_SCORING_KEY]: leadScoringSchema,
+  [ASSIGNMENT_RULES_KEY]: assignmentRulesSchema,
   [PIPELINES_KEY]: pipelinesSchema,
   [TASK_FORMS_KEY]: taskFormsSchema,
   [CHANNEL_PROXY_KEY]: channelProxySchema,

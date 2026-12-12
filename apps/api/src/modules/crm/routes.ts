@@ -23,6 +23,7 @@ import { recordRoutes } from './record-routes.ts';
 import { reportRoutes } from './report-routes.ts';
 import { scoreReasons } from './score-reasons.ts';
 import { timelineRoutes } from './timeline-routes.ts';
+import { accountVisible } from './assignment.ts';
 import type { CrmOptions } from './options.ts';
 import { patchFields, toLead } from './lead.ts';
 import {
@@ -155,17 +156,18 @@ const staleAsMarker = (error: unknown) => {
   throw error;
 };
 
+const patchSchema = {
+  tags: ['crm'],
+  params: idParams,
+  headers: ifMatch,
+  body: leadPatch,
+  response: { 200: lead },
+};
+
 function patchRoute(options: CrmOptions): FastifyPluginAsyncZod {
   return async (app) => {
     const config = { permission: 'crm.lead.edit' as const };
-    const schema = {
-      tags: ['crm'],
-      params: idParams,
-      headers: ifMatch,
-      body: leadPatch,
-      response: { 200: lead },
-    };
-    app.patch('/leads/:id', { config, schema }, async (request, reply) => {
+    app.patch('/leads/:id', { config, schema: patchSchema }, async (request, reply) => {
       const access = request.access as Access;
       const { owner_id: ownerId } = request.body;
       if (ownerId && !hasPermission(access, 'crm.lead.assign'))
@@ -175,6 +177,9 @@ function patchRoute(options: CrmOptions): FastifyPluginAsyncZod {
         });
       const recordId = recordIdOf(access.tenantId, 'lead', request.params.id);
       if (!recordId) return notFound(options, request, reply, 'crm.lead.edit');
+      const { account_id: accountId } = request.body;
+      if (accountId && !(await accountVisible(options.crm, access, accountId)))
+        return sendProblem(request, reply, { status: 422, code: 'UNKNOWN_ACCOUNT' });
       const change = {
         fields: patchFields(request.body),
         revision: Number(request.headers['if-match'].replace(/\D/g, '')),

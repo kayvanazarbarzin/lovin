@@ -19,7 +19,7 @@ export const sampleBody = z.strictObject({
   variables: z
     .record(
       z.string().regex(/^[a-z][A-Za-z0-9_]{0,79}$/),
-      z.union([z.string().max(300), z.number(), z.boolean()]),
+      z.union([z.string().max(300), z.number(), z.boolean(), z.array(z.string().max(40)).max(50)]),
     )
     .refine((variables) => Object.keys(variables).length <= 50),
 });

@@ -18,6 +18,8 @@ export const lead = z.object({
   phone: z.string().optional(),
   email: z.string().optional(),
   company_name: z.string().optional(),
+  /** The customer account the lead belongs to (T-538); decides group-based assignment. */
+  account_id: z.guid().nullable(),
   status: z.enum(LEAD_STATUSES),
   source: z.enum(SOURCES),
   campaign_id: z.guid().nullable(),
@@ -44,6 +46,7 @@ export const leadCreate = z
     phone: z.string().trim().min(3).max(32).optional(),
     email: z.email().max(200).optional(),
     company_name: z.string().trim().min(1).max(200).optional(),
+    account_id: z.guid().optional(),
     source: z.enum(SOURCES),
     source_ref: z.string().trim().max(200).optional(),
     campaign_id: z.guid().optional(),
@@ -70,6 +73,7 @@ export const leadPatch = z
     score_override: z.int().min(0).max(100).nullable().optional(),
     score_override_reason: scoreOverrideReason.optional(),
     owner_id: z.guid().optional(),
+    account_id: z.guid().optional(),
   })
   .refine((input) => Object.keys(input).length > 0, { message: 'empty patch' })
   .refine(

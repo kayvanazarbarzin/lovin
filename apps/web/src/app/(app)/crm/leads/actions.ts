@@ -22,6 +22,7 @@ export async function createLead(input: unknown): Promise<Outcome<Lead>> {
 function validChange(change: LeadChange): boolean {
   if (change.kind === 'status') return isStatus(change.status);
   if (change.kind === 'owner') return UUID.test(change.ownerId);
+  if (change.kind === 'account') return UUID.test(change.accountId);
   const score = change.score;
   const scoreOk = score === null || (Number.isInteger(score) && score >= 0 && score <= 100);
   return change.kind === 'override' && scoreOk && isOverrideReason(change.reason);

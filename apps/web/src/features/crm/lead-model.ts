@@ -47,6 +47,8 @@ export interface Lead {
   score: number;
   score_override: number | null;
   owner_id: string | null;
+  /** The customer's account (T-538): group rules that place the lead read its groups. */
+  account_id?: string | null;
   duplicate_candidates: { id: string; confidence: number }[];
   score_base?: number | null;
   score_reasons?: { field: 'source' | 'status'; equals: string; points: number }[];
@@ -68,6 +70,7 @@ export interface Person {
   name: string;
 }
 
+const UUID_TEXT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isOneOf = <T extends string>(values: readonly T[], value: unknown): value is T =>
   values.includes(value as T);
 
@@ -116,6 +119,8 @@ export interface LeadEntry {
   phone: string;
   email: string;
   source: (typeof MANUAL_SOURCES)[number];
+  /** Empty: no account. */
+  account_id: string;
 }
 
 /** The POST /leads body of a manual entry: empty fields are left out; one contact field is needed. */
@@ -126,6 +131,7 @@ export function leadInput(entry: LeadEntry) {
     if (value) input[name] = name === 'email' ? toLatinDigits(value) : value;
   }
   const hasContact = ['full_name', 'company_name', 'phone', 'email'].some((name) => input[name]);
+  if (entry.account_id) input['account_id'] = entry.account_id;
   return hasContact ? input : null;
 }
 
@@ -133,9 +139,11 @@ export function leadInput(entry: LeadEntry) {
 export function validEntry(input: unknown): input is Record<string, string> {
   if (typeof input !== 'object' || input === null) return false;
   const fields = Object.entries(input as Record<string, unknown>);
-  const known = new Set(['source', 'full_name', 'company_name', 'phone', 'email']);
+  const known = new Set(['source', 'full_name', 'company_name', 'phone', 'email', 'account_id']);
+  const account = (input as Record<string, unknown>)['account_id'];
   return (
     isOneOf(MANUAL_SOURCES, (input as Record<string, unknown>)['source']) &&
+    (account === undefined || (typeof account === 'string' && UUID_TEXT.test(account))) &&
     fields.every(
       ([name, value]) => known.has(name) && typeof value === 'string' && value.length <= 200,
     )
@@ -145,12 +153,14 @@ export function validEntry(input: unknown): input is Record<string, string> {
 export type LeadChange =
   | { kind: 'status'; status: LeadStatus }
   | { kind: 'owner'; ownerId: string }
+  | { kind: 'account'; accountId: string }
   | { kind: 'override'; score: number | null; reason: OverrideReason };
 
 /** The merge-patch body of one change on the lead page. */
 export function leadPatch(change: LeadChange): Record<string, unknown> {
   if (change.kind === 'status') return { status: change.status };
   if (change.kind === 'owner') return { owner_id: change.ownerId };
+  if (change.kind === 'account') return { account_id: change.accountId };
   return { score_override: change.score, score_override_reason: change.reason };
 }
 

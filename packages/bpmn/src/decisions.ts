@@ -1,6 +1,15 @@
 // The P0 decision tables (ADR-002, PRD §10.4). Durations are ISO-8601; the complaint process uses
 // `slaDuration` as its SLA timer, so a table change re-times new complaints without a BPMN change.
-import type { DecisionTable } from './dmn.ts';
+// The complaint and discount tables carry a customer-group column (T-538), `-` in the samples: a
+// tenant adds rows for its groups (e.g. VIP + high → a shorter SLA) above the general ones.
+import { GROUP_VARIABLE, type DecisionInput, type DecisionTable } from './dmn.ts';
+
+const groupInput: DecisionInput = {
+  id: 'group_in',
+  label: 'گروه مشتری',
+  variable: GROUP_VARIABLE,
+  type: 'group',
+};
 
 export interface ComplaintSlas {
   critical: string;
@@ -23,15 +32,15 @@ export function complaintSeverity(slas: ComplaintSlas = DEFAULT_COMPLAINT_SLAS):
     key: 'complaint-severity',
     name: 'شدت شکایت و مهلت',
     hitPolicy: 'FIRST',
-    inputs: [{ id: 'severity_in', label: 'شدت', variable: 'severity', type: 'string' }],
+    inputs: [{ id: 'severity_in', label: 'شدت', variable: 'severity', type: 'string' }, groupInput],
     outputs: [{ id: 'sla_out', label: 'مهلت', name: 'slaDuration', type: 'string' }],
     rules: [
       ...levels.map((level) => ({
         id: `rule_${level}`,
-        inputs: [`"${level}"`],
+        inputs: [`"${level}"`, '-'],
         outputs: [`"${slas[level]}"`],
       })),
-      { id: 'rule_other', inputs: ['-'], outputs: [`"${slas.medium}"`] },
+      { id: 'rule_other', inputs: ['-', '-'], outputs: [`"${slas.medium}"`] },
     ],
   };
 }
@@ -58,11 +67,14 @@ export const discountApproval: DecisionTable = {
   key: 'discount-approval',
   name: 'تأیید تخفیف',
   hitPolicy: 'FIRST',
-  inputs: [{ id: 'discount_in', label: 'درصد تخفیف', variable: 'discountPercent', type: 'number' }],
+  inputs: [
+    { id: 'discount_in', label: 'درصد تخفیف', variable: 'discountPercent', type: 'number' },
+    groupInput,
+  ],
   outputs: [{ id: 'approver_out', label: 'تأییدکننده', name: 'approver', type: 'string' }],
   rules: [
-    { id: 'rule_none', inputs: ['<= 5'], outputs: ['"none"'] },
-    { id: 'rule_manager', inputs: ['<= 15'], outputs: ['"sales_manager"'] },
-    { id: 'rule_director', inputs: ['-'], outputs: ['"director"'] },
+    { id: 'rule_none', inputs: ['<= 5', '-'], outputs: ['"none"'] },
+    { id: 'rule_manager', inputs: ['<= 15', '-'], outputs: ['"sales_manager"'] },
+    { id: 'rule_director', inputs: ['-', '-'], outputs: ['"director"'] },
   ],
 };

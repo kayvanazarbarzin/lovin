@@ -34,6 +34,7 @@ describe('lead page model (T-540)', () => {
       phone: '',
       email: '',
       source: 'manual',
+      account_id: '',
     } as const;
     expect(leadInput(empty)).toBeNull();
     expect(leadInput({ ...empty, phone: '۰۹۱۲ ۱۲۳ ۴۵۶۷' })).toEqual({
@@ -43,6 +44,15 @@ describe('lead page model (T-540)', () => {
     expect(validEntry({ source: 'manual', phone: '0912' })).toBe(true);
     expect(validEntry({ source: 'website', phone: '0912' })).toBe(false);
     expect(validEntry({ source: 'manual', owner_id: 'x' })).toBe(false);
+    // T-538: the account goes along when chosen; it must be an id.
+    const account = '0b9d6c1e-4f6a-4a51-9d3c-2f1f5b8f7a10';
+    expect(leadInput({ ...empty, email: 'a@b.ir', account_id: account })).toEqual({
+      source: 'manual',
+      email: 'a@b.ir',
+      account_id: account,
+    });
+    expect(validEntry({ source: 'manual', phone: '0912', account_id: account })).toBe(true);
+    expect(validEntry({ source: 'manual', phone: '0912', account_id: 'x' })).toBe(false);
   });
 
   it('the override wins; typed overrides accept Persian digits and empty clears', () => {

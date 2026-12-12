@@ -2,10 +2,12 @@
 
 // Decision-table editor (ADR-002 §6, DMN 1.3 via dmn-moddle). Cells are short FEEL unary tests
 // (`-`, `"critical"`, `>= 70`) and literals, kept left-to-right; the rest of the page follows RTL.
+// A customer-group column (T-538) reads `customerGroups`; its cells pick one of the tenant's groups.
 // Save, validate, simulate and the deployment request go through the same API cycle as BPMN.
 import {
   complaintSeverity,
   discountApproval,
+  GROUP_VARIABLE,
   leadRouting,
   toDmnXml,
   type DecisionTable,
@@ -22,14 +24,23 @@ const SAMPLES: Record<string, () => DecisionTable> = {
   'discount-approval': () => discountApproval,
 };
 const TYPES = ['string', 'number', 'boolean'].map((value) => ({ value, label: value }));
-const CELL = 'w-full rounded-control border border-line bg-surface px-2 py-1 font-mono text-sm';
+const CELL = 'w-full rounded-control border border-line bg-surface px-2 py-1 text-sm';
+/** The tenant's customer groups; `null` when the user may not list them (cells take `"key"`). */
+export type Groups = { value: string; label: string }[] | null;
+type Props = { state: DecisionTableState; groups: Groups };
 
 const samplesOf = (table: DecisionTable) =>
   JSON.stringify(
     Object.fromEntries(
       table.inputs.map((input) => [
         input.variable,
-        input.type === 'number' ? 0 : input.type === 'boolean' ? false : '',
+        input.type === 'number'
+          ? 0
+          : input.type === 'boolean'
+            ? false
+            : input.type === 'group'
+              ? []
+              : '',
       ]),
     ),
   );
@@ -100,15 +111,30 @@ function Toolbar({ state }: { state: DecisionTableState }) {
   );
 }
 
-function ColumnHeader({
-  state,
-  side,
-  index,
-}: {
-  state: DecisionTableState;
-  side: 'inputs' | 'outputs';
-  index: number;
-}) {
+type ColumnProps = { state: DecisionTableState; side: 'inputs' | 'outputs'; index: number };
+
+/** Inputs may also be a customer-group column, which always reads `customerGroups`. */
+function TypeSelect({ state, side, index }: ColumnProps) {
+  const t = useT();
+  const column = state.table[side][index];
+  const types =
+    side === 'inputs' ? [...TYPES, { value: 'group', label: t('bpm.decisions.groupType') }] : TYPES;
+  const change = (value: string) =>
+    value === 'group'
+      ? state.patchColumn('inputs', index, { type: 'group', variable: GROUP_VARIABLE })
+      : state.patchColumn(side, index, { type: value as ValueType });
+  return (
+    <Select
+      label={t('bpm.decisions.type')}
+      options={types}
+      value={column?.type ?? 'string'}
+      dir="ltr"
+      onValueChange={change}
+    />
+  );
+}
+
+function ColumnHeader({ state, side, index }: ColumnProps) {
   const t = useT();
   const column = state.table[side][index];
   if (!column) return null;
@@ -128,20 +154,70 @@ function ColumnHeader({
         label={t('bpm.decisions.variable')}
         value={variable}
         dir="ltr"
+        readOnly={column.type === 'group'}
         onChange={(event) => rename(event.target.value)}
       />
-      <Select
-        label={t('bpm.decisions.type')}
-        options={TYPES}
-        value={column.type}
-        dir="ltr"
-        onValueChange={(value) => state.patchColumn(side, index, { type: value as ValueType })}
-      />
+      <TypeSelect state={state} side={side} index={index} />
     </th>
   );
 }
 
-function Rules({ state }: { state: DecisionTableState }) {
+type CellProps = Props & {
+  rule: number;
+  side: 'inputs' | 'outputs';
+  column: number;
+  value: string;
+};
+
+/** One of the tenant's groups as the FEEL string `"key"`, or `-` for any customer. */
+function GroupCell({ label, value, groups, onChange }: GroupCellProps) {
+  const t = useT();
+  const options = [
+    { value: '-', label: t('bpm.decisions.anyGroup') },
+    ...groups.map((group) => ({ value: JSON.stringify(group.value), label: group.label })),
+  ];
+  if (!options.some((option) => option.value === value)) options.push({ value, label: value });
+  return (
+    <select
+      className={CELL}
+      aria-label={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    >
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+type GroupCellProps = {
+  label: string;
+  value: string;
+  groups: NonNullable<Groups>;
+  onChange: (value: string) => void;
+};
+
+function Cell({ state, groups, rule, side, column, value }: CellProps) {
+  const t = useT();
+  const header = state.table[side][column];
+  const label = `${t('bpm.decisions.rule')} ${rule + 1} — ${header?.label ?? ''}`;
+  const set = (next: string) => state.setCell({ rule, side, column, value: next });
+  if (header?.type === 'group' && groups)
+    return <GroupCell label={label} value={value} groups={groups} onChange={set} />;
+  return (
+    <input
+      dir="ltr"
+      className={`${CELL} font-mono`}
+      aria-label={label}
+      value={value}
+      onChange={(event) => set(event.target.value)}
+    />
+  );
+}
+
+function Rules({ state, groups }: Props) {
   const t = useT();
   const { table } = state;
   return (
@@ -154,15 +230,7 @@ function Rules({ state }: { state: DecisionTableState }) {
           {(['inputs', 'outputs'] as const).flatMap((side) =>
             rule[side].map((value, column) => (
               <td key={`${side}-${table[side][column]?.id ?? column}`} className="p-1">
-                <input
-                  dir="ltr"
-                  className={CELL}
-                  aria-label={`${t('bpm.decisions.rule')} ${ruleIndex + 1} — ${table[side][column]?.label ?? ''}`}
-                  value={value}
-                  onChange={(event) =>
-                    state.setCell({ rule: ruleIndex, side, column, value: event.target.value })
-                  }
-                />
+                <Cell {...{ state, groups, side, column, value }} rule={ruleIndex} />
               </td>
             )),
           )}
@@ -177,7 +245,8 @@ function Rules({ state }: { state: DecisionTableState }) {
   );
 }
 
-function Grid({ state }: { state: DecisionTableState }) {
+function Grid({ state, groups }: Props) {
+  const t = useT();
   const { table } = state;
   return (
     <div className="overflow-x-auto rounded-control border border-line">
@@ -194,16 +263,18 @@ function Grid({ state }: { state: DecisionTableState }) {
             {table.outputs.map((output, index) => (
               <ColumnHeader key={output.id} state={state} side="outputs" index={index} />
             ))}
-            <th scope="col" className="p-1" />
+            <th scope="col" className="p-1">
+              <span className="sr-only">{t('bpm.decisions.ruleActions')}</span>
+            </th>
           </tr>
         </thead>
-        <Rules state={state} />
+        <Rules state={state} groups={groups} />
       </table>
     </div>
   );
 }
 
-export function DecisionTableEditor({ canSubmit }: { canSubmit: boolean }) {
+export function DecisionTableEditor({ canSubmit, groups }: { canSubmit: boolean; groups: Groups }) {
   const t = useT();
   const state = useDecisionTable(complaintSeverity());
   const { table } = state;
@@ -221,7 +292,7 @@ export function DecisionTableEditor({ canSubmit }: { canSubmit: boolean }) {
         canSubmit={canSubmit}
         hasProblems={state.problems.length > 0}
       />
-      <Grid state={state} />
+      <Grid state={state} groups={groups} />
       <p className="text-sm text-ink-muted">{t('bpm.decisions.cellHint')}</p>
       {state.problems.length ? (
         <ul role="alert" className="list-disc ps-6 text-sm text-danger-600">

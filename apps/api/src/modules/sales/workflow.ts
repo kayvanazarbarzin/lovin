@@ -1,7 +1,9 @@
+import { recordIdOf } from '@lavin/crm-adapter';
 import type { EventHandler } from '@lavin/events';
 import { formatJalali, t } from '@lavin/i18n';
 import type { FlowableClient } from '@lavin/workflow-facade';
 import type { ClientBase } from 'pg';
+import { recordGroups } from '../crm/index.ts';
 import {
   DOCUMENT_CHANGED,
   FIELDS,
@@ -22,6 +24,12 @@ async function advance(work: Work, state: string) {
   await recordState(work.tx, work.row, state, work.actor);
 }
 
+/** The current groups of the deal's account: the discount decision's `customerGroups` (T-538). */
+async function customerGroups(tx: ClientBase, row: Snapshot) {
+  const recordId = row.deal_id && recordIdOf(row.tenant_id, 'deal', row.deal_id);
+  return recordId ? recordGroups(tx, row.tenant_id, { entity: 'deal', recordId }) : [];
+}
+
 async function prepare(work: Work, render: Render) {
   const { row, engine, tx } = work;
   const pdf = await render({
@@ -32,7 +40,10 @@ async function prepare(work: Work, render: Render) {
   const run = await engine.startInTenant(
     row.tenant_id,
     'BPM-QUOTE-01',
-    { discountPercent: Number(row.discount_percent) },
+    {
+      discountPercent: Number(row.discount_percent),
+      customerGroups: await customerGroups(tx, row),
+    },
     row.document_id + ':' + row.version,
   );
   const [task] = await engine.tasks(run.id);

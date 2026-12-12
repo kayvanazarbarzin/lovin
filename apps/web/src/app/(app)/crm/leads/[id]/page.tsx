@@ -21,6 +21,7 @@ import { MergeHistory } from '../../../../../features/crm/MergeHistory.tsx';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import { UUID } from '../../../../../lib/api-call.ts';
 import { getLocale, getT } from '../../../../../lib/locale.ts';
+import { accountOptions } from '../../../../../features/crm/load.ts';
 import { loadMe } from '../../../../../lib/me.ts';
 import { allows } from '../../../../../lib/navigation.ts';
 import { requireSession } from '../../../../../lib/session.ts';
@@ -46,11 +47,14 @@ export default async function LeadPage(props: { params: Promise<{ id: string }> 
   const permissions = me?.permissions ?? {};
   const canAssign = allows(permissions, 'crm.lead.assign');
   const canMerge = allows(permissions, 'crm.lead.merge');
-  const [candidates, merges, people] = await Promise.all([
+  const canAccounts = allows(permissions, 'crm.account.view');
+  const [candidates, merges, people, accounts] = await Promise.all([
     loadCandidates(session, lead),
     loadMerges(session, id),
     canAssign ? loadAssignees(session) : [],
+    canAccounts ? accountOptions(session, lead.account_id ?? undefined) : null,
   ]);
+  const account = accounts?.find((option) => option.value === lead.account_id);
   const owner = ownerLabel(lead, { ...(me ? { meId: me.id } : {}), people, t });
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
@@ -62,10 +66,10 @@ export default async function LeadPage(props: { params: Promise<{ id: string }> 
         t={t}
         locale={locale}
       />
-      <LeadFields lead={lead} owner={owner} t={t} locale={locale} />
+      <LeadFields lead={lead} owner={owner} account={account} t={t} locale={locale} />
       <ScorePanel lead={lead} t={t} locale={locale} />
       {allows(permissions, 'crm.lead.edit') ? (
-        <LeadActions lead={lead} people={canAssign ? people : null} />
+        <LeadActions lead={lead} people={canAssign ? people : null} accounts={accounts} />
       ) : null}
       <MergeHistory merges={merges} canRollback={canMerge} />
     </main>

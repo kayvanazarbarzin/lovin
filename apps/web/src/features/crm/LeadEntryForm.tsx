@@ -1,6 +1,7 @@
 'use client';
 // Manual lead entry (T-540, SALE-001). The API normalises Persian letters and digits and the phone;
-// the new lead's page then shows any duplicate candidates. Nothing is merged on its own.
+// the new lead's page then shows any duplicate candidates. Nothing is merged on its own. A lead may
+// name the customer's account (T-538); group assignment rules then place it by the account's groups.
 import type { MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
@@ -11,9 +12,11 @@ import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import { leadInput, MANUAL_SOURCES, type LeadEntry } from './lead-model.ts';
 import { Notice, type Message } from './Notice.tsx';
+import type { Option } from './RecordForm.tsx';
 
 const CODES: Readonly<Record<string, MessageKey>> = {
   VALIDATION_FAILED: 'crm.problem.invalid',
+  UNKNOWN_ACCOUNT: 'crm.deal.problem.account',
 };
 const EMPTY: LeadEntry = {
   full_name: '',
@@ -21,6 +24,7 @@ const EMPTY: LeadEntry = {
   phone: '',
   email: '',
   source: 'manual',
+  account_id: '',
 };
 
 function useEntry() {
@@ -41,9 +45,24 @@ function useEntry() {
 
 type SetEntry = (change: (current: LeadEntry) => LeadEntry) => void;
 
-function EntryFields({ entry, setEntry }: { entry: LeadEntry; setEntry: SetEntry }) {
+function AccountField({ entry, setEntry, accounts }: FieldsProps) {
   const t = useT();
-  const field = (name: Exclude<keyof LeadEntry, 'source'>) => ({
+  if (!accounts.length) return null;
+  return (
+    <SelectField
+      label={t('crm.field.account_id')}
+      value={entry.account_id}
+      options={[{ value: '', label: t('crm.noAccount') }, ...accounts]}
+      onChange={(value) => setEntry((current) => ({ ...current, account_id: value }))}
+    />
+  );
+}
+
+type FieldsProps = { entry: LeadEntry; setEntry: SetEntry; accounts: Option[] };
+
+function EntryFields({ entry, setEntry, accounts }: FieldsProps) {
+  const t = useT();
+  const field = (name: Exclude<keyof LeadEntry, 'source' | 'account_id'>) => ({
     label: t(`crm.field.${name}`),
     value: entry[name],
     maxLength: 200,
@@ -67,11 +86,13 @@ function EntryFields({ entry, setEntry }: { entry: LeadEntry; setEntry: SetEntry
           setEntry((current) => ({ ...current, source: value as LeadEntry['source'] }))
         }
       />
+      <AccountField entry={entry} setEntry={setEntry} accounts={accounts} />
     </>
   );
 }
 
-export function LeadEntryForm() {
+/** `accounts`: those the caller may see (empty without the grant: no account field). */
+export function LeadEntryForm({ accounts }: { accounts: Option[] }) {
   const t = useT();
   const [entry, setEntry] = useState(EMPTY);
   const { submit, message, busy } = useEntry();
@@ -85,7 +106,7 @@ export function LeadEntryForm() {
       }}
     >
       <h2 className="font-semibold">{t('crm.leads.create')}</h2>
-      <EntryFields entry={entry} setEntry={setEntry} />
+      <EntryFields entry={entry} setEntry={setEntry} accounts={accounts} />
       <Notice message={message} />
       <div>
         <Button type="submit" disabled={busy}>

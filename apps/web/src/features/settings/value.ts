@@ -18,6 +18,14 @@ export interface Setting {
   has_test: boolean;
   /** Set by the page, not the API: the values to pick from (e.g. channel accounts by name). */
   choices?: { value: string; label: string }[];
+  /** Set by the page for `crm.assignment_rules` (T-538): what its rules pick from. */
+  assignment?: AssignmentChoices;
+}
+
+export interface AssignmentChoices {
+  /** `null` when the user may not list the groups: their keys are typed. */
+  groups: { value: string; label: string }[] | null;
+  teams: { id: string; name: string; members: { id: string; name: string }[] }[];
 }
 
 export type VersionStatus =

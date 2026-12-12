@@ -1,6 +1,7 @@
 'use client';
 import { Input, Select } from '@lavin/ui';
 import { useId } from 'react';
+import { AssignmentRulesField, rulesOf } from './AssignmentRulesField.tsx';
 import type { Setting } from './value.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
@@ -88,6 +89,12 @@ export function ValueField({ setting, ...field }: Props) {
   const t = useT();
   const locale = useLocale();
   const type = setting.value_type;
+  const rules = setting.assignment ? rulesOf(field.draft) : null;
+  if (setting.assignment && rules) {
+    const disabled = field.disabled ?? false;
+    const editor = { rules, choices: setting.assignment, onChange: field.onChange, disabled };
+    return <AssignmentRulesField {...editor} />;
+  }
   if (type === 'json') return <JsonField setting={setting} {...field} />;
   if (type === 'bool') return <BoolField {...field} />;
   const disabled = field.disabled ?? false;

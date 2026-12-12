@@ -7,10 +7,18 @@
           <dmn:text>discountPercent</dmn:text>
         </dmn:inputExpression>
       </dmn:input>
+      <dmn:input id="group_in" label="گروه مشتری">
+        <dmn:inputExpression id="group_in_expression" typeRef="string">
+          <dmn:text>customerGroups</dmn:text>
+        </dmn:inputExpression>
+      </dmn:input>
       <dmn:output id="approver_out" label="تأییدکننده" name="approver" typeRef="string" />
       <dmn:rule id="rule_none">
         <dmn:inputEntry id="rule_none_in0">
           <dmn:text>&lt;= 5</dmn:text>
+        </dmn:inputEntry>
+        <dmn:inputEntry id="rule_none_in1">
+          <dmn:text>-</dmn:text>
         </dmn:inputEntry>
         <dmn:outputEntry id="rule_none_out0">
           <dmn:text>"none"</dmn:text>
@@ -20,12 +28,18 @@
         <dmn:inputEntry id="rule_manager_in0">
           <dmn:text>&lt;= 15</dmn:text>
         </dmn:inputEntry>
+        <dmn:inputEntry id="rule_manager_in1">
+          <dmn:text>-</dmn:text>
+        </dmn:inputEntry>
         <dmn:outputEntry id="rule_manager_out0">
           <dmn:text>"sales_manager"</dmn:text>
         </dmn:outputEntry>
       </dmn:rule>
       <dmn:rule id="rule_director">
         <dmn:inputEntry id="rule_director_in0">
+          <dmn:text>-</dmn:text>
+        </dmn:inputEntry>
+        <dmn:inputEntry id="rule_director_in1">
           <dmn:text>-</dmn:text>
         </dmn:inputEntry>
         <dmn:outputEntry id="rule_director_out0">

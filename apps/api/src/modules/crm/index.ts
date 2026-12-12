@@ -3,6 +3,8 @@ export { crmRoutes } from './routes.ts';
 export { leadScoringConsumer } from './scoring.ts';
 export { customerGroupConsumer } from './group-consumer.ts';
 export { groupsOf } from './group-accounts.ts';
+export { missingGroups, recordGroups } from './group-lookup.ts';
+export { assignmentRulesTest } from './assignment.ts';
 export { findContactCard, type ContactCard } from './contact-card.ts';
 export { timelineDigest } from './timeline-digest.ts';
 export { submitFormLead, type FormLead, type FormLeadResult } from './form-intake.ts';

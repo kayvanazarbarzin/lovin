@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   complaintSeverity,
+  decisionGroups,
   discountApproval,
   evaluateDecision,
   fromDmnXml,
@@ -25,7 +26,7 @@ describe('decision tables', () => {
     const broken = (change: Partial<DecisionTable>) =>
       validateDecisionTable({ ...base, ...change });
     const rule = base.rules[0] ?? { id: 'r', inputs: [], outputs: [] };
-    expect(broken({ rules: [{ ...rule, inputs: ['critical'] }] })).toEqual([
+    expect(broken({ rules: [{ ...rule, inputs: ['critical', '-'] }] })).toEqual([
       'rule_critical: input شدت',
     ]);
     expect(broken({ rules: [{ ...rule, outputs: [] }] })).toEqual([
@@ -71,6 +72,35 @@ describe('evaluateDecision', () => {
     expect(evaluateDecision(discountApproval, { discountPercent: 30 })?.outputs).toEqual({
       approver: 'director',
     });
+  });
+
+  it('a group column runs as a collection test and reads back as group keys (T-538)', async () => {
+    const table: DecisionTable = {
+      ...discountApproval,
+      rules: [
+        { id: 'rule_vip', inputs: ['<= 20', '"vip"'], outputs: ['"none"'] },
+        ...discountApproval.rules,
+      ],
+    };
+    expect(validateDecisionTable(table)).toEqual([]);
+    expect(decisionGroups(table)).toEqual(['vip']);
+    const xml = await toDmnXml(table);
+    expect(xml).toContain('${collection:contains(customerGroups, "vip")}');
+    expect(await fromDmnXml(xml)).toEqual(table);
+    const approver = (customerGroups: string[]) =>
+      evaluateDecision(table, { discountPercent: 12, customerGroups })?.outputs['approver'];
+    expect(approver(['tehran', 'vip'])).toBe('none');
+    expect(approver(['tehran'])).toBe('sales_manager');
+    const [percent, group] = table.inputs;
+    if (!percent || !group) throw new Error('inputs missing');
+    const broken = (change: Partial<DecisionTable>) =>
+      validateDecisionTable({ ...table, ...change });
+    expect(broken({ inputs: [percent, { ...group, variable: 'groups' }] })).toContain(
+      'a group column, and only it, reads customerGroups',
+    );
+    expect(
+      broken({ rules: [{ id: 'rule_bad', inputs: ['-', '"VIP!"'], outputs: ['"none"'] }] }),
+    ).toEqual(['rule_bad: input گروه مشتری']);
   });
 
   it('UNIQUE refuses two matching rules', () => {

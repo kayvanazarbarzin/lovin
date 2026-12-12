@@ -17,13 +17,15 @@ export interface Snapshot {
   process_id: string | null;
   grant_id: string | null;
   expires_at: Date | null;
+  /** The deal the document belongs to; none on versions issued before T-538. */
+  deal_id: string | null;
 }
 export type Actor = { type: 'user' | 'service' | 'system'; id: string; correlationId: string };
 type Database = Pick<ClientBase, 'query'>;
 export const identity = (row: Snapshot) => [row.tenant_id, row.document_id, row.version];
 export const MATCH = 'tenant_id=$1 AND document_id=$2 AND version=$3';
 export const FIELDS =
-  'tenant_id,document_id,version,kind,template_key,state,title,paragraphs,discount_percent,created_at,process_id,grant_id,expires_at';
+  'tenant_id,document_id,version,kind,template_key,state,title,paragraphs,discount_percent,created_at,process_id,grant_id,expires_at,deal_id';
 
 export async function recordState(tx: ClientBase, row: Snapshot, state: string, actor: Actor) {
   const payload = { document_id: row.document_id, version: row.version, state };

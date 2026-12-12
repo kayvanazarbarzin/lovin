@@ -1,4 +1,5 @@
-export type SampleVariables = Record<string, boolean | number | string>;
+/** Sample values for a simulation; a list holds customer-group keys (T-538). */
+export type SampleVariables = Record<string, boolean | number | string | string[]>;
 
 const conditionPattern = /^\$\{\s*([a-z][a-z0-9_]*)\s*(?:==\s*'([a-zA-Z0-9_-]+)'\s*)?\}$/;
 

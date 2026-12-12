@@ -48,6 +48,8 @@ export const CORE_MODULES: Record<string, { name: string; fields: CortezaField[]
         text(`utm_${part}`, `UTM ${part}`),
       ),
       { name: 'score_override', kind: 'Number', label: 'امتیاز دستی' },
+      // T-538: the customer account a lead belongs to (group-based assignment).
+      text('account_id', 'حساب'),
     ],
   },
   account: {

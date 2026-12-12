@@ -1,5 +1,6 @@
 import { grantsOf, type Access } from '@lavin/authz';
 import {
+  decisionGroups,
   evaluateDecision,
   fromDmnXml,
   fromWorkflowXml,
@@ -12,6 +13,7 @@ import {
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from '../../db.ts';
 import { writeAudit } from '../audit/index.ts';
+import { missingGroups } from '../crm/index.ts';
 import * as repo from './repo.ts';
 import type { Definition, DraftInput } from './schema.ts';
 
@@ -93,6 +95,13 @@ async function executableXml(row: repo.DefinitionRow): Promise<string | null> {
     .catch(() => null);
 }
 
+/** Customer groups a decision table names that no live group has (T-538); none for BPMN. A table
+ * with one is refused when validated and again when deployed (a group may go in between). */
+export async function unknownGroups(tx: PoolClient, tenantId: string, kind: string, xml: string) {
+  if (kind !== 'dmn') return [];
+  return missingGroups(tx, tenantId, decisionGroups(await fromDmnXml(xml)));
+}
+
 /** BPMN: the path through the process; DMN: the decision key and the rule that matches. */
 async function simulatedPath(row: Definition, xml: string, variables: SampleVariables) {
   if (row.kind === 'dmn') {
@@ -109,6 +118,8 @@ export function validateDraft(pool: Pool, caller: Caller, target: Target) {
     const xml = await executableXml(row);
     const code = row.kind === 'dmn' ? 'INVALID_DMN' : 'INVALID_BPMN';
     if (!xml) return invalid(tx, caller, { row, action: 'validate', code });
+    if ((await unknownGroups(tx, caller.access.tenantId, row.kind, xml)).length)
+      return invalid(tx, caller, { row, action: 'validate', code: 'UNKNOWN_GROUP' });
     await repo.validateStored(tx, caller.access.tenantId, row.id, xml);
     const version = { ...row, status: 'validated' } as const;
     await audit(tx, caller, version, { name: 'validate' });

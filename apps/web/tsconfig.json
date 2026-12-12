@@ -34,7 +34,8 @@
     ".next-e2e-crm-leads/types/**/*.ts",
     ".next-e2e-crm-deals/types/**/*.ts",
     ".next-e2e-crm-documents/types/**/*.ts",
-    ".next-e2e-crm-groups/types/**/*.ts"
+    ".next-e2e-crm-groups/types/**/*.ts",
+    ".next-e2e-crm-group-rules/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

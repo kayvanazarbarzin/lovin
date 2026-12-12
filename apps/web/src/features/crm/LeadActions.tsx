@@ -2,6 +2,7 @@
 // What can be done on a lead's page (T-540): change its status, override the score with a reason
 // (audited by the API) and, with `crm.lead.assign`, hand it to someone in the caller's teams. Each
 // change carries the version the page holds; someone else's save in between is a conflict message.
+// The customer's account (T-538) can be set or changed here; the API cannot clear it.
 import type { MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
@@ -20,10 +21,12 @@ import {
   type Person,
 } from './lead-model.ts';
 import { Notice, type Message } from './Notice.tsx';
+import type { Option } from './RecordForm.tsx';
 
 const CODES: Readonly<Record<string, MessageKey>> = {
   VERSION_CONFLICT: 'crm.problem.stale',
   VALIDATION_FAILED: 'crm.problem.invalid',
+  UNKNOWN_ACCOUNT: 'crm.deal.problem.account',
 };
 
 function useChange(lead: Lead) {
@@ -148,7 +151,41 @@ function AssignPart(props: {
   );
 }
 
-export function LeadActions(props: { lead: Lead; people: Person[] | null }) {
+function AccountPart(props: {
+  lead: Lead;
+  accounts: Option[];
+  apply: (change: LeadChange) => void;
+  busy: boolean;
+}) {
+  const t = useT();
+  const [accountId, setAccountId] = useState(props.lead.account_id ?? '');
+  const options = accountId
+    ? props.accounts
+    : [{ value: '', label: t('crm.choose') }, ...props.accounts];
+  return (
+    <Part
+      title={t('crm.lead.account.title')}
+      onSubmit={() => props.apply({ kind: 'account', accountId })}
+    >
+      <SelectField
+        label={t('crm.field.account_id')}
+        value={accountId}
+        options={options}
+        onChange={setAccountId}
+      />
+      <Button
+        type="submit"
+        disabled={props.busy || !accountId || accountId === props.lead.account_id}
+      >
+        {t('crm.lead.account.save')}
+      </Button>
+    </Part>
+  );
+}
+
+type ActionsProps = { lead: Lead; people: Person[] | null; accounts: Option[] | null };
+
+export function LeadActions(props: ActionsProps) {
   const t = useT();
   const { apply, message, setMessage, busy } = useChange(props.lead);
   const run = (change: LeadChange) => void apply(change);
@@ -169,6 +206,9 @@ export function LeadActions(props: { lead: Lead; people: Person[] | null }) {
       />
       {props.people ? (
         <AssignPart lead={props.lead} people={props.people} apply={run} busy={busy} />
+      ) : null}
+      {props.accounts ? (
+        <AccountPart lead={props.lead} accounts={props.accounts} apply={run} busy={busy} />
       ) : null}
       <Notice message={message} />
     </section>

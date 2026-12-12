@@ -26,8 +26,17 @@ function Row(props: { label: string; children: React.ReactNode }) {
   );
 }
 
-export function LeadFields(props: { lead: Lead; owner: string; t: Translate; locale: Locale }) {
-  const { lead, t } = props;
+interface FieldsProps {
+  lead: Lead;
+  owner: string;
+  /** The lead's account when the caller may see it (T-538). */
+  account: { value: string; label: string } | undefined;
+  t: Translate;
+  locale: Locale;
+}
+
+export function LeadFields(props: FieldsProps) {
+  const { lead, t, account } = props;
   return (
     <dl className="grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
       <Row label={t('crm.field.full_name')}>
@@ -46,6 +55,15 @@ export function LeadFields(props: { lead: Lead; owner: string; t: Translate; loc
       <Row label={t('crm.field.source')}>{t(`crm.leadSource.${lead.source}`)}</Row>
       <Row label={t('crm.field.owner')}>
         <bdi>{props.owner}</bdi>
+      </Row>
+      <Row label={t('crm.field.account_id')}>
+        {account ? (
+          <a href={`/crm/accounts/${account.value}`} className="text-brand-700 underline">
+            <bdi>{account.label}</bdi>
+          </a>
+        ) : (
+          '—'
+        )}
       </Row>
       <Row label={t('crm.field.created_at')}>
         {formatDate(new Date(lead.created_at), { locale: props.locale })}

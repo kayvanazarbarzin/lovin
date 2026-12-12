@@ -1166,7 +1166,14 @@ paths:
                   maxProperties: 50
                   propertyNames: { pattern: '^[a-z][A-Za-z0-9_]{0,79}$' }
                   additionalProperties:
-                    anyOf: [ { type: string, maxLength: 300 }, { type: number }, { type: boolean } ]
+                    anyOf:
+                      - { type: string, maxLength: 300 }
+                      - { type: number }
+                      - { type: boolean }
+                      - type: array
+                        description: کلیدهای گروه مشتری برای ستون گروه در جدول تصمیم (T-538)
+                        maxItems: 50
+                        items: { type: string, maxLength: 40 }
       responses:
         '200':
           description: مسیر شبیه‌سازی از شروع تا پایان
@@ -4929,6 +4936,7 @@ components:
         phone: { type: string, description: E.164 نرمال‌شده }
         email: { type: string, format: email }
         company_name: { type: string }
+        account_id: { type: [string, 'null'], format: uuid, description: حساب مشتری سرنخ؛ تخصیص بر پایهٔ گروه مشتری از آن خوانده می‌شود (T-538) }
         status: { $ref: '#/components/schemas/LeadStatus' }
         source: { $ref: '#/components/schemas/Source' }
         campaign_id: { type: [string, 'null'], format: uuid }
@@ -4962,6 +4970,7 @@ components:
         phone: { type: string, maxLength: 32 }
         email: { type: string, format: email }
         company_name: { type: string }
+        account_id: { type: string, format: uuid, description: حسابی که فراخوان می‌تواند ببیند (وگرنه 422 UNKNOWN_ACCOUNT)؛ اگر در گروهِ یک قاعدهٔ crm.assignment_rules باشد، سرنخ به تیم و مسئولِ آن قاعده می‌رود (T-538) }
         source: { $ref: '#/components/schemas/Source' }
         source_ref: { type: string }
         campaign_id: { type: string, format: uuid }
@@ -4980,6 +4989,7 @@ components:
         score_override: { type: [integer, 'null'], minimum: 0, maximum: 100 }
         score_override_reason: { type: string, enum: [sales_review, verified_information, data_correction, review_complete], description: کد دلیل ثبت یا پاک‌کردن امتیاز دستی برای ممیزی }
         owner_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid, description: حسابی که ویرایشگر می‌تواند ببیند (وگرنه 422 UNKNOWN_ACCOUNT) (T-538) }
     Utm:
       type: object
       properties: { source: { type: string }, medium: { type: string }, campaign: { type: string }, term: { type: string }, content: { type: string } }
@@ -5264,7 +5274,7 @@ components:
         amount: { type: number, minimum: 0 }
         pipeline_key: { type: string, maxLength: 40 }
         contact_id: { type: string, format: uuid }
-        account_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid, description: اگر حساب در گروهِ یک قاعدهٔ crm.assignment_rules باشد، فرصت به تیم و مسئولِ آن قاعده می‌رود (T-538) }
         lead_id: { type: string, format: uuid, description: 'لید زنده‌ای که سازنده می‌بیند؛ وگرنه 422 UNKNOWN_LEAD (T-329)' }
     DealBoard:
       type: object

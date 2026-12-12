@@ -1,6 +1,10 @@
 // One setting: editor generated from its definition, plus version history with approve/rollback.
 import { Bidi } from '@lavin/ui';
 import { notFound } from 'next/navigation';
+import {
+  ASSIGNMENT_KEY,
+  assignmentChoices,
+} from '../../../../../features/settings/assignment-load.ts';
 import { SettingEditor } from '../../../../../features/settings/SettingEditor.tsx';
 import { SettingHistory } from '../../../../../features/settings/SettingHistory.tsx';
 import {
@@ -38,6 +42,15 @@ async function accountChoices(session: Session, key: string) {
     .map((account) => ({ value: account.id, label: account.display_name }));
 }
 
+/** What the setting's editor picks from, by key; nothing for most settings. */
+async function editorChoices(session: Session, key: string, canListGroups: boolean) {
+  const [choices, assignment] = await Promise.all([
+    accountChoices(session, key),
+    key === ASSIGNMENT_KEY ? assignmentChoices(session, canListGroups) : undefined,
+  ]);
+  return { ...(choices ? { choices } : {}), ...(assignment ? { assignment } : {}) };
+}
+
 /** The setting and its history, or the problem key to show; unknown keys end in notFound(). */
 async function loadSetting(session: Session, key: string) {
   const namespace = key.split('.')[0] ?? '';
@@ -68,14 +81,13 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
   const { key } = await params;
   const session = await requireSession(`/admin/settings/${key}`);
   if (!KEY.test(key)) notFound();
-  const [loaded, me, choices] = await Promise.all([
-    loadSetting(session, key),
-    loadMe(),
-    accountChoices(session, key),
-  ]);
+  const [loaded, me] = await Promise.all([loadSetting(session, key), loadMe()]);
   if ('problem' in loaded) return <Problem text={t(loaded.problem)} />;
   const permissions = me?.permissions ?? {};
-  const names = await userNames(loaded.entries.map((entry) => entry.actor_id));
+  const [names, extras] = await Promise.all([
+    userNames(loaded.entries.map((entry) => entry.actor_id)),
+    editorChoices(session, key, !!permissions['crm.group.view']),
+  ]);
   const canChange = allows(permissions, 'admin.settings.change', 'tenant');
   const canApprove = allows(permissions, 'admin.settings.approve', 'tenant');
   return (
@@ -89,7 +101,7 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
       </header>
       <SettingEditor
         key={loaded.setting.version}
-        setting={choices ? { ...loaded.setting, choices } : loaded.setting}
+        setting={{ ...loaded.setting, ...extras }}
         canChange={canChange}
       />
       <SettingHistory

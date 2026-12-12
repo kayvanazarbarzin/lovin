@@ -252,6 +252,10 @@ async function deployDefinition(kind: 'bpmn' | 'dmn', definitionKey: string, xml
 }
 
 it('routes quotes using the tenant discount limits published by a second administrator', async () => {
+  await pool.query(
+    "INSERT INTO sale.customer_group (tenant_id, key, name, kind) VALUES ($1, 'partners', 'شرکا', 'manual')",
+    [tenant],
+  );
   const xml = await exampleDiscountPolicy();
   const { id } = (await post(author, '', { key: 'DMN-DISCOUNT-APPROVAL', kind: 'dmn', xml })).json<{
     id: string;
@@ -281,7 +285,8 @@ it('T-114/T-121: the complaint SLA comes from the deployed table, the timer from
   const jobs = externalWorkerClient(bpm.rest);
   const handler = slaDueHandler({ db: pool, tenantId: tenant });
   const sla = async (severity: string) => {
-    const instance = await engine.startInTenant(tenant, process.key, { severity });
+    const variables = { severity, customerGroups: [] };
+    const instance = await engine.startInTenant(tenant, process.key, variables);
     const [job] = await jobs.acquire({ topic: 'sla.due', workerId: 'test', count: 1 });
     if (!job || job.processInstanceId !== instance.id) throw new Error('no sla.due job');
     const result = await handler(job);

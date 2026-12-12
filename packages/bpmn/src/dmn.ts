@@ -1,20 +1,26 @@
 // Decision tables (ADR-002 §6): Lavin's table editor model ⇄ DMN 1.3 XML through dmn-moddle (MIT).
 // Only the subset the editor shows and Flowable runs: one decision with one table, hit policy FIRST
 // or UNIQUE, inputs read one process variable each, cells are simple unary tests ('-', a literal,
-// or a comparison with a number), outputs are literals. Anything else is refused.
+// or a comparison with a number), outputs are literals. Anything else is refused. A customer-group
+// column (T-538) reads `customerGroups`, the account's current group keys; its cell names one group
+// and runs in Flowable as a collection test.
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference -- script .d.ts for an untyped module
 /// <reference path="./dmn-moddle.d.ts" />
 import { DmnModdle } from 'dmn-moddle';
 
 export type HitPolicy = 'FIRST' | 'UNIQUE';
 export type ValueType = 'string' | 'number' | 'boolean';
+/** Input columns also take `group`: the cell is `-` or a group key, e.g. `"vip"`. */
+export type InputType = ValueType | 'group';
+/** The process variable a group column reads: the account's current group keys (a list). */
+export const GROUP_VARIABLE = 'customerGroups';
 
 export interface DecisionInput {
   id: string;
   label: string;
-  /** The process variable the column reads. */
+  /** The process variable the column reads (`customerGroups` for a group column). */
   variable: string;
-  type: ValueType;
+  type: InputType;
 }
 
 export interface DecisionOutput {
@@ -45,14 +51,16 @@ export interface DecisionTable {
 
 const KEY = /^[A-Za-z_][\w-]{0,63}$/;
 const VARIABLE = /^[A-Za-z_]\w{0,63}$/;
-const LITERAL: Record<ValueType, RegExp> = {
+const LITERAL: Record<InputType, RegExp> = {
   string: /^"[^"\\\n]{0,200}"$/,
   number: /^-?\d{1,15}(\.\d{1,6})?$/,
   boolean: /^(true|false)$/,
+  group: /^"[a-z0-9_]{1,40}"$/,
 };
+const OUTPUT_TYPES: readonly string[] = ['string', 'number', 'boolean'];
 const COMPARISON = /^(<|<=|>|>=) ?-?\d{1,15}(\.\d{1,6})?$/;
 
-const validInput = (cell: string, type: ValueType) =>
+const validInput = (cell: string, type: InputType) =>
   cell === '-' || LITERAL[type].test(cell) || (type === 'number' && COMPARISON.test(cell));
 
 function shapeErrors(table: DecisionTable): string[] {
@@ -69,6 +77,12 @@ function shapeErrors(table: DecisionTable): string[] {
     errors.push('ids must be unique valid names');
   if (table.inputs.some((input) => !VARIABLE.test(input.variable)))
     errors.push('every input reads one variable');
+  if (
+    table.inputs.some((input) => (input.type === 'group') !== (input.variable === GROUP_VARIABLE))
+  )
+    errors.push(`a group column, and only it, reads ${GROUP_VARIABLE}`);
+  if (table.outputs.some((output) => !OUTPUT_TYPES.includes(output.type)))
+    errors.push('outputs are text, numbers or yes/no');
   const names = table.outputs.map((output) => output.name);
   if (names.some((name) => !VARIABLE.test(name)) || new Set(names).size !== names.length)
     errors.push('output names must be unique variable names');
@@ -108,6 +122,18 @@ export function validateDecisionTable(table: DecisionTable): string[] {
   return errors;
 }
 
+/** The group keys a table's group columns name (to check they exist before it is published). */
+export function decisionGroups(table: DecisionTable): string[] {
+  const keys = table.inputs.flatMap((input, index) =>
+    input.type === 'group' ? table.rules.map((rule) => rule.inputs[index]?.trim() ?? '-') : [],
+  );
+  return [...new Set(keys.filter((cell) => cell !== '-').map((cell) => cell.slice(1, -1)))];
+}
+
+/** A group cell as Flowable runs it: does the account's group list hold the key. */
+const groupEntry = (cell: string) =>
+  cell === '-' ? cell : `\${collection:contains(${GROUP_VARIABLE}, ${cell})}`;
+
 const DMN_NAMESPACE = 'https://lavin.local/dmn';
 
 type Moddle = ReturnType<typeof DmnModdle>;
@@ -124,7 +150,7 @@ function decisionTable(moddle: Moddle, table: DecisionTable) {
         label: input.label,
         inputExpression: moddle.create('dmn:LiteralExpression', {
           id: `${input.id}_expression`,
-          typeRef: input.type,
+          typeRef: input.type === 'group' ? 'string' : input.type,
           text: input.variable,
         }),
       }),
@@ -135,9 +161,11 @@ function decisionTable(moddle: Moddle, table: DecisionTable) {
     rule: table.rules.map((rule) =>
       moddle.create('dmn:DecisionRule', {
         id: rule.id,
-        inputEntry: rule.inputs.map((cell, index) =>
-          text(`${rule.id}_in${index}`, cell.trim(), 'dmn:UnaryTests'),
-        ),
+        inputEntry: rule.inputs.map((cell, index) => {
+          const group = table.inputs[index]?.type === 'group';
+          const entry = group ? groupEntry(cell.trim()) : cell.trim();
+          return text(`${rule.id}_in${index}`, entry, 'dmn:UnaryTests');
+        }),
         outputEntry: rule.outputs.map((cell, index) => text(`${rule.id}_out${index}`, cell.trim())),
       }),
     ),

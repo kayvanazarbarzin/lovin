@@ -63,6 +63,7 @@ export {
   type IngestDeps,
 } from './modules/knowledge/index.ts';
 export { settingsRoutes } from './modules/settings/index.ts';
+export { workflowRoutes } from './modules/workflows/index.ts';
 export {
   adminDirectory,
   iamRoutes,

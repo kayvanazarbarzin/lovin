@@ -7,6 +7,7 @@ import {
   conflict,
   DefinitionError,
   lockedDefinition,
+  unknownGroups,
   type Caller,
   type Target,
 } from './lifecycle.ts';
@@ -109,6 +110,10 @@ export async function approve(
     if (row.status !== 'pending_approval' || !row.approved_by || !row.executable_xml)
       return conflict();
     const tenantId = caller.access.tenantId;
+    if ((await unknownGroups(tx, tenantId, row.kind, row.executable_xml)).length) {
+      await audit(tx, caller, row, { name: 'deploy', outcome: 'error' });
+      return new DefinitionError(422, 'UNKNOWN_GROUP');
+    }
     const deployment = await engine
       .deployVersion({ tenantId, id: row.id, xml: row.executable_xml, kind: row.kind })
       .catch(() => null);

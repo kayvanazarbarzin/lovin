@@ -49,6 +49,13 @@ export {
   type Version,
 } from './values.ts';
 export {
+  ASSIGNMENT_RULES_KEY,
+  ASSIGNMENT_RULES_TEST,
+  assignmentRulesSchema,
+  type AssignmentRule,
+  type AssignmentRules,
+} from './assignment-rules.ts';
+export {
   LEAD_SCORING_KEY,
   LEAD_SCORING_TEST,
   LEAD_SOURCES,

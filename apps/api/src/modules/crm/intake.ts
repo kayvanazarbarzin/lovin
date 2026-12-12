@@ -14,6 +14,7 @@ import { writeAudit } from '../audit/index.ts';
 import { recordConsent } from '../consent/index.ts';
 import { duplicateCandidates } from './duplicates.ts';
 import { claimKey, completeKey, releaseKey, requestHash, type KeyScope } from './idempotency.ts';
+import { accountVisible, placementAccess, placementFor } from './assignment.ts';
 import { createFields, toLead } from './lead.ts';
 import type { CrmOptions } from './options.ts';
 import type { Lead, LeadCreate } from './schema.ts';
@@ -96,7 +97,12 @@ async function intakeLead(options: CrmOptions, access: Access, input: LeadCreate
     businessUnitId: await businessUnitOf(options.pool, access, teamId),
   };
   const fields = { ...createFields(input), consent_id: consentId };
-  return options.crm.create(access, 'lead', fields, owner);
+  const placement = input.account_id
+    ? await placementFor(options.pool, access.tenantId, input.account_id)
+    : null;
+  if (!placement) return options.crm.create(access, 'lead', fields, owner);
+  const placed = placementAccess(access.tenantId, 'lead', placement);
+  return options.crm.create(placed, 'lead', fields, placement);
 }
 
 interface Intake {
@@ -135,6 +141,8 @@ export async function createLead(options: CrmOptions, intake: Intake) {
   const access = request.access as Access;
   if (isMarketingIntake(input) && !input.consent)
     return sendProblem(request, reply, { status: 422, code: 'CONSENT_REQUIRED' });
+  if (input.account_id && !(await accountVisible(options.crm, access, input.account_id)))
+    return sendProblem(request, reply, { status: 422, code: 'UNKNOWN_ACCOUNT' });
   const scope = intake.key ? keyScope(intake, intake.key) : null;
   const claim = scope ? await claimKey(options.pool, scope) : { kind: 'new' as const };
   if (claim.kind === 'conflict')

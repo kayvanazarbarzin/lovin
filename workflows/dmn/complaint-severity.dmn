@@ -7,10 +7,18 @@
           <dmn:text>severity</dmn:text>
         </dmn:inputExpression>
       </dmn:input>
+      <dmn:input id="group_in" label="گروه مشتری">
+        <dmn:inputExpression id="group_in_expression" typeRef="string">
+          <dmn:text>customerGroups</dmn:text>
+        </dmn:inputExpression>
+      </dmn:input>
       <dmn:output id="sla_out" label="مهلت" name="slaDuration" typeRef="string" />
       <dmn:rule id="rule_critical">
         <dmn:inputEntry id="rule_critical_in0">
           <dmn:text>"critical"</dmn:text>
+        </dmn:inputEntry>
+        <dmn:inputEntry id="rule_critical_in1">
+          <dmn:text>-</dmn:text>
         </dmn:inputEntry>
         <dmn:outputEntry id="rule_critical_out0">
           <dmn:text>"PT1H"</dmn:text>
@@ -20,6 +28,9 @@
         <dmn:inputEntry id="rule_high_in0">
           <dmn:text>"high"</dmn:text>
         </dmn:inputEntry>
+        <dmn:inputEntry id="rule_high_in1">
+          <dmn:text>-</dmn:text>
+        </dmn:inputEntry>
         <dmn:outputEntry id="rule_high_out0">
           <dmn:text>"PT4H"</dmn:text>
         </dmn:outputEntry>
@@ -27,6 +38,9 @@
       <dmn:rule id="rule_medium">
         <dmn:inputEntry id="rule_medium_in0">
           <dmn:text>"medium"</dmn:text>
+        </dmn:inputEntry>
+        <dmn:inputEntry id="rule_medium_in1">
+          <dmn:text>-</dmn:text>
         </dmn:inputEntry>
         <dmn:outputEntry id="rule_medium_out0">
           <dmn:text>"P1D"</dmn:text>
@@ -36,12 +50,18 @@
         <dmn:inputEntry id="rule_low_in0">
           <dmn:text>"low"</dmn:text>
         </dmn:inputEntry>
+        <dmn:inputEntry id="rule_low_in1">
+          <dmn:text>-</dmn:text>
+        </dmn:inputEntry>
         <dmn:outputEntry id="rule_low_out0">
           <dmn:text>"P3D"</dmn:text>
         </dmn:outputEntry>
       </dmn:rule>
       <dmn:rule id="rule_other">
         <dmn:inputEntry id="rule_other_in0">
+          <dmn:text>-</dmn:text>
+        </dmn:inputEntry>
+        <dmn:inputEntry id="rule_other_in1">
           <dmn:text>-</dmn:text>
         </dmn:inputEntry>
         <dmn:outputEntry id="rule_other_out0">

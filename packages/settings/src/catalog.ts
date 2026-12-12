@@ -23,6 +23,7 @@ import { CHANNEL_PROXY_KEY } from './channel-proxy.ts';
 import { CHANNEL_RATE_LIMITS_KEY } from './channel-rate-limits.ts';
 import { CRM_LIST_DEFINITIONS } from './crm-lists.ts';
 import { LEAD_SCORING_KEY, LEAD_SCORING_TEST } from './lead-scoring.ts';
+import { ASSIGNMENT_RULES_KEY, ASSIGNMENT_RULES_TEST } from './assignment-rules.ts';
 import { PIPELINES_KEY } from './pipelines.ts';
 import { TASK_FORMS_KEY } from './task-forms.ts';
 
@@ -68,6 +69,16 @@ export const CATALOG: readonly SettingDefinition[] = [
     testAction: LEAD_SCORING_TEST,
     requiredPermission: 'admin.settings.change',
     labelFa: 'قواعد امتیازدهی سرنخ',
+  },
+  {
+    key: ASSIGNMENT_RULES_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'critical',
+    requiresRestart: false,
+    testAction: ASSIGNMENT_RULES_TEST,
+    requiredPermission: 'admin.settings.change',
+    labelFa: 'تخصیص سرنخ و فرصت بر پایهٔ گروه مشتری',
   },
   {
     key: PIPELINES_KEY,

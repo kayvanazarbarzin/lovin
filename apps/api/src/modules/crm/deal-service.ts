@@ -25,6 +25,7 @@ import {
   type Refusal,
 } from './deals.ts';
 import { businessUnitOf } from './intake.ts';
+import { placementAccess, placementFor } from './assignment.ts';
 import type { CrmOptions } from './options.ts';
 
 export interface Move {
@@ -139,7 +140,11 @@ export async function createDeal(
     businessUnitId: await businessUnitOf(options.pool, access, teamId),
   };
   const fields = newDealFields(input, { pipeline, version: published.version });
-  const record = await options.crm.create(access, 'deal', fields, owner);
+  const placement = input.account_id
+    ? await placementFor(options.pool, access.tenantId, input.account_id)
+    : null;
+  const creator = placement ? placementAccess(access.tenantId, 'deal', placement) : access;
+  const record = await options.crm.create(creator, 'deal', fields, placement ?? owner);
   if (!record) return null;
   await audit(options.pool, request, {
     action: 'crm.deal.create',

@@ -2,6 +2,7 @@
 // or tenant settings. Values of secret_ref settings are shown as the secret's fingerprint.
 import {
   activeValues,
+  ASSIGNMENT_RULES_TEST,
   checkLeadScoring,
   LEAD_SCORING_TEST,
   secretFingerprints,
@@ -10,6 +11,7 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sendDenied } from '../../deny.ts';
+import { assignmentRulesTest } from '../crm/index.ts';
 import { sendProblem } from '../../problem.ts';
 import * as schema from './schema.ts';
 import { authorize, type Module, type SettingsOptions } from './authorize.ts';
@@ -38,6 +40,7 @@ export function settingsRoutes(options: SettingsOptions): FastifyPluginAsyncZod 
       testActions: {
         ...options.testActions,
         [LEAD_SCORING_TEST]: checkLeadScoring,
+        [ASSIGNMENT_RULES_TEST]: assignmentRulesTest(options.pool),
         ...fileEndpointTests(options),
         ...endpointTests(options.internalHosts ?? []),
       },
