@@ -1,5 +1,6 @@
 // Dashboard table exports (T-331): the same figures the dashboard shows the caller (same scope,
 // filters and field policies), one table per file; and the dispatcher from report to sheet.
+import { forecastSheet } from '../sales/index.ts';
 import { dashboard } from './dashboard.ts';
 import { dealSheet, leadSheet } from './export-records.ts';
 import {
@@ -14,7 +15,7 @@ type Data = Awaited<ReturnType<typeof dashboard>>;
 type Table = (data: Data, context: SheetContext) => { header: string[]; rows: string[][] };
 const text = (value: number) => String(value);
 
-const TABLES: Record<Exclude<Report, 'leads' | 'deals'>, Table> = {
+const TABLES: Record<Exclude<Report, 'leads' | 'deals' | 'forecast'>, Table> = {
   funnel: (data, { t }) => ({
     header: [t('analytics.col.status'), t('analytics.kpi.leads')],
     rows: data.funnel.map((row) => [statusText(t, row.status), text(row.leads)]),
@@ -79,6 +80,10 @@ const TABLES: Record<Exclude<Report, 'leads' | 'deals'>, Table> = {
 export async function buildSheet(report: Report, context: SheetContext): Promise<Sheet> {
   if (report === 'leads') return leadSheet(context);
   if (report === 'deals') return dealSheet(context);
+  if (report === 'forecast') {
+    if (!context.query.forecast) throw new Error('forecast export without its period');
+    return forecastSheet({ ...context, query: context.query.forecast });
+  }
   const data = await dashboard(context.pool, context.access, context.filters);
   return { ...TABLES[report](data, context), truncated: false };
 }

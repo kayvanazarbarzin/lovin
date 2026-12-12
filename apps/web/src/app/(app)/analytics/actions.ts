@@ -8,6 +8,7 @@ import {
   type ExportFilter,
   type ExportJob,
   type ExportReport,
+  type ForecastExport,
 } from '../../../features/analytics/export-model.ts';
 import { callApi, post, UUID, type Outcome } from '../../../lib/api-call.ts';
 
@@ -19,12 +20,21 @@ const validFilter = (filter: ExportFilter) =>
     ([key, value]) => FILTER_KEYS.has(key) && typeof value === 'string' && value.length <= 100,
   );
 
+const OWNER_TYPES: readonly string[] = ['user', 'team', 'territory', 'group'];
+const validForecast = (forecast: ForecastExport) =>
+  ['month', 'quarter'].includes(forecast.kind) &&
+  Number.isInteger(forecast.year) &&
+  Number.isInteger(forecast.number) &&
+  OWNER_TYPES.includes(forecast.by);
+
 export async function requestExport(
   report: ExportReport,
   filter: ExportFilter,
+  forecast?: ForecastExport,
 ): Promise<Outcome<ExportJob>> {
   if (!EXPORT_REPORTS.includes(report) || !validFilter(filter)) return invalid;
-  return callApi('/reports/dashboard/exports', post({ ...filter, report }));
+  if (forecast && !validForecast(forecast)) return invalid;
+  return callApi('/reports/dashboard/exports', post({ ...filter, report, forecast }));
 }
 
 export async function exportStatus(id: string): Promise<Outcome<ExportJob>> {

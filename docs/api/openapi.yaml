@@ -323,6 +323,71 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
 
+  /sales/forecast:
+    get:
+      tags: [sales]
+      summary: پیش‌بینی فروش یک ماه یا فصل شمسی به تفکیک صاحب (کاربر، تیم، قلمرو یا گروه مشتری) — T-504
+      description: >-
+        معامله‌های محدودهٔ sales.quota.view کاربر شمرده می‌شوند. معاملهٔ موفق در دورهٔ موفق‌شدنش، معاملهٔ باز در دورهٔ
+        expected_close (بی‌تاریخ = دورهٔ جاری) و با دستهٔ forecast_category (بی‌دسته = pipeline؛ omitted شمرده نمی‌شود).
+        weighted = Σ مبلغ × احتمال مرحله؛ attainment = فروش موفق ÷ هدف سهمیهٔ همان دوره × ۱۰۰. اگر سیاست فیلد مبلغ را پنهان کند مبالغ null است.
+      x-permission: sales.quota.view
+      x-feature: feature.sales.forecast
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [month, quarter] } }
+        - { name: year, in: query, required: true, schema: { type: integer, minimum: 1300, maximum: 1600 } }
+        - { name: number, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 12 } }
+        - { name: by, in: query, required: true, schema: { type: string, enum: [user, team, territory, group] } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Forecast' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /sales/forecast/deals:
+    get:
+      tags: [sales]
+      summary: معامله‌های پشت ارقام یک صاحب در یک دوره، در محدودهٔ crm.deal.view (حداکثر ۲۰۰) — T-504
+      x-permission: sales.quota.view
+      x-feature: feature.sales.forecast
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [month, quarter] } }
+        - { name: year, in: query, required: true, schema: { type: integer, minimum: 1300, maximum: 1600 } }
+        - { name: number, in: query, required: true, schema: { type: integer, minimum: 1, maximum: 12 } }
+        - { name: owner_type, in: query, required: true, schema: { type: string, enum: [user, team, territory, group] } }
+        - { name: owner_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/ForecastDeal' } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /sales/forecast/trend:
+    get:
+      tags: [sales]
+      summary: روند هفتگی یک صاحب سهمیه از عکس‌های هفتگی sale.forecast_snapshot (۲۶ هفتهٔ آخر) — T-504
+      description: >-
+        فقط عکس سهمیه‌هایی که در محدودهٔ sales.quota.view کاربر است؛ هر عکس فقط معامله‌های تیم مسئول سهمیه را می‌شمارد.
+        اگر سیاست فیلد مبلغ را پنهان کند فهرست خالی است.
+      x-permission: sales.quota.view
+      x-feature: feature.sales.forecast
+      parameters:
+        - { name: owner_type, in: query, required: true, schema: { type: string, enum: [user, team, territory, group] } }
+        - { name: owner_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/ForecastTrendPoint' } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /public/sales/documents/{token}:
     parameters: [ { name: token, in: path, required: true, schema: { type: string, maxLength: 128 } } ]
     get:
@@ -3155,7 +3220,8 @@ paths:
       tags: [analytics]
       summary: صف کردن خروجی CSV یک جدول داشبورد یا drilldown (T-331، E16.F3) — worker آن را با دسترسی و سیاست فیلد درخواست‌کننده می‌سازد
       description: >-
-        report = leads | deals | funnel | sources | campaigns | velocity | loss_reasons | agents؛ فیلترها همان داشبورد (دورهٔ پیش‌فرض همین حالا ثابت می‌شود).
+        report = leads | deals | funnel | sources | campaigns | velocity | loss_reasons | agents | forecast؛ فیلترها همان داشبورد (دورهٔ پیش‌فرض همین حالا ثابت می‌شود).
+        forecast (T-504) دورهٔ پیش‌بینی را در forecast می‌گیرد و feature.sales.forecast (وگرنه 404) و sales.quota.view (وگرنه 403) هم می‌خواهد.
         فایل UTF-8 با BOM، تاریخ‌ها جلالی با ارقام لاتین؛ نام/تلفن/ایمیل/شرکت بدون crm.lead.export روی همان لید و مبلغ بیرون از دامنهٔ مالی «***».
         حداکثر ۱۰۰٬۰۰۰ ردیف (truncated). هر خروجی با فیلتر و تعداد ردیف ممیزی می‌شود.
       x-permission: analytics.data.export
@@ -3163,6 +3229,7 @@ paths:
       responses:
         '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/ReportExport' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: FEATURE_DISABLED (forecast), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /reports/dashboard/exports/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -5321,6 +5388,66 @@ components:
         owner_id: { type: [string, 'null'], format: uuid }
         team_id: { type: [string, 'null'], format: uuid }
     QuotaPeriod: { type: object, additionalProperties: false, required: [kind, year, number], properties: { kind: { type: string, enum: [month, quarter] }, year: { type: integer, minimum: 1300, maximum: 1600, description: سال شمسی }, number: { type: integer, minimum: 1, maximum: 12, description: شمارهٔ ماه (۱ تا ۱۲) یا فصل (۱ تا ۴) } } }
+    Forecast:
+      type: object
+      required: [period, by, items]
+      properties:
+        period:
+          type: object
+          required: [kind, year, number, starts_at, ends_at]
+          properties:
+            kind: { type: string, enum: [month, quarter] }
+            year: { type: integer }
+            number: { type: integer }
+            starts_at: { type: string, format: date-time }
+            ends_at: { type: string, format: date-time }
+        by: { type: string, enum: [user, team, territory, group] }
+        items:
+          type: array
+          items:
+            type: object
+            required: [owner_type, owner_id, owner_name, quota, deals, closed_won, weighted, commit, best_case, pipeline, attainment]
+            properties:
+              owner_type: { type: string, enum: [user, team, territory, group] }
+              owner_id: { type: string, format: uuid }
+              owner_name: { type: [string, 'null'] }
+              quota:
+                type: [object, 'null']
+                required: [id, target_amount, currency]
+                properties: { id: { type: string, format: uuid }, target_amount: { type: number }, currency: { type: string } }
+              deals: { type: integer, description: تعداد معامله‌های شمرده‌شده }
+              closed_won: { type: [number, 'null'] }
+              weighted: { type: [number, 'null'] }
+              commit: { type: [number, 'null'] }
+              best_case: { type: [number, 'null'], description: فقط معامله‌های best_case (commit را شامل نمی‌شود) }
+              pipeline: { type: [number, 'null'] }
+              attainment: { type: [number, 'null'], description: درصد با یک رقم اعشار؛ بدون سهمیهٔ همان دوره null }
+    ForecastDeal:
+      type: object
+      required: [id, title, owner_id, team_id, status, category, expected_close, probability, amount, weighted]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        owner_id: { type: [string, 'null'], format: uuid }
+        team_id: { type: [string, 'null'], format: uuid }
+        status: { type: string, enum: [open, won] }
+        category: { type: [string, 'null'], enum: [commit, best_case, pipeline, null] }
+        expected_close: { type: [string, 'null'], format: date }
+        probability: { type: integer }
+        amount: { type: [number, 'null'] }
+        weighted: { type: [number, 'null'] }
+    ForecastTrendPoint:
+      type: object
+      required: [week_start, target_amount, currency, closed_won, weighted, commit, best_case, pipeline]
+      properties:
+        week_start: { type: string, format: date, description: شنبهٔ آغاز هفته در منطقهٔ زمانی tenant }
+        target_amount: { type: number }
+        currency: { type: string }
+        closed_won: { type: number }
+        weighted: { type: number }
+        commit: { type: number }
+        best_case: { type: number }
+        pipeline: { type: number }
     Quota:
       type: object
       required: [id, owner_type, owner_id, owner_name, team_id, team_name, period, starts_at, ends_at, target_amount, currency, version, updated_at]
@@ -5508,6 +5635,8 @@ components:
         pipeline_key: { type: string }
         pipeline_version: { type: integer, description: نسخه تنظیم crm.pipelines که قواعد این Deal را تعیین می‌کند }
         lost_reason: { type: string }
+        expected_close: { type: string, description: 'روز مورد انتظار بستن (YYYY-MM-DD)، T-504' }
+        forecast_category: { type: string, description: 'commit | best_case | pipeline | omitted؛ نبودنش یعنی pipeline (T-504)' }
         contact_id: { type: [string, 'null'], format: uuid }
         account_id: { type: [string, 'null'], format: uuid }
         lead_id: { type: [string, 'null'], format: uuid, description: لیدی که Deal از آن آمده (انتساب درآمد به کمپین، T-329) }
@@ -5524,6 +5653,8 @@ components:
         amount: { type: [number, 'null'], minimum: 0 }
         contact_id: { type: [string, 'null'], format: uuid }
         account_id: { type: [string, 'null'], format: uuid }
+        expected_close: { type: [string, 'null'], format: date }
+        forecast_category: { type: [string, 'null'], enum: [commit, best_case, pipeline, omitted, null] }
     DealCreate:
       type: object
       required: [title, pipeline_key]
@@ -5534,6 +5665,8 @@ components:
         contact_id: { type: string, format: uuid }
         account_id: { type: string, format: uuid, description: اگر حساب در گروهِ یک قاعدهٔ crm.assignment_rules باشد، فرصت به تیم و مسئولِ آن قاعده می‌رود (T-538) }
         lead_id: { type: string, format: uuid, description: 'لید زنده‌ای که سازنده می‌بیند؛ وگرنه 422 UNKNOWN_LEAD (T-329)' }
+        expected_close: { type: string, format: date, description: روز مورد انتظار بستن (T-504) }
+        forecast_category: { type: string, enum: [commit, best_case, pipeline, omitted] }
     DealBoard:
       type: object
       properties:
@@ -7151,7 +7284,7 @@ components:
       type: object
       required: [report]
       properties:
-        report: { type: string, enum: [leads, deals, funnel, sources, campaigns, velocity, loss_reasons, agents] }
+        report: { type: string, enum: [leads, deals, funnel, sources, campaigns, velocity, loss_reasons, agents, forecast] }
         from: { type: string, format: date-time }
         to: { type: string, format: date-time }
         channel: { type: string, maxLength: 100 }
@@ -7160,12 +7293,21 @@ components:
         status: { type: string, pattern: '^[a-z_]{1,40}$', description: فقط برای leads }
         outcome: { type: string, enum: [open, won, lost], description: فقط برای deals }
         owner_id: { type: string, format: uuid }
+        forecast:
+          type: object
+          description: فقط و الزاماً برای report = forecast (T-504)
+          required: [kind, year, number, by]
+          properties:
+            kind: { type: string, enum: [month, quarter] }
+            year: { type: integer, minimum: 1300, maximum: 1600 }
+            number: { type: integer, minimum: 1, maximum: 12 }
+            by: { type: string, enum: [user, team, territory, group] }
     ReportExport:
       type: object
       required: [id, report, status, error, row_count, truncated, created_at, expires_at]
       properties:
         id: { type: string, format: uuid }
-        report: { type: string, enum: [leads, deals, funnel, sources, campaigns, velocity, loss_reasons, agents] }
+        report: { type: string, enum: [leads, deals, funnel, sources, campaigns, velocity, loss_reasons, agents, forecast] }
         status: { type: string, enum: [queued, running, done, failed, expired] }
         error: { type: [string, 'null'], enum: [EXPORT_FORBIDDEN, EXPORT_FAILED, null] }
         row_count: { type: [integer, 'null'] }

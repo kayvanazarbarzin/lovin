@@ -141,6 +141,17 @@ const exportFilter = z
     status: z.string().regex(CODE).nullable(),
     outcome: z.enum(['open', 'won', 'lost']).nullable(),
     owner_id: z.guid().nullable(),
+    // T-504: the forecast period and owner type of a forecast export (codes and numbers only).
+    forecast: z
+      .object({
+        kind: z.enum(['month', 'quarter']),
+        year: z.int(),
+        number: z.int(),
+        by: z.enum(['user', 'team', 'territory', 'group']),
+      })
+      .strict()
+      .nullable()
+      .optional(),
   })
   .strict();
 

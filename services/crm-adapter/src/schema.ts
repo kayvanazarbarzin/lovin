@@ -91,6 +91,9 @@ export const CORE_MODULES: Record<string, { name: string; fields: CortezaField[]
       text('stage_note', 'یادداشت مرحله'),
       // T-329: the lead the deal came from, for campaign attribution of its revenue.
       text('lead_id', 'لید'),
+      // T-504: the day an open deal is expected to close (ISO date) and its forecast category.
+      text('expected_close', 'تاریخ بستن مورد انتظار'),
+      text('forecast_category', 'دسته پیش‌بینی'),
     ],
   },
 };

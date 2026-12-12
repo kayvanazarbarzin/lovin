@@ -37,6 +37,8 @@ export interface Deal {
   pipeline_key: string;
   pipeline_version: number;
   lost_reason?: string;
+  expected_close?: string;
+  forecast_category?: string;
   contact_id: string | null;
   account_id: string | null;
   owner_id: string | null;
@@ -110,11 +112,27 @@ export function moveNeeds(column: DealColumn | undefined, card: DealCard | undef
   return column.outcome === 'lost' ? ('lost_reason' as const) : null;
 }
 
+/** T-504: the forecast categories a deal owner picks from; none counts as pipeline. */
+export const FORECAST_CATEGORIES = ['commit', 'best_case', 'pipeline', 'omitted'] as const;
+
 export interface DealEntry {
   title: string;
   amount: string;
   contact_id: string;
   account_id: string;
+  /** The expected close day as YYYY-MM-DD, or empty. */
+  expected_close: string;
+  forecast_category: string;
+}
+
+/** The local day (YYYY-MM-DD) of an instant the date picker gives, in `timeZone`. */
+export function dayOf(instant: string, timeZone = 'Asia/Tehran') {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(instant));
 }
 
 /** The amount typed in the form: empty is none; Persian digits and separators are accepted. */
@@ -136,6 +154,8 @@ export function dealBody(
     amount,
     contact_id: entry.contact_id || null,
     account_id: entry.account_id || null,
+    expected_close: entry.expected_close || null,
+    forecast_category: entry.forecast_category || null,
   };
   if (!base)
     return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null));
@@ -144,6 +164,8 @@ export function dealBody(
     amount: base.amount,
     contact_id: base.contact_id,
     account_id: base.account_id,
+    expected_close: base.expected_close ?? null,
+    forecast_category: base.forecast_category ?? null,
   };
   return Object.fromEntries(
     Object.entries(fields).filter(([key, value]) => value !== current[key]),

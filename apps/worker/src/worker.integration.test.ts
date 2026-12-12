@@ -256,6 +256,7 @@ describe('worker crash and restart (T-101)', () => {
         'external:campaign.finish',
         'external:campaign.start',
         'external:sla.due',
+        'forecast-snapshot',
         'identity-resolver',
         'inbox-router',
         'inbox-sla',

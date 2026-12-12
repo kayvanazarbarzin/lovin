@@ -1,17 +1,20 @@
 'use client';
-// Create or edit a deal (T-541): title, amount and the linked contact / account; a new deal also
-// picks its pipeline and starts on its first stage. Editing sends only changed fields with the
+// Create or edit a deal (T-541): title, amount, the linked contact / account and (T-504) the
+// expected close day and forecast category; a new deal also picks its pipeline and starts on its
+// first stage. Editing sends only changed fields with the
 // version the page holds; the stage changes only on the board.
 import { toLatinDigits, type MessageKey } from '@lavin/i18n';
-import { Button, Input } from '@lavin/ui';
+import { Button, Input, JalaliDatePicker } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createDeal, editDeal } from '../../app/(app)/crm/deals/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
-import { useT } from '../shell/LocaleProvider.tsx';
+import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import {
+  dayOf,
   dealBody,
+  FORECAST_CATEGORIES,
   readAmount,
   type Deal,
   type DealEntry,
@@ -66,11 +69,40 @@ const entryOf = (deal?: Deal): DealEntry => ({
   amount: deal?.amount === null || deal?.amount === undefined ? '' : String(deal.amount),
   contact_id: deal?.contact_id ?? '',
   account_id: deal?.account_id ?? '',
+  expected_close: deal?.expected_close ?? '',
+  forecast_category: deal?.forecast_category ?? '',
 });
 
-function EntryFields(
-  props: Props & { entry: DealEntry; change: (name: keyof DealEntry, value: string) => void },
-) {
+type FieldProps = { entry: DealEntry; change: (name: keyof DealEntry, value: string) => void };
+
+function ForecastFields({ entry, change }: FieldProps) {
+  const t = useT();
+  const locale = useLocale();
+  const weekStart = useWeekStart();
+  const categories = FORECAST_CATEGORIES.map((value) => ({
+    value,
+    label: t(`crm.deal.category.${value}`),
+  }));
+  return (
+    <>
+      <JalaliDatePicker
+        label={t('crm.deal.expectedClose')}
+        value={entry.expected_close}
+        onChange={(value) => change('expected_close', value ? dayOf(value) : '')}
+        locale={locale}
+        weekStart={weekStart}
+      />
+      <SelectField
+        label={t('crm.deal.forecastCategory')}
+        value={entry.forecast_category}
+        options={[{ value: '', label: t('crm.deal.category.none') }, ...categories]}
+        onChange={(value) => change('forecast_category', value)}
+      />
+    </>
+  );
+}
+
+function EntryFields(props: Props & FieldProps) {
   const t = useT();
   return (
     <>
@@ -101,6 +133,7 @@ function EntryFields(
         options={[{ value: '', label: t('crm.noAccount') }, ...props.accounts]}
         onChange={(value) => props.change('account_id', value)}
       />
+      <ForecastFields entry={props.entry} change={props.change} />
     </>
   );
 }

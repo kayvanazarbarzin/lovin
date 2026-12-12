@@ -50,6 +50,13 @@ Group saves write `crm.customer_group.changed.v1`, membership changes
     stored as UTC bounds, and names a responsible team that carries its team scope. Overlapping
     live quotas of one owner are refused under a per-owner advisory lock (no `btree_gist`). Saves
     write `sale.territory.changed.v1` / `sale.quota.changed.v1` in the same transaction.
+11. **Amendment (T-504, owner 2026-12-12):** `sale.forecast_snapshot` (migration 0078) belongs to
+    the sales module: one row per quota owner and week (Saturday, tenant time zone), rewritten by
+    the worker until the week ends, holding the figures of the owner's quota running that week
+    over the deals of the quota's responsible team. The live forecast is computed on read from the
+    deal projection (expected close day and forecast category are Corteza deal fields; the won day
+    comes from the audit trail of accepted moves). `sale.report_export.report` also allows
+    `forecast`, so the forecast exports as CSV through the existing export job.
 
 ## Alternatives considered
 

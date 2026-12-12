@@ -51,6 +51,9 @@ const uuid = (value: unknown) => {
   return found && UUID.test(found) ? found : null;
 };
 
+/** T-504: how sure the owner is that an open deal closes in its period; none means pipeline. */
+export const FORECAST_CATEGORIES = ['commit', 'best_case', 'pipeline', 'omitted'] as const;
+
 export const deal = z.object({
   id: z.guid(),
   crm_ref: z.string(),
@@ -60,6 +63,8 @@ export const deal = z.object({
   pipeline_key: z.string(),
   pipeline_version: z.int(),
   lost_reason: z.string().optional(),
+  expected_close: z.string().optional(),
+  forecast_category: z.string().optional(),
   contact_id: z.guid().nullable(),
   account_id: z.guid().nullable(),
   lead_id: z.guid().nullable(),
@@ -87,7 +92,7 @@ export function toDeal(access: Access, record: CrmRecord): Deal {
     version: record.revision,
     created_at: record.createdAt,
   };
-  for (const key of ['title', 'lost_reason'] as const) {
+  for (const key of ['title', 'lost_reason', 'expected_close', 'forecast_category'] as const) {
     const value = text(f[key]);
     if (value) out[key] = value;
   }
@@ -101,6 +106,8 @@ export const dealCreate = z.strictObject({
   contact_id: z.guid().optional(),
   account_id: z.guid().optional(),
   lead_id: z.guid().optional(),
+  expected_close: z.iso.date().optional(),
+  forecast_category: z.enum(FORECAST_CATEGORIES).optional(),
 });
 
 /** Corteza fields of a new deal on the first stage of the pinned pipeline version. */
@@ -114,6 +121,8 @@ export function newDealFields(
     contact_id: input.contact_id,
     account_id: input.account_id,
     lead_id: input.lead_id,
+    expected_close: input.expected_close,
+    forecast_category: input.forecast_category,
     pipeline_key: pinned.pipeline.key,
     pipeline_version: pinned.version,
     stage: pinned.pipeline.stages[0]?.id,

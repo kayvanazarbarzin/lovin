@@ -32,6 +32,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   // Campaign view covers every role with draft view (matrix); the API also admits draft view alone.
   { href: '/calendar', label: 'nav.calendar', permission: 'marketing.campaign.view' },
   { href: '/analytics', label: 'nav.analytics', permission: 'analytics.dashboard.view' },
+  { href: '/analytics/forecast', label: 'forecast.title', permission: 'sales.quota.view' },
   { href: '/content/templates', label: 'nav.templates', permission: 'content.brand.view' },
   {
     href: '/admin/settings',

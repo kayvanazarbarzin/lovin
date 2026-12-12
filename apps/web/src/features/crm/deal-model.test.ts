@@ -1,6 +1,7 @@
 import { toLatinDigits } from '@lavin/i18n';
 import { describe, expect, it } from 'vitest';
 import {
+  dayOf,
   dealBody,
   moveCard,
   moveNeeds,
@@ -92,14 +93,36 @@ describe('deal page model (T-541)', () => {
   });
 
   it('a create sends the given fields; an edit sends only changes, and null clears', () => {
-    const entry = { title: ' Rack ', amount: '', contact_id: 'c1', account_id: '' };
-    expect(dealBody(entry, null)).toEqual({ title: 'Rack', contact_id: 'c1' });
+    const entry = {
+      title: ' Rack ',
+      amount: '',
+      contact_id: 'c1',
+      account_id: '',
+      expected_close: '2026-12-20',
+      forecast_category: '',
+    };
+    expect(dealBody(entry, null)).toEqual({
+      title: 'Rack',
+      contact_id: 'c1',
+      expected_close: '2026-12-20',
+    });
     const base = {
       title: 'Rack',
       amount: 10,
       contact_id: 'c1',
       account_id: 'a1',
+      expected_close: '2026-12-20',
+      forecast_category: 'commit',
     } as Deal;
-    expect(dealBody(entry, null, base)).toEqual({ amount: null, account_id: null });
+    expect(dealBody(entry, null, base)).toEqual({
+      amount: null,
+      account_id: null,
+      forecast_category: null,
+    });
+  });
+
+  it('reads the picked day in Tehran (T-504)', () => {
+    expect(dayOf('2026-12-19T20:30:00.000Z')).toBe('2026-12-20');
+    expect(dayOf('2026-12-20')).toBe('2026-12-20');
   });
 });

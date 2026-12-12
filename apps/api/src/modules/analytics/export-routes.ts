@@ -1,7 +1,8 @@
 // Export API (T-331, `analytics.data.export`): `POST /reports/dashboard/exports` queues a CSV of a
 // dashboard table or drilldown (202; the worker builds it), `GET …/{id}` shows its state and
 // `POST …/{id}/url` gives a signed download link of ≤ 5 minutes while the export lives (410 once
-// expired). Exports are private to the person who asked: anyone else gets 404.
+// expired). Exports are private to the person who asked: anyone else gets 404. A forecast export
+// (T-504) also needs `feature.sales.forecast` (else 404) and `sales.quota.view` (else 403).
 import type { Access } from '@lavin/authz';
 import { MAX_URL_SECONDS } from '@lavin/files';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -11,6 +12,7 @@ import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { writeAudit } from '../audit/index.ts';
+import { forecastExportRefusal } from '../sales/index.ts';
 import { exportRequest, exportView, toExportView } from './export-schemas.ts';
 import { ownExport, queueExport, type ExportRow } from './exports.ts';
 import { resolveFilters } from './filters.ts';
@@ -36,6 +38,7 @@ async function queue(
     status: body.status ?? null,
     outcome: body.outcome ?? null,
     owner_id: body.owner_id ?? null,
+    forecast: body.forecast ?? null,
   };
   return queueExport(options.pool, {
     tenantId: access.tenantId,
@@ -99,6 +102,12 @@ export function exportRoutes(options: AnalyticsOptions): FastifyPluginAsyncZod {
     app.post('/reports/dashboard/exports', { config, schema: create }, async (request, reply) => {
       const access = request.access as Access;
       if (!access.userId)
+        return sendDenied(options.audit, request, reply, { status: 403, action: EXPORT });
+      const refusal =
+        request.body.report === 'forecast' && (await forecastExportRefusal(options.pool, access));
+      if (refusal === 'disabled')
+        return sendProblem(request, reply, { status: 404, code: 'FEATURE_DISABLED' });
+      if (refusal === 'forbidden')
         return sendDenied(options.audit, request, reply, { status: 403, action: EXPORT });
       const row = await queue(options, access, request.body);
       return reply.code(202).send(toExportView(row));

@@ -1,8 +1,9 @@
-// PATCH /deals/{id} (T-541, owner-approved): title, amount and the linked contact / account of a
-// deal, with If-Match (stale = 412) inside the `crm.deal.edit` scope (else 404 + audit). The stage
-// never changes here: only POST /deals/{id}/transitions moves a deal. A linked contact or account
-// must be one the editor can see (else 422, without telling whether it exists). The Corteza
-// projector publishes the change; the audit row names the changed fields only.
+// PATCH /deals/{id} (T-541, owner-approved): title, amount, the linked contact / account and
+// (T-504) the expected close date and forecast category of a deal, with If-Match (stale = 412)
+// inside the `crm.deal.edit` scope (else 404 + audit). The stage never changes here: only
+// POST /deals/{id}/transitions moves a deal. A linked contact or account must be one the editor
+// can see (else 422, without telling whether it exists). The Corteza projector publishes the
+// change; the audit row names the changed fields only.
 import type { Access } from '@lavin/authz';
 import { CrmConflictError, recordIdOf, type CrmEntity } from '@lavin/crm-adapter';
 import { normalizePersian } from '@lavin/i18n';
@@ -11,7 +12,7 @@ import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { writeAudit } from '../audit/index.ts';
-import { deal, toDeal } from './deals.ts';
+import { deal, FORECAST_CATEGORIES, toDeal } from './deals.ts';
 import type { CrmOptions } from './options.ts';
 import { idParams, ifMatch } from './schema.ts';
 
@@ -21,6 +22,8 @@ export const dealPatch = z
     amount: z.number().nonnegative().max(1e15).nullable().optional(),
     contact_id: z.guid().nullable().optional(),
     account_id: z.guid().nullable().optional(),
+    expected_close: z.iso.date().nullable().optional(),
+    forecast_category: z.enum(FORECAST_CATEGORIES).nullable().optional(),
   })
   .refine((input) => Object.keys(input).length > 0, { message: 'empty patch' });
 type DealPatch = z.infer<typeof dealPatch>;
@@ -42,7 +45,8 @@ async function unknownLink(options: CrmOptions, access: Access, input: DealPatch
 function fieldsOf(input: DealPatch): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
   if (input.title !== undefined) fields['title'] = normalizePersian(input.title);
-  for (const name of ['amount', 'contact_id', 'account_id'] as const)
+  const plain = ['amount', 'contact_id', 'account_id', 'expected_close', 'forecast_category'];
+  for (const name of plain as (keyof DealPatch)[])
     if (input[name] !== undefined) fields[name] = input[name];
   return fields;
 }

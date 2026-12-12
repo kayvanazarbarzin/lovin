@@ -13,6 +13,7 @@ export const EXPORT_REPORTS = [
   'velocity',
   'loss_reasons',
   'agents',
+  'forecast',
 ] as const;
 export type ExportReport = (typeof EXPORT_REPORTS)[number];
 
@@ -25,7 +26,16 @@ export const REPORT_TITLES: Record<ExportReport, MessageKey> = {
   velocity: 'analytics.velocity',
   loss_reasons: 'analytics.winLoss',
   agents: 'analytics.agents',
+  forecast: 'forecast.title',
 };
+
+/** The period and owner type of a forecast export (T-504). */
+export interface ForecastExport {
+  kind: 'month' | 'quarter';
+  year: number;
+  number: number;
+  by: 'user' | 'team' | 'territory' | 'group';
+}
 
 export const EXPORT_FILTER_KEYS = [
   'from',

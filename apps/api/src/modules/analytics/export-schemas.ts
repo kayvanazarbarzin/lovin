@@ -1,5 +1,6 @@
 // Request and response shapes of the export API (T-331).
 import { z } from 'zod';
+import { forecastQuery } from '../sales/index.ts';
 import { REPORTS } from './export-sheet.ts';
 import type { ExportRow } from './exports.ts';
 import { filterFields, periodError, periodValid } from './filters.ts';
@@ -13,8 +14,13 @@ export const exportRequest = filterFields
       .optional(),
     outcome: z.enum(['open', 'won', 'lost']).optional(),
     owner_id: z.guid().optional(),
+    forecast: forecastQuery.optional(),
   })
-  .refine(periodValid, periodError());
+  .refine(periodValid, periodError())
+  .refine((body) => (body.report === 'forecast') === (body.forecast !== undefined), {
+    message: 'a forecast export, and only one, names its forecast period',
+    path: ['forecast'],
+  });
 
 export const exportView = z.object({
   id: z.guid(),

@@ -3,6 +3,7 @@
 import type { Access } from '@lavin/authz';
 import { isMessageKey, type Translate } from '@lavin/i18n';
 import type { Pool } from 'pg';
+import type { ForecastQuery } from '../sales/index.ts';
 import type { Outcome } from './deal-sections.ts';
 import type { Filters } from './filters.ts';
 
@@ -15,6 +16,7 @@ export const REPORTS = [
   'velocity',
   'loss_reasons',
   'agents',
+  'forecast',
 ] as const;
 export type Report = (typeof REPORTS)[number];
 
@@ -32,6 +34,8 @@ export interface ExportQuery {
   status: string | null;
   outcome: Outcome | null;
   owner_id: string | null;
+  /** The forecast period and owner type (T-504); only on a forecast export. */
+  forecast?: ForecastQuery | null;
 }
 
 export interface Sheet {

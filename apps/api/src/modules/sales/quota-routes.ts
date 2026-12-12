@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
+import { forecastRoutes } from './forecast-routes.ts';
 import { periodBounds, type Period } from './quota-period.ts';
 import { quotaTeamRoutes } from './quota-teams.ts';
 import { territoryRoutes } from './territory-routes.ts';
@@ -300,5 +301,6 @@ export function quotaRoutes(options: QuotaOptions): FastifyPluginAsyncZod {
     changes(app, options);
     territoryRoutes(app, options);
     quotaTeamRoutes(app, options);
+    forecastRoutes(app, options);
   };
 }

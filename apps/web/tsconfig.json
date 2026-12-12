@@ -36,7 +36,8 @@
     ".next-e2e-crm-documents/types/**/*.ts",
     ".next-e2e-crm-groups/types/**/*.ts",
     ".next-e2e-crm-group-rules/types/**/*.ts",
-    ".next-e2e-sales-quotas/types/**/*.ts"
+    ".next-e2e-sales-quotas/types/**/*.ts",
+    ".next-e2e-sales-forecast/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

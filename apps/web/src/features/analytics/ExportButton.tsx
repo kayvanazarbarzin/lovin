@@ -15,6 +15,7 @@ import {
   type ExportFilter,
   type ExportJob,
   type ExportReport,
+  type ForecastExport,
 } from './export-model.ts';
 
 const POLL_MS = 2_000;
@@ -23,6 +24,8 @@ export interface ExportButtonProps {
   /** The reports offered; with more than one the user picks which. */
   reports: readonly [ExportReport, ...ExportReport[]];
   filter: ExportFilter;
+  /** Only with the `forecast` report (T-504). */
+  forecast?: ForecastExport;
 }
 
 function useExportJob() {
@@ -38,9 +41,9 @@ function useExportJob() {
     const timer = setTimeout(() => void poll(), POLL_MS);
     return () => clearTimeout(timer);
   }, [job]);
-  const start = async (report: ExportReport, filter: ExportFilter) => {
+  const start = async (report: ExportReport, filter: ExportFilter, forecast?: ForecastExport) => {
     setProblem(null);
-    const queued = await requestExport(report, filter);
+    const queued = await requestExport(report, filter, forecast);
     if (queued.ok) setJob(queued.value);
     else setProblem(problemMessage(queued.status));
   };
@@ -62,7 +65,7 @@ function StatusLine({ job, problem }: { job: ExportJob | null; problem: MessageK
   );
 }
 
-export function ExportButton({ reports, filter }: ExportButtonProps) {
+export function ExportButton({ reports, filter, forecast }: ExportButtonProps) {
   const t = useT();
   const locale = useLocale();
   const [report, setReport] = useState<ExportReport>(reports[0]);
@@ -80,7 +83,11 @@ export function ExportButton({ reports, filter }: ExportButtonProps) {
           locale={locale}
         />
       ) : null}
-      <Button variant="secondary" disabled={busy} onClick={() => void start(report, filter)}>
+      <Button
+        variant="secondary"
+        disabled={busy}
+        onClick={() => void start(report, filter, forecast)}
+      >
         {t('analytics.export.button')}
       </Button>
       {job?.status === 'done' && !problem ? (
