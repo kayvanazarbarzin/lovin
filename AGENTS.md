@@ -3,6 +3,8 @@
 Self-hosted, Persian-first (fa-IR, RTL, Jalali) platform for CRM, sales, marketing, content, kanban/BPMN, call-center and AI.
 You are the coding agent. These rules override your defaults. Keep this file short; details live in the files linked below.
 
+**Rule 0 — language (owner's standing order):** every message to the owner is in **Persian only** — progress lines between tool calls, questions, plans and final summaries, including in long sessions. Code, paths, commands, commits and agent docs stay English (§6).
+
 ## 1. Session protocol (prevents memory loss — mandatory)
 
 **Start of every session**, read ONLY these, in order:

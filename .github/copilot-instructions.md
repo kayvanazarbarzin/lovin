@@ -9,3 +9,4 @@ The canonical rules are in `/AGENTS.md`. Follow them exactly. The essentials:
 5. DB schema names are exactly 4 letters (`orgs auth conf evnt logs cust task chnl call care know aiml`). Every business table has `tenant_id`.
 6. UI text is Persian via i18n keys, RTL-first, Jalali dates in UI only; code and identifiers in English.
 7. Ask before: new dependency, new service, API/event schema change, RBAC change, destructive migration.
+8. Talk to the owner in Persian only (chat replies, questions, plans, summaries); code, commits and agent docs stay English.
