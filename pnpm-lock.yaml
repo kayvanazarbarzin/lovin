@@ -667,6 +667,8 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  services/media-worker: {}
+
   services/workflow-facade:
     dependencies:
       '@lavin/events':
