@@ -42,7 +42,9 @@ export async function exportStatus(id: string): Promise<Outcome<ExportJob>> {
   return callApi(`/reports/dashboard/exports/${id}`);
 }
 
-export async function exportLink(id: string): Promise<Outcome<{ url: string; expires_at: string }>> {
+export async function exportLink(
+  id: string,
+): Promise<Outcome<{ url: string; expires_at: string }>> {
   if (!UUID.test(id)) return invalid;
   return callApi(`/reports/dashboard/exports/${id}/url`, post());
 }

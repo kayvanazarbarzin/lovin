@@ -2,12 +2,14 @@
 // lead sources, campaign performance, stage velocity, win/loss reasons, agent activity and overdue
 // work, each computed within the caller's `analytics.dashboard.view` scope, so a team manager sees
 // only their team's totals. No customer's personal data appears here; drilldowns carry it only
-// with `crm.lead.export` (drilldown.ts).
+// with `crm.lead.export` (drilldown.ts). Revenue by campaign comes from the attribution credits
+// (T-507, campaign-revenue.ts) under the requested model.
 import type { Access } from '@lavin/authz';
 import { activeVersion, labelIn, PIPELINES_KEY, pipelinesSchema } from '@lavin/settings';
 import type { Pool } from 'pg';
-import { visibleCampaignNames } from '../marketing/index.ts';
+import { visibleCampaignNames, type AttributionModel } from '../marketing/index.ts';
 import { userLocale } from '../orgs/index.ts';
+import { campaignRevenue } from './campaign-revenue.ts';
 import { displayNames, filterChoices } from './choices.ts';
 import { dealRows, dealSections, outcomesOf } from './deal-sections.ts';
 import { filterView, type Filters } from './filters.ts';
@@ -77,14 +79,31 @@ async function agents(
     );
 }
 
-export async function dashboard(pool: Pool, access: Access, filters: Filters) {
+async function leadParts(pool: Pool, access: Access, filters: Filters) {
   const groups = await leadGroups(pool, access, filters);
   const ids = [
     ...new Set(groups.flatMap((group) => (group.campaign_id ? [group.campaign_id] : []))),
   ];
-  const leads = leadSections(groups, await visibleCampaignNames(pool, access, ids));
-  const rows = await dealRows(pool, access, filters);
-  const deals = dealSections(access, rows, await outcomesOf(pool, access.tenantId, rows));
+  return leadSections(groups, await visibleCampaignNames(pool, access, ids));
+}
+
+async function dealParts(pool: Pool, access: Access, input: Filters & { model: AttributionModel }) {
+  const rows = await dealRows(pool, access, input);
+  const outcomes = await outcomesOf(pool, access.tenantId, rows);
+  return {
+    deals: dealSections(access, rows, outcomes),
+    revenue: await campaignRevenue(pool, access, { model: input.model, rows, outcomes }),
+  };
+}
+
+export async function dashboard(
+  pool: Pool,
+  access: Access,
+  filters: Filters,
+  model: AttributionModel = 'first_touch',
+) {
+  const leads = await leadParts(pool, access, filters);
+  const { deals, revenue } = await dealParts(pool, access, { ...filters, model });
   const overdue = await overdueTasks(pool, access, filters);
   return {
     filters: filterView(filters),
@@ -102,6 +121,7 @@ export async function dashboard(pool: Pool, access: Access, filters: Filters) {
     funnel: leads.funnel,
     sources: leads.sources,
     campaigns: leads.campaigns,
+    ...(revenue ? { campaign_revenue: revenue } : {}),
     stage_velocity: await namedStays(pool, access, await stageVelocity(pool, access, filters)),
     win_loss: {
       won: deals.counts.won,

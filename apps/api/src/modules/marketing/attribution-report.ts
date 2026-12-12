@@ -47,6 +47,25 @@ export async function creditedDeals(pool: Pool, tenantId: string, model: Attribu
   return new Set(rows.map((row) => row.deal_record_id));
 }
 
+/** Credits of the given deals under one model, summed per campaign (sales dashboard, T-507). */
+export async function creditsByCampaign(
+  pool: Pool,
+  input: { tenantId: string; model: AttributionModel; dealRecordIds: string[] },
+) {
+  const { rows } = await pool.query<{ campaign_id: string; revenue: string; deals: string }>(
+    `SELECT campaign_id, sum(credit)::text AS revenue, sum(share)::text AS deals
+       FROM mktg.attribution_credit
+      WHERE tenant_id = $1 AND model = $2 AND deal_record_id = ANY ($3::text[])
+      GROUP BY campaign_id ORDER BY sum(credit) DESC, campaign_id`,
+    [input.tenantId, input.model, input.dealRecordIds],
+  );
+  return rows.map((row) => ({
+    campaign_id: row.campaign_id,
+    revenue: round(Number(row.revenue), 2),
+    deals: round(Number(row.deals), 2),
+  }));
+}
+
 export async function lastRefresh(pool: Pool, tenantId: string) {
   const { rows } = await pool.query<RefreshRow>(
     `SELECT refreshed_at, lookback_days, half_life_days FROM mktg.attribution_refresh

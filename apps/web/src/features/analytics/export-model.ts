@@ -14,6 +14,7 @@ export const EXPORT_REPORTS = [
   'loss_reasons',
   'agents',
   'forecast',
+  'cohort',
 ] as const;
 export type ExportReport = (typeof EXPORT_REPORTS)[number];
 
@@ -27,6 +28,7 @@ export const REPORT_TITLES: Record<ExportReport, MessageKey> = {
   loss_reasons: 'analytics.winLoss',
   agents: 'analytics.agents',
   forecast: 'forecast.title',
+  cohort: 'analytics.export.cohort',
 };
 
 /** The period and owner type of a forecast export (T-504). */
@@ -46,6 +48,7 @@ export const EXPORT_FILTER_KEYS = [
   'status',
   'outcome',
   'owner_id',
+  'territory_id',
 ] as const;
 export type ExportFilter = Partial<Record<(typeof EXPORT_FILTER_KEYS)[number], string>>;
 

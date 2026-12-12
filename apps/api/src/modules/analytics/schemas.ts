@@ -1,6 +1,7 @@
 // Response shapes of the dashboard and its drilldowns (T-330). Money appears only where the caller
 // may see it (optional fields); drilldown leads carry personal data only with the grant.
 import { z } from 'zod';
+import { ATTRIBUTION_MODELS } from '../marketing/index.ts';
 
 const rate = z.number().nullable();
 const leadSum = { leads: z.int(), converted: z.int() };
@@ -29,6 +30,20 @@ export const dashboardView = z.object({
   campaigns: z.array(
     z.object({ campaign_id: z.string(), name: z.string().nullable(), ...leadSum }),
   ),
+  campaign_revenue: z
+    .object({
+      model: z.enum(ATTRIBUTION_MODELS),
+      refreshed_at: z.iso.datetime().nullable(),
+      items: z.array(
+        z.object({
+          campaign_id: z.guid(),
+          name: z.string().nullable(),
+          deals: z.number(),
+          revenue: z.number(),
+        }),
+      ),
+    })
+    .optional(),
   stage_velocity: z.array(
     z.object({
       pipeline_key: z.string(),

@@ -3,6 +3,7 @@
 // the Jalali pickers submit); the API gets `to` as the start of the day after the last one, since
 // its period ends exclusively.
 import { fromJalali, jalaliOf, TEHRAN, type Locale } from '@lavin/i18n';
+import type { AttributionModel } from '../marketing/attribution-model.ts';
 
 export interface DashboardFilters {
   from?: string;
@@ -106,6 +107,12 @@ export interface DashboardData {
   funnel: { status: string; leads: number }[];
   sources: (LeadSum & { channel: string })[];
   campaigns: (LeadSum & { campaign_id: string; name: string | null })[];
+  /** T-507: only with the attribution flag and money rights. */
+  campaign_revenue?: {
+    model: AttributionModel;
+    refreshed_at: string | null;
+    items: { campaign_id: string; name: string | null; deals: number; revenue: number }[];
+  };
   stage_velocity: {
     pipeline_key: string;
     stage: string;

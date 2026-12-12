@@ -4,10 +4,12 @@
 import type { Access } from '@lavin/authz';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+import { cohortRoutes } from './cohort-routes.ts';
 import { dashboard } from './dashboard.ts';
 import { dealDrilldown, leadDrilldown } from './drilldown.ts';
 import { filterQuery, resolveFilters } from './filters.ts';
 import { exportRoutes } from './export-routes.ts';
+import { ATTRIBUTION_MODELS } from '../marketing/index.ts';
 import { DASHBOARD, type AnalyticsOptions } from './options.ts';
 import { dashboardView, dealItem, leadItem, listOf } from './schemas.ts';
 
@@ -16,6 +18,9 @@ const config = { permission: DASHBOARD } as const;
 const leadQuery = filterQuery.and(
   z.object({ status: z.string().max(40).optional(), owner_id: z.guid().optional() }),
 );
+const dashboardQuery = filterQuery.and(
+  z.object({ attribution_model: z.enum(ATTRIBUTION_MODELS).optional() }),
+);
 const dealQuery = filterQuery.and(
   z.object({ outcome: z.enum(['open', 'won', 'lost']).optional(), owner_id: z.guid().optional() }),
 );
@@ -23,13 +28,15 @@ const dealQuery = filterQuery.and(
 export function analyticsRoutes(options: AnalyticsOptions): FastifyPluginAsyncZod {
   return async (app) => {
     await app.register(exportRoutes(options));
-    const schema = { tags, querystring: filterQuery, response: { 200: dashboardView } };
+    await app.register(cohortRoutes(options));
+    const schema = { tags, querystring: dashboardQuery, response: { 200: dashboardView } };
     app.get('/reports/dashboard', { config, schema }, async (request) => {
       const access = request.access as Access;
       return dashboard(
         options.pool,
         access,
         await resolveFilters(options.pool, access.tenantId, request.query),
+        request.query.attribution_model,
       );
     });
     const leads = { tags, querystring: leadQuery, response: { 200: listOf(leadItem) } };

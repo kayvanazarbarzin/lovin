@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { exportFilter, jobMessage, problemMessage, settled, type ExportJob } from './export-model.ts';
+import {
+  exportFilter,
+  jobMessage,
+  problemMessage,
+  settled,
+  type ExportJob,
+} from './export-model.ts';
 
 const job = (patch: Partial<ExportJob>): ExportJob => ({
   id: '00000000-0000-4000-8000-000000000001',

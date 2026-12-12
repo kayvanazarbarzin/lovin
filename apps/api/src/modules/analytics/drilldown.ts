@@ -52,17 +52,17 @@ export interface LeadFilter extends Filters {
   ownerId: string | null;
 }
 
-function leadScopes(access: Access) {
+function leadScopes(access: Access, firstParameter = 11) {
   const columns = {
     tenant: 'r.tenant_id',
     businessUnit: 't.business_unit_id',
     team: 'r.team_id',
     owner: 'r.owner_user_id',
   };
-  const scope = scopeFilter(access, DASHBOARD, { columns, firstParameter: 11 });
+  const scope = scopeFilter(access, DASHBOARD, { columns, firstParameter });
   const pii = scopeFilter(access, LEAD_PII, {
     columns,
-    firstParameter: 11 + scope.values.length,
+    firstParameter: firstParameter + scope.values.length,
   });
   return { scope, pii };
 }
@@ -105,6 +105,22 @@ export async function leadRows(
       ...scope.values,
       ...pii.values,
     ],
+  );
+  return rows;
+}
+
+/** The given live leads inside the dashboard scope (cohort drilldown, T-507), newest first. */
+export async function leadRowsOf(pool: Pool, access: Access, recordIds: string[]) {
+  const { scope, pii } = leadScopes(access, 3);
+  const { rows } = await pool.query<LeadRow>(
+    `SELECT r.record_id, ${STATUS} AS status, r.fields ->> 'source' AS source, ${CHANNEL} AS channel,
+            lower(r.fields ->> 'campaign_id') AS campaign_id, r.team_id, r.owner_user_id,
+            ${CREATED} AS created_at, r.fields, (${pii.text}) AS pii
+       FROM sale.crm_record r LEFT JOIN orgs.team t ON t.id = r.team_id
+      WHERE r.tenant_id = $1 AND r.entity = 'lead' AND NOT r.deleted
+        AND r.record_id = ANY ($2::text[]) AND ${scope.text}
+      ORDER BY ${CREATED} DESC, r.record_id`,
+    [access.tenantId, recordIds, ...scope.values, ...pii.values],
   );
   return rows;
 }

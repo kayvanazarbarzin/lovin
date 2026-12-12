@@ -17,6 +17,7 @@ export const REPORTS = [
   'loss_reasons',
   'agents',
   'forecast',
+  'cohort',
 ] as const;
 export type Report = (typeof REPORTS)[number];
 
@@ -36,6 +37,8 @@ export interface ExportQuery {
   owner_id: string | null;
   /** The forecast period and owner type (T-504); only on a forecast export. */
   forecast?: ForecastQuery | null;
+  /** Cohort exports only (T-507). */
+  territory_id?: string | null;
 }
 
 export interface Sheet {

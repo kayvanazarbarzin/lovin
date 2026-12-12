@@ -5,6 +5,7 @@ import { formatNumber, isMessageKey, type Locale, type Translate } from '@lavin/
 import { Table, type Column } from '@lavin/ui';
 import { BarList, type BarListProps } from './BarList.tsx';
 import { AgentTable } from './AgentTable.tsx';
+import { CampaignRevenue } from './CampaignRevenue.tsx';
 import { pageHref, type DashboardData, type DashboardFilters } from './dashboard-model.ts';
 import { KpiTiles, type DrillHref } from './KpiTiles.tsx';
 
@@ -141,6 +142,9 @@ export function DashboardView({ data, filters, t, locale }: DashboardViewProps) 
           <BarList key={list.testId} {...list} locale={locale} empty={t('table.empty')} />
         ))}
       </div>
+      {data.campaign_revenue ? (
+        <CampaignRevenue revenue={data.campaign_revenue} t={t} locale={locale} />
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-2">
         <Velocity {...props} />
         <LossReasons {...props} />

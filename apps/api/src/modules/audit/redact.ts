@@ -152,6 +152,8 @@ const exportFilter = z
       .strict()
       .nullable()
       .optional(),
+    // T-507: the territory of a cohort export.
+    territory_id: z.guid().nullable().optional(),
   })
   .strict();
 

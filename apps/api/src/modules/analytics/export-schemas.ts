@@ -15,6 +15,7 @@ export const exportRequest = filterFields
     outcome: z.enum(['open', 'won', 'lost']).optional(),
     owner_id: z.guid().optional(),
     forecast: forecastQuery.optional(),
+    territory_id: z.guid().optional(),
   })
   .refine(periodValid, periodError())
   .refine((body) => (body.report === 'forecast') === (body.forecast !== undefined), {

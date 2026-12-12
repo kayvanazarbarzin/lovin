@@ -13,6 +13,7 @@ import {
   readFilters,
   type DashboardData,
 } from '../../../features/analytics/dashboard-model.ts';
+import { pickModel } from '../../../features/marketing/attribution-model.ts';
 import { Forbidden } from '../../../features/shell/Forbidden.tsx';
 import { getLocale, getT } from '../../../lib/locale.ts';
 import { loadMe } from '../../../lib/me.ts';
@@ -37,10 +38,13 @@ export default async function AnalyticsPage({
 }: {
   searchParams: Promise<SearchParams>;
 }) {
-  const filters = readFilters(await searchParams);
+  const params = await searchParams;
+  const filters = readFilters(params);
+  const model = pickModel(params['attribution_model'], true);
   const session = await requireSession(pageHref('/analytics', filters));
   const [t, locale, me] = await Promise.all([getT(), getLocale(), loadMe()]);
-  const response = await apiFetch(session, `/reports/dashboard?${apiQuery(filters)}`);
+  const query = apiQuery(filters, { attribution_model: model });
+  const response = await apiFetch(session, `/reports/dashboard?${query}`);
   if (response.status === 403) return <Forbidden title="analytics.title" />;
   if (!response.ok) throw new Error(`dashboard: ${response.status}`);
   const data = (await response.json()) as DashboardData;

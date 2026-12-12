@@ -35,6 +35,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { href: '/calendar', label: 'nav.calendar', permission: 'marketing.campaign.view' },
   { href: '/analytics', label: 'nav.analytics', permission: 'analytics.dashboard.view' },
   { href: '/analytics/forecast', label: 'forecast.title', permission: 'sales.quota.view' },
+  { href: '/analytics/cohorts', label: 'cohort.title', permission: 'analytics.dashboard.view' },
   { href: '/content/templates', label: 'nav.templates', permission: 'content.brand.view' },
   {
     href: '/admin/settings',

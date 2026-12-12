@@ -1,6 +1,7 @@
 // The export job the worker runs (T-331, never inside an HTTP request): claims one queued export,
 // loads the requester's access as it is now (profile bindings; token groups are not known here),
-// re-checks `analytics.data.export` (a forecast, T-504: also its feature and `sales.quota.view`),
+// re-checks `analytics.data.export` (a forecast, T-504: also its feature and `sales.quota.view`; a
+// cohort, T-507: the same feature and `analytics.dashboard.view`),
 // builds the sheet in the requester's scope and language, stores the CSV and finishes the row with
 // its audit record. A failure re-queues the export up to MAX_ATTEMPTS, then fails it; the error is rethrown so the worker loop reports it. With nothing
 // queued the job removes the files of expired exports.
@@ -11,6 +12,7 @@ import type { Pool } from 'pg';
 import { transaction } from '../../db.ts';
 import { userLocale } from '../orgs/index.ts';
 import { forecastExportRefusal } from '../sales/index.ts';
+import { cohortExportRefusal } from './cohort-sheet.ts';
 import { csvText } from './export-csv.ts';
 import { buildSheet } from './export-tables.ts';
 import {
@@ -50,7 +52,8 @@ async function produce(deps: ExportJobDeps, row: ExportRow): Promise<ExportFinis
   const forbidden =
     !access ||
     !hasPermission(access, EXPORT) ||
-    (row.report === 'forecast' && (await forecastExportRefusal(deps.pool, access)) !== null);
+    (row.report === 'forecast' && (await forecastExportRefusal(deps.pool, access)) !== null) ||
+    (row.report === 'cohort' && (await cohortExportRefusal(deps.pool, access)) !== null);
   if (forbidden) return { status: 'failed', error: 'EXPORT_FORBIDDEN' };
   const { query } = row;
   const filters = await resolveFilters(deps.pool, row.tenant_id, {
