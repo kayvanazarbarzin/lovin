@@ -266,6 +266,7 @@ describe('worker crash and restart (T-101)', () => {
         'notify-fanout',
         'outbox-relay',
         'sales-document-workflow',
+        'seo-audit',
         'support-closer',
         'support-csat',
         'support-csat-reply',

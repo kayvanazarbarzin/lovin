@@ -249,4 +249,5 @@ export const CATALOG: readonly SettingDefinition[] = [
   featureFlag('feature.marketing.ads', 'هزینهٔ تبلیغات، CAC، CPL و ROAS'),
   featureFlag('feature.marketing.attribution', 'مدل‌های انتساب درآمد به کمپین و کانال'),
   featureFlag('feature.marketing.experiments', 'آزمایش A/B عنوان، دکمه و متن'),
+  featureFlag('feature.marketing.seo', 'ممیزی سئو، نقشهٔ سایت و نگاشت کلیدواژه'),
 ];

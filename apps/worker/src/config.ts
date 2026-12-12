@@ -13,6 +13,8 @@ const envSchema = z.object({
   NATS_PASSWORD: z.string().min(1),
   // The installation's tenant; engine events carry no tenant of their own.
   LAVIN_TENANT_ID: z.uuid(),
+  // The web app's address: base of public pages unless the tenant sets one (SEO audit, T-512).
+  LAVIN_WEB_URL: z.url().default('http://localhost:3000'),
   // Key-encryption key file for conf.secret_ref (connector credentials such as the Corteza token).
   LAVIN_KEK_FILE: z.string().min(1).optional(),
   // Flowable engine database (reads and marks `lavin_outbox`); without a password the relay is off.
@@ -154,6 +156,12 @@ function keycloakAdmin(e: z.infer<typeof envSchema>) {
   };
 }
 
+function flowableRest(e: z.infer<typeof envSchema>) {
+  if (!e.FLOWABLE_REST_URL || !e.FLOWABLE_REST_PASSWORD) return null;
+  const { FLOWABLE_REST_URL: baseUrl, FLOWABLE_REST_USER: username } = e;
+  return { baseUrl, username, password: e.FLOWABLE_REST_PASSWORD };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv) {
   const parsed = envSchema.safeParse(env);
   if (!parsed.success) {
@@ -163,6 +171,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
   const e = parsed.data;
   return {
     tenantId: e.LAVIN_TENANT_ID,
+    webUrl: e.LAVIN_WEB_URL,
     database: {
       host: e.POSTGRES_HOST,
       port: e.POSTGRES_PORT,
@@ -172,14 +181,7 @@ export function loadConfig(env: NodeJS.ProcessEnv) {
     },
     nats: { servers: `${e.NATS_HOST}:${e.NATS_PORT}`, user: 'lavin', pass: e.NATS_PASSWORD },
     engineDatabase: engineDatabase(e),
-    flowable:
-      e.FLOWABLE_REST_URL && e.FLOWABLE_REST_PASSWORD
-        ? {
-            baseUrl: e.FLOWABLE_REST_URL,
-            username: e.FLOWABLE_REST_USER,
-            password: e.FLOWABLE_REST_PASSWORD,
-          }
-        : null,
+    flowable: flowableRest(e),
     corteza: corteza(e),
     serviceTasks: serviceTasks(e),
     channels: channels(e),

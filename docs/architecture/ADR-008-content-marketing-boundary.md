@@ -150,3 +150,14 @@ and `experiment_exposure` (one row per experiment and subject hash: sha256 of th
 the visitor or contact id — the id itself is not stored — with its variant and conversion time) —
 migration 0082. The public form, short-link and new variant routes assign, expose and convert;
 events `marketing.experiment.created|started|stopped.v1`. Behind `feature.marketing.experiments`.
+
+## Amendment 4 (T-512, 2026-12-12) — SEO audit
+A public page is an active lead form of a campaign that still runs, served at `<base>/f/<code>`
+around the approved version of its landing draft (read through content's `approvedLandingContent`).
+One function builds what the page renders for search engines (title, first paragraph as meta
+description, canonical, hreflang fa/x-default, schema.org WebPage JSON-LD); the public form answer
+carries it and the audit checks it. `mktg.seo_audit` (migration 0083) keeps the last findings per
+page; the worker consumer `seo-audit` re-runs the tenant's audit on `content.review.changed.v1`,
+`marketing.lead_form.created|updated.v1` and `marketing.campaign.updated.v1`. Base = tenant setting
+`ops.public_base_url`, else `LAVIN_WEB_URL` (now also read by the worker). Behind
+`feature.marketing.seo`.

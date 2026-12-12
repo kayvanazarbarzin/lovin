@@ -52,6 +52,8 @@ export {
   marketingRoutes,
   refreshAllAttribution,
   stopDueExperiments,
+  SEO_EVENTS,
+  seoAuditConsumer,
   refreshMarketingAnalytics,
   runDueTouchpoints,
   type CampaignRunDeps,

@@ -22,6 +22,8 @@ import {
   publicExperiment,
 } from './experiment-traffic.ts';
 import { findPublicForm, FORM_FIELDS, type PublicForm } from './lead-forms.ts';
+import { pageBase } from './seo.ts';
+import { pageFacts } from './seo-page.ts';
 import type { MarketingOptions } from './options.ts';
 import { utm } from './schemas.ts';
 import { followLink, isBot, SHORT_CODE } from './short-links.ts';
@@ -55,6 +57,15 @@ const publicForm = z.object({
       blocks: z.array(z.object({ type: z.string(), dir: z.string(), text: z.string() })),
     })
     .nullable(),
+  seo: z.object({
+    title: z.string(),
+    description: z.string(),
+    canonical: z.string(),
+    lang: z.string(),
+    dir: z.string(),
+    hreflang: z.array(z.object({ lang: z.string(), href: z.string() })),
+    json_ld: z.record(z.string(), z.unknown()),
+  }),
   experiment: z
     .object({
       id: z.guid(),
@@ -142,11 +153,14 @@ function formRoute(app: Parameters<FastifyPluginAsyncZod>[0], options: Marketing
       : null;
     const { title, fields, consent_text } = form;
     const experiment = await formVariant(options.pool, form.id, request.query.visitor);
+    const base = await pageBase(options.pool, form.tenant_id, options.webUrl);
+    const seo = pageFacts({ code, formTitle: title, landing, base });
     return reply.send({
       title,
       fields,
       consent_text,
       landing,
+      seo,
       ...(experiment ? { experiment } : {}),
     });
   });

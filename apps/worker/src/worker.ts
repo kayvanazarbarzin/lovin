@@ -176,6 +176,7 @@ export async function startWorker(config: WorkerConfig, log: Log = defaultLog) {
   const files = await workerFiles(config, lavin);
   const resources = {
     tenantId: config.tenantId,
+    webUrl: config.webUrl,
     lavin,
     engine,
     bus,

@@ -149,6 +149,7 @@ describe('T-321 lead forms', () => {
   it('serves the public form with the approved landing text only (no images)', async () => {
     const shown = await call(anonymous, `GET /public/marketing/forms/${ids.code}`);
     expect(shown.status).toBe(200);
+    const page = `https://crm.example.ir/f/${ids.code}`;
     expect(shown.body).toEqual({
       title: 'ثبت‌نام جشنواره',
       fields: [
@@ -163,6 +164,26 @@ describe('T-321 lead forms', () => {
           { type: 'heading', dir: 'auto', text: 'جشنوارهٔ نوروز' },
           { type: 'paragraph', dir: 'auto', text: 'تا پایان اسفند' },
         ],
+      },
+      // T-512: what search engines get, the facts the SEO audit checks.
+      seo: {
+        title: 'صفحهٔ نوروز',
+        description: 'تا پایان اسفند',
+        canonical: page,
+        lang: 'fa',
+        dir: 'rtl',
+        hreflang: [
+          { lang: 'fa', href: page },
+          { lang: 'x-default', href: page },
+        ],
+        json_ld: {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: 'صفحهٔ نوروز',
+          description: 'تا پایان اسفند',
+          url: page,
+          inLanguage: 'fa',
+        },
       },
     });
     expect((await call(anonymous, 'GET /public/marketing/forms/AAAAAAAAAA')).status).toBe(404);

@@ -54,7 +54,7 @@ import { contentMetrics } from './content-metrics.ts';
 import { contentPublishing } from './content-publish.ts';
 import { contentRenders } from './content-render.ts';
 import { directorySync } from './directory-sync.ts';
-import { marketingLoops } from './marketing-loops.ts';
+import { marketingConsumers, marketingLoops } from './marketing-loops.ts';
 import { forecastSnapshots } from './forecast-snapshot.ts';
 import { knowledgeGate } from './knowledge-gate.ts';
 import { reportExports } from './report-export.ts';
@@ -64,6 +64,8 @@ import { startLoop, type Outcome } from './loop.ts';
 
 export interface Resources {
   tenantId: string;
+  /** LAVIN_WEB_URL: base of public pages unless the tenant sets one (T-512). */
+  webUrl: string;
   lavin: pg.Pool;
   /** Flowable engine database; null keeps the engine relay off. */
   engine: pg.Pool | null;
@@ -72,8 +74,7 @@ export interface Resources {
   crm: { client: CortezaClient; repository: CrmRepository } | null;
   /** BPM service tasks (external worker); null keeps them off. */
   external: ExternalWorker | null;
-  /** Email and Bot API (Bale, Telegram) senders; null keeps them off. */
-  /** `media`: inbound file download, only with an object store (T-204). */
+  /** Email and Bot API senders (null keeps them off); `media` only with an object store (T-204). */
   channels: {
     email: EmailSendDeps;
     bot: BotSendDeps;
@@ -274,7 +275,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
   const jobs = [
     engineRelay(resources, health),
     await outboxRelay(resources, health),
-    ...(await consumers(resources, health, [analytics.consumer])),
+    ...(await consumers(resources, health, [analytics.consumer, ...marketingConsumers(resources)])),
     crmProjector(resources, health),
     crmReconciliation(resources, health),
     attachmentScan(resources, health),

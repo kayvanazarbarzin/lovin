@@ -1,8 +1,15 @@
 // The worker's hourly marketing loops: the attribution refresh (T-506) recomputes the credits of
 // each tenant with `feature.marketing.attribution` on, so the ROI and campaign pages read credits
 // at most an hour old; the experiment sweep (T-510) stops running A/B experiments whose maximum
-// duration has passed (with no winner unless their sample is reached).
-import { refreshAllAttribution, stopDueExperiments } from '@lavin/api';
+// duration has passed (with no winner unless their sample is reached). The SEO audit (T-512)
+// re-runs on every change that can alter a public page.
+import {
+  refreshAllAttribution,
+  SEO_EVENTS,
+  seoAuditConsumer,
+  stopDueExperiments,
+  type ConsumerDefinition,
+} from '@lavin/api';
 import type { Running } from '@lavin/events';
 import type pg from 'pg';
 import type { Health } from './health.ts';
@@ -25,3 +32,7 @@ export function marketingLoops(resources: { lavin: pg.Pool }, health: Health): R
     hourly('experiment-stop', () => stopDueExperiments(resources.lavin)),
   ];
 }
+
+export const marketingConsumers = (resources: { webUrl: string }): ConsumerDefinition[] => [
+  { consumer: 'seo-audit', eventTypes: SEO_EVENTS, handler: seoAuditConsumer(resources.webUrl) },
+];

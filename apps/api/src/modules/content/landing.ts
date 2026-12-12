@@ -20,10 +20,13 @@ export async function landingDraftUnit(
 }
 
 /**
- * Title and text blocks of the newest approved version, or null when no version is approved yet.
- * Image blocks are left out: public pages have no signed asset URLs yet.
+ * Title and every block (type, direction, text — an image block's text is its alt text) of the
+ * newest approved version, or null when no version is approved yet (the SEO audit, T-512).
  */
-export async function approvedLanding(db: Queryable, input: { tenantId: string; draftId: string }) {
+export async function approvedLandingContent(
+  db: Queryable,
+  input: { tenantId: string; draftId: string },
+) {
   const { rows } = await db.query<{ title: string; body: DraftBody }>(
     `SELECT d.title, v.body
        FROM cntn.review r
@@ -35,8 +38,16 @@ export async function approvedLanding(db: Queryable, input: { tenantId: string; 
   );
   const row = rows[0];
   if (!row) return null;
-  const blocks = row.body.blocks
-    .filter((block) => block.type !== 'image')
-    .map(({ type, dir, text }) => ({ type, dir, text }));
+  const blocks = row.body.blocks.map(({ type, dir, text }) => ({ type, dir, text }));
   return { title: row.title, blocks };
+}
+
+/**
+ * Title and text blocks of the newest approved version, or null when no version is approved yet.
+ * Image blocks are left out: public pages have no signed asset URLs yet.
+ */
+export async function approvedLanding(db: Queryable, input: { tenantId: string; draftId: string }) {
+  const landing = await approvedLandingContent(db, input);
+  if (!landing) return null;
+  return { ...landing, blocks: landing.blocks.filter((block) => block.type !== 'image') };
 }

@@ -13,6 +13,14 @@ export interface PublicLeadForm {
   fields: { name: FieldName; required: boolean }[];
   consent_text: string;
   landing: { title: string; blocks: LandingBlock[] } | null;
+  /** What search engines get (T-512): the same facts the SEO audit checks. */
+  seo?: {
+    title: string;
+    description: string;
+    canonical: string;
+    hreflang: { lang: string; href: string }[];
+    json_ld: Record<string, unknown>;
+  };
 }
 
 export type SubmitState = { status: 'idle' | 'sent' } | { status: 'error'; code: string };

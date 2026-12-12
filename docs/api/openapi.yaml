@@ -3031,6 +3031,28 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { description: Rate limited }
 
+  /marketing/seo/audit:
+    get:
+      tags: [marketing]
+      summary: آخرین ممیزی سئو صفحه‌های عمومی (فرم فعال کمپین در جریان با نسخهٔ تأییدشدهٔ صفحهٔ فرود) در scope کمپین (T-512، MKT-010)
+      description: >-
+        قواعد — عنوان ۱۵ تا ۶۰ و توضیح متا ۷۰ تا ۱۶۰ نویسه (بدون ZWNJ)، عنوان تکراری، canonical مطلق https، JSON-LD WebPage،
+        hreflang fa، زبان متن، متن جایگزین تصویر، پیوند درونی خراب، صفحهٔ یتیم. هر یافته code، severity و گاهی value دارد.
+      x-permission: marketing.campaign.view
+      x-feature: feature.marketing.seo
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SeoAuditReport' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [marketing]
+      summary: اجرای دوبارهٔ ممیزی سئو tenant همین حالا (T-512)؛ ممیزی با تأیید نسخهٔ صفحهٔ فرود و تغییر فرم یا کمپین خودبه‌خود هم اجرا می‌شود
+      x-permission: marketing.campaign.edit
+      x-feature: feature.marketing.seo
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SeoAuditReport' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /campaigns/{id}/experiments:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -7215,6 +7237,32 @@ components:
             version: { type: integer }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
+    SeoAuditReport:
+      type: object
+      required: [audited_at, pages]
+      properties:
+        audited_at: { type: string, format: date-time, nullable: true }
+        pages:
+          type: array
+          items:
+            type: object
+            required: [lead_form_id, campaign_id, campaign_name, form_title, url, title, findings]
+            properties:
+              lead_form_id: { type: string, format: uuid }
+              campaign_id: { type: string, format: uuid }
+              campaign_name: { type: string }
+              form_title: { type: string }
+              url: { type: string }
+              title: { type: string }
+              findings:
+                type: array
+                items:
+                  type: object
+                  required: [code, severity]
+                  properties:
+                    code: { type: string, enum: [title_missing, title_short, title_long, title_duplicate, description_missing, description_short, description_long, canonical_invalid, canonical_insecure, json_ld_invalid, hreflang_missing, lang_mismatch, image_alt_missing, link_broken, page_orphan] }
+                    severity: { type: string, enum: [error, warning, notice] }
+                    value: { type: number }
     ExperimentCreate:
       type: object
       required: [name, target, min_sample, max_days, variants]
@@ -7311,6 +7359,18 @@ components:
           properties:
             title: { type: string }
             blocks: { type: array, items: { type: object, properties: { type: { type: string }, dir: { type: string }, text: { type: string } } } }
+        seo:
+          type: object
+          description: آنچه موتور جست‌وجو می‌گیرد (T-512) — همان داده‌ای که ممیزی سئو بررسی می‌کند
+          required: [title, description, canonical, lang, dir, hreflang, json_ld]
+          properties:
+            title: { type: string }
+            description: { type: string, description: نخستین بند صفحهٔ فرود؛ خالی یعنی ندارد }
+            canonical: { type: string }
+            lang: { type: string }
+            dir: { type: string }
+            hreflang: { type: array, items: { type: object, properties: { lang: { type: string }, href: { type: string } } } }
+            json_ld: { type: object, additionalProperties: true }
         experiment:
           type: object
           required: [id, variant]

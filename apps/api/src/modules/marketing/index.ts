@@ -17,4 +17,5 @@ export { ATTRIBUTION_FEATURE, refreshAllAttribution } from './attribution-data.t
 export { ATTRIBUTION_MODELS, type AttributionModel } from './attribution.ts';
 export { creditsByCampaign, lastRefresh } from './attribution-report.ts';
 export { stopDueExperiments } from './experiment-stop.ts';
+export { SEO_EVENTS, seoAuditConsumer } from './seo.ts';
 export { collectContentMetrics, type MetricsDeps } from './content-metrics.ts';
