@@ -1292,11 +1292,11 @@ Done when: ADR status set by the owner; follow-up tasks written if accepted.
 Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
 
 ### T-535 · F6 acceptance and release
-Status: todo · Size: M · Mode: single · Depends: the P1 tasks of T-501…T-529 the owner keeps in scope
+Status: review · Size: M · Mode: single · Depends: the P1 tasks of T-501…T-529 the owner keeps in scope
 Read: PRD §19 F6 row; T-420 block; `docs/acceptance-evidence/`; `docs/release/`
 Do: one evidence file per kept P1 feature (`docs/acceptance-evidence/P1-<area>.md`: command, date, result); end-of-epic suite; Persian release notes and tag `v1.1.0-rc.N`; CI green on the tag with the SBOM artifact.
 Done when: every kept P1 feature has an evidence file accepted by the owner; CI green on the tag; owner sign-off recorded.
-Evidence: Owner 2026-12-12: v1.1.0 ships the P1 tasks done by then (T-526 without recording included); T-508, T-509, T-517/T-518/T-522/T-523, T-543 (recording) and P2 T-530…T-534 move to a later release.
+Evidence: Owner 2026-12-12: v1.1.0 ships the P1 tasks done by then (T-526 without recording included); T-508, T-509, T-517/T-518/T-522/T-523, T-543 (recording) and P2 T-530…T-534 move to a later release. 2026-12-12 — `v1.1.0-rc.1` (93d75aa): tag run 48977278608 failed on a meeting test that assumed invitee order (fixed 954eea1). rc.2 and rc.3 dropped: writing the evidence showed T-526 and T-527 without a `feature.*` flag (T-500 rule); both moved behind flags (eae507b, 6d0ac79). **`v1.1.0-rc.4` on 6d0ac79:** tag run 48992849430 green on attempt 2, 17/17 jobs; attempt 1 failed only the `packages/i18n` Jalali round-trip test (5.1 s against the 5 s default, now 30 s in 0d2129c); browser 83 passed + 1 flaky (`ai.e2e.ts`, passed on retry); artifact `sbom-cyclonedx` 171 293 bytes. Evidence: `docs/acceptance-evidence/P1-{platform,sales,crm-web,marketing,content-media,cti,eval,meetings}.md`, all PASS, 71 test files on the tag ("Done when" and local evidence quoted from this file, per-file CI results parsed from the run log). Persian release notes `docs/release/v1.1.0-rc.4.md`. Waiting for the owner to accept the evidence and sign off; the `v1.1.0` tag only on the owner's request.
 
 ### T-536 · Customer profile: address and classification fields (SALE-010; owner 2026-12-11)
 Status: done · Size: M · Mode: single · Depends: T-539
