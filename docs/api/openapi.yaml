@@ -3614,6 +3614,20 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SegmentPreview' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /marketing/publish-slots:
+    get:
+      tags: [marketing]
+      summary: بهترین زمان‌های آزاد انتشار یک کانال (T-528) از نرخ تعامل (کلیک ÷ نمایش) انتشارهای دامنهٔ واحد کاربر در بازهٔ بازبینی، به روز هفته و ساعت منطقهٔ زمانی سازمان؛ بدون دادهٔ کافی زمان‌های پیش‌فرض با دلیل not_enough_data
+      x-permission: marketing.analytics.view
+      x-feature: feature.content.smart_publish
+      parameters:
+        - { name: channel, in: query, required: true, schema: { type: string, enum: [bale, rubika, telegram, email] } }
+        - { name: count, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 5, default: 3 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PublishSlots' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { description: 'FEATURE_DISABLED' }
+
   /marketing/content-metrics:
     get:
       tags: [marketing]
@@ -6482,6 +6496,29 @@ components:
         approved_by: { type: string, format: uuid, nullable: true }
         approved_at: { type: string, format: date-time, nullable: true }
         ai: { oneOf: [ { $ref: '#/components/schemas/AiProvenance' }, { type: 'null' } ], description: 'منشأ پیشنهاد AI لحن برند (T-527)' }
+    PublishSlots:
+      type: object
+      required: [channel, time_zone, source, reason, lookback_days, min_samples, items]
+      properties:
+        channel: { type: string, enum: [bale, rubika, telegram, email] }
+        time_zone: { type: string, example: Asia/Tehran }
+        source: { type: string, enum: [data, default] }
+        reason: { type: string, enum: [not_enough_data], nullable: true }
+        lookback_days: { type: integer }
+        min_samples: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [at, weekday, hour, rate, samples, clicks, impressions]
+            properties:
+              at: { type: string, format: date-time, description: 'نخستین وقوع آزاد این ساعت در دو هفتهٔ آینده' }
+              weekday: { type: integer, minimum: 0, maximum: 6, description: '۰ = یکشنبه … ۶ = شنبه' }
+              hour: { type: integer, minimum: 0, maximum: 23 }
+              rate: { type: number, nullable: true, description: 'نرخ تعامل؛ null برای زمان پیش‌فرض' }
+              samples: { type: integer }
+              clicks: { type: integer }
+              impressions: { type: integer }
     CampaignSuggestion:
       type: object
       required: [id, campaign_id, brand_id, brief, status, steps, ai, created_by, created_at, decided_by, decided_at]

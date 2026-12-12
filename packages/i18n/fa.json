@@ -2311,5 +2311,11 @@
   "eval.quality.inputTokens": "توکن ورودی",
   "eval.quality.outputTokens": "توکن خروجی",
   "eval.quality.app": "دستیار داخل برنامه",
-  "eval.quality.internal": "فراخوانی داخلی"
+  "eval.quality.internal": "فراخوانی داخلی",
+  "calendar.publishHint.title": "بهترین زمان انتشار",
+  "calendar.publishHint.channels": "کانال پیشنهاد زمان",
+  "calendar.publishHint.evidence": "نرخ تعامل {rate}٪ از {samples} انتشار ({clicks} کلیک از {impressions} نمایش)",
+  "calendar.publishHint.notEnoughData": "دادهٔ کافی نیست: هیچ ساعتی در {days} روز گذشته دست‌کم {min} انتشار با آمار نمایش و کلیک ندارد؛ زمان‌های پیش‌فرض سازمان پیشنهاد شده‌اند.",
+  "calendar.publishHint.default": "زمان پیش‌فرض سازمان",
+  "calendar.publishHint.none": "در دو هفتهٔ آینده زمان آزادی برای این کانال پیدا نشد."
 }

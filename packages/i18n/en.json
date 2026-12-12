@@ -2311,5 +2311,11 @@
   "eval.quality.inputTokens": "Input tokens",
   "eval.quality.outputTokens": "Output tokens",
   "eval.quality.app": "In-app assistant",
-  "eval.quality.internal": "Internal call"
+  "eval.quality.internal": "Internal call",
+  "calendar.publishHint.title": "Best times to publish",
+  "calendar.publishHint.channels": "Channel for time suggestions",
+  "calendar.publishHint.evidence": "Engagement {rate}% from {samples} posts ({clicks} clicks of {impressions} impressions)",
+  "calendar.publishHint.notEnoughData": "Not enough data: no hour in the last {days} days has at least {min} posts with impressions and clicks, so the organisation's default times are suggested.",
+  "calendar.publishHint.default": "Organisation default time",
+  "calendar.publishHint.none": "No free time for this channel in the next two weeks."
 }

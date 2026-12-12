@@ -8,6 +8,7 @@ import { adRoutes } from './ad-routes.ts';
 import { attributionRoutes } from './attribution-routes.ts';
 import { experimentAdminRoutes } from './experiment-routes.ts';
 import { nurtureRoutes } from './nurture-routes.ts';
+import { publishSlotRoutes } from './publish-slot-routes.ts';
 import { suggestionRoutes } from './suggestion-routes.ts';
 import { seoKeywordRoutes } from './seo-keyword-routes.ts';
 import { seoRoutes } from './seo-routes.ts';
@@ -41,5 +42,6 @@ export function marketingRoutes(options: MarketingOptions): FastifyPluginAsyncZo
     await app.register(seoKeywordRoutes(options));
     await app.register(nurtureRoutes(options));
     await app.register(suggestionRoutes(options));
+    await app.register(publishSlotRoutes(options));
   };
 }

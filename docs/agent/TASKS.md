@@ -1243,11 +1243,11 @@ Done when: integration with the real local model: a suggestion is stored as a dr
 Evidence: 2026-12-12 `campaign-suggest.integration.test.ts` 5/5 on the real gateway + Ollama qwen2.5:7b/bge-m3 (195 s; rerun with the final parser together with `content-ai.integration.test.ts` 9/9, 251 s): suggestion stored as draft with provenance (prompt key/version, model, trace with the prompt version, Brand Core version), no touchpoints/drafts; reject → nothing created, accept afterwards 409 SUGGESTION_DECIDED; accept → one touchpoint per step (channel, start + day, segment) with an AI draft each; submitting such a draft for review → 409 AI_VERSION_NOT_ACCEPTED (nothing publishes without a person); viewer 403, other unit 404; brand voice → draft core version 2 with `ai`, author approve → 409 SECOND_APPROVER_REQUIRED, approved core unchanged; golden sets `docs/eval/marketing-campaign-plan.csv` (4) and `content-brand-voice.csv` (2) import as EVAL suites. Unit: suggestions.test 4/4, api content/marketing/ai modules 131 passed (prompt-registry integration 3/3 with hook timeout); api typecheck + eslint clean; `openapi:diff` 0 problems.
 
 ### T-528 · Smart publishing: best-time suggestions (PRD §4 P1)
-Status: todo · Size: S · Mode: single · Depends: T-501
+Status: done · Size: S · Mode: single · Depends: T-501
 Read: PRD §4 P1 row (search «انتشار هوشمند»); `apps/api/src/modules/content` (schedule-rule, publication-time, calendar); `apps/worker/src/content-metrics.ts`
 Do: engagement rate per channel and weekday / hour from content metrics over a lookback window with a minimum sample; the scheduler suggests the best free slots in the tenant time zone and shows the evidence; falls back to the tenant default when data is thin.
 Done when: integration: seeded metrics give the expected top slots; thin data returns the default with a "not enough data" reason; e2e scheduler hint axe 0.
-Evidence:
+Evidence: 2026-12-12 — `publish-slots.integration.test.ts` 4/4 (seeded Telegram metrics → Wednesday 08:00 Tehran first with rate/samples, taken hours skipped, another unit sees only its own slots, thin data → tenant defaults with `not_enough_data`, flag off → 404 `FEATURE_DISABLED`, analytics deny → 403); e2e `publish-hint.e2e.ts` 1/1 (calendar hint shows the best time with its evidence, Bale link → defaults with the "not enough data" note; axe 0 twice); unit: API `publish-slots.test` 3/3, web calendar 5/5, settings 51/51, i18n 23/23; `pnpm openapi:diff` 0 problems; ESLint + typecheck (api, web, settings) clean.
 
 ### T-529 · Worker concurrency setting and deployment controller ADR (KPI-06, E04.F5)
 Status: todo · Size: S · Mode: single · Depends: T-501
