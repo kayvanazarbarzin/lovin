@@ -19,6 +19,8 @@ export interface SystemTask {
   correlationId: string;
   /** A user opening the card for themself: assignee/owner, and the card's business unit. */
   user?: { id: string; businessUnitId: string };
+  /** When the work is due (T-520: a callback). */
+  dueAt?: Date | null;
 }
 
 interface Created {
@@ -31,8 +33,9 @@ interface Created {
 async function insertCard(tx: ClientBase, input: SystemTask) {
   const { rows } = await tx.query<Created>(
     `INSERT INTO task.task (tenant_id, board_id, column_id, kind, title, description, team_id,
-                            related_type, related_id, assignee_id, owner_id, business_unit_id)
-     SELECT b.tenant_id, b.id, c.id, 'standalone', $3, $4, b.owner_team, $5, $6, $7, $7, $8
+                            related_type, related_id, assignee_id, owner_id, business_unit_id,
+                            due_at)
+     SELECT b.tenant_id, b.id, c.id, 'standalone', $3, $4, b.owner_team, $5, $6, $7, $7, $8, $9
        FROM task.board b
        JOIN LATERAL (SELECT id FROM task.board_column WHERE board_id = b.id
                       ORDER BY position LIMIT 1) c ON true
@@ -47,6 +50,7 @@ async function insertCard(tx: ClientBase, input: SystemTask) {
       input.related?.id ?? null,
       input.user?.id ?? null,
       input.user?.businessUnitId ?? null,
+      input.dueAt ?? null,
     ],
   );
   return rows[0];

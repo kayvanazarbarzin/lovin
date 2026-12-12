@@ -1,6 +1,7 @@
 // Asterisk over AMI (ADR-005 §CTI 2–3): events on a persistent read-only session
 // (`read=call,agent,cdr,reporting`); call control on short sessions of a separate account with
-// `write=originate`, so the long-lived connection can never change a call.
+// `write=originate,agent`, so the long-lived connection can never change a call. Queue members
+// (T-520) are `PJSIP/<extension>` — the SIP channel driver of Asterisk 20+ (chan_sip is gone).
 import type { BackoffOptions } from '@lavin/events';
 import { amiOnce, startAmi, type AmiEndpoint } from './ami-client.ts';
 import type { AmiMessage } from './ami-protocol.ts';
@@ -9,6 +10,7 @@ import {
   PbxControlUnavailableError,
   type PbxDriver,
   type PbxEventHandlers,
+  type QueueMemberControl,
   type QueueStatus,
 } from './driver.ts';
 
@@ -71,6 +73,32 @@ async function control(config: AsteriskAmiConfig, fields: AmiMessage) {
   await amiOnce(config.control, fields);
 }
 
+/** QueueAdd, or QueuePenalty when the interface is already a member (`write=agent`). */
+function queueMembers(config: AsteriskAmiConfig): QueueMemberControl {
+  return {
+    async setMember({ queue, extension, penalty }) {
+      const member = { Queue: queue, Interface: `PJSIP/${extension}`, Penalty: String(penalty) };
+      try {
+        await control(config, { Action: 'QueueAdd', ...member, MemberName: extension });
+      } catch (error) {
+        if (!(error instanceof Error) || !/already there/i.test(error.message)) throw error;
+        await control(config, { Action: 'QueuePenalty', ...member });
+      }
+    },
+    async removeMember({ queue, extension }) {
+      try {
+        await control(config, {
+          Action: 'QueueRemove',
+          Queue: queue,
+          Interface: `PJSIP/${extension}`,
+        });
+      } catch (error) {
+        if (!(error instanceof Error) || !/not there/i.test(error.message)) throw error;
+      }
+    },
+  };
+}
+
 export function asteriskAmiDriver(config: AsteriskAmiConfig): PbxDriver {
   let ami: ReturnType<typeof startAmi> | undefined;
   const read = (fields: AmiMessage) =>
@@ -106,5 +134,6 @@ export function asteriskAmiDriver(config: AsteriskAmiConfig): PbxDriver {
     },
     health: () => ({ connected: ami?.connected() ?? false, connects: ami?.connects() ?? 0 }),
     stop: async () => ami?.stop(),
+    queueMembers: queueMembers(config),
   };
 }

@@ -7,6 +7,7 @@ import type { Pool } from 'pg';
 import { asteriskAmiDriver } from './asterisk-ami-driver.ts';
 import { amiEndpoint } from './connection-test.ts';
 import { dialPending } from './dialer.ts';
+import { observeQueues, syncQueues } from './queues.ts';
 import { collectRecordings, type RecordingCopier } from './recordings.ts';
 import type { PbxDriver } from './driver.ts';
 import { startConnection } from './gateway.ts';
@@ -35,6 +36,8 @@ export interface CtiRuntimeOptions {
   dialPollMs?: number;
   /** How often connection tests requested by the API are picked up (T-219); default 500 ms. */
   testPollMs?: number;
+  /** How often queue members are synced and queue status observed (T-520); default 5 s. */
+  queuePollMs?: number;
   heartbeatMs?: number;
   /** Recording copies (T-218); off without a mounted recording folder and an object store. */
   recordings?: (Omit<RecordingCopier, 'pool' | 'kek'> & { pollMs?: number }) | undefined;
@@ -81,6 +84,11 @@ async function start(options: CtiRuntimeOptions, workers: Workers, row: Connecti
   const fingerprint = JSON.stringify(row);
   try {
     workers.set(row.id, { fingerprint, driver: await openWorker(options, row) });
+    // A (re)started worker applies its queues' members again (T-520).
+    await options.pool.query(
+      "UPDATE call.queue SET sync_status = 'pending', error = NULL WHERE connection_id = $1",
+      [row.id],
+    );
   } catch (error) {
     workers.set(row.id, { fingerprint, driver: null });
     options.onError(error, row.id);
@@ -140,6 +148,11 @@ export function startCtiRuntime(options: CtiRuntimeOptions) {
     repeat(stopping.signal, options.testPollMs ?? 500, () =>
       testRequestedVersions(options).then(() => undefined, failed),
     ),
+    repeat(stopping.signal, options.queuePollMs ?? 5_000, async () => {
+      const drivers = runningDrivers(workers);
+      await syncQueues(options.pool, drivers).catch(failed);
+      await observeQueues(options.pool, drivers).catch(failed);
+    }),
     recordingLoop(options, stopping.signal),
   ]);
 

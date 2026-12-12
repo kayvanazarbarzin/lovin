@@ -2054,8 +2054,91 @@ paths:
           description: درخواست تماس ثبت شد؛ cti-gateway آن را originate می‌کند (تکرار با همان Idempotency-Key → همان درخواست)
           content:
             application/json:
-              schema: { type: object, required: [id, status], properties: { id: { type: string, format: uuid }, status: { type: string, enum: [requested, dialing, sent, failed, expired] } } }
+              schema: { $ref: '#/components/schemas/DialRequest' }
         '409': { description: 'NO_EXTENSION (کاربر extension ندارد) یا IDEMPOTENCY_KEY_REUSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /cti/calls/scheduled:
+    post:
+      tags: [cti]
+      summary: تماس زمان‌بندی‌شده از extension خود کاربر؛ همان درخواست click-to-call با due_at (T-520، CTI-007)
+      description: >-
+        at زمانی با offset است (رابط کاربری آن را از ورودی جلالی در منطقهٔ زمانی سازمان می‌سازد)، در آینده و حداکثر ۳۰ روز بعد.
+        cti-gateway درخواست را از آن لحظه یک بار شماره‌گیری می‌کند؛ اگر ظرف ۳۰ ثانیه برداشته نشود expired می‌شود.
+      x-permission: cti.call.dial
+      x-feature: feature.cti.queues
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' }, { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to, at]
+              properties:
+                to: { type: string, description: E.164 یا شماره داخلی }
+                at: { type: string, format: date-time }
+                related_type: { type: string }
+                related_id: { type: string }
+      responses:
+        '202': { description: ثبت شد, content: { application/json: { schema: { $ref: '#/components/schemas/DialRequest' } } } }
+        '409': { description: 'NO_EXTENSION یا IDEMPOTENCY_KEY_REUSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /cti/queues:
+    get:
+      tags: [cti]
+      summary: صف‌های مهارت‌محور با اعضای اعمال‌شده و آخرین وضعیت مشاهده‌شده در PBX (T-520)؛ برای سرپرست
+      description: cti.call.view با grant تیم، واحد یا کل سازمان؛ grant فقط «تماس‌های خودم» (کارشناس) → 403.
+      x-permission: cti.call.view
+      x-feature: feature.cti.queues
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CallQueue' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [cti]
+      summary: تعیین مهارت لازم یک صف PBX (ساخت یا تغییر)؛ صف pending می‌شود و cti-gateway اعضا را با penalty = ۵ − سطح تنظیم می‌کند
+      x-permission: cti.connection.configure
+      x-feature: feature.cti.queues
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [connection_id, name, skill]
+              properties:
+                connection_id: { type: string, format: uuid }
+                name: { type: string, pattern: '^[A-Za-z0-9_-]{1,64}$' }
+                skill: { type: string, pattern: '^[a-z0-9_.-]{1,64}$' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CallQueue' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /cti/agents/{id}/skills:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [cti]
+      summary: مهارت‌های یک کارشناس با سطح ۱ تا ۵ (T-520)
+      x-permission: cti.connection.configure
+      x-feature: feature.cti.queues
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AgentSkills' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [cti]
+      summary: جایگزینی مهارت‌های کارشناس؛ صف‌های مهارت‌های تغییرکرده pending می‌شوند (T-520)
+      x-permission: cti.connection.configure
+      x-feature: feature.cti.queues
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AgentSkills' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AgentSkills' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /cti/recordings/{id}/url:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -7509,6 +7592,44 @@ components:
         created_at: { type: string, format: date-time }
         steps: { type: array, items: { $ref: '#/components/schemas/NurtureStep' } }
         enrollments: { type: object, properties: { active: { type: integer }, exited: { type: integer } } }
+    DialRequest:
+      type: object
+      required: [id, status]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [requested, dialing, sent, failed, expired] }
+        due_at: { type: string, format: date-time, nullable: true, description: فقط تماس زمان‌بندی‌شده }
+    CallQueue:
+      type: object
+      required: [id, connection_id, name, skill, sync_status, error, members, synced_at, waiting, observed, observed_at, version]
+      properties:
+        id: { type: string, format: uuid }
+        connection_id: { type: string, format: uuid }
+        name: { type: string }
+        skill: { type: string }
+        sync_status: { type: string, enum: [pending, synced, failed] }
+        error: { type: string, nullable: true, description: 'PBX_CAPABILITY_MISSING | PBX_ERROR: …' }
+        members: { type: array, items: { type: object, properties: { extension: { type: string }, penalty: { type: integer } } } }
+        synced_at: { type: string, format: date-time, nullable: true }
+        waiting: { type: integer, nullable: true }
+        observed: { type: array, nullable: true, items: { type: object, properties: { name: { type: string }, status: { type: string }, paused: { type: boolean } } } }
+        observed_at: { type: string, format: date-time, nullable: true }
+        version: { type: integer }
+    AgentSkills:
+      type: object
+      additionalProperties: false
+      required: [skills]
+      properties:
+        skills:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required: [skill, level]
+            properties:
+              skill: { type: string, pattern: '^[a-z0-9_.-]{1,64}$' }
+              level: { type: integer, minimum: 1, maximum: 5 }
     MediaJob:
       type: object
       required: [id, asset_id, asset_version, kind, params, status, attempts, error, result, created_at, updated_at]

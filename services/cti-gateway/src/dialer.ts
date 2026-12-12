@@ -2,6 +2,8 @@
 // originated through the connection's control account. A claim moves the row to `dialing` under
 // `FOR UPDATE SKIP LOCKED`, so two gateways never dial one request: at most once, never twice. A
 // request nobody picked up within DIAL_TTL_SECONDS expires instead of ringing an agent much later.
+// A scheduled call (T-520) is the same row with `due_at`: it is claimed once that time has come, and
+// its TTL counts from then.
 import type { Pool } from 'pg';
 import type { PbxDriver } from './driver.ts';
 
@@ -17,7 +19,8 @@ interface DialRow {
 
 const EXPIRE = `
   UPDATE call.dial_request SET status = 'expired'
-   WHERE status = 'requested' AND requested_at < now() - make_interval(secs => $1)`;
+   WHERE status = 'requested'
+     AND COALESCE(due_at, requested_at) < now() - make_interval(secs => $1)`;
 
 const CLAIM = `
   UPDATE call.dial_request d SET status = 'dialing'
@@ -25,7 +28,8 @@ const CLAIM = `
    WHERE c.id = d.connection_id
      AND d.id = (SELECT id FROM call.dial_request
                   WHERE status = 'requested' AND connection_id = ANY($1)
-                  ORDER BY requested_at LIMIT 1 FOR UPDATE SKIP LOCKED)
+                    AND COALESCE(due_at, requested_at) <= now()
+                  ORDER BY COALESCE(due_at, requested_at) LIMIT 1 FOR UPDATE SKIP LOCKED)
   RETURNING d.id, d.connection_id, d.extension, d.number, c.outbound_context AS context`;
 
 async function finish(pool: Pool, id: string, error: unknown) {

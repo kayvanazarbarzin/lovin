@@ -24,3 +24,6 @@
 6. **ضبط:** فقط `RecordingRef` (مسیر فایل روی PBX یا کپی رمزگذاری‌شده در SeaweedFS)؛ دانلود با URL امضاشده پس از `cti.recording.view/download` + explicit-deny check (AT-18)؛ retention policy.
 7. شبکه: cti-gateway تنها جزء با دسترسی به VLAN تلفن؛ AMI/ARI هرگز روی شبکه عمومی.
 8. تست مرجع: دو کانتینر Asterisk 20 آزمایشی با dialplan تولید تماس خودکار (SIPp) در CI integration.
+
+### Implementation note (T-520, 2026-12-12)
+- The call-control account is `write=originate,agent`: skill-based queues (CTI-007) set queue members with AMI `QueueAdd` / `QueuePenalty` / `QueueRemove`, which Asterisk files under the `agent` write class. The events account stays read-only. Members are `PJSIP/<extension>` with penalty 5 − skill level; a driver without queue member control answers `PBX_CAPABILITY_MISSING`.

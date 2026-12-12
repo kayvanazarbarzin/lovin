@@ -9,10 +9,12 @@ export {
 export { asteriskAmiDriver, type AsteriskAmiConfig } from './asterisk-ami-driver.ts';
 export { channelOf, e164, toCallEvent, type CallEvent, type ChannelSnapshot } from './calls.ts';
 export {
+  PbxCapabilityMissingError,
   PbxControlUnavailableError,
   type AgentState,
   type PbxDriver,
   type PbxEventHandlers,
+  type QueueMemberControl,
   type QueueStatus,
 } from './driver.ts';
 export {
@@ -24,6 +26,7 @@ export {
 } from './connection-test.ts';
 export { startConnection } from './gateway.ts';
 export { testRequestedVersions, TEST_TTL_SECONDS } from './version-tests.ts';
+export { observeQueues, syncQueues } from './queues.ts';
 export { startCtiRuntime, type CtiRuntimeOptions } from './runtime.ts';
 export { applyCallEvent, reconcile, type Connection } from './store.ts';
 export {

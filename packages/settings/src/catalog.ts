@@ -257,4 +257,8 @@ export const CATALOG: readonly SettingDefinition[] = [
   featureFlag('feature.marketing.seo', 'ممیزی سئو، نقشهٔ سایت و نگاشت کلیدواژه'),
   featureFlag('feature.marketing.nurture', 'برنامه‌های پرورش مخاطب (nurture)'),
   featureFlag('feature.content.media', 'برش ویدئو، فریم و تبدیل قالب (FFmpeg)'),
+  featureFlag(
+    'feature.cti.queues',
+    'صف‌های مهارت‌محور، تماس برگشتی سررسیددار و تماس زمان‌بندی‌شده',
+  ),
 ];

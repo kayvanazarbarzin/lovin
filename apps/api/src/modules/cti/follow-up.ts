@@ -1,12 +1,14 @@
 // call.ended.v1 → follow-up work (T-217, PRD CTI-005, E11.F5), run inbox-deduplicated:
 // - a call that waited in a complaint queue (`cti.follow_up.complaint_queues`) → a complaint case
 //   through the support case starter, so BPM-COMPLAINT-01 and its SLA timer start from it;
-// - otherwise an inbound call no agent answered → a callback task on the team board.
+// - otherwise an inbound call no agent answered → a callback task on the team board: a caller who
+//   gave up in a queue or chose the queue menu's callback (T-520) ends unanswered the same way; with
+//   `feature.cti.queues` the task is due `callback_due_minutes` after the call ended.
 // Both point at the caller's contact (best phone match) and the call row points back at them
 // (`related_type/related_id`, set once), so a replayed or duplicated event opens nothing new.
 import type { EventHandler } from '@lavin/events';
 import { t } from '@lavin/i18n';
-import { readCallFollowUp } from '@lavin/settings';
+import { isFeatureEnabled, readCallFollowUp, type CallFollowUp } from '@lavin/settings';
 import type { ClientBase } from 'pg';
 import { openCase } from '../support/index.ts';
 import { openSystemTask } from '../tasks/index.ts';
@@ -24,13 +26,14 @@ interface EndedCall {
   related_id: string | null;
   contact_ref: string | null;
   identity_id: string | null;
+  ended_at: Date | null;
 }
 
 /** The call, locked, with its caller's best phone match (the call's own identity first). */
 async function lockCall(tx: ClientBase, tenantId: string, callId: string) {
   const { rows } = await tx.query<EndedCall>(
     `SELECT c.id, c.tenant_id, c.direction, c.caller_number, c.queue, c.extension, c.agent_user_id,
-            c.related_id, i.crm_contact_id AS contact_ref, i.id AS identity_id
+            c.related_id, i.crm_contact_id AS contact_ref, i.id AS identity_id, c.ended_at
        FROM call.call c
        LEFT JOIN LATERAL (SELECT id, crm_contact_id FROM cust.identity
                            WHERE tenant_id = c.tenant_id AND unlinked_at IS NULL
@@ -69,12 +72,20 @@ async function complaintCase(tx: ClientBase, call: EndedCall, correlationId: str
   return { type: 'case', id: opened.id };
 }
 
+/** The callback's due time: with `feature.cti.queues`, minutes after the call ended. */
+async function dueOf(tx: ClientBase, call: EndedCall, rules: CallFollowUp) {
+  if (!(await isFeatureEnabled(tx, call.tenant_id, 'feature.cti.queues'))) return null;
+  const ended = call.ended_at ?? new Date();
+  return new Date(ended.getTime() + rules.callback_due_minutes * 60_000);
+}
+
 async function callbackTask(
   tx: ClientBase,
   call: EndedCall,
-  input: { boardKey: string; correlationId: string },
+  input: { rules: CallFollowUp; correlationId: string },
 ) {
-  const { boardKey, correlationId } = input;
+  const { rules, correlationId } = input;
+  const boardKey = rules.missed_call_board;
   const id = await openSystemTask(tx, {
     tenantId: call.tenant_id,
     boardKey,
@@ -84,6 +95,7 @@ async function callbackTask(
       : { type: 'call', id: call.id },
     actorId: ACTOR,
     correlationId,
+    dueAt: await dueOf(tx, call, rules),
   });
   // Thrown, so the event is retried and then parked in the DLQ for a replay once the board exists.
   if (!id) throw new Error(`cti follow-up: tenant has no board "${boardKey}"`);
@@ -100,10 +112,7 @@ export function callFollowUp(): EventHandler {
     if (!complaint && call.extension !== null) return;
     const link = complaint
       ? await complaintCase(tx, call, event.correlation_id)
-      : await callbackTask(tx, call, {
-          boardKey: rules.missed_call_board,
-          correlationId: event.correlation_id,
-        });
+      : await callbackTask(tx, call, { rules, correlationId: event.correlation_id });
     await tx.query(
       `UPDATE call.call SET related_type = $2, related_id = $3,
               identity_id = COALESCE(identity_id, $4)
