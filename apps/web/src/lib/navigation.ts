@@ -23,6 +23,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { href: '/crm/groups', label: 'nav.customerGroups', permission: 'crm.group.view' },
   { href: '/ai/chat', label: 'nav.aiChat', permission: 'ai.chat.use' },
   { href: '/knowledge', label: 'nav.knowledge', permission: 'ai.knowledge.view' },
+  { href: '/cti/supervisor', label: 'cti.supervisor.title', permission: 'cti.supervise.monitor' },
   { href: '/content/brands', label: 'nav.brands', permission: 'content.brand.view' },
   { href: '/content/assets', label: 'nav.assets', permission: 'content.asset.view' },
   { href: '/content/covers', label: 'cover.title', permission: 'content.asset.upload' },

@@ -92,6 +92,8 @@ const CODE_FIELDS = new Set([
   // EVAL human labels (T-409): the judge labelled and the person's verdict (pass | fail)
   'judge',
   'verdict',
+  // supervisor monitor (T-521): listen | whisper | barge
+  'mode',
 ]);
 // AD group names, paths and DNs of group mappings (T-347): ASCII, no address or Persian name.
 const GROUP_REF = /^[A-Za-z0-9 ._,=/-]{1,512}$/;

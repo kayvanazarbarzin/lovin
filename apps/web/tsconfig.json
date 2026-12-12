@@ -44,7 +44,8 @@
     ".next-e2e-experiments/types/**/*.ts",
     ".next-e2e-seo/types/**/*.ts",
     ".next-e2e-nurture/types/**/*.ts",
-    ".next-e2e-covers/types/**/*.ts"
+    ".next-e2e-covers/types/**/*.ts",
+    ".next-e2e-supervisor/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

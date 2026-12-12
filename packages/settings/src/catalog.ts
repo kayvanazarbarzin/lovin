@@ -18,6 +18,7 @@ import {
   FILES_MAX_UPLOAD_MB,
 } from './files.ts';
 import { CALL_FOLLOW_UP_DEFAULT, CALL_FOLLOW_UP_KEY } from './call-follow-up.ts';
+import { MONITOR_NOTICE_DEFINITION } from './call-monitor.ts';
 import { RECORDING_RETENTION_DEFAULT, RECORDING_RETENTION_KEY } from './call-recording.ts';
 import { CONNECTION_TEST_MODE_KEY, CONNECTION_TEST_MODES } from './call-connection-test.ts';
 import { BROADCAST_CAP_DEFAULT, BROADCAST_CAP_KEY } from './broadcast-cap.ts';
@@ -245,6 +246,7 @@ export const CATALOG: readonly SettingDefinition[] = [
   SHORT_LINK_BASE_DEFINITION,
   ATTRIBUTION_DEFINITION,
   QUIET_HOURS_DEFINITION,
+  MONITOR_NOTICE_DEFINITION,
   SCHEDULE_FREEZE_DEFINITION,
   ...OPS_SETTING_DEFINITIONS,
   ...EVAL_SETTING_DEFINITIONS,
@@ -261,4 +263,5 @@ export const CATALOG: readonly SettingDefinition[] = [
     'feature.cti.queues',
     'صف‌های مهارت‌محور، تماس برگشتی سررسیددار و تماس زمان‌بندی‌شده',
   ),
+  featureFlag('feature.cti.monitor', 'نظرسنجی پس از تماس و شنود، نجوا و ورود سرپرست به تماس'),
 ];

@@ -9,6 +9,7 @@ import { channelOf, toCallEvent, type ChannelSnapshot } from './calls.ts';
 import {
   PbxControlUnavailableError,
   type PbxDriver,
+  type CallMonitor,
   type PbxEventHandlers,
   type QueueMemberControl,
   type QueueStatus,
@@ -99,6 +100,20 @@ function queueMembers(config: AsteriskAmiConfig): QueueMemberControl {
   };
 }
 
+const SPY_OPTIONS = { listen: '', whisper: 'w', barge: 'B' } as const;
+
+/** ChanSpy on the agent's channel from the supervisor's phone: `q` no beep, `E` ends with the call. */
+function monitor(config: AsteriskAmiConfig): CallMonitor {
+  return ({ extension, agentExtension, mode, context }) =>
+    control(config, {
+      Action: 'Originate',
+      Channel: `Local/${extension}@${context}`,
+      Application: 'ChanSpy',
+      Data: `PJSIP/${agentExtension},qE${SPY_OPTIONS[mode]}`,
+      Async: 'true',
+    });
+}
+
 export function asteriskAmiDriver(config: AsteriskAmiConfig): PbxDriver {
   let ami: ReturnType<typeof startAmi> | undefined;
   const read = (fields: AmiMessage) =>
@@ -135,5 +150,6 @@ export function asteriskAmiDriver(config: AsteriskAmiConfig): PbxDriver {
     health: () => ({ connected: ami?.connected() ?? false, connects: ami?.connects() ?? 0 }),
     stop: async () => ami?.stop(),
     queueMembers: queueMembers(config),
+    monitor: monitor(config),
   };
 }

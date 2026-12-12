@@ -31,7 +31,9 @@ export type CallEvent =
   /** The caller entered a queue (`QueueCallerJoin`); the complaint flag of T-217 reads it. */
   | { kind: 'queued'; linkedid: string; queue: string }
   /** CEL `LINKEDID_END`: the last channel of the call is gone (exact end, also after transfers). */
-  | { kind: 'callEnd'; linkedid: string; at: Date };
+  | { kind: 'callEnd'; linkedid: string; at: Date }
+  /** The post-call survey IVR's answer (T-521): dialplan `UserEvent(LavinSurvey,Score: <1–5>)`. */
+  | { kind: 'survey'; linkedid: string; score: number; at: Date };
 
 /** Iranian numbers to E.164 (`0912…` → `+98912…`, `0098…` → `+98…`); anything else is null. */
 export function e164(raw: string | undefined, countryCode = '98'): string | null {
@@ -94,6 +96,14 @@ function dialEvent(message: AmiMessage, linkedid: string, at: Date): CallEvent |
   return { kind: 'dialEnd', uniqueid, linkedid, disposition: DIAL_STATUS[status] ?? 'missed', at };
 }
 
+function surveyEvent(message: AmiMessage, linkedid: string, at: Date): CallEvent | null {
+  if (message['UserEvent'] !== 'LavinSurvey') return null;
+  const score = Number(message['Score']);
+  return Number.isInteger(score) && score >= 1 && score <= 5
+    ? { kind: 'survey', linkedid, score, at }
+    : null;
+}
+
 export function toCallEvent(message: AmiMessage, now = new Date()): CallEvent | null {
   if (message['Event'] === 'CEL') return celEvent(message, now);
   const uniqueid = message['Uniqueid'];
@@ -118,6 +128,8 @@ export function toCallEvent(message: AmiMessage, now = new Date()): CallEvent | 
       return { kind: 'bridged', uniqueid, linkedid, at };
     case 'QueueCallerJoin':
       return message['Queue'] ? { kind: 'queued', linkedid, queue: message['Queue'] } : null;
+    case 'UserEvent':
+      return surveyEvent(message, linkedid, at);
     default:
       return null;
   }

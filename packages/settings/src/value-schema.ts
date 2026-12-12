@@ -23,6 +23,7 @@ import {
   maxUploadSchema,
 } from './files.ts';
 import { CALL_FOLLOW_UP_KEY, callFollowUpSchema } from './call-follow-up.ts';
+import { MONITOR_NOTICE_KEY, monitorNoticeSchema } from './call-monitor.ts';
 import { RECORDING_RETENTION_KEY, recordingRetentionSchema } from './call-recording.ts';
 import { BROADCAST_CAP_KEY, broadcastCapSchema } from './broadcast-cap.ts';
 import { CANNED_REPLIES_KEY, cannedRepliesSchema } from './canned-replies.ts';
@@ -60,6 +61,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [CANNED_REPLIES_KEY]: cannedRepliesSchema,
   [CALL_FOLLOW_UP_KEY]: callFollowUpSchema,
   [RECORDING_RETENTION_KEY]: recordingRetentionSchema,
+  [MONITOR_NOTICE_KEY]: monitorNoticeSchema,
   [AI_MODELS_KEY]: aiModelsSchema,
   [AI_REMOTE_PROVIDER_KEY]: aiRemoteProviderSchema,
   [AI_REFUSAL_TOPICS_KEY]: aiRefusalTopicsSchema,

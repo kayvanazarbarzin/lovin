@@ -10,6 +10,7 @@ import type { AuditStore } from '../audit/index.ts';
 import { connectionRoutes } from './connection-routes.ts';
 import { dialRoutes } from './dial.ts';
 import { extensionRoutes } from './extensions.ts';
+import { monitorRoutes } from './monitor-routes.ts';
 import { queueRoutes } from './queue-routes.ts';
 import { recordingRoutes, type RecordingDeps } from './recordings.ts';
 import { streamScreenPops } from './stream.ts';
@@ -97,6 +98,7 @@ export function ctiRoutes(options: CtiOptions): FastifyPluginAsyncZod {
     await app.register(extensionRoutes(options));
     await app.register(dialRoutes(options));
     await app.register(queueRoutes(options));
+    await app.register(monitorRoutes(options));
     if (options.connections)
       await app.register(connectionRoutes({ ...options, ...options.connections }));
     if (options.recordings)

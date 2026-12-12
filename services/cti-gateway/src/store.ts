@@ -6,6 +6,7 @@ import { createEvent, writeOutbox } from '@lavin/events';
 import type { Pool, PoolClient } from 'pg';
 import type { CallEvent, ChannelSnapshot } from './calls.ts';
 import { bridgeLeg, dialLeg, END_DISPOSITION, endDial, type RingingLeg } from './legs.ts';
+import { recordSurvey } from './survey.ts';
 
 export interface Connection {
   id: string;
@@ -220,6 +221,8 @@ async function apply(tx: PoolClient, connection: Connection, event: CallEvent) {
       return endCalls(tx, connection, event.at, { linkedid: event.linkedid });
     case 'queued':
       return firstQueue(tx, connection, event);
+    case 'survey':
+      return recordSurvey(tx, connection, event);
   }
 }
 

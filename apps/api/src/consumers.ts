@@ -14,7 +14,7 @@ import { firstResponder, startReleaseProcess, type AssistDeps } from './modules/
 import { BROADCAST_APPROVED, broadcastFanout } from './modules/broadcasts/index.ts';
 import { brandguardOnReview, REVIEW_CHANGED, startContentReview } from './modules/content/index.ts';
 import { CAMPAIGN_UPDATED, startCampaignReview } from './modules/marketing/index.ts';
-import { callFollowUp } from './modules/cti/index.ts';
+import { callFollowUp, callSurvey, SURVEY_ANSWERED } from './modules/cti/index.ts';
 import { CONVERSATION_UPDATED, identityResolver, inboxRouter } from './modules/inbox/index.ts';
 import { NOTIFICATION_REQUESTED, notificationFanout } from './modules/notify/index.ts';
 import { taskProjector } from './modules/tasks/index.ts';
@@ -95,6 +95,7 @@ export function backgroundConsumers(
     },
     { consumer: 'support-csat', eventTypes: ['case.closed.v1'], handler: requestCsat() },
     { consumer: 'cti-follow-up', eventTypes: ['call.ended.v1'], handler: callFollowUp() },
+    { consumer: 'cti-survey', eventTypes: [SURVEY_ANSWERED], handler: callSurvey() },
     // T-319: tone check only with the AI gateway; the deterministic checks always run
     {
       consumer: 'content-brandguard',

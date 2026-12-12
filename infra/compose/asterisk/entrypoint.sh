@@ -12,12 +12,13 @@ bindaddr = 0.0.0.0
 timestampevents = yes
 
 ; Read-only event account (ADR-005 §CTI 3). \`write = reporting\` only allows status queries
-; such as CoreShowChannels; no originate, redirect or hangup.
+; such as CoreShowChannels; no originate, redirect or hangup. \`user\` reads dialplan UserEvents
+; (the post-call survey answer, T-521).
 [lavin-events]
 secret = ${AMI_EVENTS_SECRET}
 deny = 0.0.0.0/0.0.0.0
 permit = ${AMI_PERMIT:-0.0.0.0/0.0.0.0}
-read = call,agent,cdr,reporting
+read = call,agent,cdr,reporting,user
 write = reporting
 CONF
 # Call-control account (ADR-005 §CTI 3, T-216, T-520): only when a secret is given.

@@ -19,6 +19,10 @@ const TEMPLATES = {
     subject: 'notification.knowledge.gate_failed.subject',
     text: 'notification.knowledge.gate_failed.text',
   },
+  'call.monitored': {
+    subject: 'notification.call.monitored.subject',
+    text: 'notification.call.monitored.text',
+  },
 } satisfies Record<string, { subject: MessageKey; text: MessageKey }>;
 
 export type TemplateName = keyof typeof TEMPLATES;

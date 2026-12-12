@@ -67,6 +67,23 @@ export async function ringingPhone(pbx: TestPbx, extension: string) {
   ]);
 }
 
+/** A phone on `extension` that answers every call (SIPp's built-in UAS). */
+export async function answeringPhone(pbx: TestPbx, extension: string) {
+  const port = 5070 + Number(extension.slice(-1));
+  await pbx.sipp.exec([
+    'sh',
+    '-c',
+    `nohup sipp -sn uas -p ${port} -m 50 -nostdin -timeout 300s >/dev/null 2>&1 &`,
+  ]);
+}
+
+/** A caller who talks to the agent on 5000 and answers the survey with 4 after `waitMs`. */
+export async function surveyedCall(pbx: TestPbx, waitMs: number) {
+  const command = `sipp pbx:5060 -sf /sipp/survey.xml -s 5000 -m 1 -d ${waitMs} -nostdin -timeout 60s`;
+  const result = await pbx.sipp.exec(['sh', '-c', `${command} >/dev/null 2>&1`]);
+  return result.exitCode;
+}
+
 /** INVITEs the phone on `extension` has received so far. */
 export async function invites(pbx: TestPbx, extension: string) {
   const result = await pbx.sipp.exec([

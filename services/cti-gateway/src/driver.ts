@@ -28,6 +28,16 @@ export interface QueueMemberControl {
   removeMember(request: { queue: string; extension: string }): Promise<void>;
 }
 
+export type MonitorMode = 'listen' | 'whisper' | 'barge';
+
+/** Supervisor monitor (T-521): rings the supervisor's extension, then joins the agent's call. */
+export type CallMonitor = (request: {
+  extension: string;
+  agentExtension: string;
+  mode: MonitorMode;
+  context: string;
+}) => Promise<void>;
+
 export interface PbxDriver {
   /** Starts the event connection; one subscription per driver. */
   subscribeEvents(handlers: PbxEventHandlers): void;
@@ -41,6 +51,8 @@ export interface PbxDriver {
   stop(): Promise<void>;
   /** Capability (T-520): skill-based queue members; absent → PBX_CAPABILITY_MISSING. */
   queueMembers?: QueueMemberControl | undefined;
+  /** Capability (T-521): listen / whisper / barge; absent → PBX_CAPABILITY_MISSING. */
+  monitor?: CallMonitor | undefined;
 }
 
 /** Call control was asked of a connection that has no control (write=originate) account. */

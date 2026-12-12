@@ -12,6 +12,7 @@ import { isFeatureEnabled, readCallFollowUp, type CallFollowUp } from '@lavin/se
 import type { ClientBase } from 'pg';
 import { openCase } from '../support/index.ts';
 import { openSystemTask } from '../tasks/index.ts';
+import { scoreLinkedCase } from './call-survey.ts';
 
 const ACTOR = 'cti-follow-up';
 
@@ -27,13 +28,14 @@ interface EndedCall {
   contact_ref: string | null;
   identity_id: string | null;
   ended_at: Date | null;
+  csat: number | null;
 }
 
 /** The call, locked, with its caller's best phone match (the call's own identity first). */
 async function lockCall(tx: ClientBase, tenantId: string, callId: string) {
   const { rows } = await tx.query<EndedCall>(
     `SELECT c.id, c.tenant_id, c.direction, c.caller_number, c.queue, c.extension, c.agent_user_id,
-            c.related_id, i.crm_contact_id AS contact_ref, i.id AS identity_id, c.ended_at
+            c.related_id, i.crm_contact_id AS contact_ref, i.id AS identity_id, c.ended_at, c.csat
        FROM call.call c
        LEFT JOIN LATERAL (SELECT id, crm_contact_id FROM cust.identity
                            WHERE tenant_id = c.tenant_id AND unlinked_at IS NULL
@@ -119,5 +121,8 @@ export function callFollowUp(): EventHandler {
         WHERE id = $1`,
       [call.id, link.type, link.id, call.identity_id],
     );
+    // A survey answered before the case existed (T-521) scores the new case now.
+    const linked = { ...call, related_type: link.type, related_id: link.id };
+    await scoreLinkedCase(tx, linked, event.correlation_id);
   };
 }

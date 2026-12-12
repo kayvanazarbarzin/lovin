@@ -12,6 +12,8 @@ export {
   PbxCapabilityMissingError,
   PbxControlUnavailableError,
   type AgentState,
+  type CallMonitor,
+  type MonitorMode,
   type PbxDriver,
   type PbxEventHandlers,
   type QueueMemberControl,
@@ -26,6 +28,7 @@ export {
 } from './connection-test.ts';
 export { startConnection } from './gateway.ts';
 export { testRequestedVersions, TEST_TTL_SECONDS } from './version-tests.ts';
+export { monitorPending, MONITOR_TTL_SECONDS } from './monitor.ts';
 export { observeQueues, syncQueues } from './queues.ts';
 export { startCtiRuntime, type CtiRuntimeOptions } from './runtime.ts';
 export { applyCallEvent, reconcile, type Connection } from './store.ts';

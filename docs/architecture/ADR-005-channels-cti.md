@@ -27,3 +27,7 @@
 
 ### Implementation note (T-520, 2026-12-12)
 - The call-control account is `write=originate,agent`: skill-based queues (CTI-007) set queue members with AMI `QueueAdd` / `QueuePenalty` / `QueueRemove`, which Asterisk files under the `agent` write class. The events account stays read-only. Members are `PJSIP/<extension>` with penalty 5 − skill level; a driver without queue member control answers `PBX_CAPABILITY_MISSING`.
+
+### Implementation note (T-521, 2026-12-12)
+- The events account also reads the `user` class (still read-only): the post-call survey dialplan answers with `UserEvent(LavinSurvey, Score: n)`, which cti-gateway stores once on the call and, through `call.survey.answered.v1`, on the linked case.
+- Listen / whisper / barge (CTI-007) is an `Originate` from the call-control account (`originate` class, no new write right) of `Local/<supervisor extension>` into `ChanSpy(PJSIP/<agent extension>, qE[w|B])`. The API only records `call.monitor_request`; cti-gateway, the only process on the phone network, sends it and expires it after 30 s.

@@ -212,6 +212,8 @@ export {
   recordingRetentionSchema,
 } from './call-recording.ts';
 export { readRecordingRetention } from './call-recording-read.ts';
+export { MONITOR_NOTICE_KEY } from './call-monitor.ts';
+export { readMonitorNotice } from './call-monitor-read.ts';
 export {
   CONNECTION_TEST_MODE_KEY,
   CONNECTION_TEST_MODES,

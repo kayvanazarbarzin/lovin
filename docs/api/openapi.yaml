@@ -2083,6 +2083,53 @@ paths:
         '202': { description: ثبت شد, content: { application/json: { schema: { $ref: '#/components/schemas/DialRequest' } } } }
         '409': { description: 'NO_EXTENSION یا IDEMPOTENCY_KEY_REUSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
+  /cti/calls/active:
+    get:
+      tags: [cti]
+      summary: تماس‌های جاریِ پاسخ‌داده‌شدهٔ تیم یا واحد سرپرست برای پایش (T-521، CTI-007)
+      description: محدوده با scope grant مجوز cti.supervise.monitor (تیم یا واحد کارشناس) تعیین می‌شود.
+      x-permission: cti.supervise.monitor
+      x-feature: feature.cti.monitor
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ActiveCall' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /cti/calls/{id}/monitor:
+    post:
+      tags: [cti]
+      summary: درخواست شنود، نجوا یا ورود به گفتگوی یک تماس جاری؛ cti-gateway داخلی سرپرست را با ChanSpy زنگ می‌زند (T-521، CTI-007)
+      description: >-
+        هر شروع پایش در audit ثبت می‌شود (cti.supervise.monitor با mode)؛ اگر cti.monitor_notify_agent روشن باشد
+        به کارشناس اعلان داده می‌شود. تماس خارج از تیم یا واحد سرپرست → 403 ثبت‌شده در audit؛ تماس ناشناخته → 404.
+        درخواستی که ظرف ۳۰ ثانیه اجرا نشود expired می‌شود.
+      x-permission: cti.supervise.monitor
+      x-feature: feature.cti.monitor
+      parameters: [ { $ref: '#/components/parameters/Id' }, { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [mode]
+              properties:
+                mode: { type: string, enum: [listen, whisper, barge] }
+      responses:
+        '202':
+          description: ثبت شد
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [requested] }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'CALL_NOT_ACTIVE یا NO_EXTENSION (داخلی سرپرست روی همان PBX)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
   /cti/queues:
     get:
       tags: [cti]
@@ -7599,6 +7646,17 @@ components:
         id: { type: string, format: uuid }
         status: { type: string, enum: [requested, dialing, sent, failed, expired] }
         due_at: { type: string, format: date-time, nullable: true, description: فقط تماس زمان‌بندی‌شده }
+    ActiveCall:
+      type: object
+      required: [id, direction, extension, agent_user_id, agent_name, started_at, answered_at]
+      properties:
+        id: { type: string, format: uuid }
+        direction: { type: string, enum: [inbound, outbound, internal] }
+        extension: { type: string }
+        agent_user_id: { type: string, format: uuid }
+        agent_name: { type: string }
+        started_at: { type: string, format: date-time }
+        answered_at: { type: [string, 'null'], format: date-time }
     CallQueue:
       type: object
       required: [id, connection_id, name, skill, sync_status, error, members, synced_at, waiting, observed, observed_at, version]
