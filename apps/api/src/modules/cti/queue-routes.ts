@@ -12,7 +12,7 @@ import { sendDenied } from '../../deny.ts';
 import type { AuditStore } from '../audit/index.ts';
 import { CONFIGURE } from './connections.ts';
 import {
-  agentSkills,
+  memberSkills,
   listQueues,
   QUEUES_FEATURE,
   replaceSkills,
@@ -107,8 +107,10 @@ function skillRoutes(options: { pool: Pool; audit: AuditStore }): FastifyPluginA
         return sendDenied(options.audit, request, reply, { status: 403, action: CONFIGURE });
       const tenantId = actor.access.tenantId;
       const found = await transaction(options.pool, (tx) =>
-        agentSkills(tx, tenantId, request.params.id),
+        memberSkills(tx, tenantId, request.params.id),
       );
+      if (!found)
+        return sendDenied(options.audit, request, reply, { status: 404, action: CONFIGURE });
       return { skills: found };
     });
     const body = z.strictObject({ skills });

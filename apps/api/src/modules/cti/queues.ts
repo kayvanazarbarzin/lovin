@@ -92,6 +92,15 @@ export async function agentSkills(db: ClientBase, tenantId: string, userId: stri
   return rows;
 }
 
+/** A tenant member's skills, or null when the user is not in the tenant (404, like an unknown id). */
+export async function memberSkills(db: ClientBase, tenantId: string, userId: string) {
+  const { rowCount } = await db.query(
+    'SELECT 1 FROM orgs.user_profile WHERE tenant_id = $1 AND id = $2',
+    [tenantId, userId],
+  );
+  return rowCount === 1 ? agentSkills(db, tenantId, userId) : null;
+}
+
 /** Replaces an agent's skills; the queues of every skill gained, lost or re-levelled go pending. */
 export async function replaceSkills(
   tx: ClientBase,

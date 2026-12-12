@@ -2172,6 +2172,7 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AgentSkills' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [cti]
       summary: جایگزینی مهارت‌های کارشناس؛ صف‌های مهارت‌های تغییرکرده pending می‌شوند (T-520)

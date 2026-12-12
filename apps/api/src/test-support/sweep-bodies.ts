@@ -23,6 +23,19 @@ export const BODY_OVERRIDES: Record<string, Record<string, unknown>> = {
     period_starts_at: '2031-03-20T20:30:00.000Z',
     period_ends_at: '2031-03-21T20:30:00.000Z',
   },
+  'POST /marketing/nurture-programs/{id}/enrollments': {
+    contact_ids: ['1'],
+    segment_version_id: undefined,
+  },
+  'POST /campaigns/{id}/experiments': {
+    target: 'touchpoint_text',
+    touchpoint_id: ID,
+    lead_form_id: undefined,
+    variants: [
+      { key: 'a', text: 'الف', weight: 50, baseline: true },
+      { key: 'b', text: 'ب', weight: 50, baseline: false },
+    ],
+  },
 };
 
 /** Bodies of routes that take text instead of JSON. */

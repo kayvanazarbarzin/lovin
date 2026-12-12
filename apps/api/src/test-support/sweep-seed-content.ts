@@ -1,5 +1,6 @@
 // Security sweep (T-417): the victim tenant's content, marketing and admin rows (sweep-seed.ts).
 import type { Add, Ids, Victim } from './sweep-insert.ts';
+import { seedCampaignWork } from './sweep-seed-marketing.ts';
 
 const DAY = 86_400_000;
 
@@ -21,12 +22,14 @@ export async function seedContent(add: Add, victim: Victim & { account: string }
     chat_id: 'chat-1',
     requested_by: victim.owner,
   });
+  const marketing = await seedMarketing(add, victim);
   return {
     ...drafts,
     render,
     publication,
     asset: await seedAsset(add, victim),
-    ...(await seedMarketing(add, victim)),
+    ...marketing,
+    ...(await seedCampaignWork(add, victim, { ...drafts, ...marketing })),
     ...(await seedAdmin(add, victim)),
   };
 }

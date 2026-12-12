@@ -152,7 +152,8 @@ it('rejected action is never run; only its requester sees it; no ai.tool.execute
 it('create_task with a board in context → confirmed card on that board through POST /tasks', async () => {
   const action = await pendingAction(
     people.agent,
-    'یک کار برای پیگیری تلفنی فردای این مشتری ثبت کن.',
+    // No date words: the tool takes only title/description, and a date invites a due argument.
+    'یک کار برای پیگیری تلفنی این مشتری ثبت کن.',
     { board_id: boardId },
   );
   expect(action).toMatchObject({ tool: 'create_task', status: 'pending' });

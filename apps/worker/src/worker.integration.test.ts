@@ -26,6 +26,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
 import { loadConfig } from './config.ts';
 import { startWorker, type Worker } from './worker.ts';
+import { WORKER_JOBS } from './test-support/worker-jobs.ts';
 
 disableRyukOnWindows();
 const NATS_IMAGE =
@@ -234,49 +235,7 @@ describe('worker crash and restart (T-101)', () => {
     const response = await fetch(worker?.healthUrl ?? '');
     expect(response.status).toBe(200);
     const body = (await response.json()) as { status: string; jobs: Record<string, unknown> };
-    expect(Object.keys(body.jobs).sort()).toEqual(
-      [
-        'ai-release-starter',
-        'analytics-changes',
-        'analytics-refresh',
-        'attribution-refresh',
-        'broadcast-fanout',
-        'campaign-review-starter',
-        'campaign-run',
-        'content-brandguard',
-        'content-metrics',
-        'content-publish',
-        'content-publish-close',
-        'content-review-starter',
-        'cti-follow-up',
-        'engine-relay',
-        'experiment-stop',
-        'external:ai.release.check',
-        'external:ai.release.evaluate',
-        'external:ai.release.rollback',
-        'external:ai.release.stage',
-        'external:campaign.finish',
-        'external:campaign.start',
-        'external:sla.due',
-        'forecast-snapshot',
-        'identity-resolver',
-        'inbox-router',
-        'inbox-sla',
-        'knowledge-gate',
-        'notify-fanout',
-        'nurture-enroll',
-        'nurture-runner',
-        'outbox-relay',
-        'sales-document-workflow',
-        'seo-audit',
-        'support-closer',
-        'support-csat',
-        'support-csat-reply',
-        'support-sla',
-        'support-starter',
-        'task-projector',
-      ].sort(),
-    );
+    expect(Object.keys(body.jobs).sort()).toEqual([...WORKER_JOBS].sort());
   });
 
   it('KPI-03: engine event → board task p95 < 5 s over 100 tasks', async () => {

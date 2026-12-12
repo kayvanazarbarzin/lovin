@@ -30,6 +30,7 @@ const RESOURCES: [prefix: string, params: Record<string, string>][] = [
   ['/channels/broadcasts/{id}', { id: 'broadcast' }],
   ['/inbox/conversations/{id}', { id: 'conversation' }],
   ['/cti/connections/{id}', { id: 'ctiConnection' }],
+  ['/cti/agents/{id}', { id: 'member' }],
   ['/cti/calls/{id}', { id: 'call' }],
   ['/cti/recordings/{id}', { id: 'recording' }],
   ['/brands/{id}', { id: 'brand', versionId: 'brandCoreVersion' }],
@@ -41,8 +42,21 @@ const RESOURCES: [prefix: string, params: Record<string, string>][] = [
   ['/publications/{id}', { id: 'publication' }],
   ['/templates/{id}', { id: 'template' }],
   ['/marketing/workspaces/{id}', { id: 'workspace' }],
-  ['/campaigns/{id}', { id: 'campaign', touchpointId: 'touchpoint', formId: 'leadForm' }],
+  [
+    '/campaigns/{id}',
+    {
+      id: 'campaign',
+      touchpointId: 'touchpoint',
+      formId: 'leadForm',
+      suggestionId: 'campaignSuggestion',
+    },
+  ],
   ['/marketing/segments/{id}', { id: 'segment' }],
+  ['/marketing/seo/pages/{id}', { id: 'leadForm' }],
+  ['/marketing/nurture-programs/{id}', { id: 'nurtureProgram' }],
+  ['/marketing/ad-accounts/{id}', { id: 'adAccount' }],
+  ['/marketing/ad-sets/{id}', { id: 'adSet', day: 'day' }],
+  ['/experiments/{id}', { id: 'experiment' }],
   ['/reports/dashboard/exports/{id}', { id: 'dashboardExport' }],
   ['/ai/actions/{id}', { id: 'aiAction' }],
   ['/ai/prompts/{id}', { id: 'prompt' }],
@@ -70,6 +84,7 @@ export function fill(path: string, ids: Ids, random = false): string | null {
     const resource = entry[1][name];
     if (!resource) throw new Error(`sweep: ${path} parameter ${name} has no resource`);
     if (resource === 'one') return '1';
+    if (resource === 'day') return '2031-03-21';
     if (random) return randomUUID();
     const id = ids[resource];
     if (!id) throw new Error(`sweep: resource ${resource} was not seeded`);

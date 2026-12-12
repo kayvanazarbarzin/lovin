@@ -127,6 +127,8 @@ beforeAll(async () => {
 afterAll(async () => {
   await app?.close();
   await pool?.end();
+  // The runner writes as root into the bind mount; on Linux only it can delete those files.
+  await runner?.exec(['find', '/jobs', '-mindepth', '1', '-delete']);
   await Promise.all([db?.container.stop(), seaweed?.stop(), runner?.stop()]);
   rmSync(jobsDir, { recursive: true, force: true });
 });
