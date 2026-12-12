@@ -27,7 +27,7 @@ crm.account.edit,crm,no,T,,,,M,A,,,,M,,,,,,
 crm.account.merge,crm,no,T,,,,M,,,,,,,,,,,
 crm.account.delete,crm,yes,T,,,,M,,,,,,,,,,,
 crm.account.export,crm,yes,T,,,,M,,,,,,,,,,,
-crm.group.view,crm,no,T,,,,T,T,T,,,T,T,T,,T,T,
+crm.group.view,crm,no,T,,,T,T,T,T,,,T,T,T,,T,T,
 crm.group.manage,crm,no,T,,,,T,,T,,,,,,,,,
 crm.contact.view,crm,no,T,,,,M,A,B,,,M,A,M,,B,M,O
 crm.contact.create,crm,no,T,,,,M,M,,,,,M,M,,,,

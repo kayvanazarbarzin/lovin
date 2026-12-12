@@ -173,6 +173,8 @@ describe('customer groups in business rules', () => {
       const saved = await call(author, 'POST /workflows/definitions', body);
       return `/workflows/definitions/${String(saved.body['id'])}`;
     };
+    // The designer reads the group list for its pickers (crm.group.view, owner 2026-12-12).
+    expect((await call(author, 'GET /customer-groups')).status).toBe(200);
     const unknown = await call(author, `POST ${await save('nowhere')}/validate`);
     expect([unknown.status, unknown.body['code']]).toEqual([422, 'UNKNOWN_GROUP']);
     await group('vanishing', []);
