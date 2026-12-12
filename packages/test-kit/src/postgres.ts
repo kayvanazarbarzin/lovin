@@ -27,6 +27,7 @@ export async function startLavinDatabase(
       host: await freePort(),
     }),
   ).start();
+  settleBeforeStop(container);
   const passwords = { migrator: secret(), app: secret() };
   await withClient({ connectionString: container.getConnectionUri() }, async (admin) => {
     await admin.query(`CREATE ROLE lavin_migrator LOGIN PASSWORD '${passwords.migrator}'`);
@@ -46,6 +47,36 @@ export async function startLavinDatabase(
     migrator: { ...connection, user: 'lavin_migrator', password: passwords.migrator },
     app: { ...connection, user: 'lavin_app', password: passwords.app },
   };
+}
+
+/**
+ * pg-pool resolves `end()` before its sockets close; stopping the container in that gap kills a
+ * closing connection (57P01), which vitest reports as an unhandled error and fails the run. So stop
+ * waits, at most 5 s, until the server holds no Lavin session.
+ */
+function settleBeforeStop(container: StartedPostgreSqlContainer) {
+  const stop = container.stop.bind(container);
+  const admin = { connectionString: container.getConnectionUri() };
+  container.stop = async (options) => {
+    const deadline = Date.now() + 5_000;
+    while (Date.now() < deadline && (await lavinSessions(admin)) > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    return stop(options);
+  };
+}
+
+async function lavinSessions(admin: pg.ClientConfig) {
+  const sql = `SELECT count(*)::int AS open FROM pg_stat_activity
+                WHERE usename IN ('lavin_app', 'lavin_migrator')`;
+  try {
+    return await withClient(admin, async (client) => {
+      const { rows } = await client.query<{ open: number }>(sql);
+      return rows[0]?.open ?? 0;
+    });
+  } catch {
+    return 0; // the server is already down (chaos tests stop it themselves)
+  }
 }
 
 /** Opens a client, runs `work`, always closes the client. */
