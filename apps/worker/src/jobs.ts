@@ -59,6 +59,7 @@ import { marketingConsumers, marketingLoops } from './marketing-loops.ts';
 import { mediaJobs } from './media-jobs.ts';
 import { forecastSnapshots } from './forecast-snapshot.ts';
 import { knowledgeGate } from './knowledge-gate.ts';
+import { productionEval } from './production-eval.ts';
 import { reportExports } from './report-export.ts';
 import { salesDocumentPdf } from './sales-document-pdf.ts';
 import type { Health } from './health.ts';
@@ -286,6 +287,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     recordingRetention(resources, health),
     knowledgeIngestion(resources, health),
     knowledgeGate(resources, health),
+    productionEval(resources, health),
     contentRenders(resources.contentRender, health),
     mediaJobs(resources.mediaJobs, health),
     reportExports(resources.reportExport, health),

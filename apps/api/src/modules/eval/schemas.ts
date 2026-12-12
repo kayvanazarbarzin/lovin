@@ -36,7 +36,7 @@ export const suiteView = z.object({
 
 export const versionView = z.object({
   number: z.int(),
-  source: z.enum(['manual', 'json', 'csv']),
+  source: z.enum(['manual', 'json', 'csv', 'production']),
   note: z.string(),
   case_count: z.int(),
   created_by: z.guid(),

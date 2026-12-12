@@ -9,6 +9,11 @@ export {
 } from './modules/crm/index.ts';
 export { slaDueHandler } from './modules/support/index.ts';
 export { KnowledgeGateError, runKnowledgeGate, type KnowledgeGateDeps } from './knowledge-gate.ts';
+export {
+  ProductionEvalError,
+  runProductionEval,
+  type ProductionEvalDeps,
+} from './production-eval.ts';
 export { inboxRouter, inboxRoutes, markSlaBreaches } from './modules/inbox/index.ts';
 export {
   documentConsumer,

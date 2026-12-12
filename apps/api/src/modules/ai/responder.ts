@@ -103,6 +103,7 @@ async function respond(deps: AssistDeps, tx: ClientBase, turn: Turn) {
     tenantId: conversation.tenant_id,
     conversationId: conversation.id,
     history,
+    production: { channel: conversation.provider, teamId: turn.teamId ?? undefined },
   };
   const answer = await answerCustomer(deps, input).catch(() => ({
     kind: 'handoff' as const,

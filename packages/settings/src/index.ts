@@ -215,6 +215,12 @@ export { readRecordingRetention } from './call-recording-read.ts';
 export { MONITOR_NOTICE_KEY } from './call-monitor.ts';
 export { readMonitorNotice } from './call-monitor-read.ts';
 export {
+  PRODUCTION_SAMPLING_KEY,
+  type ProductionSampling,
+  type SamplingRule,
+} from './eval-production.ts';
+export { readProductionSampling } from './eval-production-read.ts';
+export {
   CONNECTION_TEST_MODE_KEY,
   CONNECTION_TEST_MODES,
   type ConnectionTestMode,

@@ -2276,5 +2276,8 @@
   "cti.supervisor.mode.barge": "Barge in",
   "cti.supervisor.started": "{mode} of {agent}'s call requested; your phone will ring.",
   "cti.supervisor.problem.ended": "This call is no longer live.",
-  "cti.supervisor.problem.noExtension": "You have no extension on this PBX."
+  "cti.supervisor.problem.noExtension": "You have no extension on this PBX.",
+  "eval.production.expected": "A relevant, correct and polite answer to the user's question that claims nothing beyond its sources and says so honestly when it does not know.",
+  "eval.production.note": "Production samples for the scheduled evaluation",
+  "eval.version.source.production": "Production samples"
 }

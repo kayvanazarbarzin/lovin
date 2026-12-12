@@ -27,7 +27,7 @@ interface SuiteChange {
     version: string;
   };
   change: 'created' | 'version_added';
-  source?: 'manual' | 'json' | 'csv';
+  source?: 'manual' | 'json' | 'csv' | 'production';
 }
 
 export async function recordSuiteChange(tx: ClientBase, actor: Actor, input: SuiteChange) {

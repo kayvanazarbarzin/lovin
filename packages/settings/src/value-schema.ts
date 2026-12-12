@@ -24,6 +24,7 @@ import {
 } from './files.ts';
 import { CALL_FOLLOW_UP_KEY, callFollowUpSchema } from './call-follow-up.ts';
 import { MONITOR_NOTICE_KEY, monitorNoticeSchema } from './call-monitor.ts';
+import { PRODUCTION_SAMPLING_KEY, productionSamplingSchema } from './eval-production.ts';
 import { RECORDING_RETENTION_KEY, recordingRetentionSchema } from './call-recording.ts';
 import { BROADCAST_CAP_KEY, broadcastCapSchema } from './broadcast-cap.ts';
 import { CANNED_REPLIES_KEY, cannedRepliesSchema } from './canned-replies.ts';
@@ -71,6 +72,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   ...ENDPOINT_SCHEMAS,
   ...OPS_SCHEMAS,
   ...EVAL_SCHEMAS,
+  [PRODUCTION_SAMPLING_KEY]: productionSamplingSchema,
   ...CRM_LIST_SCHEMAS,
 };
 

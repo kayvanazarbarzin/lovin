@@ -4823,6 +4823,33 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: INVALID_TRANSITION / NOTHING_TO_RETRY }
 
+  /eval/production/cohorts:
+    get:
+      tags: [eval]
+      summary: کیفیت پاسخ‌های واقعی به تفکیک cohort (کانال، تیم، مدل، نسخهٔ prompt) از اجراهای زمان‌بندی‌شدهٔ نمونه‌ها (T-524، EVL-008)
+      description: >-
+        نمونه‌ها طبق eval.production_sampling (نرخ و سقف روزانه برای هر هدف/کانال/تیم) از پاسخ‌های واقعی برداشته و پیش از ورود
+        به eval از PII پاک می‌شوند؛ فقط اجراهای suiteهای داخل scope مجوز eval.run.view شمرده می‌شوند. بازه با زمان پاسخ،
+        پیش‌فرض ۷ روز گذشته، حداکثر ۹۲ روز.
+      x-permission: eval.run.view
+      x-feature: feature.eval.production
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ProductionCohort' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: INVALID_PERIOD, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
   /admin/settings:
     get:
       tags: [admin]
@@ -8488,12 +8515,25 @@ components:
         version: { type: integer, description: نسخهٔ ردیف برای If-Match }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+    ProductionCohort:
+      type: object
+      required: [purpose, channel, team_id, model_version, prompt_version_id, samples, judged, passed, mean_score]
+      properties:
+        purpose: { type: [string, 'null'], description: کلید prompt }
+        channel: { type: string }
+        team_id: { type: [string, 'null'], format: uuid }
+        model_version: { type: string }
+        prompt_version_id: { type: [string, 'null'], format: uuid }
+        samples: { type: integer }
+        judged: { type: integer }
+        passed: { type: integer }
+        mean_score: { type: [number, 'null'] }
     EvalSuiteVersion:
       type: object
       required: [number, source, note, case_count, created_by, created_at]
       properties:
         number: { type: integer }
-        source: { type: string, enum: [manual, json, csv] }
+        source: { type: string, enum: [manual, json, csv, production] }
         note: { type: string }
         case_count: { type: integer }
         created_by: { type: string, format: uuid }

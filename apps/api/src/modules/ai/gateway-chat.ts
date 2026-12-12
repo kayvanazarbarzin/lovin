@@ -38,6 +38,8 @@ export interface ChatRequest {
   messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
   correlationId: string;
   trace: { retrieval_ids: string[]; citations: Citation[]; safety_flags: string[] };
+  /** A production answer (T-524): its channel and team; the gateway may sample it for EVAL. */
+  context?: { channel: string; teamId?: string | undefined } | undefined;
   signal?: AbortSignal;
 }
 
@@ -96,6 +98,10 @@ export async function* chatStream(gateway: AiGateway, request: ChatRequest) {
       temperature: request.temperature,
       messages: request.messages,
       trace: request.trace,
+      context: request.context && {
+        channel: request.context.channel,
+        team_id: request.context.teamId,
+      },
     }),
     signal: request.signal ?? AbortSignal.timeout(600_000),
   });

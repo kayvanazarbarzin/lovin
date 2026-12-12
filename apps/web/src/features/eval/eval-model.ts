@@ -32,7 +32,7 @@ export interface Suite {
 
 export interface SuiteVersion {
   number: number;
-  source: 'manual' | 'json' | 'csv';
+  source: 'manual' | 'json' | 'csv' | 'production';
   note: string;
   case_count: number;
   created_at: string;

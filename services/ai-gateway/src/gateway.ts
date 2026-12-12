@@ -1,6 +1,7 @@
 // Picks the provider and model for a purpose from the tenant's settings and writes the trace row
 // (ADR-004 §8, AI-010). The remote provider is built per call, only after its gate passes.
 import {
+  isFeatureEnabled,
   readAiModels,
   readAiRemoteProvider,
   readIntegrationEndpoints,
@@ -130,6 +131,9 @@ export interface TraceEntry {
   usage: Usage;
   durationMs: number;
   promptVersionId?: string;
+  /** Production calls (T-524): the prompt key, and the channel / team the caller answered for. */
+  purpose?: string;
+  production?: { channel: string; teamId?: string | undefined };
   rag?: {
     retrieval_ids: string[];
     citations: { chunk_id: string; document_id: string; doc_version: number }[];
@@ -141,8 +145,8 @@ export async function writeTrace(pool: pg.Pool, entry: TraceEntry): Promise<stri
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO aiml.response_trace
        (tenant_id, correlation_id, model_version, input_tokens, output_tokens, duration_ms,
-        prompt_version_id, retrieval_ids, citations, safety_flags)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+        prompt_version_id, retrieval_ids, citations, safety_flags, purpose, channel, team_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
     [
       entry.tenantId,
       entry.correlationId,
@@ -154,9 +158,31 @@ export async function writeTrace(pool: pg.Pool, entry: TraceEntry): Promise<stri
       entry.rag?.retrieval_ids ?? [],
       JSON.stringify(entry.rag?.citations ?? []),
       entry.rag?.safety_flags ?? [],
+      entry.purpose ?? null,
+      entry.production?.channel ?? null,
+      entry.production?.teamId ?? null,
     ],
   );
   const id = rows[0]?.id;
   if (!id) throw new Error('trace insert returned no row');
   return id;
+}
+
+export const PRODUCTION_EVAL_FEATURE = 'feature.eval.production';
+
+/**
+ * Keeps a production call's question and answer for the EVAL sampler (T-524) while
+ * `feature.eval.production` is on. The text is not redacted here: the sampler reads each row once,
+ * redacts what it samples and deletes every row it has read.
+ */
+export async function keepExchange(
+  pool: pg.Pool,
+  entry: { tenantId: string; traceId: string; question: string; answer: string },
+) {
+  if (!(await isFeatureEnabled(pool, entry.tenantId, PRODUCTION_EVAL_FEATURE))) return;
+  await pool.query(
+    `INSERT INTO aiml.trace_exchange (trace_id, tenant_id, question, answer)
+     VALUES ($1, $2, $3, $4)`,
+    [entry.traceId, entry.tenantId, entry.question, entry.answer],
+  );
 }

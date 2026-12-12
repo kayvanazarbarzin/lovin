@@ -2276,5 +2276,8 @@
   "cti.supervisor.mode.barge": "ورود به گفتگو",
   "cti.supervisor.started": "درخواست {mode} تماس {agent} ثبت شد؛ تلفن شما زنگ می‌خورد.",
   "cti.supervisor.problem.ended": "این تماس دیگر جاری نیست.",
-  "cti.supervisor.problem.noExtension": "برای شما روی این PBX داخلی تعریف نشده است."
+  "cti.supervisor.problem.noExtension": "برای شما روی این PBX داخلی تعریف نشده است.",
+  "eval.production.expected": "پاسخی مرتبط، درست و محترمانه به پرسش کاربر که چیزی بیرون از منابع ادعا نکند و اگر پاسخ را نمی‌داند، صادقانه بگوید.",
+  "eval.production.note": "نمونه‌های واقعی برای ارزیابی زمان‌بندی‌شده",
+  "eval.version.source.production": "نمونه‌های واقعی"
 }

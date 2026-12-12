@@ -7,6 +7,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { loadAccess } from '@lavin/authz';
 import { runnerStep, type RunnerDeps } from '@lavin/eval-service';
+import { isFeatureEnabled } from '@lavin/settings';
 import { createPerson, type TestIssuer, type TestPerson } from '@lavin/test-kit';
 import { expect } from 'vitest';
 import { buildApp } from '../app.ts';
@@ -102,6 +103,7 @@ export async function startEvalRunStack(issuer: TestIssuer, options: { embed?: E
     ),
     authorizer: { access: (principal) => loadAccess(pool, principal) },
     audit,
+    features: { enabled: (tenantId, key) => isFeatureEnabled(pool, tenantId, key) },
     readiness: {},
     issuer: issuer.issuer,
     modules: [

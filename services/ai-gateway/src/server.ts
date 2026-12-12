@@ -9,6 +9,7 @@ import type { VerifyServiceToken } from './auth.ts';
 import {
   activePrompt,
   enginesReady,
+  keepExchange,
   promptVersion,
   resolveModel,
   writeTrace,
@@ -57,6 +58,13 @@ const chatBody = z
           .array(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/))
           .max(20)
           .default([]),
+      })
+      .optional(),
+    /** A production call (T-524): where the answer goes; such calls may be sampled for EVAL. */
+    context: z
+      .strictObject({
+        channel: z.string().regex(/^[a-z][a-z0-9_]{0,31}$/),
+        team_id: z.uuid().optional(),
       })
       .optional(),
   })
@@ -192,32 +200,51 @@ async function chat(options: ServerOptions, request: FastifyRequest, reply: Fast
     started,
     ...(input.promptVersionId ? { promptVersionId: input.promptVersionId } : {}),
     ...(input.trace ? { rag: input.trace } : {}),
+    ...productionOf(input),
   };
   await pipeEvents(options, reply.raw, context, { first, events });
 }
+
+/** The trace fields of a production call: prompt key, channel, team and the last user question. */
+function productionOf(input: Pick<ChatBody, 'prompt_key' | 'context' | 'messages'>) {
+  if (!input.context) return {};
+  const question = input.messages.findLast((message) => message.role === 'user')?.content ?? '';
+  const { channel, team_id: teamId } = input.context;
+  return {
+    ...(input.prompt_key ? { purpose: input.prompt_key } : {}),
+    production: { channel, teamId },
+    question,
+  };
+}
+
+type PipeContext = Omit<TraceEntry, 'usage' | 'durationMs'> & {
+  started: number;
+  question?: string;
+};
 
 /** Writes SSE events; the trace row is written when the runtime reports its usage. */
 async function pipeEvents(
   options: ServerOptions,
   raw: ServerResponse,
-  context: Omit<TraceEntry, 'usage' | 'durationMs'> & { started: number },
+  context: PipeContext,
   stream: { first: IteratorResult<ChatEvent>; events: AsyncIterator<ChatEvent> },
 ) {
   const send = (event: string, data: object) =>
     raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  let answer = '';
   try {
     for (let next = stream.first; !next.done; next = await stream.events.next()) {
       const event = next.value;
       if (event.type === 'delta') {
+        answer += event.text;
         send('delta', { text: event.text });
         continue;
       }
       const durationMs = performance.now() - context.started;
-      const traceId = await writeTrace(options.pool, {
-        ...context,
-        usage: event.usage,
-        durationMs,
-      });
+      const { question, ...entry } = context;
+      const traceId = await writeTrace(options.pool, { ...entry, usage: event.usage, durationMs });
+      if (question !== undefined)
+        await keepExchange(options.pool, { tenantId: entry.tenantId, traceId, question, answer });
       send('done', { trace_id: traceId, ...usageJson(event.usage) });
     }
   } catch (error) {

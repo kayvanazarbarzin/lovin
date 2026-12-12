@@ -26,7 +26,7 @@ export interface SuiteRow {
 export interface VersionRow {
   id: string;
   number: number;
-  source: 'manual' | 'json' | 'csv';
+  source: 'manual' | 'json' | 'csv' | 'production';
   note: string;
   case_count: number;
   created_by: string;

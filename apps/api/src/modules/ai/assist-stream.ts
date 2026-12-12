@@ -97,7 +97,9 @@ async function streamModel(
   const tenantId = exchange.request.access?.tenantId ?? '';
   const disconnected = new AbortController();
   const signal = AbortSignal.any([disconnected.signal, AbortSignal.timeout(600_000)]);
-  const events = chatStream(options.gateway, { ...prepared.request, signal });
+  const teamId = exchange.request.access?.teamIds[0];
+  const context = { channel: 'app', teamId };
+  const events = chatStream(options.gateway, { ...prepared.request, context, signal });
   let first: IteratorResult<ChatEvent>;
   try {
     first = await events.next();

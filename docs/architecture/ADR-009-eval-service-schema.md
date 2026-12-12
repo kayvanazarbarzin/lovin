@@ -58,3 +58,14 @@ nothing fills it. `eval` is a reserved schema name; a new schema needs an ADR an
 Given 2026-12-10: schema `eval` and this design as written; the judge model is chosen by the system
 admin in the AI models settings (purpose `judge`), default = the local chat model for now;
 `eval.knowledge_gate` per tenant, off by default.
+
+## Implementation note (T-524, 2026-12-12)
+Production samples (EVL-008, flag `feature.eval.production`): a production call (the API sends the
+channel and team as `context`) records its prompt key, channel and team on `aiml.response_trace`;
+only while the flag is on, the gateway also keeps its last question and answer in
+`aiml.trace_exchange`. The worker job (`runProductionEval`, API code) reads each kept row once,
+samples it by `eval.production_sampling` (first matching rule: rate, daily maximum), stores the
+sampled ones redacted (`maskPii` + long digit runs) in `eval.production_sample` and deletes every
+row it read. A scheduled run reuses the runner unchanged: the production suite's owner adds a
+`production` suite version (one case per sample, keyed by its id) and starts a `fixture` run with
+the recorded answers, so judges, labels and the agreement report apply as for golden sets.

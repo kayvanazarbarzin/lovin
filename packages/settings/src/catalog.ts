@@ -19,6 +19,7 @@ import {
 } from './files.ts';
 import { CALL_FOLLOW_UP_DEFAULT, CALL_FOLLOW_UP_KEY } from './call-follow-up.ts';
 import { MONITOR_NOTICE_DEFINITION } from './call-monitor.ts';
+import { PRODUCTION_SAMPLING_DEFINITION } from './eval-production.ts';
 import { RECORDING_RETENTION_DEFAULT, RECORDING_RETENTION_KEY } from './call-recording.ts';
 import { CONNECTION_TEST_MODE_KEY, CONNECTION_TEST_MODES } from './call-connection-test.ts';
 import { BROADCAST_CAP_DEFAULT, BROADCAST_CAP_KEY } from './broadcast-cap.ts';
@@ -250,6 +251,7 @@ export const CATALOG: readonly SettingDefinition[] = [
   SCHEDULE_FREEZE_DEFINITION,
   ...OPS_SETTING_DEFINITIONS,
   ...EVAL_SETTING_DEFINITIONS,
+  PRODUCTION_SAMPLING_DEFINITION,
   ...ENDPOINT_DEFINITIONS,
   ...CRM_LIST_DEFINITIONS,
   featureFlag('feature.sales.forecast', 'سهمیه‌ها، قلمروها و پیش‌بینی فروش'),
@@ -264,4 +266,5 @@ export const CATALOG: readonly SettingDefinition[] = [
     'صف‌های مهارت‌محور، تماس برگشتی سررسیددار و تماس زمان‌بندی‌شده',
   ),
   featureFlag('feature.cti.monitor', 'نظرسنجی پس از تماس و شنود، نجوا و ورود سرپرست به تماس'),
+  featureFlag('feature.eval.production', 'ارزیابی نمونه‌های واقعی پاسخ‌های هوش مصنوعی'),
 ];

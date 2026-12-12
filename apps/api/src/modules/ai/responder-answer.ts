@@ -66,6 +66,8 @@ export async function answerCustomer(
     correlationId: string;
     /** EVAL runs (T-403): the prompt version under test instead of the active one. */
     promptVersionId?: string | undefined;
+    /** A live conversation (T-524): its channel and team, so the answer may be sampled. */
+    production?: { channel: string; teamId?: string | undefined };
   },
 ): Promise<Answer> {
   const context = {
@@ -81,7 +83,8 @@ export async function answerCustomer(
     routingKey: input.conversationId,
   });
   if (prepared.kind === 'answered') return { kind: 'handoff', reason: 'not_answered' };
-  const raw = await chatOnce(deps.gateway, withHandoffRule(prepared.request));
+  const request = { ...withHandoffRule(prepared.request), context: input.production };
+  const raw = await chatOnce(deps.gateway, request);
   if (asksForHuman(raw.text, input.conversationId)) return { kind: 'handoff', reason: 'model' };
   const { filter } = prepared;
   const text = (filter.push(raw.text) + filter.end()).trim();

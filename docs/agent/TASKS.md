@@ -1215,11 +1215,11 @@ Done when: integration with the real local model: summary and labels are stored 
 Evidence:
 
 ### T-524 · Production sample evaluation (EVL-008)
-Status: todo · Size: M · Mode: single · Depends: T-501
+Status: done · Size: M · Mode: single · Depends: T-501
 Read: PRD EVL-008 (search); ADR-009; `services/eval-service`; `apps/api/src/modules/eval` (runs, report, labels); `aiml.response_trace`
 Do: sampling policy per purpose / channel / team (rate, daily maximum) over `aiml.response_trace`; samples are redacted before they enter `eval`; scheduled judge runs over the samples; cohorts by channel, team, model and prompt version; human labels on samples feed the agreement report; behind flag `eval.production`.
 Done when: integration: the sample rate holds within tolerance over 1 000 seeded traces; stored samples contain none of the PII in the redaction fixture; a scheduled run scores samples per cohort; access follows `eval.run.view`.
-Evidence:
+Evidence: 2026-12-12 — `eval-production.integration` 4/4 (1 000 seeded traces with kept exchanges: telegram rule rate 0.2 → sample count within ±40 of 160 with a seeded draw, app rule daily_max 30 → exactly 30, every exchange deleted; no sample holds any value of the PII fixture (phones in Latin/Persian/+98, national id, card, email, IBAN, account number); one scheduled `fixture` run of the production suite judged by the runner, `GET /eval/production/cohorts` per channel with judged = samples and a mean score; analyst in the suite's unit sees the same, analyst of another unit none, viewer 403, other tenant 404 FEATURE_DISABLED; no second run before `run_every_hours`); gateway `production.integration` 2/2 (context → purpose/channel/team on the trace; exchange kept only with the flag on and only for calls with context); unit `production-sampling.test` 3/3; regression eval-run/suite/labels/report, knowledge-gate, responder, assist integration 32/32 (a first parallel run had one transient failure, the rerun was green); `pnpm lint`, `pnpm typecheck`, `openapi:diff` 0 problems.
 
 ### T-525 · Quality drift and token usage dashboard (EVL-008)
 Status: todo · Size: M · Mode: single · Depends: T-524
