@@ -66,7 +66,11 @@ export const brandSources = (core: ApprovedCore): CopySource[] =>
   }));
 
 /** Provenance of one generated piece (`text` = the piece, for the sources it cites). */
-export const aiMeta = (copy: GeneratedCopy, core: ApprovedCore, text: string) => ({
+export const aiMeta = (
+  copy: GeneratedCopy,
+  core: Pick<ApprovedCore, 'id' | 'number'>,
+  text: string,
+) => ({
   prompt_key: copy.promptKey,
   prompt_version: copy.promptVersion,
   model_version: copy.modelVersion,

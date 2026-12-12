@@ -4,6 +4,7 @@ export { REVIEW_CARD, REVIEW_CHANGED } from './review.ts';
 export { reviewHook } from './review-hook.ts';
 export { brandguardOnReview } from './brandguard.ts';
 export { brandVoiceText } from './ai-copy.ts';
+export { campaignBrand, startAiDrafts, type CampaignBrand } from './campaign-copy.ts';
 export { startContentReview, type ReviewEngine } from './review-starter.ts';
 export { renderPendingContent, type RenderJobDeps } from './render-job.ts';
 export { retryPublishCloses } from './publication-close.ts';

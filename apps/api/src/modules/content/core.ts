@@ -14,6 +14,7 @@ import {
   type Actor,
   type BrandRow,
 } from './brands.ts';
+import type { AiMeta } from './ai-copy.ts';
 import type { CoreSections } from './core-sections.ts';
 
 export interface CoreVersionRow {
@@ -27,6 +28,8 @@ export interface CoreVersionRow {
   created_at: Date;
   approved_by: string | null;
   approved_at: Date | null;
+  /** Provenance when the draft is an AI suggestion (T-527). */
+  ai: AiMeta | null;
 }
 
 export type CoreStepResult =
@@ -34,7 +37,7 @@ export type CoreStepResult =
   | { kind: 'missing' | 'version_missing' | 'state' | 'same_author' };
 
 const COLUMNS = `v.id, v.brand_id, v.number, v.sections, v.status, v.restored_from, v.created_by,
-  v.created_at, v.approved_by, v.approved_at`;
+  v.created_at, v.approved_by, v.approved_at, v.ai`;
 
 export async function listCoreVersions(db: Queryable, brandId: string) {
   const { rows } = await db.query<CoreVersionRow>(

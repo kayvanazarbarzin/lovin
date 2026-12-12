@@ -94,11 +94,8 @@ function ask(deps: CopyDeps, request: CopyRequest, offered: CopySource[], ground
   });
 }
 
-export async function generateCopy(
-  deps: CopyDeps,
-  access: Access,
-  request: CopyRequest,
-): Promise<GeneratedCopy> {
+/** The model's unchecked answer and the sources it was offered (brand statements, then knowledge). */
+export async function groundedAnswer(deps: CopyDeps, access: Access, request: CopyRequest) {
   const grounding = await ground(deps, access, request.query);
   const knowledge = grounding.sources.map((chunk) => ({
     text: `${chunk.title}: ${chunk.content}`,
@@ -111,22 +108,32 @@ export async function generateCopy(
   }));
   const offered = [...request.brandSources, ...knowledge];
   const answer = await ask(deps, request, offered, grounding);
+  return {
+    offered,
+    answer,
+    provenance: {
+      promptKey: request.promptKey,
+      sources: offered.map((source, index) => ({ ...source.ref, n: index + 1 })),
+      traceId: answer.traceId,
+      modelVersion: answer.modelVersion,
+      promptVersion: await promptVersionOf(deps.pool, answer.traceId),
+    },
+  };
+}
+
+export async function generateCopy(
+  deps: CopyDeps,
+  access: Access,
+  request: CopyRequest,
+): Promise<GeneratedCopy> {
+  const { offered, answer, provenance } = await groundedAnswer(deps, access, request);
   const checked = checkCopy(answer.text, {
     sources: offered.map((source) => source.text),
     forbidden: request.forbidden,
   });
   const trace = { tenantId: access.tenantId, traceId: answer.traceId, flags: checked.flags };
   await addTraceFlags(deps.pool, trace);
-  return {
-    promptKey: request.promptKey,
-    text: checked.text,
-    flags: checked.flags,
-    removed: checked.removed,
-    sources: offered.map((source, index) => ({ ...source.ref, n: index + 1 })),
-    traceId: answer.traceId,
-    modelVersion: answer.modelVersion,
-    promptVersion: await promptVersionOf(deps.pool, answer.traceId),
-  };
+  return { ...provenance, text: checked.text, flags: checked.flags, removed: checked.removed };
 }
 
 /** The offered sources a piece of the generated copy cites. */

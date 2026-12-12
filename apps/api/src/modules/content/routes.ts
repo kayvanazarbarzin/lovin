@@ -40,6 +40,7 @@ import { batchRoutes } from './draft-batch-routes.ts';
 import { templateRoutes } from './template-routes.ts';
 import { coverRoutes } from './covers.ts';
 import { mediaJobRoutes } from './media-job-routes.ts';
+import { voiceSuggestRoute } from './voice-suggest.ts';
 
 /** Object storage + scanner for assets (without it uploads and downloads answer 503), etc. */
 export type ContentOptions = ContentDeps;
@@ -171,5 +172,6 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(brandguardRoutes(options));
     await app.register(mediaJobRoutes(options));
     await app.register(coverRoutes(options));
+    await app.register(voiceSuggestRoute(options));
   };
 }

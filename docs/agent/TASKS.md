@@ -1236,11 +1236,11 @@ Done when: integration: a guest's JWT has no moderator claim and the organiser's
 Evidence: 2026-12-12 — blocked: recording (half of `Done when`) needs the owner decision on the recording service (Jibri container) and its storage + default retention; see STATE open questions. Not started, so room policy and recording land together.
 
 ### T-527 · AI suggestions for campaigns and brand (AI-009)
-Status: todo · Size: M · Mode: single · Depends: T-501
+Status: done · Size: M · Mode: single · Depends: T-501
 Read: PRD AI-009 (search); `apps/api/src/modules/content/ai-copy.ts`, `brandguard.ts`; `apps/api/src/modules/marketing/campaigns.ts`; `apps/api/src/modules/ai` (actions, guard, release-*)
 Do: campaign suggestion (segment, channels, schedule, touchpoint copy) from the brief and past results, and brand-voice suggestions from the brand core, both stored as drafts a person must accept; nothing publishes or sends without human approval; prompts in the registry behind the EVAL gate.
 Done when: integration with the real local model: a suggestion is stored as a draft with provenance; accept creates the campaign steps, reject leaves nothing; publishing without approval is refused; an eval suite exists for the prompt.
-Evidence:
+Evidence: 2026-12-12 `campaign-suggest.integration.test.ts` 5/5 on the real gateway + Ollama qwen2.5:7b/bge-m3 (195 s; rerun with the final parser together with `content-ai.integration.test.ts` 9/9, 251 s): suggestion stored as draft with provenance (prompt key/version, model, trace with the prompt version, Brand Core version), no touchpoints/drafts; reject → nothing created, accept afterwards 409 SUGGESTION_DECIDED; accept → one touchpoint per step (channel, start + day, segment) with an AI draft each; submitting such a draft for review → 409 AI_VERSION_NOT_ACCEPTED (nothing publishes without a person); viewer 403, other unit 404; brand voice → draft core version 2 with `ai`, author approve → 409 SECOND_APPROVER_REQUIRED, approved core unchanged; golden sets `docs/eval/marketing-campaign-plan.csv` (4) and `content-brand-voice.csv` (2) import as EVAL suites. Unit: suggestions.test 4/4, api content/marketing/ai modules 131 passed (prompt-registry integration 3/3 with hook timeout); api typecheck + eslint clean; `openapi:diff` 0 problems.
 
 ### T-528 · Smart publishing: best-time suggestions (PRD §4 P1)
 Status: todo · Size: S · Mode: single · Depends: T-501

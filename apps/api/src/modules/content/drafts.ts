@@ -138,7 +138,7 @@ export interface NewDraft {
   format: string;
   title: string;
   body: DraftBody;
-  origin?: { campaignId: string; ideaId: string };
+  origin?: { campaignId: string; ideaId: string | null };
 }
 
 /** The brand must already be in the caller's create scope (checked by the route). */

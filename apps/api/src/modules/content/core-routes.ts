@@ -21,6 +21,7 @@ import {
   type CoreVersionRow,
 } from './core.ts';
 import { coreSections } from './core-sections.ts';
+import { aiMetaView } from './draft-schema.ts';
 
 interface ContentOptions {
   pool: Pool;
@@ -30,7 +31,7 @@ interface ContentOptions {
 const tags = ['content'];
 const brandParams = z.object({ id: z.guid() });
 const versionParams = z.object({ id: z.guid(), versionId: z.guid() });
-const versionView = z.object({
+export const versionView = z.object({
   id: z.guid(),
   brand_id: z.guid(),
   number: z.number().int(),
@@ -41,9 +42,10 @@ const versionView = z.object({
   created_at: z.iso.datetime(),
   approved_by: z.guid().nullable(),
   approved_at: z.iso.datetime().nullable(),
+  ai: aiMetaView.nullable(),
 });
 
-const toView = (row: CoreVersionRow) => ({
+export const toView = (row: CoreVersionRow) => ({
   ...row,
   created_at: row.created_at.toISOString(),
   approved_at: row.approved_at?.toISOString() ?? null,

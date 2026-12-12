@@ -2303,6 +2303,19 @@ paths:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/BrandCoreVersion' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /brands/{id}/core/voice-suggestion:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: پیشنهاد لحن برند با مدل محلی (prompt content.brand_voice) به‌صورت نسخهٔ پیش‌نویس Brand Core با منشأ ai؛ تأیید با نفر دوم — T-527
+      x-permission: content.brand.manage
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/BrandCoreVersion' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'NO_APPROVED_BRAND_CORE | NO_USABLE_SUGGESTION' }
+        '502': { description: 'خطای درگاه AI' }
+        '503': { description: 'AI_NOT_CONFIGURED یا prompt فعال نیست' }
+
   /brands/{id}/core/versions/{versionId}/approve:
     parameters: [ { $ref: '#/components/parameters/Id' }, { name: versionId, in: path, required: true, schema: { type: string, format: uuid } } ]
     post:
@@ -3089,6 +3102,66 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CampaignStep' } } } } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+
+  /campaigns/{id}/suggestions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [marketing]
+      summary: پیشنهادهای AI یک کمپین (جدیدترین اول) — T-527
+      x-permission: marketing.campaign.view
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CampaignSuggestion' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [marketing]
+      summary: پیشنهاد برنامهٔ کمپین (کانال، روز، بخش مخاطب، متن) از بریف، Brand Core تأییدشده و نتایج گذشته با مدل محلی (prompt marketing.campaign_plan)؛ فقط پیش‌نویس ذخیره می‌شود
+      x-permission: marketing.campaign.edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [brand_id, brief]
+              properties:
+                brand_id: { type: string, format: uuid, description: 'برندی که کاربر روی آن پیش‌نویس محتوا می‌سازد' }
+                brief: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CampaignSuggestion' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'CAMPAIGN_LOCKED' }
+        '422': { description: 'NO_APPROVED_BRAND_CORE | NO_USABLE_STEPS' }
+        '502': { description: 'خطای درگاه AI' }
+        '503': { description: 'AI_NOT_CONFIGURED یا prompt فعال نیست' }
+
+  /campaigns/{id}/suggestions/{suggestionId}/accept:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: suggestionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [marketing]
+      summary: پذیرش پیشنهاد — هر گام یک touchpoint با پیش‌نویس محتوای AI (تا ذخیرهٔ نسخهٔ انسانی وارد بازبینی نمی‌شود)
+      x-permission: marketing.campaign.edit
+      x-events: [marketing.touchpoint.created.v1, content.draft.changed.v1]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SuggestionDecision' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'CAMPAIGN_LOCKED | SUGGESTION_DECIDED' }
+        '422': { description: 'NO_APPROVED_BRAND_CORE | UNKNOWN_SEGMENT_VERSION' }
+
+  /campaigns/{id}/suggestions/{suggestionId}/reject:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: suggestionId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [marketing]
+      summary: رد پیشنهاد — چیز دیگری تغییر نمی‌کند
+      x-permission: marketing.campaign.edit
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SuggestionDecision' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'SUGGESTION_DECIDED' }
 
   /campaigns/{id}/touchpoints:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -6408,6 +6481,40 @@ components:
         created_at: { type: string, format: date-time }
         approved_by: { type: string, format: uuid, nullable: true }
         approved_at: { type: string, format: date-time, nullable: true }
+        ai: { oneOf: [ { $ref: '#/components/schemas/AiProvenance' }, { type: 'null' } ], description: 'منشأ پیشنهاد AI لحن برند (T-527)' }
+    CampaignSuggestion:
+      type: object
+      required: [id, campaign_id, brand_id, brief, status, steps, ai, created_by, created_at, decided_by, decided_at]
+      properties:
+        id: { type: string, format: uuid }
+        campaign_id: { type: string, format: uuid }
+        brand_id: { type: string, format: uuid }
+        brief: { type: string }
+        status: { type: string, enum: [draft, accepted, rejected] }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [channel, day, segment_version_id, text, flags, removed]
+            properties:
+              channel: { type: string, enum: [bale, rubika, telegram, email, sms, instagram, website] }
+              day: { type: integer, description: 'روز از شروع کمپین (۰ = روز اول)' }
+              segment_version_id: { type: string, format: uuid, nullable: true }
+              text: { type: string }
+              flags: { type: array, items: { type: string } }
+              removed: { type: object, properties: { uncited_claim: { type: integer }, forbidden_word: { type: integer } } }
+        ai: { $ref: '#/components/schemas/AiProvenance' }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        decided_by: { type: string, format: uuid, nullable: true }
+        decided_at: { type: string, format: date-time, nullable: true }
+    SuggestionDecision:
+      type: object
+      required: [suggestion, touchpoint_ids, draft_ids]
+      properties:
+        suggestion: { $ref: '#/components/schemas/CampaignSuggestion' }
+        touchpoint_ids: { type: array, items: { type: string, format: uuid } }
+        draft_ids: { type: array, items: { type: string, format: uuid } }
     RoomToken:
       type: object
       required: [url, token, expires_at]
