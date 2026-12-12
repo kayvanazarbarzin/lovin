@@ -1,0 +1,58 @@
+# ADR-010 — Speech-to-text and media processing (STT service, FFmpeg worker, sandbox)
+
+- Status: Accepted (owner decisions 2026-12-11, T-502)
+- Refs: ADR-000, ADR-004 item 9, ADR-005 (recordings), ADR-008 §2/§4, ADR-009 (lease queue), PRD CNT-011, CNT-012, CTI-008
+
+## Context
+P1 needs Persian transcripts of calls (CTI-008) and of content video/audio, subtitles, clips, frames and
+thumbnails (CNT-011, CNT-012). Speech models and FFmpeg are heavy, slow and parse untrusted media, so
+they must not run inside the API or the general worker, must work offline, and must not change the
+licence posture (AGPL/GPL code may not be linked). No schema exists for media jobs yet.
+
+## Decision
+1. **STT service `services/stt-service`** (new container, profile `stt`): one HTTP endpoint on the
+   internal network, `POST /transcribe` (object key → segments `{start, end, text, confidence}`).
+   Two engines, chosen per install by setting `media.stt` (`engine: cpu | gpu`, model name):
+   - default **CPU: faster-whisper** (CTranslate2, int8) with a Whisper model sized for the host;
+   - **GPU profile: Whisper large-v3** (`docker-compose.gpu.yml` adds `gpus: all`).
+   The engine is picked on the owner's hardware by WER and real-time factor on a Persian sample set
+   (method and numbers recorded in T-517's evidence); both stay selectable. Model files are baked into
+   or mounted into the image offline; the service never downloads at run time (no egress).
+2. **Media worker `services/media-worker`** (new container, profile `media`): runs FFmpeg as a child
+   process (LGPL build, invoked as a program, never linked) for clips, frames, audio extraction,
+   subtitle burn-in and thumbnails. Sandbox: no network (`network_mode: none` for the job runner;
+   files in and out through a shared tmpfs handed over by the worker), read-only root, non-root user,
+   `cap_drop: ALL`, `no-new-privileges`, CPU/memory/pids limits, per-job wall-time and output-size
+   limits, one job per process (a crash or timeout kills only that job). Inputs are ClamAV-scanned
+   files from `packages/files` only; URLs are never fetched.
+3. **Job queue** as in ADR-009: rows in the owning schema are the queue (`FOR UPDATE SKIP LOCKED` +
+   lease, attempt counter, max 2); outbox events reach NATS and wake idle runners; slow poll as the
+   fallback. A job's result and its `done` status are written in one transaction.
+4. **Storage, no new schema.** Call transcripts live in `call` (per recording, segments, redacted
+   text, review status); content transcripts, subtitles (WebVTT/SRT), clips and thumbnails live in
+   `cntn` as asset versions and their media jobs. Every table has `tenant_id`.
+5. **Retention and PII.** A call transcript follows its recording's `retain_until` and consent; PII
+   redaction (phone, card, national id, e-mail) runs before any text reaches the LLM or search; the
+   raw transcript is readable only with the recording permission. Content transcripts follow the
+   asset. Audio never leaves the host; audit on every transcript read/export.
+6. **Access** through adapters only: the API/worker call `services/stt-service` and the media worker
+   through a client in `packages/` (ADR-000); jobs and results are checked with `packages/authz`.
+
+## Alternatives considered
+- whisper.cpp on CPU: MIT and small, but faster-whisper gives better speed per core with int8 and
+  word timestamps; may replace it later behind the same endpoint.
+- FFmpeg inside `apps/worker`: a hostile file could stall or escape into the process that relays
+  the outbox and channel jobs; no per-job limits.
+- Cloud STT APIs: breaks offline-first and sends recordings off the host (only as a disabled
+  connector, never default).
+
+## Consequences
+- + Persian transcripts and media work offline with the licence posture unchanged.
+- + One job per process limits the blast radius of malformed media.
+- − Two new containers and model files (several GB for large-v3) to ship and update.
+- − CPU transcription is slower than real time for long recordings; queues and limits matter.
+
+## Owner approval
+Given 2026-12-11: both engines, selectable (default CPU with faster-whisper; a GPU profile runs
+Whisper large-v3); both containers (STT service, media worker) approved; FFmpeg (LGPL build, no
+linking), faster-whisper/CTranslate2 and Whisper large-v3 added to the licence matrix.
