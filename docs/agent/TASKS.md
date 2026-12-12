@@ -1229,11 +1229,11 @@ Done when: integration: seeded scores below the threshold fire one alert, which 
 Evidence: 2026-12-12 `eval-drift.integration.test.ts` 2/2 (20 telegram samples, 10 moved to the baseline window, recent scored 0.5 → drift items exactly [telegram/ai.reply current 0.5×10, baseline 1×10, drop 0.5, drifting]; `/ai/usage` sums equal the trace sums; analyst usage 403, viewer drift 403; real Prometheus + Alertmanager: LavinEvalQualityDrift fired once for channel telegram, resolved after scores recovered); e2e `eval-quality` 1/1 axe 0; unit settings 51, i18n 23, api eval/ai 68, web 12; `pnpm obs:rules:test` SUCCESS; lint + typecheck 27/27 green; `openapi:diff` 0 problems.
 
 ### T-526 · Advanced meetings: lobby, moderators, room policy, recording (E17 P1)
-Status: todo · Size: M · Mode: single · Depends: T-501, T-502
+Status: blocked · Size: M · Mode: single · Depends: T-501, T-502
 Read: ADR-007; `apps/api/src/modules/meetings` (jitsi, meetings); PRD §13 video-conference row (search); `docs/security/permission-matrix.csv` `meeting.*`
 Do: room policy per meeting type (lobby on, moderators = organiser and chosen invitees, guests need the invite token, maximum duration); the JWT carries the role; recording with `meeting.room.record`, retention and `meeting.recording.view`; optional transcript through T-517. Owner decision: recording service (Jibri container, Apache-2.0) and its storage.
 Done when: integration: a guest's JWT has no moderator claim and the organiser's has; a user without `meeting.room.record` cannot start recording; recordings expire by retention; e2e meeting settings axe 0.
-Evidence:
+Evidence: 2026-12-12 — blocked: recording (half of `Done when`) needs the owner decision on the recording service (Jibri container) and its storage + default retention; see STATE open questions. Not started, so room policy and recording land together.
 
 ### T-527 · AI suggestions for campaigns and brand (AI-009)
 Status: todo · Size: M · Mode: single · Depends: T-501
