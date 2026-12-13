@@ -69,6 +69,8 @@ const IDENTIFIER_FIELDS = new Set([
   // EVAL human labels (T-409): the labelled item, and the run a rubric version was calibrated on
   'run_item_id',
   'calibration_run_id',
+  // call transcription (T-522): the AI trace holding the model version and audio length
+  'trace_id',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 // Admin-defined codes such as pipeline keys and stage ids (lowercase ASCII, cannot hold a name,
@@ -111,8 +113,12 @@ const INTEGER_FIELDS = new Set([
   'refused',
   // EVAL human label (T-409): the person's 1–5 score
   'score',
+  // call transcripts (T-522): how many segments and redacted spans, never the text
+  'segments',
+  'redactions',
 ]);
-const BOOLEAN_FIELDS = new Set(['is_lead', 'official_holidays']);
+// `transcript_deleted` (T-522): whether recording retention removed a call transcript too.
+const BOOLEAN_FIELDS = new Set(['is_lead', 'official_holidays', 'transcript_deleted']);
 // Work calendars (T-348): week days, wall times, holiday dates and the IANA zone hold no personal
 // data, so each calendar version stays readable in the audit trail.
 const WALL_TIME = /^\d{2}:\d{2}$/;

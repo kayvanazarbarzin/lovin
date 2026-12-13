@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --exclude \"**/*.integration.test.ts\"",
-    "test:integration": "vitest run integration --testTimeout=60000 --hookTimeout=300000",
+    "test:integration": "vitest run integration --exclude \"**/call-transcripts-stt.integration.test.ts\" --testTimeout=60000 --hookTimeout=300000",
+    "test:stt": "vitest run call-transcripts-stt.integration --reporter=verbose --testTimeout=1800000 --hookTimeout=1800000",
     "openapi:diff": "node src/openapi-diff-cli.ts"
   },
   "dependencies": {

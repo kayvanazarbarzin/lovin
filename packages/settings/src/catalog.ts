@@ -23,7 +23,12 @@ import { PRODUCTION_SAMPLING_DEFINITION } from './eval-production.ts';
 import { QUALITY_DRIFT_DEFINITION } from './eval-drift.ts';
 import { ROOM_POLICY_DEFINITIONS } from './meet-policy.ts';
 import { SMART_PUBLISH_DEFINITION } from './smart-publish.ts';
-import { RECORDING_RETENTION_DEFAULT, RECORDING_RETENTION_KEY } from './call-recording.ts';
+import {
+  RECORDING_RETENTION_DEFAULT,
+  RECORDING_RETENTION_KEY,
+  TRANSCRIPTION_QUEUES_DEFAULT,
+  TRANSCRIPTION_QUEUES_KEY,
+} from './call-recording.ts';
 import { CONNECTION_TEST_MODE_KEY, CONNECTION_TEST_MODES } from './call-connection-test.ts';
 import { BROADCAST_CAP_DEFAULT, BROADCAST_CAP_KEY } from './broadcast-cap.ts';
 import { CANNED_REPLIES_KEY } from './canned-replies.ts';
@@ -236,6 +241,16 @@ export const CATALOG: readonly SettingDefinition[] = [
     labelFa: 'مدت نگهداری ضبط تماس (روز)',
   },
   {
+    key: TRANSCRIPTION_QUEUES_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: TRANSCRIPTION_QUEUES_DEFAULT,
+    labelFa: 'تماس‌های ضبط‌شده‌ای که رونویسی می‌شوند (همه یا صف‌های نام‌برده)',
+  },
+  {
     key: CONNECTION_TEST_MODE_KEY,
     valueType: 'enum',
     options: CONNECTION_TEST_MODES,
@@ -273,6 +288,10 @@ export const CATALOG: readonly SettingDefinition[] = [
     'صف‌های مهارت‌محور، تماس برگشتی سررسیددار و تماس زمان‌بندی‌شده',
   ),
   featureFlag('feature.cti.monitor', 'نظرسنجی پس از تماس و شنود، نجوا و ورود سرپرست به تماس'),
+  featureFlag(
+    'feature.cti.transcription',
+    'رونویسی فارسی تماس‌های ضبط‌شده با حذف اطلاعات شخصی و بازبینی انسانی',
+  ),
   featureFlag('feature.eval.production', 'ارزیابی نمونه‌های واقعی پاسخ‌های هوش مصنوعی'),
   featureFlag('feature.content.smart_publish', 'پیشنهاد بهترین زمان انتشار از روی بازدهی گذشته'),
   featureFlag('feature.ai.suggestions', 'پیشنهاد هوش مصنوعی برای کمپین و لحن برند'),

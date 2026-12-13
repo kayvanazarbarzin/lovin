@@ -1,7 +1,7 @@
 // @integration — T-218 / AT-18 call recording links on a migrated database with the real permission
 // matrix and real SeaweedFS. A permitted caller gets a one-time link (≤ 5 minutes) that serves the
-// decrypted audio once; an id of another tenant, a call outside the caller's own scope, a caller
-// without the permission and a caller whose allow is overridden by an explicit deny all get the
+// decrypted audio once; an id of another tenant, a call outside the caller's own or team scope, a
+// caller without the permission and a caller whose allow is overridden by an explicit deny all get the
 // same 404 with a `denied` audit row and no link. The retention job removes expired copies and
 // keeps the audit trail.
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -23,6 +23,7 @@ import { buildApp } from './app.ts';
 import { createTokenVerifier } from './auth.ts';
 import { createAuditStore } from './modules/audit/index.ts';
 import { ctiRoutes, purgeExpiredRecordings } from './modules/cti/index.ts';
+import { seedTeams } from './test-support/call-transcripts.ts';
 import { startMigratedDatabase } from './test-support/database.ts';
 
 disableRyukOnWindows();
@@ -35,7 +36,15 @@ let pool: pg.Pool;
 let store: ObjectStore;
 let seaweed: StartedSeaweed;
 let app: Awaited<ReturnType<typeof buildApp>>;
-type Role = 'reviewer' | 'downloader' | 'own' | 'operator' | 'denied' | 'overridden';
+type Role =
+  | 'reviewer'
+  | 'downloader'
+  | 'own'
+  | 'operator'
+  | 'denied'
+  | 'overridden'
+  | 'supervisor'
+  | 'otherTeam';
 let people: Record<Role, TestPerson>;
 let recordings: { mine: string; colleague: string; other: string; waiting: string };
 
@@ -89,13 +98,28 @@ async function seedPeople(issuer: TestIssuer) {
   await role('recording_downloader', ['cti.recording.view', 'cti.recording.download'], 'tenant');
   await role('recording_own', ['cti.recording.view'], 'own');
   const person = (key: string) => createPerson(pool, issuer, { tenantId: tenant, role: key });
+  const teams = await seedTeams(pool, tenant);
+  // The matrix's support_supervisor holds cti.recording.view on its team (T-522): the call's agent
+  // must be in it.
+  const supervisor = (team: string) =>
+    createPerson(pool, issuer, {
+      tenantId: tenant,
+      role: 'support_supervisor',
+      teams: [team],
+    });
   people = {
     reviewer: await person('recording_reviewer'),
     downloader: await person('recording_downloader'),
     own: await person('recording_own'),
-    operator: await person('cti_operator'),
+    operator: await createPerson(pool, issuer, {
+      tenantId: tenant,
+      role: 'cti_operator',
+      teams: [teams.support, teams.night],
+    }),
     denied: await person('security_admin'),
     overridden: await person('recording_reviewer'),
+    supervisor: await supervisor(teams.support),
+    otherTeam: await supervisor(teams.sales),
   };
   // Explicit deny (security_admin: cti.recording.view = X) beats the reviewer's allow.
   await pool.query(
@@ -190,13 +214,15 @@ describe('T-218 / AT-18 recording links', () => {
     expect((await open(url)).statusCode).toBe(404);
   });
 
-  it('another tenant, another agent, no permission or explicit deny → 404 + audit, no link', async () => {
+  it('another tenant, agent or team, no permission or explicit deny → 404 + audit, no link', async () => {
     const refused: [Role, string][] = [
       ['reviewer', recordings.other],
       ['own', recordings.colleague],
       ['operator', recordings.colleague],
       ['denied', recordings.colleague],
       ['overridden', recordings.colleague],
+      ['otherTeam', recordings.colleague],
+      ['supervisor', recordings.mine],
     ];
     const grants = async () =>
       (await pool.query('SELECT count(*)::int AS n FROM call.recording_grant')).rows[0]?.n;
@@ -210,6 +236,7 @@ describe('T-218 / AT-18 recording links', () => {
     }
     expect(await grants()).toBe(before);
     expect((await issue(people.own, recordings.mine)).statusCode).toBe(200);
+    expect((await issue(people.supervisor, recordings.colleague)).statusCode).toBe(200);
   });
 
   it('a download (attachment) needs cti.recording.download as well', async () => {

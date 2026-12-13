@@ -2216,6 +2216,62 @@ paths:
         '409': { description: RECORDING_NOT_READY (هنوز از PBX کپی نشده), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '503': { description: STORAGE_NOT_CONFIGURED }
 
+  /cti/transcripts:
+    get:
+      tags: [cti]
+      summary: صف بازبینی متن تماس‌های ضبط‌شده (T-522، CTI-008)؛ فقط خلاصه، بدون متن
+      description: >-
+        cti.recording.view با scope کارشناس تماس؛ متن حذف‌شده یا متن تماسی که ضبطش پاک شده دیده نمی‌شود.
+        مرتب‌سازی از جدید به قدیم؛ صفحهٔ بعد با before = created_at آخرین ردیف.
+      x-permission: cti.recording.view
+      x-feature: feature.cti.transcription
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [queued, running, review, reviewed, failed] } }
+        - { name: before, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CallTranscriptSummary' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /cti/transcripts/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [cti]
+      summary: متن یک تماس (نسخهٔ جاری، با اطلاعات شخصی حذف‌شده)؛ هر خواندن در audit ثبت می‌شود (cti.transcript.read)
+      description: فقط کاربر (نه توکن سرویس)؛ خارج از scope یا حذف‌شده با ضبطش → 404 ثبت‌شده در audit. ETag = version؛ Cache-Control no-store.
+      x-permission: cti.recording.view
+      x-feature: feature.cti.transcription
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CallTranscript' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /cti/transcripts/{id}/versions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [cti]
+      summary: ثبت متن اصلاح‌شده به‌عنوان نسخهٔ تازه؛ متن پیش از ذخیره دوباره پاک‌سازی (شماره و ایمیل → [#] / [@]) و متن reviewed می‌شود
+      description: فقط کاربر؛ هر ثبت در audit (cti.transcript.review با version و redactions، بدون متن). نسخه‌های قبلی می‌مانند.
+      x-permission: cti.recording.view
+      x-feature: feature.cti.transcription
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [segments]
+              properties:
+                segments: { $ref: '#/components/schemas/CallTranscriptSegments' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/CallTranscript' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: TRANSCRIPT_NOT_READY (هنوز در صف یا در حال رونویسی), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
   /public/cti/recordings/{token}:
     parameters: [ { name: token, in: path, required: true, schema: { type: string, maxLength: 128 } } ]
     get:
@@ -8050,6 +8106,61 @@ components:
         agent_name: { type: string }
         started_at: { type: string, format: date-time }
         answered_at: { type: [string, 'null'], format: date-time }
+    CallTranscriptSegments:
+      type: array
+      minItems: 1
+      maxItems: 5000
+      description: به ترتیب start؛ end ≥ start؛ ثانیه (حداکثر ۱۴۴۰۰)
+      items:
+        type: object
+        additionalProperties: false
+        required: [start, end, text]
+        properties:
+          start: { type: number, minimum: 0, maximum: 14400 }
+          end: { type: number, minimum: 0, maximum: 14400 }
+          text: { type: string, minLength: 1, maxLength: 1000 }
+    CallTranscriptSummary:
+      type: object
+      required: [id, recording_id, call_id, status, error, current_version, version, model_version, reviewed_by, reviewed_at, created_at, updated_at, call]
+      properties:
+        id: { type: string, format: uuid }
+        recording_id: { type: string, format: uuid }
+        call_id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, running, review, reviewed, failed] }
+        error: { type: [string, 'null'], description: 'کد خطا، مثل STT_NOT_CONFIGURED یا RECORDING_FORMAT_UNSUPPORTED' }
+        current_version: { type: integer, description: '۰ = هنوز متنی نیست' }
+        version: { type: integer }
+        model_version: { type: [string, 'null'] }
+        reviewed_by: { type: [string, 'null'], format: uuid }
+        reviewed_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        call:
+          type: object
+          required: [started_at, direction, queue, agent_user_id]
+          properties:
+            started_at: { type: string, format: date-time }
+            direction: { type: string }
+            queue: { type: [string, 'null'] }
+            agent_user_id: { type: [string, 'null'], format: uuid }
+    CallTranscript:
+      allOf:
+        - { $ref: '#/components/schemas/CallTranscriptSummary' }
+        - type: object
+          required: [segments, origin, redactions]
+          properties:
+            segments:
+              type: array
+              items:
+                type: object
+                required: [start, end, text]
+                properties:
+                  start: { type: number }
+                  end: { type: number }
+                  text: { type: string, description: 'شماره‌های ۷ رقم و بیشتر → [#]، ایمیل → [@]' }
+                  confidence: { type: number, minimum: 0, maximum: 1, description: فقط نسخهٔ stt }
+            origin: { type: [string, 'null'], enum: [stt, person, null] }
+            redactions: { type: integer, description: تعداد بخش‌های حذف‌شده در نسخهٔ جاری }
     CallQueue:
       type: object
       required: [id, connection_id, name, skill, sync_status, error, members, synced_at, waiting, observed, observed_at, version]

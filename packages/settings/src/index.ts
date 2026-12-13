@@ -213,8 +213,11 @@ export {
   RECORDING_RETENTION_DEFAULT,
   RECORDING_RETENTION_KEY,
   recordingRetentionSchema,
+  TRANSCRIPTION_QUEUES_DEFAULT,
+  TRANSCRIPTION_QUEUES_KEY,
+  transcriptionQueuesSchema,
 } from './call-recording.ts';
-export { readRecordingRetention } from './call-recording-read.ts';
+export { readRecordingRetention, readTranscriptionQueues } from './call-recording-read.ts';
 export { MONITOR_NOTICE_KEY } from './call-monitor.ts';
 export { readMonitorNotice } from './call-monitor-read.ts';
 export {

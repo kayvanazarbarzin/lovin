@@ -1,10 +1,11 @@
 // Recording retention (T-218, ADR-005 §CTI 6), run by apps/worker. A recording past its
 // `retain_until` (tenant setting cti.recording_retention_days, owner default 180) loses its stored
 // copy; the row stays with `deleted_at` (cases and the audit trail reference it) and every removal
-// is audited. Unused links stop working because they need a recording that is not deleted.
+// is audited. Unused links stop working because they need a recording that is not deleted. The
+// recording's transcript (T-522) goes with it: its versions are deleted, the row marked `deleted`.
 import { randomUUID } from 'node:crypto';
 import type { ObjectStore } from '@lavin/files';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { transaction } from '../../db.ts';
 import { writeAudit } from '../audit/index.ts';
 
@@ -21,6 +22,19 @@ interface Expired {
   retain_until: Date;
 }
 
+/** Deletes the recording's transcript text (every version); true when it had a transcript. */
+async function removeTranscript(tx: PoolClient, recordingId: string) {
+  const { rows } = await tx.query<{ id: string }>(
+    `UPDATE call.transcript SET status = 'deleted', deleted_at = now(), error = NULL, ai = NULL,
+       lease_until = NULL, updated_at = now()
+     WHERE recording_id = $1 AND status <> 'deleted' RETURNING id`,
+    [recordingId],
+  );
+  const id = rows[0]?.id;
+  if (id) await tx.query('DELETE FROM call.transcript_version WHERE transcript_id = $1', [id]);
+  return Boolean(id);
+}
+
 /** Removes one batch of expired recordings; true when more may be waiting. */
 export async function purgeExpiredRecordings(deps: RetentionDeps, batch = 50): Promise<boolean> {
   return transaction(deps.pool, async (tx) => {
@@ -34,6 +48,7 @@ export async function purgeExpiredRecordings(deps: RetentionDeps, batch = 50): P
       // The PBX keeps its own file under its own policy; only Lavin's copy is removed here.
       if (row.storage === 'object_store') await deps.store.remove(row.locator);
       await tx.query('UPDATE call.recording SET deleted_at = now() WHERE id = $1', [row.id]);
+      const transcript = await removeTranscript(tx, row.id);
       await writeAudit(tx, {
         tenant_id: row.tenant_id,
         actor_type: 'system',
@@ -41,7 +56,11 @@ export async function purgeExpiredRecordings(deps: RetentionDeps, batch = 50): P
         action: 'cti.recording.deleted',
         entity_type: 'cti.recording',
         entity_id: row.id,
-        changes: { retain_until: row.retain_until.toISOString(), storage: row.storage },
+        changes: {
+          retain_until: row.retain_until.toISOString(),
+          storage: row.storage,
+          transcript_deleted: transcript,
+        },
         outcome: 'success',
         correlation_id: randomUUID(),
       });

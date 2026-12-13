@@ -115,3 +115,24 @@ typing_extensions) for the STT container.
 - The runner writes `result.json` (and its timeout result) through `result.json.part` + rename:
   the Lavin worker could read a half-written file, and a timeout result for a removed directory
   crashed the runner (found by the T-518 integration test; T-516 had the same race).
+
+## Implementation notes (T-522, 2026-12-13)
+- The call lease queue is `call.transcript` itself (migration 0096; one row per recording, max 2
+  attempts): every 30 s the worker queues live object-store recordings of tenants with
+  `feature.cti.transcription` on whose queue the setting `cti.transcription_queues` allows (`all`
+  by default, or named queues), then transcribes the oldest. Polling only: no outbox event yet
+  (T-523 adds the one its summary needs). A used-up STT budget (429) returns the attempt and pauses
+  the job for an hour.
+- The API opens the sealed 8 kHz PBX recording with the KEK and resamples it to 16 kHz mono PCM16
+  in TypeScript (channels averaged; linear interpolation up, window mean down) into a 0600 file in
+  a private temp directory: no media-worker job for a WAV the PBX writes. Checked with the real
+  model (`test:stt`): three FLEURS sentences brought to 8 kHz, 85.9% of heard words in the text.
+- Stricter than §5: **no raw text is stored at all.** Before storage, runs of 7 or more digits
+  (Persian, Arabic or Latin; spaces, hyphens, `+`, `IR` between them; across segment boundaries)
+  become `[#]` and e-mail addresses `[@]`; a person's correction is redacted the same way. Numbers
+  spoken as words are not caught; the human review is the backstop.
+- Reading and review need `cti.recording.view` on the call's scope, which is its agent's: own,
+  team (the agent's team memberships), unit (the agent's unit). Recording links (T-218) use the
+  same scope; before, team and unit grants matched nothing. Every read and correction is audited
+  with counts and ids only. The recording purge marks the transcript `deleted` and removes its
+  versions in the same transaction.

@@ -28,7 +28,14 @@ export { serviceToken } from '@lavin/http';
 // Building blocks for other apps' integration tests (apps/worker runs BPM service tasks against them).
 export { createAuditStore } from './modules/audit/index.ts';
 export { crmRoutes } from './modules/crm/index.ts';
-export { ctiRoutes, purgeExpiredRecordings, type RetentionDeps } from './modules/cti/index.ts';
+export {
+  ctiRoutes,
+  purgeExpiredRecordings,
+  queueCallTranscripts,
+  runCallTranscription,
+  type CallTranscriptionDeps,
+  type RetentionDeps,
+} from './modules/cti/index.ts';
 // Browser tests of apps/web (T-116) run the tasks API in-process against real Keycloak tokens.
 export { aiRoutes, liveGateway } from './modules/ai/index.ts';
 export { channelRoutes } from './modules/channels/index.ts';

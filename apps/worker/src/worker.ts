@@ -56,6 +56,13 @@ function aiGateway(knowledge: NonNullable<WorkerConfig['knowledge']>, lavin: pg.
   return liveGateway(lavin, { url: knowledge.gatewayUrl, token: serviceToken(knowledge) });
 }
 
+/** Call transcription (T-522): object storage, the KEK (recordings are sealed) and the gateway. */
+async function callTranscriber(config: WorkerConfig, lavin: pg.Pool, files: Files) {
+  if (!config.knowledge || !files || !config.kekFile) return null;
+  const kek = await loadKek(config.kekFile);
+  return { pool: lavin, store: files.store, kek, gateway: aiGateway(config.knowledge, lavin) };
+}
+
 /** AI first responder (T-309): needs the AI gateway only. */
 function aiResponder(config: WorkerConfig, lavin: pg.Pool) {
   const knowledge = config.knowledge;
@@ -154,6 +161,7 @@ async function optionalJobs(
     channels: await channelSenders(config, lavin, valkey, files),
     ...fileJobs(config, lavin, files),
     ...aiJobs(config, lavin, files),
+    callTranscription: await callTranscriber(config, lavin, files),
     directorySync: config.keycloakAdmin
       ? { pool: lavin, directory: adminDirectory(config.keycloakAdmin), tenantId: config.tenantId }
       : null,

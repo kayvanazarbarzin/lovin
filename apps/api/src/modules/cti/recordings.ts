@@ -6,7 +6,7 @@
 // transaction that serves it, so a failed read does not spend the link.
 import { createHash, randomBytes } from 'node:crypto';
 import { MAX_URL_SECONDS, openFile, type ObjectStore } from '@lavin/files';
-import { scopeFilter, type Access } from '@lavin/authz';
+import type { Access } from '@lavin/authz';
 import type { Kek } from '@lavin/settings';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool, PoolClient } from 'pg';
@@ -16,6 +16,7 @@ import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { clientRateLimit } from '../../rate-limit.ts';
 import { writeAudit, type AuditStore } from '../audit/index.ts';
+import { CALL_AGENT_JOINS, callScope } from './call-scope.ts';
 
 export interface RecordingDeps {
   pool: Pool;
@@ -32,13 +33,12 @@ async function findRecording(
   access: Access,
   input: { id: string; permission: string },
 ) {
-  const scope = scopeFilter(access, input.permission, {
-    columns: { tenant: 'c.tenant_id', assignee: 'c.agent_user_id', owner: 'c.agent_user_id' },
-    firstParameter: 2,
-  });
+  const scope = callScope(access, input.permission, 2);
   const { rows } = await pool.query<{ id: string; storage: 'pbx' | 'object_store' }>(
     `SELECT r.id, r.storage FROM call.recording r JOIN call.call c ON c.id = r.call_id
-      WHERE r.id = $1 AND r.deleted_at IS NULL AND r.retain_until > now() AND ${scope.text}`,
+       ${CALL_AGENT_JOINS}
+      WHERE r.id = $1 AND r.deleted_at IS NULL AND r.retain_until > now() AND ${scope.text}
+      LIMIT 1`,
     [input.id, ...scope.values],
   );
   return rows[0] ?? null;

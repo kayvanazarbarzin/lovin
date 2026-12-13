@@ -132,7 +132,16 @@ async function seedCalls(add: Add): Promise<Ids> {
     locator: 'sweep.wav',
     retain_until: new Date(Date.now() + 86_400_000),
   });
-  return { ctiConnection, call, recording };
+  const callTranscript = await add('call.transcript', {
+    recording_id: recording,
+    call_id: call,
+    status: 'review',
+    current_version: 1,
+  });
+  const segments = JSON.stringify([{ start: 0, end: 1, text: 'سلام' }]);
+  const version = { transcript_id: callTranscript, number: 1, segments, origin: 'stt' };
+  await add('call.transcript_version', version, 'transcript_id');
+  return { ctiConnection, call, recording, callTranscript };
 }
 
 async function seedCrm(add: Add, victim: Victim): Promise<Ids> {

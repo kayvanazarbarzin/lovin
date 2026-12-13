@@ -23,11 +23,13 @@ export async function seedContent(add: Add, victim: Victim & { account: string }
     requested_by: victim.owner,
   });
   const marketing = await seedMarketing(add, victim);
+  const asset = await seedAsset(add, victim);
   return {
     ...drafts,
     render,
     publication,
-    asset: await seedAsset(add, victim),
+    asset,
+    transcript: await seedTranscript(add, victim, asset),
     ...marketing,
     ...(await seedCampaignWork(add, victim, { ...drafts, ...marketing })),
     ...(await seedAdmin(add, victim)),
@@ -85,6 +87,16 @@ async function seedAsset(add: Add, victim: Victim): Promise<string> {
   const version = { asset_id: asset, number: 1, ...file, ...media, created_by: victim.owner };
   await add('cntn.asset_version', version, 'asset_id');
   return asset;
+}
+
+async function seedTranscript(add: Add, victim: Victim, asset: string): Promise<string> {
+  const by = { created_by: victim.owner };
+  const placed = { business_unit_id: victim.unit, asset_id: asset, language: 'fa' };
+  const transcript = await add('cntn.transcript', { ...placed, ...by });
+  const segments = JSON.stringify([{ start: 0, end: 1, text: 'سلام' }]);
+  const version = { transcript_id: transcript, number: 1, segments, origin: 'person', ...by };
+  await add('cntn.transcript_version', version, 'transcript_id');
+  return transcript;
 }
 
 async function seedMarketing(add: Add, victim: Victim): Promise<Ids> {

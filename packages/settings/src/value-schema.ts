@@ -34,7 +34,12 @@ import {
   meetingMinutesSchema,
 } from './meet-policy.ts';
 import { SMART_PUBLISH_KEY, smartPublishSchema } from './smart-publish.ts';
-import { RECORDING_RETENTION_KEY, recordingRetentionSchema } from './call-recording.ts';
+import {
+  RECORDING_RETENTION_KEY,
+  recordingRetentionSchema,
+  TRANSCRIPTION_QUEUES_KEY,
+  transcriptionQueuesSchema,
+} from './call-recording.ts';
 import { BROADCAST_CAP_KEY, broadcastCapSchema } from './broadcast-cap.ts';
 import { CANNED_REPLIES_KEY, cannedRepliesSchema } from './canned-replies.ts';
 import { CHANNEL_FORMATS_KEY, channelFormatsSchema } from './channel-formats.ts';
@@ -71,6 +76,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [CANNED_REPLIES_KEY]: cannedRepliesSchema,
   [CALL_FOLLOW_UP_KEY]: callFollowUpSchema,
   [RECORDING_RETENTION_KEY]: recordingRetentionSchema,
+  [TRANSCRIPTION_QUEUES_KEY]: transcriptionQueuesSchema,
   [MONITOR_NOTICE_KEY]: monitorNoticeSchema,
   [AI_MODELS_KEY]: aiModelsSchema,
   [AI_REMOTE_PROVIDER_KEY]: aiRemoteProviderSchema,

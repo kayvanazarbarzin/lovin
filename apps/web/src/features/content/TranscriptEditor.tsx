@@ -3,10 +3,12 @@
 // start, end and text in the language's direction; saving makes a new version (If-Match — a page
 // that went stale is told to reload). AI output is marked unreviewed: it is exported and burned in
 // only after a person saves it. Without upload permission the segments are read only.
+import type { MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { saveTranscript } from '../../app/(app)/content/transcripts/actions.ts';
+import type { Outcome } from '../../lib/api-call.ts';
 import { problemKey } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { TextArea } from './TextArea.tsx';
@@ -80,19 +82,33 @@ function ReadOnlySegments(props: { segments: Segment[]; dir: 'rtl' | 'ltr' }) {
   );
 }
 
-function useSegments(transcript: Transcript) {
+export interface SegmentsFormProps {
+  segments: Segment[];
+  /** The transcript's version, sent as If-Match. */
+  version: number;
+  dir: 'rtl' | 'ltr';
+  save: (input: {
+    version: number;
+    segments: Segment[];
+  }) => Promise<Outcome<{ current_version: number }>>;
+  problems: Readonly<Record<string, MessageKey>>;
+}
+
+function useSegments(props: SegmentsFormProps) {
   const t = useT();
   const router = useRouter();
-  const [segments, setSegments] = useState(transcript.segments);
+  const [segments, setSegments] = useState(props.segments);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const save = async () => {
     setBusy(true);
     setNotice('');
-    const input = { version: transcript.version, segments: savedSegments(segments) };
-    const outcome = await saveTranscript(transcript.id, input);
+    const outcome = await props.save({
+      version: props.version,
+      segments: savedSegments(segments),
+    });
     setBusy(false);
-    if (!outcome.ok) return setNotice(t(problemKey(TRANSCRIPT_PROBLEMS, outcome)));
+    if (!outcome.ok) return setNotice(t(problemKey(props.problems, outcome)));
     setNotice(t('transcript.saved', { version: outcome.value.current_version }));
     router.refresh();
   };
@@ -102,9 +118,10 @@ function useSegments(transcript: Transcript) {
   return { segments, setSegments, busy, notice, save, change, remove };
 }
 
-function SegmentsForm(props: { transcript: Transcript; dir: 'rtl' | 'ltr' }) {
+/** Rows of start, end and text; saving sends a new version through `save` (T-518, T-522). */
+export function SegmentsForm(props: SegmentsFormProps) {
   const t = useT();
-  const form = useSegments(props.transcript);
+  const form = useSegments(props);
   return (
     <form
       aria-label={t('transcript.form')}
@@ -151,7 +168,13 @@ export function TranscriptEditor(props: { transcript: Transcript; canEdit: boole
         </p>
       )}
       {props.canEdit ? (
-        <SegmentsForm transcript={transcript} dir={dir} />
+        <SegmentsForm
+          segments={transcript.segments}
+          version={transcript.version}
+          dir={dir}
+          save={(input) => saveTranscript(transcript.id, input)}
+          problems={TRANSCRIPT_PROBLEMS}
+        />
       ) : (
         <ReadOnlySegments segments={transcript.segments} dir={dir} />
       )}

@@ -62,9 +62,10 @@ jobs:
             ollama: true
           - { name: ai-gateway, run: '--filter @lavin/ai-gateway test:integration', ollama: true }
           # Persian speech to text (T-517): the WER target on the FLEURS sample set, no network;
-          # then a video asset's speech through the media worker into a transcript (T-518).
+          # then a video asset's speech through the media worker into a transcript (T-518), and an
+          # 8 kHz call recording into a transcript waiting for review (T-522).
           - name: stt
-            run: '--filter @lavin/ai-gateway --filter @lavin/worker test:stt'
+            run: '--filter @lavin/ai-gateway --filter @lavin/worker --filter @lavin/api test:stt'
             stt: true
           - { name: browser, run: '--filter @lavin/web test:e2e', ollama: true }
           - { name: worker, run: '--filter @lavin/worker test:integration' }
