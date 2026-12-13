@@ -82,6 +82,10 @@ function Switch({ plugin, choices, busy, run }: Part) {
       <p className="font-medium text-success-600">
         {t('plugins.state.enabled')} · {scopeName(state)}
       </p>
+      <p>
+        {t('plugins.approvedVersion')}: <Bidi dir="ltr">{state.plugin_version}</Bidi>
+        {state.plugin_version === plugin.version ? null : ` · ${t('plugins.versionChanged')}`}
+      </p>
       <p>{t('plugins.granted')}:</p>
       <Keys keys={state.permissions} />
       <Button
@@ -116,10 +120,21 @@ function PendingRequest(props: Part & { requester: string }) {
       </p>
       <Keys keys={request.permissions} />
       <div className="flex gap-2">
-        <Button size="sm" disabled={busy} onClick={() => decide('approve')}>
+        <Button
+          size="sm"
+          disabled={busy}
+          aria-label={t('plugins.approveNamed', { name: plugin.name })}
+          onClick={() => decide('approve')}
+        >
           {t('plugins.approve')}
         </Button>
-        <Button size="sm" variant="secondary" disabled={busy} onClick={() => decide('reject')}>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={busy}
+          aria-label={t('plugins.rejectNamed', { name: plugin.name })}
+          onClick={() => decide('reject')}
+        >
           {t('plugins.reject')}
         </Button>
       </div>
@@ -152,11 +167,15 @@ function PermissionBoxes(props: {
   );
 }
 
+/** Starts from what is granted now, so a change asks only for what differs. */
 function EnableForm({ plugin, choices, busy, run }: Part) {
   const t = useT();
-  const [chosen, setChosen] = useState<string[]>([]);
-  const [scope, setScope] = useState<BindingScope>('tenant');
-  const [target, setTarget] = useState('');
+  const now = plugin.tenant?.enabled ? plugin.tenant : null;
+  const [chosen, setChosen] = useState(() =>
+    (now?.permissions ?? []).filter((key) => plugin.permissions.includes(key)),
+  );
+  const [scope, setScope] = useState<BindingScope>(now?.scope_type ?? 'tenant');
+  const [target, setTarget] = useState(now?.scope_id ?? '');
   const ready = chosen.length > 0 && (scope === 'tenant' || target !== '');
   const toggle = (key: string) =>
     setChosen((keys) =>

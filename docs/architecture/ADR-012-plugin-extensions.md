@@ -19,7 +19,8 @@ offline and every licence must pass the allowlist.
      `packages/contracts`) delivered as HMAC-signed webhooks by a worker consumer: outbound SSRF guard,
      retry with backoff, dead letters, dedupe by `event_id`. No direct NATS access.
    - *API in:* the public REST API (`docs/api/openapi.yaml`) with one Keycloak service client per
-     installed plugin (`principal_type: service`). Its role binding holds only the permissions the
+     installed plugin (`principal_type: plugin`, which the API takes as a service principal and every
+     other service refuses; T-545). Its role binding holds only the permissions the
      manifest declares and an admin approved, scoped by `scopeFilter`; field policies, audit and rate
      limits apply as for any caller. No database access.
    - *Adapters:* a plugin may implement an existing port (channel, PBX, ads connector) over a small

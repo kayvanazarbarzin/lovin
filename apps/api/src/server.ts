@@ -48,7 +48,12 @@ import { evalRoutes, promptActivationGate, startRun } from './modules/eval/index
 import { analyticsRoutes } from './modules/analytics/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { iamRoutes, identityService } from './modules/iam/index.ts';
-import { pluginRoutes } from './modules/plugins/index.ts';
+import {
+  onPluginDisabled,
+  PLUGIN_CLIENTS_CONSUMER,
+  PLUGIN_DISABLED_EVENT,
+  pluginRoutes,
+} from './modules/plugins/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import {
   applyLogLevel,
@@ -251,12 +256,23 @@ const logLevelEvents = await consume({
   handler: onLogLevelChanged(pool, app.log),
 });
 const identityEvents = await identity?.start(bus, app.log);
+// A disabled plugin's Keycloak client goes after the commit, retried until Keycloak accepts it.
+const pluginEvents = identity
+  ? await consume({
+      bus,
+      pool,
+      consumer: PLUGIN_CLIENTS_CONSUMER,
+      eventTypes: [PLUGIN_DISABLED_EVENT],
+      handler: onPluginDisabled(identity.directory),
+    })
+  : null;
 app.addHook('onClose', async () => {
   await stopVerification();
   await authzEvents.stop();
   await translationEvents.stop();
   await logLevelEvents.stop();
   await identityEvents?.stop();
+  await pluginEvents?.stop();
   await bus.connection.drain();
   valkey.disconnect();
   await pool.end();

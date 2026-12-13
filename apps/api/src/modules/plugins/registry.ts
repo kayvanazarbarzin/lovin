@@ -33,9 +33,9 @@ const PLUGIN_COLUMNS = `id, manifest->>'name' AS name, version, publisher, licen
   ARRAY(SELECT jsonb_array_elements_text(coalesce(manifest->'egress', '[]'))) AS egress,
   ${at('installed_at')} AS installed_at, client_jwk`;
 
-export async function findPlugin(db: Queryable, pluginId: string) {
+export async function findPlugin(db: Queryable, pluginId: string, options = { lock: false }) {
   const { rows } = await db.query<InstalledPlugin>(
-    `SELECT ${PLUGIN_COLUMNS} FROM conf.plugin WHERE id = $1`,
+    `SELECT ${PLUGIN_COLUMNS} FROM conf.plugin WHERE id = $1${options.lock ? ' FOR SHARE' : ''}`,
     [pluginId],
   );
   return rows[0] ?? null;

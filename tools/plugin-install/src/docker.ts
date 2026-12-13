@@ -1,21 +1,22 @@
-// Loads the verified image into Docker as `lavin-plugin/<slug>:<version>`. Docker gets a fresh
-// OCI layout holding only the checked blobs and an index.json that lists just the signed manifest
-// under that name, so the tag can only point at what the publisher signed. Afterwards the tag must
-// resolve to the manifest digest (containerd image store) or the config digest (classic store).
+// Loads the staged, verified image into Docker as `lavin-plugin/<slug>:<version>`. Docker gets only
+// the staging folder: the checked blobs and an index.json / manifest.json that name just the signed
+// manifest under that tag. Afterwards the tag must resolve to the manifest digest (containerd image
+// store) or the config digest (classic store); otherwise the tag is removed again.
 import { execFile, spawn } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { VerifiedImage } from './image.ts';
 
 const run = promisify(execFile);
+/** Before 26.0 the embedded DNS of `internal` networks forwarded lookups out (CVE-2024-29018). */
+export const MIN_DOCKER_ENGINE = 26;
 
-export interface DockerImages {
-  /** Streams `tar -c -C <dir> <files>` (dir/files pairs in order) into `docker load`. */
-  load(parts: { dir: string; files: string[] }[]): Promise<void>;
-  /** The image id `reference` names, or null when Docker has no such image. */
-  imageId(reference: string): Promise<string | null>;
+export async function requireDockerEngine() {
+  const { stdout } = await run('docker', ['version', '--format', '{{.Server.Version}}']);
+  const version = stdout.trim();
+  if (!(Number.parseInt(version.split('.')[0] ?? '', 10) >= MIN_DOCKER_ENGINE))
+    throw new Error(`Docker Engine ${MIN_DOCKER_ENGINE}.0 or newer is required (found ${version})`);
 }
 
 function exited(child: ReturnType<typeof spawn>, name: string) {
@@ -27,62 +28,49 @@ function exited(child: ReturnType<typeof spawn>, name: string) {
   });
 }
 
-async function load(parts: { dir: string; files: string[] }[]) {
-  const args = ['-c', '-f', '-', ...parts.flatMap((part) => ['-C', part.dir, ...part.files])];
-  const tar = spawn('tar', args, { stdio: ['ignore', 'pipe', 'inherit'] });
+/** Streams `tar -c -C <dir> <files>` into `docker load`. */
+async function load(dir: string, files: string[]) {
+  const tar = spawn('tar', ['-c', '-f', '-', '-C', dir, ...files], {
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
   const docker = spawn('docker', ['load', '--quiet'], { stdio: ['pipe', 'ignore', 'inherit'] });
   if (!tar.stdout || !docker.stdin) throw new Error('docker load: no pipe');
   tar.stdout.pipe(docker.stdin);
   await Promise.all([exited(tar, 'tar'), exited(docker, 'docker load')]);
 }
 
-export const dockerImages: DockerImages = {
-  load,
-  async imageId(reference) {
-    try {
-      const { stdout } = await run('docker', [
-        'image',
-        'inspect',
-        '--format',
-        '{{.Id}}',
-        reference,
-      ]);
-      return stdout.trim() || null;
-    } catch {
-      return null;
-    }
-  },
-};
+async function imageId(reference: string) {
+  const inspect = ['image', 'inspect', '--format', '{{.Id}}', reference];
+  const { stdout } = await run('docker', inspect).catch(() => ({ stdout: '' }));
+  return stdout.trim() || null;
+}
 
-export async function loadVerifiedImage(
-  docker: DockerImages,
-  input: { image: VerifiedImage; tag: string },
-) {
+const blob = (digest: string) => `blobs/sha256/${digest.slice('sha256:'.length)}`;
+
+export async function loadVerifiedImage(input: { image: VerifiedImage; tag: string }) {
   const { image, tag } = input;
-  const staging = await mkdtemp(join(tmpdir(), 'lavin-plugin-load-'));
-  try {
-    // containerd keeps the fully qualified name; Docker looks `lavin-plugin/…` up as docker.io/….
-    const annotations = {
-      'io.containerd.image.name': `docker.io/${tag}`,
-      'org.opencontainers.image.ref.name': tag.slice(tag.lastIndexOf(':') + 1),
-    };
-    const index = { schemaVersion: 2, manifests: [{ ...image.manifest, annotations }] };
-    const blobs = image.blobs.map((digest) => `blobs/sha256/${digest.slice(7)}`);
-    // The classic image store reads Docker's own manifest.json (config, then layers in order).
-    const [, config = '', ...layers] = blobs;
-    const legacy = [{ Config: config, RepoTags: [tag], Layers: layers }];
-    await writeFile(join(staging, 'index.json'), JSON.stringify(index));
-    await writeFile(join(staging, 'manifest.json'), JSON.stringify(legacy));
-    await writeFile(join(staging, 'oci-layout'), JSON.stringify({ imageLayoutVersion: '1.0.0' }));
-    await docker.load([
-      { dir: staging, files: ['index.json', 'manifest.json', 'oci-layout'] },
-      { dir: image.layout, files: [...new Set(blobs)] },
-    ]);
-  } finally {
-    await rm(staging, { recursive: true, force: true });
-  }
-  const id = await docker.imageId(tag);
-  if (id !== image.manifest.digest && id !== image.configDigest)
-    throw new Error('the loaded image does not carry the signed digest');
-  return tag;
+  // containerd keeps the fully qualified name; Docker looks `lavin-plugin/…` up as docker.io/….
+  const annotations = {
+    'io.containerd.image.name': `docker.io/${tag}`,
+    'org.opencontainers.image.ref.name': tag.slice(tag.lastIndexOf(':') + 1),
+  };
+  const index = { schemaVersion: 2, manifests: [{ ...image.manifest, annotations }] };
+  // The classic image store reads Docker's own manifest.json (config, then layers in order).
+  const legacy = [
+    { Config: blob(image.configDigest), RepoTags: [tag], Layers: image.layers.map(blob) },
+  ];
+  await writeFile(join(image.staging, 'index.json'), JSON.stringify(index));
+  await writeFile(join(image.staging, 'manifest.json'), JSON.stringify(legacy));
+  await writeFile(join(image.staging, 'oci-layout'), '{"imageLayoutVersion":"1.0.0"}');
+  const digests = new Set([image.manifest.digest, image.configDigest, ...image.layers]);
+  await load(image.staging, [
+    'index.json',
+    'manifest.json',
+    'oci-layout',
+    ...[...digests].map(blob),
+  ]);
+  const id = await imageId(tag);
+  if (id === image.manifest.digest || id === image.configDigest) return tag;
+  await run('docker', ['image', 'rm', '--force', tag]).catch(() => undefined);
+  throw new Error('the loaded image does not carry the signed digest; its tag was removed');
 }

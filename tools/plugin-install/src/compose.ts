@@ -1,8 +1,10 @@
 // The compose override for every installed plugin (ADR-012 §5), written as JSON (valid YAML) to
 // `infra/compose/plugins/docker-compose.plugins.json`, profile `plugins`. Each plugin gets its own
 // internal network shared only with its Squid proxy: no route to postgres, valkey, nats, seaweedfs
-// or Jitsi. The proxy (squid.ts) lets it reach Lavin's API and token endpoint and the manifest's
-// egress hosts, nothing else. The plugin runs non-root on a read-only root fs without capabilities.
+// or Jitsi. The proxies sit on their own `plugin-egress` bridge, not on the stack's networks, and
+// reach Lavin through the host's published ports (`host.docker.internal`); squid.ts lets a plugin
+// reach Lavin's API and token endpoint and the manifest's egress hosts, nothing else. The plugin
+// runs non-root on a read-only root fs without capabilities, swap or writable volumes.
 import type { PluginManifest } from './manifest.ts';
 
 export interface InstalledPlugin {
@@ -21,6 +23,7 @@ export interface ComposeContext {
 export const PROXY_PORT = 3128;
 export const NONROOT = '65532:65532';
 export const PROXY_IMAGE = 'lavin-plugin-proxy:local';
+export const EGRESS_NETWORK = 'plugin-egress';
 
 /** One-to-one (plugin ids have no `--`): `acme.lead-sync` → `acme--lead-sync`. */
 export const slug = (pluginId: string) => pluginId.replaceAll('.', '--');
@@ -42,6 +45,7 @@ function pluginService(plugin: InstalledPlugin, context: ComposeContext) {
     tmpfs: ['/tmp:size=16m'],
     pids_limit: 128,
     mem_limit: `${manifest.resources.memory_mb}m`,
+    memswap_limit: `${manifest.resources.memory_mb}m`,
     cpus: manifest.resources.cpus,
     networks: [`plugin-${name}`],
     environment: {
@@ -75,8 +79,8 @@ function proxyService(pluginId: string) {
     pids_limit: 64,
     mem_limit: '128m',
     cpus: 0.25,
-    // `edge` reaches Keycloak and the internet; the ACLs in squid.conf decide what is allowed.
-    networks: [`plugin-${name}`, 'edge'],
+    // Not on `edge` (Keycloak, Jitsi by name): out to the host and the internet, as squid.conf allows.
+    networks: [`plugin-${name}`, EGRESS_NETWORK],
     extra_hosts: ['host.docker.internal:host-gateway'],
     volumes: [`./plugins/${pluginId}/squid.conf:/etc/squid/squid.conf:ro`],
   };
@@ -84,7 +88,7 @@ function proxyService(pluginId: string) {
 
 export function renderOverride(plugins: readonly InstalledPlugin[], context: ComposeContext) {
   const services: Record<string, unknown> = {};
-  const networks: Record<string, unknown> = {};
+  const networks: Record<string, unknown> = { [EGRESS_NETWORK]: {} };
   const secrets: Record<string, unknown> = {};
   for (const plugin of plugins) {
     const id = plugin.manifest.id;

@@ -1,12 +1,13 @@
 // What enabling and disabling a plugin writes (T-545, ADR-012 §2 "API in"), inside the caller's
-// transaction: a tenant role `plugin.<id>` holding exactly the approved permissions (tenant default
-// scope; the binding narrows it to a unit or team), one `service` binding for the plugin's client
-// id, the tenant switch, an audit row and `plugin.enabled.v1` / `plugin.disabled.v1` plus
-// `authz.changed.v1`, which drops cached access so a disabled plugin's next call is refused.
+// transaction: through iam, the service role holding exactly the approved permissions and the one
+// binding of the plugin's client id (setServiceGrant); here, the tenant switch, an audit row and
+// `plugin.enabled.v1` / `plugin.disabled.v1` plus `authz.changed.v1`, which drops cached access so a
+// disabled plugin's next call is refused.
 import { AUTHZ_CHANGED_EVENT, type Access } from '@lavin/authz';
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { PoolClient } from 'pg';
 import { writeAudit } from '../audit/index.ts';
+import { removeServiceGrant, setServiceGrant } from '../iam/index.ts';
 import type { InstalledPlugin } from './registry.ts';
 import type { EnableInput } from './schema.ts';
 
@@ -68,36 +69,6 @@ async function publish(
     );
 }
 
-async function pluginRole(
-  tx: PoolClient,
-  tenantId: string,
-  plugin: InstalledPlugin,
-  keys: string[],
-) {
-  const { rows } = await tx.query<{ id: string }>(
-    `INSERT INTO auth.role (tenant_id, key, name_fa) VALUES ($1, $2, $3)
-     ON CONFLICT (tenant_id, key) DO UPDATE SET name_fa = EXCLUDED.name_fa,
-       version = auth.role.version + 1
-     RETURNING id`,
-    [tenantId, `plugin.${plugin.id}`, plugin.name],
-  );
-  const roleId = rows[0]?.id ?? '';
-  await tx.query('DELETE FROM auth.role_permission WHERE role_id = $1', [roleId]);
-  await tx.query(
-    `INSERT INTO auth.role_permission (role_id, permission_key, effect, default_scope)
-     SELECT $1, key, 'allow', 'tenant' FROM unnest($2::text[]) AS key`,
-    [roleId, keys],
-  );
-  return roleId;
-}
-
-const unbind = (tx: PoolClient, tenantId: string, clientId: string) =>
-  tx.query(
-    `DELETE FROM auth.role_binding
-      WHERE tenant_id = $1 AND principal_type = 'service' AND principal_id = $2`,
-    [tenantId, clientId],
-  );
-
 interface SwitchInput {
   plugin: InstalledPlugin;
   grant: EnableInput;
@@ -142,14 +113,14 @@ export async function grantPlugin(
   const { plugin, grant } = input;
   const tenantId = caller.access.tenantId;
   const clientId = pluginClientId(plugin.id, tenantId);
-  const roleId = await pluginRole(tx, tenantId, plugin, grant.permissions);
-  await unbind(tx, tenantId, clientId);
-  await tx.query(
-    `INSERT INTO auth.role_binding
-       (tenant_id, principal_type, principal_id, role_id, scope_type, scope_id, granted_by)
-     VALUES ($1, 'service', $2, $3, $4::auth.scope_type, $5, $6)`,
-    [tenantId, clientId, roleId, grant.scope_type, grant.scope_id, caller.actorId],
-  );
+  const roleId = await setServiceGrant(tx, {
+    tenantId,
+    clientId,
+    name: `plugin.${plugin.id}`,
+    displayName: plugin.name,
+    ...grant,
+    grantedBy: caller.actorId,
+  });
   const row = await saveSwitch(tx, caller, { ...input, clientId, roleId });
   const payload = {
     plugin_id: plugin.id,
@@ -171,22 +142,20 @@ export async function revokePlugin(tx: PoolClient, caller: Caller, pluginId: str
   );
   const current = rows[0];
   if (!current) return null;
-  await unbind(tx, tenantId, current.client_id);
+  // The switch lets go of the role first (foreign key), then iam removes binding and role.
   const updated = await tx.query<Switch>(
     `UPDATE conf.plugin_tenant SET enabled = false, role_id = NULL, changed_by = $3,
             changed_at = now(), version = version + 1
       WHERE tenant_id = $1 AND plugin_id = $2 RETURNING id, version`,
     [tenantId, pluginId, caller.actorId],
   );
-  await tx.query('DELETE FROM auth.role WHERE id = $1 AND tenant_id = $2', [
-    current.role_id,
-    tenantId,
-  ]);
-  const payload = { plugin_id: pluginId, client_id: current.client_id };
+  const { client_id: clientId, role_id: roleId } = current;
+  await removeServiceGrant(tx, { tenantId, clientId, roleId });
+  const payload = { plugin_id: pluginId, client_id: clientId };
   await publish(tx, caller, {
     type: PLUGIN_DISABLED_EVENT,
     row: updated.rows[0] as Switch,
     payload,
   });
-  return current.client_id;
+  return clientId;
 }

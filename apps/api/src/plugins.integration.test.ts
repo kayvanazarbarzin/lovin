@@ -2,7 +2,8 @@
 // cache and Keycloak: enabling a plugin needs a second iam.role.manage holder; approval creates the
 // plugin's Keycloak client (client-jwt) and a binding with exactly the approved permissions and
 // scope, so the plugin's own token gets allow / deny / cross-team answers that match; after disable
-// its next call is refused and its client is gone; another tenant sees and approves nothing.
+// its next call is refused and, once the `plugin.disabled.v1` consumer ran, its client is gone;
+// another tenant sees and approves nothing.
 import { generateKeyPairSync, randomUUID, type KeyObject } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -21,7 +22,6 @@ import {
 } from '@lavin/test-kit';
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import { Redis } from 'ioredis';
-import { SignJWT } from 'jose';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
@@ -29,9 +29,15 @@ import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/
 import { buildApp } from './app.ts';
 import { createTokenVerifier } from './auth.ts';
 import { createAuditStore } from './modules/audit/index.ts';
-import { pluginClientId, pluginRoutes } from './modules/plugins/index.ts';
+import {
+  onPluginDisabled,
+  PLUGIN_DISABLED_EVENT,
+  pluginClientId,
+  pluginRoutes,
+} from './modules/plugins/index.ts';
 import { supportRoutes } from './modules/support/index.ts';
 import { deliverAuthzChange } from './test-support/iam.ts';
+import { clientToken, deliverLatest } from './test-support/plugins.ts';
 
 disableRyukOnWindows();
 const PLUGIN = 'acme.case-sync';
@@ -163,34 +169,19 @@ const call = (headers: Record<string, string>, options: InjectOptions) =>
   app.inject({ ...options, url: `/api/v1${String(options.url)}`, headers });
 const as = (who: TestPerson, options: InjectOptions) => call(who.headers, options);
 
-/** client_credentials with a client assertion signed by the plugin's key (private_key_jwt). */
-async function pluginToken() {
-  const realm = `${stack.keycloakUrl}/realms/lavin`;
-  const clientId = pluginClientId(PLUGIN, tenant);
-  const now = Math.floor(Date.now() / 1000);
-  const assertion = await new SignJWT({})
-    .setProtectedHeader({ alg: 'ES256', kid: pluginKey.kid })
-    .setIssuer(clientId)
-    .setSubject(clientId)
-    .setAudience(realm)
-    .setJti(randomUUID())
-    .setIssuedAt(now)
-    .setExpirationTime(now + 60)
-    .sign(pluginKey.privateKey);
-  const response = await fetch(`${realm}/protocol/openid-connect/token`, {
-    method: 'POST',
-    body: new URLSearchParams({
-      grant_type: 'client_credentials',
-      client_id: clientId,
-      client_assertion_type: 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
-      client_assertion: assertion,
-    }),
+const pluginToken = () =>
+  clientToken({
+    realm: `${stack.keycloakUrl}/realms/lavin`,
+    clientId: pluginClientId(PLUGIN, tenant),
+    ...pluginKey,
   });
-  if (!response.ok) return null;
-  const body = (await response.json()) as { access_token: string };
-  return { authorization: `Bearer ${body.access_token}` };
-}
 
+const subjectOf = (token: { authorization: string }) =>
+  (
+    JSON.parse(Buffer.from(token.authorization.split('.')[1] ?? '', 'base64url').toString()) as {
+      sub: string;
+    }
+  ).sub;
 const enable = (who: TestPerson, payload: object) =>
   as(who, { method: 'POST', url: `/admin/plugins/${PLUGIN}/enable`, payload });
 const decide = (who: TestPerson, requestId: string, verb: 'approve' | 'reject') =>
@@ -210,6 +201,7 @@ describe('T-545 plugin enable / disable', () => {
       permissions: ['iam.role.manage'],
       ...tenantWide,
     });
+    expect(forbidden.statusCode).toBe(403);
     expect(forbidden.json()).toMatchObject({ code: 'PERMISSION_NOT_ALLOWED' });
     const undeclared = await enable(people.first, {
       permissions: ['crm.lead.view'],
@@ -259,6 +251,22 @@ describe('T-545 plugin enable / disable', () => {
     ]);
   });
 
+  it('a later approval updates the client in place (same service account), here to tenant-wide', async () => {
+    const before = await pluginToken();
+    const grant = { permissions: ['support.case.view'], scope_type: 'tenant', scope_id: null };
+    const requestId = (await enable(people.second, grant)).json().request_id as string;
+    expect((await decide(people.first, requestId, 'approve')).statusCode).toBe(200);
+    const { rows } = await pool.query<{ id: string }>(
+      'SELECT id FROM conf.plugin_tenant WHERE tenant_id = $1 AND plugin_id = $2',
+      [tenant, PLUGIN],
+    );
+    await deliverAuthzChange(pool, onAuthzChanged(authorizer), rows[0]?.id ?? '');
+    const after = await pluginToken();
+    if (!before || !after) throw new Error('the plugin lost its token');
+    expect(subjectOf(after)).toBe(subjectOf(before));
+    expect((await caseView(after, cases.other)).statusCode).toBe(200);
+  });
+
   it('after disable the next call is refused and the client is gone', async () => {
     const token = await pluginToken();
     if (!token) throw new Error('the plugin has no token');
@@ -273,6 +281,8 @@ describe('T-545 plugin enable / disable', () => {
     );
     await deliverAuthzChange(pool, onAuthzChanged(authorizer), rows[0]?.id ?? '');
     expect((await caseView(token, cases.own)).statusCode).toBe(403);
+    expect(await pluginToken()).not.toBeNull(); // the client goes with the consumer, after commit
+    await deliverLatest(pool, onPluginDisabled(stack.directory), PLUGIN_DISABLED_EVENT);
     expect(await pluginToken()).toBeNull();
     const again = await as(people.first, {
       method: 'POST',
@@ -284,7 +294,9 @@ describe('T-545 plugin enable / disable', () => {
     );
     expect(audit.rows.map((row) => row.action)).toEqual([
       'plugin.enable',
+      'plugin.approve',
       'plugin.enable',
+      'plugin.approve',
       'plugin.disable',
     ]);
   });

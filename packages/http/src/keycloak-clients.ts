@@ -1,7 +1,9 @@
 // One Keycloak service client per enabled plugin and tenant (T-545, ADR-012 §2 "API in"). The client
 // authenticates with a JWT signed by the plugin's own key (client-jwt, ES256; Keycloak holds only
-// the public JWK), and carries its own mappers: `principal_type: service`, the tenant's `tenant_id`
-// and audience lavin-api, so packages/authz matches its `service` role binding by client id (azp).
+// the public JWK), and carries its own mappers: `principal_type: plugin`, the tenant's `tenant_id`
+// and audience lavin-api. The API takes a plugin token as a service principal, so packages/authz
+// matches its `service` role binding by client id (azp); every other service accepts only
+// `principal_type: service`, so a plugin token opens nothing but the API's permission checks.
 import type { AdminRequest } from './keycloak-identity.ts';
 
 export interface PluginClient {
@@ -62,7 +64,7 @@ function representation(client: PluginClient) {
     defaultClientScopes: ['basic'],
     optionalClientScopes: [],
     protocolMappers: [
-      hardcoded('principal_type', 'service'),
+      hardcoded('principal_type', 'plugin'),
       hardcoded('tenant_id', client.tenantId),
       audience,
     ],
@@ -83,14 +85,21 @@ export function clientOperations(request: AdminRequest) {
     return found.find((client) => client.clientId === clientId)?.id ?? null;
   }
   return {
-    /** Creates the plugin's client, or replaces its settings and mappers when it exists. */
+    /**
+     * Creates the plugin's client, or updates the one there in place (same service account, so a
+     * failed update never leaves an enabled plugin without a client). Keycloak keeps mappers out of
+     * a client update: they are set at creation, so a mapper change needs disable, then enable.
+     */
     async savePluginClient(client: PluginClient) {
       const existing = await internalId(client.clientId);
-      if (existing) await must(await request('/clients/' + existing, { method: 'DELETE' }), [204]);
-      await must(
-        await request('/clients', { method: 'POST', body: representation(client) }),
-        [201],
-      );
+      const { protocolMappers: _mappers, ...settings } = representation(client);
+      if (existing)
+        await must(await request('/clients/' + existing, { method: 'PUT', body: settings }), [204]);
+      else
+        await must(
+          await request('/clients', { method: 'POST', body: representation(client) }),
+          [201],
+        );
     },
     /** Removes the client: tokens it holds stop refreshing; the binding is already gone. */
     async removePluginClient(clientId: string) {

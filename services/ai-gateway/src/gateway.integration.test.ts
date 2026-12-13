@@ -233,6 +233,13 @@ describe('AI gateway (real Ollama)', () => {
     expect((await post({ ...service, authorization: 'Bearer abc.def.ghi' })).status).toBe(401);
     const user = await issuer.token(randomUUID(), { tenant_id: tenant, azp: 'lavin-web' });
     expect((await post({ ...service, authorization: `Bearer ${user}` })).status).toBe(403);
+    // A plugin's client (T-545) reaches only the API, never the gateway.
+    const plugin = await issuer.token(randomUUID(), {
+      tenant_id: tenant,
+      azp: 'plugin.acme.lead-sync.' + tenant,
+      principal_type: 'plugin',
+    });
+    expect((await post({ ...service, authorization: `Bearer ${plugin}` })).status).toBe(401);
   });
 
   it('is ready while its engines answer, and not when one is down (T-412)', async () => {

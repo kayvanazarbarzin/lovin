@@ -10,8 +10,8 @@ const TARGET = /^[a-z0-9_.-]{1,128}$/i;
 export async function auditDenial(store: AuditStore, request: FastifyRequest, action: string) {
   const principal = request.principal;
   if (!principal) throw new Error('authentication hook did not run');
-  const params = request.params as { id?: unknown; key?: unknown; name?: unknown } | undefined;
-  const target = params?.id ?? params?.key ?? params?.name;
+  const params = request.params as Record<string, unknown> | undefined;
+  const target = params?.id ?? params?.key ?? params?.name ?? params?.pluginId;
   await store.write({
     tenant_id: principal.tenantId,
     actor_type: principal.kind,

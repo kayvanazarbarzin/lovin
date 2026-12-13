@@ -1,4 +1,4 @@
-// Why `pnpm plugin:install` refused a bundle. Nothing is loaded or written before every check passed.
+// Why `pnpm plugin:install` refused a bundle. Nothing is recorded or written before every check passed.
 export type RefusalCode =
   | 'BUNDLE_INCOMPLETE'
   | 'UNSIGNED'
@@ -7,7 +7,11 @@ export type RefusalCode =
   | 'SIGNATURE_INVALID'
   | 'IMAGE_DIGEST_MISMATCH'
   | 'SBOM_MISMATCH'
-  | 'LICENSE_NOT_ALLOWED';
+  | 'LICENSE_NOT_ALLOWED'
+  /** The image declares something the sandbox cannot contain (VOLUME paths). */
+  | 'IMAGE_NOT_ALLOWED'
+  /** A reinstall would change what enabled tenants approved (client key, a granted permission). */
+  | 'PLUGIN_IN_USE';
 
 export class PluginRefusedError extends Error {
   readonly code: RefusalCode;

@@ -258,8 +258,17 @@ describe('authorization (permission guard)', () => {
     expect(lastPrincipal).toMatchObject({ kind: 'service', clientId: 'lavin-worker' });
   });
 
+  it('principal_type plugin (a plugin client, T-545) → service principal', async () => {
+    await leads({ azp: 'plugin.acme.lead-sync.t1', principal_type: 'plugin' });
+    expect(lastPrincipal).toMatchObject({
+      kind: 'service',
+      clientId: 'plugin.acme.lead-sync.t1',
+    });
+  });
+
   it.each([
     ['service without azp', { principal_type: 'service' }],
+    ['plugin without azp', { principal_type: 'plugin' }],
     ['unknown principal_type', { azp: 'lavin-web', principal_type: 'admin' }],
   ])('rejects %s → 401', async (_case, claims) => {
     expect((await leads(claims)).statusCode).toBe(401);

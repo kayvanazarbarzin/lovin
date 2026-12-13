@@ -47,16 +47,32 @@ async function blob(layout: string, content: Buffer | string) {
   return { digest: `sha256:${sha256(content)}`, size: Buffer.byteLength(content) };
 }
 
+export interface LayoutOptions {
+  /** Image config JSON (default: linux/amd64, no volumes). */
+  config?: object;
+  /** Size written into the layer descriptor (default: the real size). */
+  layerSize?: number;
+  /** Media type of the signed document (default: OCI image manifest). */
+  mediaType?: string;
+}
+
 /** An OCI layout with one layer; returns the manifest digest the plugin manifest must sign. */
-export async function writeLayout(layout: string) {
+export async function writeLayout(layout: string, options: LayoutOptions = {}) {
   await mkdir(join(layout, 'blobs', 'sha256'), { recursive: true });
   const layer = await blob(layout, Buffer.from('not really a tar layer'));
-  const config = await blob(layout, JSON.stringify({ architecture: 'amd64', os: 'linux' }));
+  const configJson = options.config ?? { architecture: 'amd64', os: 'linux' };
+  const config = await blob(layout, JSON.stringify(configJson));
   const manifest = JSON.stringify({
     schemaVersion: 2,
-    mediaType: 'application/vnd.oci.image.manifest.v1+json',
+    mediaType: options.mediaType ?? 'application/vnd.oci.image.manifest.v1+json',
     config: { mediaType: 'application/vnd.oci.image.config.v1+json', ...config },
-    layers: [{ mediaType: 'application/vnd.oci.image.layer.v1.tar', ...layer }],
+    layers: [
+      {
+        mediaType: 'application/vnd.oci.image.layer.v1.tar',
+        ...layer,
+        size: options.layerSize ?? layer.size,
+      },
+    ],
   });
   const described = await blob(layout, manifest);
   const index = {

@@ -1,7 +1,8 @@
 // Usage (repo root): pnpm plugin:install <bundle folder>
 // Checks the bundle (signature against infra/compose/plugins/trusted/<publisher>/*.pub, image digest,
 // SBOM and licenses), loads the image, records the plugin and rewrites the compose override. Then:
-// pnpm stack:up:plugins. A refusal prints its code only: nothing is loaded or written.
+// pnpm stack:up:plugins. A refusal prints its code and reason: nothing is recorded or written.
+// Needs Docker Engine 26 or newer.
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import pg from 'pg';
@@ -38,13 +39,15 @@ const pool = new pg.Pool({
 const policy = JSON.parse(
   await readFile('docs/compliance/license-policy.json', 'utf8'),
 ) as PluginLicensePolicy;
-const issuer =
-  env.PLUGIN_OIDC_ISSUER ?? env.OIDC_ISSUER ?? `http://localhost:${env.KEYCLOAK_PORT}/realms/lavin`;
-const context = {
+const webUrl = z.url({ protocol: /^https?$/ });
+const context = z.object({ tenantId: z.guid(), issuer: webUrl, apiUrl: webUrl }).parse({
   tenantId: env.LAVIN_TENANT_ID,
-  issuer,
+  issuer:
+    env.PLUGIN_OIDC_ISSUER ??
+    env.OIDC_ISSUER ??
+    `http://localhost:${env.KEYCLOAK_PORT}/realms/lavin`,
   apiUrl: env.PLUGIN_LAVIN_API_URL ?? `http://host.docker.internal:${env.API_PORT}`,
-};
+});
 
 try {
   const installed = await installPlugin({

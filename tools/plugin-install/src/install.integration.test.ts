@@ -1,9 +1,19 @@
 // @integration — T-545: the real cosign CLI (pinned image) signs a bundle the offline check accepts;
 // a real image (pinned alpine, `docker save`) goes through installPlugin end to end: loaded under its
 // tag at the signed digest, recorded in conf.plugin, the override passes `docker compose config`,
-// a reinstall keeps the client key, and the real Squid parses the generated squid.conf.
+// a reinstall keeps the client key, and the real Squid parses the generated squid.conf. While a
+// tenant has it enabled, a reinstall that drops a granted permission or replaces the key is refused.
 import { execFile } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
@@ -33,7 +43,7 @@ const policy = { allow: ['MIT', 'Apache-2.0'], devExceptions: [] };
 const context = {
   tenantId: '00000000-0000-4000-8000-000000000001',
   apiUrl: 'http://host.docker.internal:3001',
-  issuer: 'http://keycloak:8080/realms/lavin',
+  issuer: 'http://host.docker.internal:8080/realms/lavin',
 };
 
 let database: LavinDatabase;
@@ -83,6 +93,31 @@ async function savedAlpine(layout: string) {
   return own.digest;
 }
 
+/** A tenant that enabled acme.lead-sync with `permissions` (what the panel's approval writes). */
+async function enableFor(tenantId: string, permissions: string[]) {
+  await pool.query("INSERT INTO orgs.tenant (id, slug, name) VALUES ($1, 'in-use', 'x')", [
+    tenantId,
+  ]);
+  const role = await pool.query<{ id: string }>(
+    "INSERT INTO auth.role (tenant_id, key, name_fa) VALUES ($1, 'service.plugin.acme.lead-sync', 'x') RETURNING id",
+    [tenantId],
+  );
+  const [requester, approver] = [crypto.randomUUID(), crypto.randomUUID()];
+  await pool.query(
+    `INSERT INTO conf.plugin_tenant (tenant_id, plugin_id, enabled, plugin_version, permissions,
+       scope_type, client_id, role_id, requested_by, approved_by, changed_by)
+     VALUES ($1, 'acme.lead-sync', true, '1.0.0', $2, 'tenant', $3, $4, $5, $6, $6)`,
+    [
+      tenantId,
+      permissions,
+      `plugin.acme.lead-sync.${tenantId}`,
+      role.rows[0]?.id,
+      requester,
+      approver,
+    ],
+  );
+}
+
 const cosign = (dir: string, args: string[]) =>
   run('docker', [
     'run',
@@ -123,7 +158,8 @@ describe('cosign compatibility', () => {
     const trustDir = await tempDir('lavin-trust-');
     await mkdir(join(trustDir, 'acme'));
     await copyFile(join(keys, 'cosign.pub'), join(trustDir, 'acme', 'cosign.pub'));
-    const verified = await verifyBundle(bundle.dir, { trustDir, policy });
+    const staging = await tempDir('lavin-staging-');
+    const verified = await verifyBundle(bundle.dir, { trustDir, policy, staging });
     expect(verified.manifest.id).toBe('acme.lead-sync');
   });
 });
@@ -206,5 +242,35 @@ describe('installPlugin', () => {
       '-k',
       'parse',
     ]);
+  });
+
+  it('refuses a reinstall that changes what an enabled tenant approved', async () => {
+    const pluginsDir = join(await tempDir('lavin-compose-'), 'plugins');
+    const publisher = testPublisher();
+    await trustPublisher(join(pluginsDir, TRUST_DIR), publisher);
+    const first = await writeBundle({
+      publisher,
+      image: savedAlpine,
+      manifest: { permissions: ['crm.lead.view', 'crm.lead.edit'] },
+    });
+    temporary.push(first.dir);
+    const options = { pluginsDir, policy, pool, context };
+    await installPlugin({ ...options, bundleDir: first.dir });
+    await enableFor('00000000-0000-4000-8000-000000000002', ['crm.lead.edit']);
+    const narrower = await writeBundle({ publisher, image: savedAlpine });
+    temporary.push(narrower.dir);
+    await expect(installPlugin({ ...options, bundleDir: narrower.dir })).rejects.toMatchObject({
+      code: 'PLUGIN_IN_USE',
+    });
+    const keyFile = join(pluginsDir, 'acme.lead-sync', 'client-key.pem');
+    await unlink(keyFile);
+    await expect(installPlugin({ ...options, bundleDir: first.dir })).rejects.toMatchObject({
+      code: 'PLUGIN_IN_USE',
+    });
+    await expect(readFile(keyFile)).rejects.toMatchObject({ code: 'ENOENT' });
+    const { rows } = await pool.query('SELECT manifest FROM conf.plugin WHERE id = $1', [
+      'acme.lead-sync',
+    ]);
+    expect(rows[0].manifest.permissions).toEqual(['crm.lead.view', 'crm.lead.edit']);
   });
 });

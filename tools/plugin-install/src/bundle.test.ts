@@ -12,9 +12,12 @@ import {
   testSbom,
   trustPublisher,
   writeBundle,
+  writeLayout,
+  type LayoutOptions,
   type TestPublisher,
 } from './test-bundle.ts';
 import { createPublicKey } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
 
 const policy: PluginLicensePolicy = { allow: ['MIT', 'Apache-2.0'], devExceptions: [] };
 let trustDir: string;
@@ -38,8 +41,18 @@ async function bundle(spec: Partial<Parameters<typeof writeBundle>[0]> = {}) {
   return written;
 }
 
-const verify = (dir: string, override: Partial<PluginLicensePolicy> = {}) =>
-  verifyBundle(dir, { trustDir, policy: { ...policy, ...override } });
+async function verify(dir: string, override: Partial<PluginLicensePolicy> = {}) {
+  const staging = await mkdtemp(join(tmpdir(), 'lavin-staging-'));
+  cleanup.push(staging);
+  return verifyBundle(dir, { trustDir, policy: { ...policy, ...override }, staging });
+}
+
+const sbomWith = (components: unknown[]) =>
+  JSON.stringify({ bomFormat: 'CycloneDX', specVersion: '1.6', components });
+
+const withLayout = (options: LayoutOptions) => ({
+  image: async (layout: string) => (await writeLayout(layout, options)).manifestDigest,
+});
 
 describe('verifyBundle', () => {
   it('accepts a signed bundle and reports the verifying key', async () => {
@@ -48,6 +61,12 @@ describe('verifyBundle', () => {
     expect(verified.manifest.id).toBe(manifest.id);
     expect(verified.publisherKey).toBe(keyFingerprint(createPublicKey(publisher.publicPem)));
     expect(verified.manifest.resources).toEqual({ cpus: 0.5, memory_mb: 256 });
+    const staged = await readdir(join(verified.image.staging, 'blobs', 'sha256'));
+    expect(staged.sort()).toEqual(
+      [verified.image.manifest.digest, verified.image.configDigest, ...verified.image.layers]
+        .map((digest) => digest.slice('sha256:'.length))
+        .sort(),
+    );
   });
 
   it('accepts a cosign v2 base64 signature too', async () => {
@@ -139,5 +158,66 @@ describe('verifyBundle', () => {
       const { dir } = await bundle({ manifest: { egress: [host] } });
       await expect(verify(dir)).rejects.toMatchObject({ code: 'MANIFEST_INVALID' });
     }
+  });
+
+  it('refuses a cosign bundle whose message digest is not the manifest', async () => {
+    const { dir } = await bundle();
+    const signed = JSON.parse(await readFile(join(dir, BUNDLE.signature), 'utf8'));
+    signed.messageSignature.messageDigest.digest = Buffer.alloc(32).toString('base64');
+    await writeFile(join(dir, BUNDLE.signature), JSON.stringify(signed));
+    await expect(verify(dir)).rejects.toMatchObject({ code: 'SIGNATURE_INVALID' });
+  });
+
+  it('refuses malformed or oversized unsigned files with a code, not a crash', async () => {
+    const { dir } = await bundle();
+    await writeFile(join(dir, BUNDLE.manifest), 'null');
+    await expect(verify(dir)).rejects.toMatchObject({ name: 'PluginRefusedError' });
+    await writeFile(join(dir, BUNDLE.manifest), ' '.repeat(300 * 1024));
+    await expect(verify(dir)).rejects.toMatchObject({ code: 'BUNDLE_INCOMPLETE' });
+  });
+
+  it('refuses an SBOM that is not CycloneDX', async () => {
+    const { dir } = await bundle({ sbom: JSON.stringify({ spdxVersion: 'SPDX-2.3' }) });
+    await expect(verify(dir)).rejects.toMatchObject({ code: 'SBOM_MISMATCH' });
+  });
+
+  it('checks nested components, name-only licenses and grouped expressions', async () => {
+    const nested = sbomWith([
+      {
+        name: 'parent',
+        licenses: [{ license: { id: 'MIT' } }],
+        components: [{ name: 'gpl-lib', licenses: [{ license: { id: 'GPL-3.0-only' } }] }],
+      },
+    ]);
+    const named = sbomWith([
+      {
+        name: 'eula',
+        licenses: [{ license: { id: 'MIT' } }, { license: { name: 'Proprietary EULA' } }],
+      },
+    ]);
+    const grouped = sbomWith([
+      { name: 'mixed', licenses: [{ expression: 'GPL-3.0-only AND (MIT OR Apache-2.0)' }] },
+    ]);
+    for (const sbom of [nested, named, grouped]) {
+      const { dir } = await bundle({ sbom });
+      await expect(verify(dir)).rejects.toMatchObject({ code: 'LICENSE_NOT_ALLOWED' });
+    }
+  });
+
+  it('refuses a layer whose size is not the one the manifest gives', async () => {
+    const { dir } = await bundle(withLayout({ layerSize: 3 }));
+    await expect(verify(dir)).rejects.toMatchObject({ code: 'IMAGE_DIGEST_MISMATCH' });
+  });
+
+  it('refuses a signed digest that names an image index', async () => {
+    const mediaType = 'application/vnd.oci.image.index.v1+json';
+    const { dir } = await bundle(withLayout({ mediaType }));
+    await expect(verify(dir)).rejects.toMatchObject({ code: 'IMAGE_DIGEST_MISMATCH' });
+  });
+
+  it('refuses an image that declares VOLUME paths', async () => {
+    const config = { architecture: 'amd64', os: 'linux', config: { Volumes: { '/data': {} } } };
+    const { dir } = await bundle(withLayout({ config }));
+    await expect(verify(dir)).rejects.toMatchObject({ code: 'IMAGE_NOT_ALLOWED' });
   });
 });

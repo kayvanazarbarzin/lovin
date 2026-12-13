@@ -2,9 +2,9 @@
 // as an OCI layout. Checks run cheapest first and the signature before anything the manifest says
 // is believed; any failure refuses the whole bundle (ADR-012 §3, §6).
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
-import { verifyImage, type VerifiedImage } from './image.ts';
+import { stageImage, type VerifiedImage } from './image.ts';
 import { checkLicenses, type PluginLicensePolicy, type Sbom } from './license.ts';
 import { manifestSchema, type PluginManifest } from './manifest.ts';
 import { refuse, type RefusalCode } from './refusal.ts';
@@ -24,9 +24,20 @@ export interface VerifiedBundle {
   image: VerifiedImage;
 }
 
-async function readPart(dir: string, name: string, code: RefusalCode) {
-  const bytes = await readFile(join(dir, name)).catch(() => null);
-  return bytes ?? refuse(code, `${name} is missing`);
+const KIB = 1024;
+/** Upper bounds for the unsigned files, read before anything is trusted. */
+const LIMITS = { manifest: 256 * KIB, signature: 64 * KIB, sbom: 64 * KIB * KIB };
+
+async function readPart(dir: string, name: string, input: { code: RefusalCode; limit: number }) {
+  const chunks: Buffer[] = [];
+  try {
+    const stream = createReadStream(join(dir, name), { end: input.limit });
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+  } catch {
+    return refuse(input.code, `${name} is missing or unreadable`);
+  }
+  const bytes = Buffer.concat(chunks);
+  return bytes.length > input.limit ? refuse(input.code, `${name} is too large`) : bytes;
 }
 
 function parse(bytes: Buffer, name: string): unknown {
@@ -47,22 +58,37 @@ function validManifest(draft: unknown) {
   );
 }
 
+/** `staging` receives a private copy of the checked image (image.ts); the caller removes it. */
 export async function verifyBundle(
   dir: string,
-  options: { trustDir: string; policy: PluginLicensePolicy },
+  options: { trustDir: string; policy: PluginLicensePolicy; staging: string },
 ): Promise<VerifiedBundle> {
-  const payload = await readPart(dir, BUNDLE.manifest, 'BUNDLE_INCOMPLETE');
-  const signature = await readPart(dir, BUNDLE.signature, 'UNSIGNED');
-  const draft = parse(payload, BUNDLE.manifest) as { publisher?: unknown };
-  const publisher = typeof draft.publisher === 'string' ? draft.publisher : '';
+  const payload = await readPart(dir, BUNDLE.manifest, {
+    code: 'BUNDLE_INCOMPLETE',
+    limit: LIMITS.manifest,
+  });
+  const signature = await readPart(dir, BUNDLE.signature, {
+    code: 'UNSIGNED',
+    limit: LIMITS.signature,
+  });
+  const draft = parse(payload, BUNDLE.manifest);
+  const claimed = (draft !== null && typeof draft === 'object' ? draft : {}) as {
+    publisher?: unknown;
+  };
+  const publisher = typeof claimed.publisher === 'string' ? claimed.publisher : '';
   const keys = await trustedKeys(options.trustDir, publisher);
   const publisherKey = verifySignature(payload, signature.toString('utf8'), keys);
   const manifest = validManifest(draft);
-  const sbomBytes = await readPart(dir, BUNDLE.sbom, 'BUNDLE_INCOMPLETE');
+  const sbomBytes = await readPart(dir, BUNDLE.sbom, {
+    code: 'BUNDLE_INCOMPLETE',
+    limit: LIMITS.sbom,
+  });
   if (createHash('sha256').update(sbomBytes).digest('hex') !== manifest.sbom.sha256)
     refuse('SBOM_MISMATCH', 'the SBOM is not the one the manifest signed');
   const sbom = parse(sbomBytes, BUNDLE.sbom) as Sbom;
-  checkLicenses({ pluginId: manifest.id, manifestLicense: manifest.license, sbom, ...options });
-  const image = await verifyImage(join(dir, BUNDLE.image), manifest.image.digest);
+  const { policy } = options;
+  checkLicenses({ pluginId: manifest.id, manifestLicense: manifest.license, sbom, policy });
+  const layout = join(dir, BUNDLE.image);
+  const image = await stageImage(layout, manifest.image.digest, options.staging);
   return { manifest, publisherKey, image };
 }

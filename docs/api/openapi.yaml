@@ -5691,12 +5691,12 @@ paths:
       tags: [admin]
       summary: درخواست فعال‌سازی پلاگین با بخشی از مجوزهای manifest و یک scope؛ منتظر تأیید ادمین دوم (T-545)
       description: >-
-        مجوزهای iam.* و admin.* هرگز به پلاگین داده نمی‌شود (422 PERMISSION_NOT_ALLOWED)؛ مجوز خارج از manifest → 422 PERMISSION_NOT_DECLARED؛
+        مجوزهای iam.* و admin.* و مجوزهای حساس ماتریس (sensitive=yes) هرگز به پلاگین داده نمی‌شود (403 PERMISSION_NOT_ALLOWED، با ردیف ممیزی denied)؛
+        مجوز خارج از manifest → 422 PERMISSION_NOT_DECLARED؛ مجوز ناشناخته → 422 UNKNOWN_PERMISSION؛
         scope ناشناخته → 422 UNKNOWN_SCOPE؛ درخواست باز دیگر → 409 REQUEST_PENDING؛ پلاگین نصب‌نشده → 404 PLUGIN_NOT_FOUND.
       x-permission: iam.role.manage
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PluginEnableInput' } } } }
       responses:
-        '200': { description: —, content: { application/json: { schema: { $ref: '#/components/schemas/PluginChangeResult' } } } }
         '202': { description: منتظر تأیید دوم, content: { application/json: { schema: { $ref: '#/components/schemas/PluginChangeResult' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -5708,8 +5708,12 @@ paths:
     parameters: [ { $ref: '#/components/parameters/PluginId' } ]
     post:
       tags: [admin]
-      summary: غیرفعال‌سازی فوری پلاگین در این سازمان — binding حذف می‌شود و client آن در Keycloak پاک می‌شود (T-545)
+      summary: غیرفعال‌سازی فوری پلاگین در این سازمان — binding همان لحظه حذف می‌شود و client آن در Keycloak پس از commit با رویداد پاک می‌شود (T-545)
+      description: >-
+        درخواست فعال‌سازی در انتظار هم منقضی می‌شود. پلاگین فعال نیست → 409 PLUGIN_NOT_ENABLED.
+        مصرف‌کنندهٔ api-plugin-clients با plugin.disabled.v1 client را حذف می‌کند و تا پاسخ Keycloak دوباره تلاش می‌کند.
       x-permission: iam.role.manage
+      x-events: [plugin.disabled.v1, authz.changed.v1]
       responses:
         '200': { description: غیرفعال شد, content: { application/json: { schema: { $ref: '#/components/schemas/PluginChangeResult' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -5724,8 +5728,9 @@ paths:
       summary: تأیید دوم فعال‌سازی پلاگین — نقش با همان مجوزها، binding سرویس و client در Keycloak (T-545)
       description: >-
         درخواست‌دهنده نمی‌تواند تأیید کند (403 SECOND_APPROVER_REQUIRED)؛ پلاگین/مجوز/scope عوض شده → 409 REQUEST_STALE؛
-        Keycloak پیکربندی نشده یا در دسترس نیست → 503 (هیچ چیز نوشته نمی‌شود).
+        Keycloak پیکربندی نشده یا در دسترس نیست → 503 (هیچ چیز نوشته نمی‌شود). client موجود در جا به‌روز می‌شود (همان حساب سرویس).
       x-permission: iam.role.manage
+      x-events: [plugin.enabled.v1, authz.changed.v1]
       responses:
         '200': { description: فعال شد, content: { application/json: { schema: { $ref: '#/components/schemas/PluginChangeResult' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }

@@ -17,6 +17,20 @@ describe('isLicenseAllowed', () => {
     expect(isLicenseAllowed('Unknown', allow)).toBe(false);
     expect(isLicenseAllowed('', allow)).toBe(false);
   });
+  it('binds AND tighter than OR and respects parentheses (T-545 review)', () => {
+    expect(isLicenseAllowed('GPL-3.0-only AND (MIT OR Apache-2.0)', allow)).toBe(false);
+    expect(isLicenseAllowed('(GPL-3.0-only AND MIT) OR Apache-2.0', allow)).toBe(true);
+    expect(isLicenseAllowed('MIT AND Apache-2.0 OR GPL-3.0-only', allow)).toBe(true);
+    expect(isLicenseAllowed('GPL-3.0-only OR MIT AND AGPL-3.0-only', allow)).toBe(false);
+    expect(isLicenseAllowed('mit or MIT', allow)).toBe(true);
+  });
+  it('checks WITH as written and refuses malformed expressions', () => {
+    const withException = new Set(['Apache-2.0 WITH LLVM-exception']);
+    expect(isLicenseAllowed('Apache-2.0 WITH LLVM-exception', withException)).toBe(true);
+    expect(isLicenseAllowed('Apache-2.0 WITH LLVM-exception', allow)).toBe(false);
+    for (const bad of ['MIT AND', '(MIT', 'MIT)', 'AND MIT', 'MIT Apache-2.0', 'MIT WITH'])
+      expect(isLicenseAllowed(bad, allow)).toBe(false);
+  });
 });
 
 describe('findViolations', () => {

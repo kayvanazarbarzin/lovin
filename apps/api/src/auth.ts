@@ -41,7 +41,9 @@ const claimsSchema = z
     typ: z.literal('Bearer'),
     tenant_id: z.guid(),
     azp: z.string().min(1).optional(),
-    principal_type: z.literal('service').optional(),
+    // `plugin` (T-545): a plugin's own client; the API treats it as a service principal, other
+    // services accept only `service`.
+    principal_type: z.enum(['service', 'plugin']).optional(),
     name: z.string().optional(),
     preferred_username: z.string().optional(),
     email: z.string().optional(),
@@ -53,7 +55,7 @@ const claimsSchema = z
     realm_access: z.object({ roles: z.array(z.string()) }).optional(),
     groups: z.array(z.string()).optional(),
   })
-  .refine((claims) => claims.principal_type !== 'service' || Boolean(claims.azp), {
+  .refine((claims) => claims.principal_type === undefined || Boolean(claims.azp), {
     message: 'service tokens must name their client (azp)',
   });
 
@@ -109,7 +111,7 @@ function invalid(): Verification {
 function toPrincipal(claims: z.infer<typeof claimsSchema>): Principal {
   const displayName = claims.name ?? claims.preferred_username;
   return {
-    kind: claims.principal_type ?? 'user',
+    kind: claims.principal_type === undefined ? 'user' : 'service',
     subject: claims.sub,
     tenantId: claims.tenant_id,
     ...(claims.azp ? { clientId: claims.azp } : {}),

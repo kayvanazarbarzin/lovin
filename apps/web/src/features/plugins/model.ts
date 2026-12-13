@@ -46,6 +46,8 @@ export const PLUGIN_REFUSALS: Record<string, MessageKey> = {
   UNKNOWN_SCOPE: 'plugins.error.scope',
   REQUEST_PENDING: 'plugins.error.pending',
   DIRECTORY_UNAVAILABLE: 'plugins.error.directory',
+  DIRECTORY_NOT_CONFIGURED: 'users.error.directory',
+  AUTHZ_DENIED: 'common.forbidden',
   VALIDATION_FAILED: 'plugins.error.invalid',
 };
 

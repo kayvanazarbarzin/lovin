@@ -2,7 +2,7 @@
 // plugins and this tenant's switch, ask to enable one with chosen permissions (202, waits for a
 // second holder), approve or reject that request, and disable a plugin at once.
 import { grantsOf } from '@lavin/authz';
-import type { FastifyBaseLogger, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
 import { sendDenied } from '../../deny.ts';
@@ -31,7 +31,11 @@ type App = Parameters<FastifyPluginAsyncZod>[0];
 const MANAGE = 'iam.role.manage' as const;
 const config = { permission: MANAGE };
 const tags = ['admin'];
-const DENIALS = new Set(['SECOND_APPROVER_REQUIRED', 'REQUEST_NOT_FOUND']);
+const DENIALS = new Set([
+  'SECOND_APPROVER_REQUIRED',
+  'REQUEST_NOT_FOUND',
+  'PERMISSION_NOT_ALLOWED',
+]);
 
 async function manager(options: PluginOptions, request: FastifyRequest, reply: FastifyReply) {
   const access = request.access;
@@ -58,21 +62,10 @@ function respond(
   return reply.code(code).send({ status: outcome.status, request_id: outcome.requestId });
 }
 
-async function removeClient(
-  directory: PluginDirectory | null,
-  clientId: string,
-  log: FastifyBaseLogger,
-) {
-  // The binding is gone already, so the client's tokens are refused; this only tidies Keycloak.
-  await directory?.removePluginClient(clientId).catch((error: unknown) => {
-    log.warn({ err: error }, 'plugins: Keycloak client not removed');
-  });
-}
-
 type Who = (request: FastifyRequest, reply: FastifyReply) => Promise<Caller | null>;
 
 function switchRoutes(app: App, options: PluginOptions, who: Who) {
-  const result = { 200: schema.changeResult, 202: schema.changeResult };
+  const result = { 202: schema.changeResult };
   const enable = { tags, params: schema.pluginParams, body: schema.enableInput, response: result };
   app.post(
     '/admin/plugins/:pluginId/enable',
@@ -91,12 +84,7 @@ function switchRoutes(app: App, options: PluginOptions, who: Who) {
     async (request, reply) => {
       const caller = await who(request, reply);
       if (!caller) return reply;
-      const { outcome, clientId } = await disablePlugin(
-        options.pool,
-        caller,
-        request.params.pluginId,
-      );
-      if (clientId) await removeClient(options.directory, clientId, request.log);
+      const outcome = await disablePlugin(options.pool, caller, request.params.pluginId);
       return respond(options, request, reply, outcome);
     },
   );

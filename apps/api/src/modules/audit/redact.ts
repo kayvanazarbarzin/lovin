@@ -55,8 +55,9 @@ const IDENTIFIER_FIELDS = new Set([
   'recording_id',
   'identity_id',
   'suggestion_id',
-  // role change requests awaiting a second approver (T-346)
+  // role change requests awaiting a second approver (T-346); one a plugin disable expired (T-545)
   'request_id',
+  'expired_request_id',
   // organization structure (T-348)
   'user_id',
   'parent_id',

@@ -103,11 +103,13 @@ test('plugins: approve, disable and ask again from the page', async ({ page }) =
   ).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole('button', { name: 'تأیید', exact: true }).click();
+  await page.getByRole('button', { name: 'تأیید فعال‌سازی همگام‌سازی سرنخ' }).click();
   await expect(page.getByText('افزونه با مجوزهای انتخاب‌شده فعال شد.')).toBeVisible();
   expect(await pluginSwitch()).toEqual([
     { enabled: true, permissions: ['crm.lead.view', 'crm.lead.edit'] },
   ]);
+  await expect(page.getByText('تأییدشده برای نسخهٔ')).toContainText('1.0.0');
+  await expect(page.getByLabel('crm.lead.edit')).toBeChecked(); // the form starts from the grant
 
   await page.getByRole('button', { name: 'غیرفعال کردن همگام‌سازی سرنخ' }).click();
   await expect(page.getByText('افزونه غیرفعال شد و دسترسی‌اش بسته شد.')).toBeVisible();
@@ -120,7 +122,7 @@ test('plugins: approve, disable and ask again from the page', async ({ page }) =
   await expect(page.getByText('درخواست ثبت شد و پس از تأیید نفر دوم اعمال می‌شود.')).toBeVisible();
   await page.reload();
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'تأیید', exact: true }).click();
+  await page.getByRole('button', { name: 'تأیید فعال‌سازی همگام‌سازی سرنخ' }).click();
   await expect(
     page.getByText('تغییری را که خودتان ثبت کرده‌اید فرد دیگری باید تأیید کند.'),
   ).toBeVisible();
