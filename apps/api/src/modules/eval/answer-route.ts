@@ -1,5 +1,5 @@
-// POST /eval/internal/answer (ADR-009 §3, T-403): the eval-service's `local_chat` and `channel_stub`
-// targets. Accepted only from service client `lavin-eval-service` and only for a `running` run of
+// POST /eval/internal/answer (ADR-009 §3, T-403): the eval-service's `local_chat`, `channel_stub` and
+// `call_analysis` (T-523: the call analysis prompt's labels of a synthetic call, as text) targets. Accepted only from service client `lavin-eval-service` and only for a `running` run of
 // the token's tenant. `local_chat` answers with the run starter's access (who must still have
 // `ai.chat.use`), `channel_stub` as the channel responder; both use the run's prompt version under
 // test. The service never chooses the user or the version: both come from the run row. A knowledge
@@ -9,14 +9,20 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
-import { evalAnswer, GatewayError, type AssistDeps } from '../ai/index.ts';
+import {
+  analyzeCall,
+  callLabelsText,
+  evalAnswer,
+  GatewayError,
+  type AssistDeps,
+} from '../ai/index.ts';
 import { chunkContents } from '../knowledge/index.ts';
 import { turn } from './cases.ts';
 import type { EvalOptions } from './options.ts';
 
 export const EVAL_CLIENT = 'lavin-eval-service';
 const ACTION = 'eval.run.answer';
-const MODES = { local_chat: 'staff', channel_stub: 'customer' } as const;
+const MODES = { local_chat: 'staff', channel_stub: 'customer', call_analysis: 'call' } as const;
 
 const answerBody = z.object({
   run_id: z.guid(),
@@ -85,11 +91,28 @@ async function starterAccess(options: EvalOptions, input: { run: RunRow; tenantI
   return loadAccess(options.pool, { ...principal, tenantId: input.tenantId });
 }
 
-async function answer(
-  options: EvalOptions & { assist: AssistDeps },
-  input: { run: RunRow; access: Access; turns: z.output<typeof turn>[]; correlationId: string },
-) {
+type Question = {
+  run: RunRow;
+  access: Access;
+  turns: z.output<typeof turn>[];
+  correlationId: string;
+};
+
+/** `call_analysis`: the last user turn is the call's (redacted) transcript. */
+async function callAnswer(options: EvalOptions & { assist: AssistDeps }, input: Question) {
+  const result = await analyzeCall(options.assist.gateway, {
+    text: input.turns.at(-1)?.content ?? '',
+    correlationId: input.correlationId,
+    promptVersionId: input.run.target.prompt_version_id,
+  });
+  const trace = await traceOf(options, { id: result.traceId, tenantId: input.access.tenantId });
+  const text = callLabelsText(result);
+  return { kind: 'answer' as const, text, citations: [], handoff_reason: null, trace };
+}
+
+async function answer(options: EvalOptions & { assist: AssistDeps }, input: Question) {
   const mode = MODES[input.run.target.adapter as keyof typeof MODES];
+  if (mode === 'call') return callAnswer(options, input);
   const result = await evalAnswer(options.assist, {
     access: input.access,
     mode,

@@ -1,4 +1,5 @@
-// `local_chat` / `channel_stub` (T-403): `POST <api>/api/v1/eval/internal/answer` with the
+// `local_chat` / `channel_stub` (T-403) and `call_analysis` (T-523):
+// `POST <api>/api/v1/eval/internal/answer` with the
 // lavin-eval-service token. The API decides who answers and with which prompt version (from the
 // run row). Latency is measured here, around the whole request; refusals, bad answers, timeouts
 // and unreachable hosts become error results with a code.

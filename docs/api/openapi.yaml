@@ -2273,6 +2273,52 @@ paths:
         '409': { description: TRANSCRIPT_NOT_READY (هنوز در صف یا در حال رونویسی), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
 
+  /cti/call-analyses:
+    get:
+      tags: [cti]
+      summary: تحلیل هوش مصنوعی یک تماس یا تماس‌های یک پرونده (خلاصه، احساس، شکایت)
+      description: >-
+        دقیقاً یکی از call_id یا case_id. فقط تماس‌های در دامنهٔ cti.recording.view کاربر (عامل خودش،
+        تیم یا واحد). هر تحلیلِ برگردانده‌شده در audit (cti.call_analysis.read) ثبت می‌شود.
+      x-permission: cti.recording.view
+      x-feature: feature.cti.call_analysis
+      parameters:
+        - { name: call_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: case_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CallAnalysis' } } } } } } }
+        '400': { description: VALIDATION_FAILED (هیچ یا هر دو شناسه), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /cti/call-analyses/{id}/decision:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [cti]
+      summary: تصمیم انسان دربارهٔ پیشنهاد شکایت — باز کردن پرونده یا رد پیشنهاد
+      description: >-
+        پرونده فقط با open_case باز می‌شود (هرگز خودکار): برای تماسی که شکایت تشخیص داده شده و هنوز به
+        پرونده یا کاری وصل نیست؛ پرونده به تماس پیوند می‌خورد. open_case مجوز support.case.create هم
+        می‌خواهد. هر تصمیم در audit (cti.call_analysis.decided).
+      x-permission: cti.recording.view
+      x-feature: feature.cti.call_analysis
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [open_case, dismiss] }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CallAnalysis' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: ANALYSIS_NOT_READY | ALREADY_DECIDED | NO_COMPLAINT | CALL_ALREADY_LINKED, content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+
   /public/cti/recordings/{token}:
     parameters: [ { name: token, in: path, required: true, schema: { type: string, maxLength: 128 } } ]
     get:
@@ -4954,7 +5000,7 @@ paths:
                   type: object
                   required: [adapter]
                   properties:
-                    adapter: { type: string, enum: [fixture, local_chat, channel_stub] }
+                    adapter: { type: string, enum: [fixture, local_chat, channel_stub, call_analysis] }
                     prompt_version_id: { type: string, format: uuid }
                     answers: { type: object, additionalProperties: { type: object, required: [text], properties: { kind: { type: string, enum: [answer, refused, handoff] }, text: { type: string }, sources: { type: array, items: { type: object } } } } }
                 budget:
@@ -8162,6 +8208,27 @@ components:
                   confidence: { type: number, minimum: 0, maximum: 1, description: فقط نسخهٔ stt }
             origin: { type: [string, 'null'], enum: [stt, person, null] }
             redactions: { type: integer, description: تعداد بخش‌های حذف‌شده در نسخهٔ جاری }
+    CallAnalysis:
+      type: object
+      required: [id, call_id, transcript_id, status, error, transcript_version, summary, sentiment, complaint, model_version, prompt_version, decision, case_id, decided_by, decided_at, version, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        call_id: { type: string, format: uuid }
+        transcript_id: { type: string, format: uuid }
+        status: { type: string, enum: [queued, running, done, failed] }
+        error: { type: [string, 'null'] }
+        transcript_version: { type: integer, description: نسخهٔ متنی که خوانده شده (یا در صف خواندن است) }
+        summary: { type: [string, 'null'], description: خلاصهٔ فارسی، پاک‌سازی‌شده مثل متن }
+        sentiment: { type: [string, 'null'], enum: [positive, neutral, negative, null] }
+        complaint: { type: [boolean, 'null'], description: فقط پیشنهاد؛ پرونده با تصمیم انسان }
+        model_version: { type: [string, 'null'] }
+        prompt_version: { type: [integer, 'null'], description: نسخهٔ prompt ثبت‌شدهٔ cti.call_analysis }
+        decision: { type: [string, 'null'], enum: [case_opened, dismissed, null] }
+        case_id: { type: [string, 'null'], format: uuid }
+        decided_by: { type: [string, 'null'], format: uuid }
+        decided_at: { type: [string, 'null'], format: date-time }
+        version: { type: integer, description: برای If-Match تصمیم }
+        updated_at: { type: string, format: date-time }
     CallQueue:
       type: object
       required: [id, connection_id, name, skill, sync_status, error, members, synced_at, waiting, observed, observed_at, version]

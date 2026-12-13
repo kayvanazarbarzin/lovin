@@ -141,7 +141,16 @@ async function seedCalls(add: Add): Promise<Ids> {
   const segments = JSON.stringify([{ start: 0, end: 1, text: 'سلام' }]);
   const version = { transcript_id: callTranscript, number: 1, segments, origin: 'stt' };
   await add('call.transcript_version', version, 'transcript_id');
-  return { ctiConnection, call, recording, callTranscript };
+  const callAnalysis = await add('call.analysis', {
+    transcript_id: callTranscript,
+    call_id: call,
+    status: 'done',
+    transcript_version: 1,
+    summary: 'احوال‌پرسی',
+    sentiment: 'neutral',
+    complaint: true,
+  });
+  return { ctiConnection, call, recording, callTranscript, callAnalysis };
 }
 
 async function seedCrm(add: Add, victim: Victim): Promise<Ids> {

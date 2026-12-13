@@ -6,7 +6,7 @@ export type Judge = (typeof JUDGES)[number];
 export type RunStatus =
   'queued' | 'running' | 'paused' | 'cancelled' | 'budget_exceeded' | 'completed' | 'failed';
 export type RunStep = 'pause' | 'resume' | 'cancel' | 'retry';
-export const ADAPTERS = ['fixture', 'local_chat', 'channel_stub'] as const;
+export const ADAPTERS = ['fixture', 'local_chat', 'channel_stub', 'call_analysis'] as const;
 export type Adapter = (typeof ADAPTERS)[number];
 export type Scores = Partial<Record<Judge, number>>;
 export type Verdict = 'pass' | 'fail';

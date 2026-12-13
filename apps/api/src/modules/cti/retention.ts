@@ -2,7 +2,8 @@
 // `retain_until` (tenant setting cti.recording_retention_days, owner default 180) loses its stored
 // copy; the row stays with `deleted_at` (cases and the audit trail reference it) and every removal
 // is audited. Unused links stop working because they need a recording that is not deleted. The
-// recording's transcript (T-522) goes with it: its versions are deleted, the row marked `deleted`.
+// recording's transcript (T-522) goes with it: its versions and its analysis (T-523) are deleted,
+// the row marked `deleted`.
 import { randomUUID } from 'node:crypto';
 import type { ObjectStore } from '@lavin/files';
 import type { Pool, PoolClient } from 'pg';
@@ -31,8 +32,11 @@ async function removeTranscript(tx: PoolClient, recordingId: string) {
     [recordingId],
   );
   const id = rows[0]?.id;
-  if (id) await tx.query('DELETE FROM call.transcript_version WHERE transcript_id = $1', [id]);
-  return Boolean(id);
+  if (!id) return false;
+  // The analysis (T-523) is read from the text: it goes with it.
+  await tx.query('DELETE FROM call.analysis WHERE transcript_id = $1', [id]);
+  await tx.query('DELETE FROM call.transcript_version WHERE transcript_id = $1', [id]);
+  return true;
 }
 
 /** Removes one batch of expired recordings; true when more may be waiting. */

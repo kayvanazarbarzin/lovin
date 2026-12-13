@@ -34,6 +34,7 @@ const RESOURCES: [prefix: string, params: Record<string, string>][] = [
   ['/cti/calls/{id}', { id: 'call' }],
   ['/cti/recordings/{id}', { id: 'recording' }],
   ['/cti/transcripts/{id}', { id: 'callTranscript' }],
+  ['/cti/call-analyses/{id}', { id: 'callAnalysis' }],
   ['/brands/{id}', { id: 'brand', versionId: 'brandCoreVersion' }],
   ['/assets/{id}', { id: 'asset' }],
   ['/transcripts/{id}', { id: 'transcript' }],

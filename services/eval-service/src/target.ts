@@ -1,7 +1,9 @@
 // Target adapters (ADR-009 §3, PRD EVL-002, T-403): what a run asks and how. `fixture` answers from
 // the run's recorded answers by case key (CI and offline installs, no model); `local_chat` and
 // `channel_stub` ask the API's chat core (as the run's starter, or as the channel responder) over
-// `POST /eval/internal/answer`. A case's earlier turns are history; its last user turn is answered.
+// `POST /eval/internal/answer`; `call_analysis` (T-523) asks the same route for the call analysis
+// prompt's labels of the case's last user turn (a call transcript). A case's earlier turns are
+// history; its last user turn is answered.
 // `ask` never throws: a failure is a result with a code, so one bad case never stops a run.
 import { z } from 'zod';
 import { askApi, type ApiClient } from './api-chat.ts';
@@ -17,6 +19,7 @@ export const targetSchema = z.discriminatedUnion('adapter', [
   z.object({ adapter: z.literal('fixture'), answers: z.record(z.string(), fixtureAnswer) }),
   z.object({ adapter: z.literal('local_chat'), prompt_version_id: z.uuid().optional() }),
   z.object({ adapter: z.literal('channel_stub'), prompt_version_id: z.uuid().optional() }),
+  z.object({ adapter: z.literal('call_analysis'), prompt_version_id: z.uuid().optional() }),
 ]);
 export type Target = z.output<typeof targetSchema>;
 

@@ -1,8 +1,9 @@
 // T-522 in a real browser against real Keycloak and the CTI API, with `feature.cti.transcription`
 // on: a support supervisor (the matrix role: cti.recording.view on their team) opens the review
 // queue, opens the redacted transcript of a team member's call, corrects a segment that names a
-// phone number and saves version 2 — stored redacted and reviewed. axe finds nothing on the queue
-// or the review page.
+// phone number and saves version 2 — stored redacted and reviewed. With `feature.cti.call_analysis`
+// (T-523) the page shows the call's AI analysis; the complaint suggestion becomes a case only when
+// the supervisor presses "open a complaint case". axe finds nothing on the queue or the review page.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -83,6 +84,14 @@ async function seedTranscript(agent: string) {
        redactions) VALUES ($1, $2, 1, $3, 'stt', 1)`,
     [tenant, transcript, JSON.stringify(segments)],
   );
+  // What the worker stores after the local model read the text (T-523): a complaint suggestion.
+  await pool.query(
+    `INSERT INTO call.analysis (tenant_id, transcript_id, call_id, status, transcript_version,
+       summary, sentiment, complaint, ai)
+     VALUES ($1, $2, $3, 'done', 1, 'مشتری پیگیری مشکل کارت را می‌خواهد.', 'negative', true,
+       '{"model_version":"llm-test@1","prompt_version":1}')`,
+    [tenant, transcript, call],
+  );
 }
 
 async function seed(subject: string) {
@@ -104,11 +113,12 @@ async function seed(subject: string) {
       WHERE tenant_id IS NULL AND key = 'support_supervisor'`,
     [tenant, supervisorId],
   );
-  await pool.query(
-    `INSERT INTO conf.value (key, tenant_id, environment, value, version, status, actor_id)
-     VALUES ('feature.cti.transcription', $1, 'prod', 'true', 1, 'active', $2)`,
-    [tenant, supervisorId],
-  );
+  for (const key of ['feature.cti.transcription', 'feature.cti.call_analysis'])
+    await pool.query(
+      `INSERT INTO conf.value (key, tenant_id, environment, value, version, status, actor_id)
+       VALUES ($1, $2, 'prod', 'true', 1, 'active', $3)`,
+      [key, tenant, supervisorId],
+    );
   await seedTranscript(await person(randomUUID(), 'agent2'));
 }
 
@@ -157,7 +167,7 @@ test('a supervisor corrects a call transcript, saved redacted and reviewed', asy
   await expect(page).toHaveURL(new RegExp(`/cti/transcripts/${transcript}$`, 'u'));
   await expect(page.getByRole('heading', { name: 'متن تماس', exact: true })).toBeVisible();
   await hydrated(page);
-  await expect(page.getByRole('note')).toContainText('[#]');
+  await expect(page.getByRole('note').filter({ hasText: '[#]' })).toBeVisible();
   const form = page.getByRole('form', { name: 'ویرایش متن گفتار' });
   await expect(form.getByTestId('transcript-segment')).toHaveCount(2);
   await expectNoAxeViolations(page);
@@ -174,5 +184,26 @@ test('a supervisor corrects a call transcript, saved redacted and reviewed', asy
     [transcript],
   );
   expect(rows).toEqual([{ origin: 'person', text: 'لطفا با [#] تماس بگیرید', status: 'reviewed' }]);
+  await expectNoAxeViolations(page);
+});
+
+test('a supervisor opens a complaint case from the call analysis, never the model alone', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  expect((await pool.query('SELECT 1 FROM care.ticket')).rowCount).toBe(0);
+  await signIn(page, `${base}/cti/transcripts/${transcript}`, realm, supervisor);
+  await hydrated(page);
+  const panel = page.getByRole('region', { name: 'تحلیل تماس با هوش مصنوعی' });
+  await expect(panel).toContainText('مشتری پیگیری مشکل کارت را می‌خواهد.');
+  await expect(panel).toContainText('منفی');
+  const open = panel.getByRole('button', { name: 'باز کردن پروندهٔ شکایت' });
+  await open.click();
+  await expect(panel.getByRole('status')).toContainText('پروندهٔ شکایت باز شد.');
+  await expect(open).toHaveCount(0);
+  const { rows } = await pool.query<{ decision: string; source: string }>(
+    'SELECT a.decision, t.source FROM call.analysis a JOIN care.ticket t ON t.id = a.case_id',
+  );
+  expect(rows).toEqual([{ decision: 'case_opened', source: 'phone' }]);
   await expectNoAxeViolations(page);
 });

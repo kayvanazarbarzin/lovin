@@ -292,6 +292,10 @@ export const CATALOG: readonly SettingDefinition[] = [
     'feature.cti.transcription',
     'رونویسی فارسی تماس‌های ضبط‌شده با حذف اطلاعات شخصی و بازبینی انسانی',
   ),
+  featureFlag(
+    'feature.cti.call_analysis',
+    'خلاصه، احساس و تشخیص شکایت تماس با هوش مصنوعی؛ پرونده فقط با تأیید انسان',
+  ),
   featureFlag('feature.eval.production', 'ارزیابی نمونه‌های واقعی پاسخ‌های هوش مصنوعی'),
   featureFlag('feature.content.smart_publish', 'پیشنهاد بهترین زمان انتشار از روی بازدهی گذشته'),
   featureFlag('feature.ai.suggestions', 'پیشنهاد هوش مصنوعی برای کمپین و لحن برند'),

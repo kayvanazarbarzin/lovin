@@ -57,6 +57,7 @@ import { contentPublishing } from './content-publish.ts';
 import { contentRenders } from './content-render.ts';
 import { directorySync } from './directory-sync.ts';
 import { marketingConsumers, marketingLoops } from './marketing-loops.ts';
+import { callAnalysis } from './call-analysis.ts';
 import { callTranscription } from './call-transcription.ts';
 import { mediaJobs } from './media-jobs.ts';
 import { forecastSnapshots } from './forecast-snapshot.ts';
@@ -295,6 +296,8 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     contentRenders(resources.contentRender, health),
     mediaJobs(resources.mediaJobs, health),
     callTranscription(resources.callTranscription, health),
+    // the first responder's deps: the database and the AI gateway are all it needs
+    callAnalysis(resources.aiResponder, health),
     reportExports(resources.reportExport, health),
     contentPublishing(resources, health),
     campaignRun(resources, health),

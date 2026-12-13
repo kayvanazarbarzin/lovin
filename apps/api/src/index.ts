@@ -31,8 +31,11 @@ export { crmRoutes } from './modules/crm/index.ts';
 export {
   ctiRoutes,
   purgeExpiredRecordings,
+  queueCallAnalyses,
   queueCallTranscripts,
+  runCallAnalysis,
   runCallTranscription,
+  type CallAnalysisDeps,
   type CallTranscriptionDeps,
   type RetentionDeps,
 } from './modules/cti/index.ts';

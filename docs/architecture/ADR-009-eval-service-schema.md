@@ -76,3 +76,14 @@ last `window_days` with the `baseline_days` before it (`eval.quality_drift`; bot
 `lavin.eval.drift_threshold`, `lavin.ai.tokens_24h`); the alert `LavinEvalQualityDrift` lives in
 Prometheus with the other rules. Token usage per day/purpose/channel/team is read from
 `aiml.response_trace` and needs a tenant-wide `ai.prompt.view` grant.
+
+## Implementation note (T-523, 2026-12-13)
+A fourth target adapter, `call_analysis`, evaluates the call analysis prompt (`cti.call_analysis`,
+CTI-008 / AI-009): the API answers each golden case's last user turn (a redacted call transcript)
+with that prompt version's labels rendered as text (`sentiment: …`, `complaint: yes|no`,
+`summary: …`), so the usual checks and judges score it and `promptActivationGate` accepts its runs
+like `local_chat`. The golden set of synthetic Persian calls, the recommended prompt body and its
+rubric (Expectation judge, must-include/must-not-include on the labels, tolerance 0.5, 6 cases) are
+`services/eval-service/golden/cti-call-analysis.json`; migration 0097 widens `eval.run.target`'s
+adapter check. With the real local model the recommended version passes and a careless one falls
+below the baseline (`call-analysis-eval.integration`).

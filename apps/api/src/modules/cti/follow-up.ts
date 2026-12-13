@@ -50,7 +50,7 @@ async function lockCall(tx: ClientBase, tenantId: string, callId: string) {
 const callerOf = (call: EndedCall) => call.caller_number ?? t('cti.followUp.unknownCaller');
 
 /** The answering agent's team (the case's team and assignee); none for an unanswered call. */
-async function agentTeam(tx: ClientBase, userId: string | null) {
+export async function agentTeam(tx: ClientBase, userId: string | null) {
   if (!userId) return null;
   const { rows } = await tx.query<{ team_id: string }>(
     'SELECT team_id FROM orgs.team_member WHERE user_id = $1 ORDER BY team_id LIMIT 1',

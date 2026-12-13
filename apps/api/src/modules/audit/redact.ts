@@ -63,6 +63,8 @@ const IDENTIFIER_FIELDS = new Set([
   // EVAL gate (T-406): the run a baseline or a prompt activation rests on
   'run_id',
   'eval_run_id',
+  // a case a person opened from a call analysis (T-523)
+  'case_id',
   // AI change releases (T-407)
   'release_id',
   'candidate_id',
@@ -87,7 +89,9 @@ const CODE_FIELDS = new Set([
   'password_method',
   // how a golden-set version was entered (T-402): manual | json | csv
   'import_format',
-  // EVAL run target adapter (T-405): fixture | local_chat | channel_stub
+  // what a person chose for a call analysis' complaint suggestion (T-523): open_case | dismiss
+  'decision',
+  // EVAL run target adapter (T-405): fixture | local_chat | channel_stub | call_analysis (T-523)
   'adapter',
   // AI release monitoring (T-407): which rate breached (flag_rate | refusal_rate)
   'breach',
@@ -116,9 +120,12 @@ const INTEGER_FIELDS = new Set([
   // call transcripts (T-522): how many segments and redacted spans, never the text
   'segments',
   'redactions',
+  // call analysis (T-523): which transcript version the labels were read from
+  'transcript_version',
 ]);
 // `transcript_deleted` (T-522): whether recording retention removed a call transcript too.
-const BOOLEAN_FIELDS = new Set(['is_lead', 'official_holidays', 'transcript_deleted']);
+// `complaint` (T-523): whether the model read a call as a complaint (a label, not the text).
+const BOOLEAN_FIELDS = new Set(['is_lead', 'official_holidays', 'transcript_deleted', 'complaint']);
 // Work calendars (T-348): week days, wall times, holiday dates and the IANA zone hold no personal
 // data, so each calendar version stays readable in the audit trail.
 const WALL_TIME = /^\d{2}:\d{2}$/;

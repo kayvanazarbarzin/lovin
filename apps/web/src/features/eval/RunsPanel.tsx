@@ -1,6 +1,7 @@
 'use client';
 // A suite's newest runs (T-410) and, for `eval.run.start`, a form that starts one: `fixture` with a
-// JSON file of recorded answers, or `local_chat` / `channel_stub` with an optional prompt version.
+// JSON file of recorded answers, or `local_chat` / `channel_stub` / `call_analysis` (T-523) with an
+// optional prompt version.
 import { formatDate, formatNumber } from '@lavin/i18n';
 import { Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';

@@ -72,10 +72,10 @@ export interface CallTranscriptDetail extends CallTranscriptRow {
 const COLUMNS = `t.id, t.tenant_id, t.recording_id, t.call_id, t.status, t.error, t.current_version,
   t.version::int AS version, t.ai, t.reviewed_by, t.reviewed_at, t.created_at, t.updated_at,
   c.started_at, c.direction, c.queue, c.agent_user_id`;
-const FROM = `call.transcript t JOIN call.call c ON c.id = t.call_id
+export const TRANSCRIPT_FROM = `call.transcript t JOIN call.call c ON c.id = t.call_id
   JOIN call.recording r ON r.id = t.recording_id ${CALL_AGENT_JOINS}`;
 // Gone with the recording: retention, or a recording past its date the purge has not reached yet.
-const LIVE = `t.status <> 'deleted' AND r.deleted_at IS NULL AND r.retain_until > now()`;
+export const TRANSCRIPT_LIVE = `t.status <> 'deleted' AND r.deleted_at IS NULL AND r.retain_until > now()`;
 
 const scoped = (access: Access, firstParameter: number) =>
   callScope(access, RECORDING_VIEW, firstParameter);
@@ -107,8 +107,8 @@ export async function listCallTranscripts(
   const { rows } = await db.query<CallTranscriptRow & { cursor_at: string }>(
     `SELECT DISTINCT ${COLUMNS},
             to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
-       FROM ${FROM}
-      WHERE ${LIVE} AND ($1::text IS NULL OR t.status = $1)
+       FROM ${TRANSCRIPT_FROM}
+      WHERE ${TRANSCRIPT_LIVE} AND ($1::text IS NULL OR t.status = $1)
         AND ($2::timestamptz IS NULL OR (t.created_at, t.id) < ($2::timestamptz, $3::uuid))
         AND ${scope.text}
       ORDER BY t.created_at DESC, t.id DESC LIMIT $4`,
@@ -134,9 +134,9 @@ export async function findCallTranscript(
   const scope = scoped(access, 2);
   const { rows } = await db.query<CallTranscriptDetail>(
     `SELECT ${COLUMNS}, v.segments, v.origin, coalesce(v.redactions, 0)::int AS redactions
-       FROM ${FROM}
+       FROM ${TRANSCRIPT_FROM}
        LEFT JOIN call.transcript_version v ON v.transcript_id = t.id AND v.number = t.current_version
-      WHERE t.id = $1 AND ${LIVE} AND ${scope.text}
+      WHERE t.id = $1 AND ${TRANSCRIPT_LIVE} AND ${scope.text}
       LIMIT 1 ${input.lock ? 'FOR UPDATE OF t' : ''}`,
     [input.id, ...scope.values],
   );

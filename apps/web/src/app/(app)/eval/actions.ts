@@ -1,13 +1,14 @@
 'use server';
 // BFF actions of the EVAL pages (T-410). Shapes are checked here; the API decides permission,
 // scope and state, and its row errors come back so the import form can show them per row.
-import type {
-  ImportFile,
-  Judge,
-  Run,
-  RunStep,
-  Suite,
-  Verdict,
+import {
+  ADAPTERS,
+  type ImportFile,
+  type Judge,
+  type Run,
+  type RunStep,
+  type Suite,
+  type Verdict,
 } from '../../../features/eval/eval-model.ts';
 import { callApi, post, UUID, type Outcome } from '../../../lib/api-call.ts';
 import { apiFetch, currentSession } from '../../../lib/session.ts';
@@ -76,7 +77,7 @@ export async function startRun(input: {
   tokens?: number;
 }): Promise<Outcome<Run>> {
   const adapter = input.target['adapter'];
-  const known = adapter === 'fixture' || adapter === 'local_chat' || adapter === 'channel_stub';
+  const known = ADAPTERS.some((value) => value === adapter);
   if (!UUID.test(input.suiteId) || !known || JSON.stringify(input.target).length > MAX_FILE)
     return invalid;
   const budget = input.tokens ? { tokens: input.tokens } : {};

@@ -1,11 +1,14 @@
-// Review of one call transcript (T-522, CTI-008): when and where the call was, then its redacted
-// text to correct. Every opening is audited by the API (cti.transcript.read). A transcript outside
-// the caller's scope, gone with its recording, or with `feature.cti.transcription` off is "not
-// found", as the API answers.
+// Review of one call transcript (T-522, CTI-008): when and where the call was, its AI analysis with
+// the complaint suggestion (T-523, when `feature.cti.call_analysis` is on), then its redacted text
+// to correct. Every opening is audited by the API (cti.transcript.read, cti.call_analysis.read). A
+// transcript outside the caller's scope, gone with its recording, or with
+// `feature.cti.transcription` off is "not found", as the API answers.
 import { formatDate } from '@lavin/i18n';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { CallAnalysisPanel } from '../../../../../features/cti/CallAnalysisPanel.tsx';
 import { CallTranscriptReview } from '../../../../../features/cti/CallTranscriptReview.tsx';
+import type { CallAnalysis } from '../../../../../features/cti/call-analysis-model.ts';
 import type { CallTranscript } from '../../../../../features/cti/call-transcript-model.ts';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import { getLocale, getT } from '../../../../../lib/locale.ts';
@@ -13,6 +16,14 @@ import { apiFetch, requireSession } from '../../../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+type Session = Awaited<ReturnType<typeof requireSession>>;
+
+/** The call's analysis; none when the flag is off (404), not allowed or not queued yet. */
+async function analysisOf(session: Session, callId: string) {
+  const response = await apiFetch(session, `/cti/call-analyses?call_id=${callId}`);
+  if (!response.ok) return null;
+  return ((await response.json()) as { items: CallAnalysis[] }).items[0] ?? null;
+}
 
 export default async function CallTranscriptPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -25,6 +36,7 @@ export default async function CallTranscriptPage({ params }: { params: Promise<{
   if (!response.ok) throw new Error(`call transcript: ${response.status}`);
   const transcript = (await response.json()) as CallTranscript;
   const started = formatDate(new Date(transcript.call.started_at), { locale, withTime: true });
+  const analysis = await analysisOf(session, transcript.call_id);
   return (
     <main className="flex flex-col gap-4 p-6">
       <h1 className="text-xl font-semibold">{t('callTranscript.one')}</h1>
@@ -39,6 +51,7 @@ export default async function CallTranscriptPage({ params }: { params: Promise<{
       <Link className="text-sm underline" href="/cti/transcripts">
         {t('callTranscript.back')}
       </Link>
+      {analysis ? <CallAnalysisPanel analysis={analysis} /> : null}
       <CallTranscriptReview transcript={transcript} />
     </main>
   );

@@ -7,6 +7,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import type { AuditStore } from '../audit/index.ts';
+import { callAnalysisRoutes } from './call-analysis-routes.ts';
 import { callTranscriptRoutes } from './call-transcript-routes.ts';
 import { connectionRoutes } from './connection-routes.ts';
 import { dialRoutes } from './dial.ts';
@@ -101,6 +102,7 @@ export function ctiRoutes(options: CtiOptions): FastifyPluginAsyncZod {
     await app.register(queueRoutes(options));
     await app.register(monitorRoutes(options));
     await app.register(callTranscriptRoutes(options));
+    await app.register(callAnalysisRoutes(options));
     if (options.connections)
       await app.register(connectionRoutes({ ...options, ...options.connections }));
     if (options.recordings)

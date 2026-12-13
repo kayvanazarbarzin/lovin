@@ -20,6 +20,13 @@ export { parseNumbered, rewriteLines, TEXT_PROMPTS, type LinesRequest } from './
 export { transcribeFile, type Transcription } from './transcribe.ts';
 export { generatePlan, PLAN_PROMPTS, type PlanLine } from './plan.ts';
 export { judgeTone, TONE_PROMPT, type ToneVerdict } from './tone.ts';
+export {
+  analyzeCall,
+  CALL_ANALYSIS_PROMPT,
+  callLabelsText,
+  type CallAnalysis,
+} from './call-analysis.ts';
+export { promptVersionOf } from './copy.ts';
 export { uncitedClaims } from './guard/claims.ts';
 export { evalAnswer, type EvalAnswer } from './eval-answer.ts';
 export { dropExchanges, takeExchanges, type Exchange } from './exchanges.ts';
