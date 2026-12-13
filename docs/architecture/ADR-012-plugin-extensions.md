@@ -1,6 +1,7 @@
 # ADR-012 — Plugins run outside Lavin: events, API, adapters and UI slots (P2 marketplace)
 
-- Status: **Proposed** (T-534, 2026-12-13) — waiting for the owner
+- Status: **Accepted** (owner decision 2026-12-13, T-534) — follow-up tasks T-545…T-549, each starts
+  when the owner asks
 - Refs: PRD goal («توسعه‌پذیر… فاقد وابستگی به افزونه تجاری اجباری»), PRD §2.2 LIC-GATE-001, PRD §4 P2,
   ADR-000 §3, ADR-003 §8 (dual approval), ADR-011 (rejected: the panel never changes the host), AGENTS §4
 
@@ -10,7 +11,7 @@ clients), consumers of `evnt.outbox` events, feature flags; no third-party code 
 hold every tenant's data and the KEK, so a plugin inside them would see all of it. Core must work
 offline and every licence must pass the allowlist.
 
-## Decision (proposed)
+## Decision
 1. **No code in Lavin's processes.** A plugin is its own container. API, worker and web never load
    plugin code (no runtime `npm install`, no dynamic import, no plugin JS on Lavin's origin).
 2. **Four extension points, all through existing guards:**

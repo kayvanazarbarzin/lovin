@@ -1285,11 +1285,11 @@ Done when: ADR status set by the owner; follow-up tasks written if accepted.
 Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
 
 ### T-534 · P2: plugin marketplace (ADR)
-Status: review · Size: S · Mode: single · Depends: owner approval of this P2 item
+Status: done · Size: S · Mode: single · Depends: owner approval of this P2 item
 Read: ADR-000; AGENTS.md §4; `packages/authz`
 Do: ADR for extension points (events, adapters, UI slots), plugin packaging and signing, sandbox and permissions, licence check against the allowlist.
 Done when: ADR status set by the owner; follow-up tasks written if accepted.
-Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks. Opened by the owner 2026-12-13. `docs/architecture/ADR-012-plugin-extensions.md` (Proposed, 59 lines): plugins as separate signed containers; events out by signed webhooks, API in as a scoped service client, adapters over an HTTP port contract, sandboxed iframe UI slots; operator install, per-tenant enable after dual approval, licence gate on manifest + SBOM. Waiting for the owner's status.
+Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks. Opened by the owner 2026-12-13. `docs/architecture/ADR-012-plugin-extensions.md` (Proposed, 59 lines): plugins as separate signed containers; events out by signed webhooks, API in as a scoped service client, adapters over an HTTP port contract, sandboxed iframe UI slots; operator install, per-tenant enable after dual approval, licence gate on manifest + SBOM. **Owner 2026-12-13: Accepted.** Follow-up tasks T-545 (registry, signed install, per-tenant enable), T-546 (event catalogue + signed webhooks), T-547 (UI slots), T-548 (HTTP adapter contract), T-549 (sample plugin + sandbox security tests) written; each starts when the owner asks.
 
 ### T-535 · F6 acceptance and release
 Status: done · Size: M · Mode: single · Depends: the P1 tasks of T-501…T-529 the owner keeps in scope
@@ -1359,4 +1359,39 @@ Status: blocked · Size: S · Mode: single · Depends: T-517, owner decision on 
 Read: ADR-010 (implementation notes T-517); `services/stt-service`; `infra/compose/docker-compose.gpu.yml`
 Do: a GPU variant of the STT runner (`device=cuda`, float16) behind `docker-compose.gpu.yml` (`gpus: all`), same job hand-over and model mount; CUDA runtime libraries (cuBLAS, cuDNN) only after the owner accepts their licence (NVIDIA EULA, not on the allowlist).
 Done when: integration on a GPU host: the T-517 sample set reaches the same WER target with a lower real-time factor than CPU; the CPU image is unchanged.
+Evidence:
+
+### T-545 · Plugin registry, signed install and per-tenant enable (ADR-012 §3–§6)
+Status: todo · Size: M · Mode: single · Depends: T-534; the owner's go-ahead; owner OK for cosign (Apache-2.0) and the egress proxy choice (licence)
+Read: ADR-012; ADR-003 §8 (`auth.change_request`); `packages/authz`; `tools/license-gate`; `packages/settings` (secret_ref); `infra/compose/docker-compose.yml`
+Do: migration for `conf.plugin` (manifest, image digest, publisher key, licence) and `conf.plugin_tenant` (enabled, approved permissions, version); Zod schema of `lavin-plugin.json`; `pnpm plugin:install <bundle>` verifies the cosign signature offline against publisher keys a security admin added, the image digest, and the manifest SPDX + image SBOM through the licence gate, then writes a compose override (profile `plugins`: own network with no route to postgres/valkey/nats/seaweedfs/Jitsi, egress only to manifest hosts through the proxy, non-root, read-only root fs, `cap_drop: ALL`, CPU/memory limits); admin API + page: enable per tenant only after a second admin approves its permissions (creates a Keycloak service client and a role binding with exactly those permissions), disable removes the binding at once; audit rows and outbox events for enable/disable.
+Done when: integration: an unsigned or altered bundle, a wrong digest or a licence off the allowlist is refused; enabling needs a second admin; the plugin's client gets allow / deny / cross-team results matching only the approved permissions; after disable its next call is refused; security sweep covers the new paths; e2e plugin admin page axe 0.
+Evidence:
+
+### T-546 · Plugin event catalogue and signed webhooks (ADR-012 §2 events)
+Status: todo · Size: M · Mode: single · Depends: T-545; the owner picks the first events in the catalogue
+Read: ADR-012; `packages/contracts`; `packages/events`; `packages/http/src/outbound.ts`; `docs/api/openapi.yaml`
+Do: versioned JSON Schemas for the chosen `*.v1` events in `packages/contracts`; a worker consumer delivers them to enabled plugins that subscribed: HMAC-SHA256 signature with timestamp, outbound SSRF guard, retry with backoff, dead letters, dedupe by `event_id` (`evnt.inbox`), delivery log; an event outside the plugin client's scope is not sent.
+Done when: integration: a subscribed endpoint gets a correctly signed event exactly once despite a replay; a URL the SSRF guard refuses never gets a request; an out-of-scope or disabled-plugin event is not delivered; contract tests of the schemas.
+Evidence:
+
+### T-547 · Plugin UI slots in a sandboxed iframe (ADR-012 §2 UI)
+Status: todo · Size: M · Mode: single · Depends: T-545
+Read: ADR-012; `apps/web/src/lib/navigation.ts`; lead / deal / case pages; `packages/ui` tokens
+Do: fixed slots (lead / deal / case side panel, settings section, nav entry) that render an enabled plugin's page in an iframe on its own origin (`sandbox` without same-origin, CSP `frame-src` from the manifest); context (record id, locale, direction) by `postMessage` with origin checks; a 5-minute signed context token (audience = plugin, user, tenant, record) the plugin can verify; a slot shows only when the server says the user may see the record; publish the RTL CSS tokens for plugin authors.
+Done when: e2e: the slot appears only for a user who can see the record; the iframe cannot read Lavin's cookies or DOM; a message from another origin is ignored; axe 0 on a page with a slot.
+Evidence:
+
+### T-548 · HTTP adapter contract for channel and PBX plugins (ADR-012 §2 adapters)
+Status: todo · Size: M · Mode: single · Depends: T-545
+Read: ADR-012; ADR-005; `services/channel-gateway/src/connector.ts`; `services/cti-gateway/src/driver.ts`
+Do: an OpenAPI-described contract (send, inbound webhook, health, capabilities) so channel-gateway and cti-gateway can use an enabled plugin as a driver: off by default, declared capabilities checked with `requireCapability`, webhook secret checked before the body is parsed, rate limit and breaker as for built-in drivers.
+Done when: integration: a stub plugin as a channel driver sends and receives one message end to end; an undeclared capability is refused; repeated health failures open the breaker; a wrong webhook signature is refused before parsing.
+Evidence:
+
+### T-549 · Sample plugin and plugin sandbox security tests (ADR-012)
+Status: todo · Size: M · Mode: single · Depends: T-546, T-547, T-548
+Read: ADR-012; `docs/security`; the T-417 pen-test setup
+Do: a minimal sample plugin (`examples/plugin-sample`) using all four extension points, signed with a test key; security tests: the plugin container reaches none of postgres/valkey/nats/seaweedfs/Jitsi, egress only to its manifest hosts, no secrets in its environment but its own; ZAP pass over the new endpoints; a short plugin author guide (`docs/plugins/README.md`).
+Done when: the plugin security suite and the sample plugin's integration run green in CI; ZAP finds no high or medium issue on the new endpoints.
 Evidence:
