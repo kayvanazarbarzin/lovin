@@ -1285,11 +1285,11 @@ Done when: ADR status set by the owner; follow-up tasks written if accepted.
 Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
 
 ### T-534 · P2: plugin marketplace (ADR)
-Status: todo · Size: S · Mode: single · Depends: owner approval of this P2 item
+Status: review · Size: S · Mode: single · Depends: owner approval of this P2 item
 Read: ADR-000; AGENTS.md §4; `packages/authz`
 Do: ADR for extension points (events, adapters, UI slots), plugin packaging and signing, sandbox and permissions, licence check against the allowlist.
 Done when: ADR status set by the owner; follow-up tasks written if accepted.
-Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks.
+Evidence: Deferred (owner 2026-12-12): not in v1.1.0; starts when the owner asks. Opened by the owner 2026-12-13. `docs/architecture/ADR-012-plugin-extensions.md` (Proposed, 59 lines): plugins as separate signed containers; events out by signed webhooks, API in as a scoped service client, adapters over an HTTP port contract, sandboxed iframe UI slots; operator install, per-tenant enable after dual approval, licence gate on manifest + SBOM. Waiting for the owner's status.
 
 ### T-535 · F6 acceptance and release
 Status: done · Size: M · Mode: single · Depends: the P1 tasks of T-501…T-529 the owner keeps in scope
