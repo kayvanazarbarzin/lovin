@@ -141,5 +141,10 @@ async function seedAdmin(add: Add, victim: Victim): Promise<Ids> {
       payload: {},
       requested_by: victim.owner,
     }),
+    pluginRequest: await add('auth.change_request', {
+      kind: 'plugin.enable',
+      payload: { plugin_id: 'sweep.plugin', permissions: [], scope_type: 'tenant', scope_id: null },
+      requested_by: victim.owner,
+    }),
   };
 }

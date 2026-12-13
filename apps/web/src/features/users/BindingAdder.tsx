@@ -5,6 +5,9 @@ import { useId, useState, type ReactNode } from 'react';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SCOPE_LABEL, type Binding, type BindingScope, type RolesView } from './model.ts';
 
+/** The units and teams a binding may be narrowed to. */
+export type ScopeTargets = Pick<RolesView['choices'], 'business_units' | 'teams'>;
+
 export function Choice(props: {
   label: string;
   value: string;
@@ -39,8 +42,9 @@ interface Props {
   children?: ReactNode;
 }
 
-function ScopeChoices(props: {
-  choices: RolesView['choices'];
+/** Where a grant applies; plugin switches (T-545) reuse it. */
+export function ScopeChoices(props: {
+  choices: ScopeTargets;
   scope: BindingScope;
   target: string;
   onScope: (scope: BindingScope) => void;

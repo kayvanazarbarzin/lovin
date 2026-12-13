@@ -48,7 +48,8 @@
     ".next-e2e-supervisor/types/**/*.ts",
     ".next-e2e-quality/types/**/*.ts",
     ".next-e2e-publish/types/**/*.ts",
-    ".next-e2e-meet/types/**/*.ts"
+    ".next-e2e-meet/types/**/*.ts",
+    ".next-e2e-plugins/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

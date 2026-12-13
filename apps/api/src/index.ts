@@ -111,6 +111,7 @@ export {
   syncDirectoryWhenDue,
   type DirectorySyncDeps,
 } from './modules/iam/index.ts';
+export { pluginRoutes } from './modules/plugins/index.ts';
 export {
   localeRoutes,
   loginAuthorizer,

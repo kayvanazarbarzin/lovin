@@ -72,6 +72,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
     permission: 'iam.group.map',
     scope: 'tenant',
   },
+  { href: '/admin/plugins', label: 'nav.plugins', permission: 'iam.role.manage', scope: 'tenant' },
   {
     href: '/admin/organization',
     label: 'nav.organization',

@@ -1,0 +1,68 @@
+// A plugin bundle is a folder: the signed manifest, its cosign signature, the image SBOM and the image
+// as an OCI layout. Checks run cheapest first and the signature before anything the manifest says
+// is believed; any failure refuses the whole bundle (ADR-012 §3, §6).
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { verifyImage, type VerifiedImage } from './image.ts';
+import { checkLicenses, type PluginLicensePolicy, type Sbom } from './license.ts';
+import { manifestSchema, type PluginManifest } from './manifest.ts';
+import { refuse, type RefusalCode } from './refusal.ts';
+import { trustedKeys, verifySignature } from './signature.ts';
+
+export const BUNDLE = {
+  manifest: 'lavin-plugin.json',
+  signature: 'lavin-plugin.sig',
+  sbom: 'sbom.cdx.json',
+  image: 'image',
+} as const;
+
+export interface VerifiedBundle {
+  manifest: PluginManifest;
+  /** Fingerprint of the trusted key that verified the signature. */
+  publisherKey: string;
+  image: VerifiedImage;
+}
+
+async function readPart(dir: string, name: string, code: RefusalCode) {
+  const bytes = await readFile(join(dir, name)).catch(() => null);
+  return bytes ?? refuse(code, `${name} is missing`);
+}
+
+function parse(bytes: Buffer, name: string): unknown {
+  try {
+    return JSON.parse(bytes.toString('utf8'));
+  } catch {
+    return refuse('MANIFEST_INVALID', `${name} is not JSON`);
+  }
+}
+
+function validManifest(draft: unknown) {
+  const parsed = manifestSchema.safeParse(draft);
+  if (parsed.success) return parsed.data;
+  const issues = parsed.error.issues.slice(0, 5);
+  return refuse(
+    'MANIFEST_INVALID',
+    issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
+  );
+}
+
+export async function verifyBundle(
+  dir: string,
+  options: { trustDir: string; policy: PluginLicensePolicy },
+): Promise<VerifiedBundle> {
+  const payload = await readPart(dir, BUNDLE.manifest, 'BUNDLE_INCOMPLETE');
+  const signature = await readPart(dir, BUNDLE.signature, 'UNSIGNED');
+  const draft = parse(payload, BUNDLE.manifest) as { publisher?: unknown };
+  const publisher = typeof draft.publisher === 'string' ? draft.publisher : '';
+  const keys = await trustedKeys(options.trustDir, publisher);
+  const publisherKey = verifySignature(payload, signature.toString('utf8'), keys);
+  const manifest = validManifest(draft);
+  const sbomBytes = await readPart(dir, BUNDLE.sbom, 'BUNDLE_INCOMPLETE');
+  if (createHash('sha256').update(sbomBytes).digest('hex') !== manifest.sbom.sha256)
+    refuse('SBOM_MISMATCH', 'the SBOM is not the one the manifest signed');
+  const sbom = parse(sbomBytes, BUNDLE.sbom) as Sbom;
+  checkLicenses({ pluginId: manifest.id, manifestLicense: manifest.license, sbom, ...options });
+  const image = await verifyImage(join(dir, BUNDLE.image), manifest.image.digest);
+  return { manifest, publisherKey, image };
+}

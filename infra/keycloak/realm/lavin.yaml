@@ -424,7 +424,8 @@ clients:
     defaultClientScopes: [basic, lavin-service]
     optionalClientScopes: []
   # Keycloak Admin API caller (T-345): identity settings (LDAP component, admin OTP flow), LDAP
-  # tests and AD sync. Used only by the API's admin routes and the worker; owner-approved roles.
+  # tests and AD sync; plugin service clients (T-545). Used only by the API's admin routes and the
+  # worker; owner-approved roles.
   - clientId: lavin-admin-api
     name: Lavin admin (Keycloak Admin API)
     enabled: true
@@ -460,4 +461,5 @@ users:
     enabled: true
     serviceAccountClientId: lavin-admin-api
     clientRoles:
-      realm-management: [view-users, manage-users, manage-realm]
+      # manage-clients (T-545): one service client per enabled plugin and tenant (ADR-012).
+      realm-management: [view-users, manage-users, manage-realm, manage-clients]

@@ -65,7 +65,9 @@ export async function roleChoices(db: Queryable, tenantId: string) {
             EXISTS (SELECT 1 FROM auth.role_permission rp
                       JOIN auth.permission p ON p.key = rp.permission_key
                      WHERE rp.role_id = r.id AND rp.effect = 'allow' AND p.sensitive) AS sensitive
-       FROM auth.role r WHERE r.tenant_id IS NULL OR r.tenant_id = $1
+       FROM auth.role r
+      -- A plugin's role (T-545) belongs to its service client and is never given to a person.
+      WHERE (r.tenant_id IS NULL OR r.tenant_id = $1) AND r.key NOT LIKE 'plugin.%'
       ORDER BY r.tenant_id NULLS FIRST, r.key`,
     [tenantId],
   );

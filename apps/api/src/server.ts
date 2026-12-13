@@ -48,6 +48,7 @@ import { evalRoutes, promptActivationGate, startRun } from './modules/eval/index
 import { analyticsRoutes } from './modules/analytics/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { iamRoutes, identityService } from './modules/iam/index.ts';
+import { pluginRoutes } from './modules/plugins/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import {
   applyLogLevel,
@@ -165,6 +166,7 @@ const app = await buildApp({
     }),
     translationRoutes({ pool, audit, cache: translations }),
     iamRoutes({ pool, audit, directory: identity?.directory ?? null }),
+    pluginRoutes({ pool, audit, directory: identity?.directory ?? null }),
     tasksRoutes({
       pool,
       audit,

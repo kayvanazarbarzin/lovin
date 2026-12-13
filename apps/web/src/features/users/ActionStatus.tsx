@@ -1,5 +1,5 @@
 'use client';
-// Run one account or group-mapping action at a time and say how it went (T-347).
+// Run one admin action at a time (accounts, group mappings, plugins) and say how it went (T-347).
 import type { MessageKey } from '@lavin/i18n';
 import { useState, useTransition } from 'react';
 import { useT } from '../shell/LocaleProvider.tsx';
@@ -7,7 +7,7 @@ import { refusalMessage, type Done } from './model.ts';
 
 type Message = { ok: boolean; text: string };
 
-export function useAction() {
+export function useAction(refusals?: Record<string, MessageKey>) {
   const t = useT();
   const [message, setMessage] = useState<Message>();
   const [busy, start] = useTransition();
@@ -17,7 +17,7 @@ export function useAction() {
       setMessage(
         outcome.ok
           ? { ok: true, text: t(success(outcome.value)) }
-          : { ok: false, text: refusalMessage(outcome.code, t) },
+          : { ok: false, text: refusalMessage(outcome.code, t, refusals) },
       );
     });
   return { busy, run, message };

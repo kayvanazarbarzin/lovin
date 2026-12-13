@@ -71,13 +71,15 @@ const RESOURCES: [prefix: string, params: Record<string, string>][] = [
   ['/admin/users/{id}', { id: 'member' }],
   ['/admin/group-mappings/requests/{id}', { id: 'mappingRequest' }],
   ['/admin/group-mappings/{id}', { id: 'groupMapping' }],
+  ['/admin/plugins/requests/{id}', { id: 'pluginRequest' }],
   ['/admin/organization/business-units/{id}', { id: 'unit', userId: 'member' }],
   ['/admin/organization/teams/{id}', { id: 'team', userId: 'member' }],
   ['/admin/organization/calendars/{id}', { id: 'calendar' }],
 ];
 
 /** Paths with these parameters are never tried with foreign ids (see the file comment). */
-export const NAMED = /\{(key|name|locale|token|code|provider|accountAlias|pipelineKey)\}/;
+// `pluginId`: plugins are installed for the whole deployment; a tenant only switches its own use.
+export const NAMED = /\{(key|name|locale|token|code|provider|accountAlias|pipelineKey|pluginId)\}/;
 
 /** The path with the victim's ids (`random` = fresh ids nobody owns), or null when not by id. */
 export function fill(path: string, ids: Ids, random = false): string | null {

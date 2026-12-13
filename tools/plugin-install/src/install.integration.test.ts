@@ -1,0 +1,210 @@
+// @integration — T-545: the real cosign CLI (pinned image) signs a bundle the offline check accepts;
+// a real image (pinned alpine, `docker save`) goes through installPlugin end to end: loaded under its
+// tag at the signed digest, recorded in conf.plugin, the override passes `docker compose config`,
+// a reinstall keeps the client key, and the real Squid parses the generated squid.conf.
+import { execFile } from 'node:child_process';
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+import { migrate } from '@lavin/db-migrate';
+import {
+  disableRyukOnWindows,
+  MIGRATIONS_DIR,
+  startLavinDatabase,
+  withClient,
+  type LavinDatabase,
+} from '@lavin/test-kit';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { BUNDLE, verifyBundle } from './bundle.ts';
+import { installPlugin, OVERRIDE_FILE, TRUST_DIR } from './install.ts';
+import { publicJwk } from './keys.ts';
+import { testPublisher, trustPublisher, writeBundle } from './test-bundle.ts';
+
+disableRyukOnWindows();
+const run = promisify(execFile);
+const COSIGN =
+  'ghcr.io/sigstore/cosign/cosign:v3.1.5@sha256:191099139868a6cd02abae63f2919e0915dcaa7bcc22bda6fbd11fd0dd5599e7';
+const ALPINE =
+  'alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc';
+const PROXY_DIR = resolve(import.meta.dirname, '../../../infra/compose/plugin-proxy');
+const policy = { allow: ['MIT', 'Apache-2.0'], devExceptions: [] };
+const context = {
+  tenantId: '00000000-0000-4000-8000-000000000001',
+  apiUrl: 'http://host.docker.internal:3001',
+  issuer: 'http://keycloak:8080/realms/lavin',
+};
+
+let database: LavinDatabase;
+let pool: pg.Pool;
+const temporary: string[] = [];
+
+async function tempDir(prefix: string) {
+  const dir = await mkdtemp(join(tmpdir(), prefix));
+  temporary.push(dir);
+  return dir;
+}
+
+beforeAll(async () => {
+  database = await startLavinDatabase();
+  await withClient(database.migrator, (client) => migrate(client, MIGRATIONS_DIR));
+  pool = new pg.Pool(database.app);
+});
+
+afterAll(async () => {
+  for (const image of ['lavin-plugin/acme--lead-sync:1.0.0', 'lavin-plugin-proxy:test'])
+    await run('docker', ['image', 'rm', '--force', image]).catch(() => undefined);
+  await pool?.end();
+  await database?.container.stop();
+  await Promise.all(temporary.map((dir) => rm(dir, { recursive: true, force: true })));
+});
+
+/** `docker save` of the pinned alpine, extracted; returns the linux/amd64 manifest digest. */
+async function savedAlpine(layout: string) {
+  await run('docker', ['pull', '--quiet', ALPINE]);
+  const saved = await tempDir('lavin-alpine-');
+  await run('docker', ['save', '-o', join(saved, 'alpine.tar'), ALPINE]);
+  await mkdir(layout, { recursive: true });
+  // A relative archive name: GNU tar reads `C:\…` as a remote host.
+  await run('tar', ['-x', '-f', 'alpine.tar', '-C', layout], { cwd: saved });
+  const present = new Set(await readdir(join(layout, 'blobs', 'sha256')));
+  const blob = async (digest: string) =>
+    JSON.parse(await readFile(join(layout, 'blobs', 'sha256', digest.slice(7)), 'utf8'));
+  const index = JSON.parse(await readFile(join(layout, 'index.json'), 'utf8'));
+  const top = await blob(index.manifests[0].digest);
+  const entries: { digest: string; platform?: { architecture?: string } }[] = top.manifests ?? [
+    index.manifests[0],
+  ];
+  const own = entries.find(
+    (entry) => entry.platform?.architecture === 'amd64' && present.has(entry.digest.slice(7)),
+  );
+  if (!own) throw new Error('no amd64 alpine manifest in the saved image');
+  return own.digest;
+}
+
+const cosign = (dir: string, args: string[]) =>
+  run('docker', [
+    'run',
+    '--rm',
+    '-u',
+    '0',
+    '--network',
+    'none',
+    '-e',
+    'COSIGN_PASSWORD=',
+    '-v',
+    `${dir}:/w`,
+    '-w',
+    '/w',
+    COSIGN,
+    ...args,
+  ]);
+
+describe('cosign compatibility', () => {
+  it('verifies a bundle signed offline by the cosign CLI', async () => {
+    const publisher = testPublisher();
+    const bundle = await writeBundle({ publisher, signed: false });
+    temporary.push(bundle.dir);
+    const keys = await tempDir('lavin-cosign-');
+    await cosign(keys, ['generate-key-pair']);
+    await copyFile(join(bundle.dir, BUNDLE.manifest), join(keys, BUNDLE.manifest));
+    const offline = ['--use-signing-config=false', '--tlog-upload=false', '--yes'];
+    await cosign(keys, [
+      'sign-blob',
+      '--key',
+      'cosign.key',
+      ...offline,
+      '--bundle',
+      BUNDLE.signature,
+      BUNDLE.manifest,
+    ]);
+    await copyFile(join(keys, BUNDLE.signature), join(bundle.dir, BUNDLE.signature));
+    const trustDir = await tempDir('lavin-trust-');
+    await mkdir(join(trustDir, 'acme'));
+    await copyFile(join(keys, 'cosign.pub'), join(trustDir, 'acme', 'cosign.pub'));
+    const verified = await verifyBundle(bundle.dir, { trustDir, policy });
+    expect(verified.manifest.id).toBe('acme.lead-sync');
+  });
+});
+
+describe('installPlugin', () => {
+  it('loads, records and wires a verified plugin', async () => {
+    const composeDir = await tempDir('lavin-compose-');
+    const pluginsDir = join(composeDir, 'plugins');
+    const publisher = testPublisher();
+    await trustPublisher(join(pluginsDir, TRUST_DIR), publisher);
+    const bundle = await writeBundle({ publisher, image: savedAlpine });
+    temporary.push(bundle.dir);
+    const installed = await installPlugin({
+      bundleDir: bundle.dir,
+      pluginsDir,
+      policy,
+      pool,
+      context,
+    });
+    expect(installed.image).toBe('lavin-plugin/acme--lead-sync:1.0.0');
+    const { stdout } = await run('docker', [
+      'image',
+      'inspect',
+      '--format',
+      '{{.Id}}',
+      installed.image,
+    ]);
+    const digest = bundle.manifest.image.digest;
+    const { rows } = await pool.query('SELECT * FROM conf.plugin WHERE id = $1', [
+      'acme.lead-sync',
+    ]);
+    expect(rows[0]).toMatchObject({
+      image_digest: digest,
+      publisher: 'acme',
+      license: 'Apache-2.0',
+    });
+    expect(stdout.trim()).toMatch(/^sha256:[0-9a-f]{64}$/); // installPlugin checked it is signed
+    const key = await readFile(join(pluginsDir, 'acme.lead-sync', 'client-key.pem'), 'utf8');
+    expect(rows[0].client_jwk).toEqual(publicJwk(key));
+
+    await mkdir(join(composeDir, 'plugin-proxy'));
+    await copyFile(join(PROXY_DIR, 'Dockerfile'), join(composeDir, 'plugin-proxy', 'Dockerfile'));
+    await writeFile(join(composeDir, 'base.json'), JSON.stringify({ networks: { edge: {} } }));
+    const files = ['-f', join(composeDir, 'base.json'), '-f', join(pluginsDir, OVERRIDE_FILE)];
+    await run('docker', [
+      'compose',
+      '--project-name',
+      'lavin-plugin-test',
+      ...files,
+      '--profile',
+      'plugins',
+      'config',
+      '--quiet',
+    ]);
+
+    await installPlugin({ bundleDir: bundle.dir, pluginsDir, policy, pool, context });
+    const again = await pool.query('SELECT client_jwk FROM conf.plugin WHERE id = $1', [
+      'acme.lead-sync',
+    ]);
+    expect(again.rows[0].client_jwk).toEqual(rows[0].client_jwk);
+
+    await run('docker', ['build', '--quiet', '-t', 'lavin-plugin-proxy:test', PROXY_DIR]);
+    const conf = join(pluginsDir, 'acme.lead-sync', 'squid.conf');
+    const sandbox = [
+      '--read-only',
+      '--cap-drop',
+      'ALL',
+      '--tmpfs',
+      '/run/squid',
+      '--tmpfs',
+      '/tmp',
+    ];
+    await run('docker', [
+      'run',
+      '--rm',
+      ...sandbox,
+      '-v',
+      `${conf}:/etc/squid/squid.conf:ro`,
+      'lavin-plugin-proxy:test',
+      '-k',
+      'parse',
+    ]);
+  });
+});

@@ -104,6 +104,6 @@ const ACCOUNT_REFUSALS: Record<string, MessageKey> = {
   VALIDATION_FAILED: 'users.error.invalid',
 };
 
-/** The message of a refused account or group change. */
-export const refusalMessage = (code: string, t: Translate) =>
-  t(ACCOUNT_REFUSALS[code] ?? 'common.error');
+/** The message of a refused account or group change; `own` names a page's own codes first. */
+export const refusalMessage = (code: string, t: Translate, own: Record<string, MessageKey> = {}) =>
+  t(own[code] ?? ACCOUNT_REFUSALS[code] ?? 'common.error');

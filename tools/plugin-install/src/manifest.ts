@@ -1,0 +1,60 @@
+// `lavin-plugin.json` (ADR-012 §3): what a plugin is, what it may ask for and where it may connect.
+// The publisher signs these exact bytes; the image and the SBOM are bound to the signature by
+// their digests. Permissions of the iam and admin modules are never granted to a plugin.
+import { z } from 'zod';
+
+// Labels have no double or trailing hyphen, so `id.replaceAll('.', '--')` (compose service and
+// network names) is one-to-one.
+const LABEL = '[a-z][a-z0-9]*(-[a-z0-9]+)*';
+export const PUBLISHER = new RegExp(`^(?=.{1,40}$)${LABEL}$`);
+export const PLUGIN_ID = new RegExp(`^(?=.{1,100}$)${LABEL}(\\.${LABEL}){1,3}$`);
+const DIGEST = /^sha256:[0-9a-f]{64}$/;
+const PERMISSION = /^[a-z_]+\.[a-z_]+\.[a-z_]+$/;
+// A DNS name with at least two labels: no IP literals, no single-label (internal) names.
+const HOSTNAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const FORBIDDEN_MODULES = ['iam.', 'admin.'];
+
+const unique = (values: readonly string[]) => new Set(values).size === values.length;
+
+const resources = z
+  .strictObject({
+    cpus: z.number().positive().max(2).default(0.5),
+    memory_mb: z.number().int().min(32).max(2048).default(256),
+  })
+  .prefault({});
+
+export const manifestSchema = z
+  .strictObject({
+    schema: z.literal(1),
+    id: z.string().regex(PLUGIN_ID),
+    version: z.string().regex(/^\d+\.\d+\.\d+(-[0-9a-z.-]{1,40})?$/),
+    name: z.string().trim().min(1).max(100),
+    publisher: z.string().regex(PUBLISHER),
+    license: z.string().trim().min(1).max(200),
+    image: z.strictObject({ digest: z.string().regex(DIGEST) }),
+    sbom: z.strictObject({ sha256: z.string().regex(/^[0-9a-f]{64}$/) }),
+    permissions: z.array(z.string().regex(PERMISSION)).max(50).refine(unique).default([]),
+    events: z
+      .array(z.string().regex(/^[a-z_]+(\.[a-z_]+)*\.v\d+$/))
+      .max(100)
+      .refine(unique)
+      .default([]),
+    slots: z
+      .array(z.string().regex(/^[a-z][a-z0-9_.-]{0,99}$/))
+      .max(20)
+      .refine(unique)
+      .default([]),
+    egress: z.array(z.string().regex(HOSTNAME)).max(20).refine(unique).default([]),
+    resources,
+  })
+  .refine((manifest) => manifest.id.startsWith(manifest.publisher + '.'), {
+    message: 'the plugin id must start with its publisher',
+    path: ['id'],
+  })
+  .refine(
+    (manifest) =>
+      manifest.permissions.every((key) => !FORBIDDEN_MODULES.some((name) => key.startsWith(name))),
+    { message: 'iam and admin permissions are never granted to a plugin', path: ['permissions'] },
+  );
+
+export type PluginManifest = z.infer<typeof manifestSchema>;
