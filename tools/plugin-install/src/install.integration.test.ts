@@ -70,7 +70,11 @@ afterAll(async () => {
   await Promise.all(temporary.map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-/** `docker save` of the pinned alpine, extracted; returns the linux/amd64 manifest digest. */
+/**
+ * `docker save` of the pinned alpine, extracted; returns the linux/amd64 manifest digest. The
+ * containerd image store saves the multi-platform index; the classic store (Linux CI) saves only
+ * the pulled platform's manifest, without a platform field.
+ */
 async function savedAlpine(layout: string) {
   await run('docker', ['pull', '--quiet', ALPINE]);
   const saved = await tempDir('lavin-alpine-');
@@ -83,12 +87,13 @@ async function savedAlpine(layout: string) {
     JSON.parse(await readFile(join(layout, 'blobs', 'sha256', digest.slice(7)), 'utf8'));
   const index = JSON.parse(await readFile(join(layout, 'index.json'), 'utf8'));
   const top = await blob(index.manifests[0].digest);
-  const entries: { digest: string; platform?: { architecture?: string } }[] = top.manifests ?? [
-    index.manifests[0],
-  ];
-  const own = entries.find(
-    (entry) => entry.platform?.architecture === 'amd64' && present.has(entry.digest.slice(7)),
-  );
+  const entries: { digest: string; platform?: { architecture?: string } }[] | undefined =
+    top.manifests;
+  const own = entries
+    ? entries.find(
+        (entry) => entry.platform?.architecture === 'amd64' && present.has(entry.digest.slice(7)),
+      )
+    : index.manifests[0];
   if (!own) throw new Error('no amd64 alpine manifest in the saved image');
   return own.digest;
 }
@@ -118,12 +123,15 @@ async function enableFor(tenantId: string, permissions: string[]) {
   );
 }
 
+// As this user on Linux, so the runner can read what cosign writes (it writes files 0600); Docker
+// Desktop maps any user onto the Windows folder.
+const hostUser = process.getuid && process.getgid ? `${process.getuid()}:${process.getgid()}` : '0';
 const cosign = (dir: string, args: string[]) =>
   run('docker', [
     'run',
     '--rm',
     '-u',
-    '0',
+    hostUser,
     '--network',
     'none',
     '-e',
