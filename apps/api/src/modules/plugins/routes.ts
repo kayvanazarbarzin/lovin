@@ -16,15 +16,20 @@ import {
   type ChangeOutcome,
   type PluginDirectory,
 } from './change.ts';
+import type { ContextKeys } from './context-token.ts';
 import type { Caller } from './grant.ts';
 import { pluginsView } from './registry.ts';
 import * as schema from './schema.ts';
+import type { RecordCheck } from './slots.ts';
+import { uiRoutes } from './ui-routes.ts';
 
 export interface PluginOptions {
   pool: Pool;
   audit: AuditStore;
   /** Keycloak as lavin-admin-api; null when not configured (approval answers 503). */
   directory: PluginDirectory | null;
+  /** Plugin UI slots (T-547): the context-token keys and the CRM that checks a lead/deal panel. */
+  ui?: { keys: ContextKeys; crm: RecordCheck['crm'] };
 }
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
@@ -129,5 +134,6 @@ export function pluginRoutes(options: PluginOptions): FastifyPluginAsyncZod {
     });
     switchRoutes(app, options, who);
     requestRoutes(app, options, who);
+    if (options.ui) await app.register(uiRoutes({ ...options, ...options.ui }));
   };
 }

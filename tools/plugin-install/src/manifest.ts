@@ -13,6 +13,14 @@ const PERMISSION = /^[a-z_]+\.[a-z_]+\.[a-z_]+$/;
 // A DNS name with at least two labels: no IP literals, no single-label (internal) names.
 const HOSTNAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const FORBIDDEN_MODULES = ['iam.', 'admin.'];
+/** The fixed UI slots (T-547): a plugin serves each declared one at `<ui origin>/slots/<slot>`. */
+export const SLOTS = [
+  'lead.panel',
+  'deal.panel',
+  'case.panel',
+  'settings.section',
+  'nav.entry',
+] as const;
 
 const unique = (values: readonly string[]) => new Set(values).size === values.length;
 
@@ -39,11 +47,7 @@ export const manifestSchema = z
       .max(100)
       .refine(unique)
       .default([]),
-    slots: z
-      .array(z.string().regex(/^[a-z][a-z0-9_.-]{0,99}$/))
-      .max(20)
-      .refine(unique)
-      .default([]),
+    slots: z.array(z.enum(SLOTS)).refine(unique).default([]),
     egress: z.array(z.string().regex(HOSTNAME)).max(20).refine(unique).default([]),
     resources,
   })

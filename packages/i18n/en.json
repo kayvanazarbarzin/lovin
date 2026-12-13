@@ -1399,6 +1399,8 @@
   "plugins.error.pending": "A request for this plugin is already waiting for approval.",
   "plugins.error.directory": "Keycloak did not answer and the plugin was not enabled. Try again.",
   "plugins.error.invalid": "The form values are not valid; check the permissions and the scope.",
+  "plugins.frameTitle": "{name} plugin page",
+  "plugins.settingsTitle": "Plugin settings",
   "organization.title": "Organization structure and work calendars",
   "organization.intro": "Business units and teams form the scope of users' access; the work calendar is the basis of SLA and first-response times.",
   "organization.units": "Business units and teams",

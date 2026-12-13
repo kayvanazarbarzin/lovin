@@ -17,7 +17,7 @@ import { contentRoutes } from './modules/content/index.ts';
 import { marketingRoutes, segmentContacts } from './modules/marketing/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { iamRoutes } from './modules/iam/index.ts';
-import { pluginRoutes } from './modules/plugins/index.ts';
+import { contextKeys, pluginRoutes } from './modules/plugins/index.ts';
 import { localeRoutes, organizationRoutes } from './modules/orgs/index.ts';
 import { settingsRoutes } from './modules/settings/index.ts';
 import { systemRoutes } from './modules/system/index.ts';
@@ -63,7 +63,7 @@ export function contractModules({ pool, audit, kek, unreachableEngines }: Contra
     settingsRoutes({ pool, audit, kek, definitions: CATALOG }),
     translationRoutes({ pool, audit, cache: createTranslationCache(pool) }),
     iamRoutes({ pool, audit, directory: engine }),
-    pluginRoutes({ pool, audit, directory: engine }),
+    pluginRoutes({ pool, audit, directory: engine, ui: { keys: contextKeys(pool, kek), crm } }),
     localeRoutes({ pool, audit }),
     organizationRoutes({ pool, audit }),
     systemRoutes({ pool, audit, components: [], startedAt: new Date(), webUrl }),

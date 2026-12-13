@@ -1399,6 +1399,8 @@
   "plugins.error.pending": "برای این افزونه درخواستی منتظر تأیید است.",
   "plugins.error.directory": "Keycloak پاسخ نداد و افزونه فعال نشد. دوباره تلاش کنید.",
   "plugins.error.invalid": "مقدارهای فرم درست نیست؛ مجوزها و دامنه را بررسی کنید.",
+  "plugins.frameTitle": "صفحهٔ افزونهٔ {name}",
+  "plugins.settingsTitle": "تنظیمات افزونه‌ها",
   "organization.title": "ساختار سازمان و تقویم‌های کاری",
   "organization.intro": "واحدها و تیم‌ها دامنهٔ دسترسی کاربران را می‌سازند؛ تقویم کاری مبنای محاسبهٔ SLA و زمان نخستین پاسخ است.",
   "organization.units": "واحدها و تیم‌ها",

@@ -16,6 +16,7 @@ import { loadDealDocuments } from '../../../../../features/crm/document-load.ts'
 import type { Deal } from '../../../../../features/crm/deal-model.ts';
 import { loadRecord, loadTimeline, recordOptions } from '../../../../../features/crm/load.ts';
 import { Timeline } from '../../../../../features/crm/RecordDetail.tsx';
+import { PluginSlot } from '../../../../../features/plugins/PluginSlot.tsx';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import type { Session } from '../../../../../lib/auth/store.ts';
 import { UUID } from '../../../../../lib/api-call.ts';
@@ -89,6 +90,7 @@ export default async function DealPage(props: { params: Promise<{ id: string }> 
           locale={locale}
         />
       ) : null}
+      <PluginSlot slot="deal.panel" record={{ type: 'deal', id }} />
     </main>
   );
 }

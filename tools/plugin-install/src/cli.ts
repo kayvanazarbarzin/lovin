@@ -1,10 +1,12 @@
-// Usage (repo root): pnpm plugin:install <bundle folder>
+// Usage (repo root): pnpm plugin:install <bundle folder> [--ui-origin https://<plugin host>]
 // Checks the bundle (signature against infra/compose/plugins/trusted/<publisher>/*.pub, image digest,
 // SBOM and licenses), loads the image, records the plugin and rewrites the compose override. Then:
 // pnpm stack:up:plugins. A refusal prints its code and reason: nothing is recorded or written.
-// Needs Docker Engine 26 or newer.
+// Needs Docker Engine 26 or newer. A plugin with UI slots needs `--ui-origin`: its own hostname
+// (not Lavin's), which the TLS reverse proxy forwards to the 127.0.0.1 port printed at the end.
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { parseArgs } from 'node:util';
 import pg from 'pg';
 import { z } from 'zod';
 import { installPlugin } from './install.ts';
@@ -27,7 +29,8 @@ const env = z
   })
   .parse(process.env);
 
-const bundleDir = z.string().min(1).parse(process.argv[2]);
+const args = parseArgs({ allowPositionals: true, options: { 'ui-origin': { type: 'string' } } });
+const bundleDir = z.string().min(1).parse(args.positionals[0]);
 const pool = new pg.Pool({
   host: env.POSTGRES_HOST,
   port: env.POSTGRES_PORT,
@@ -56,9 +59,12 @@ try {
     policy,
     pool,
     context,
+    ...(args.values['ui-origin'] ? { uiOrigin: args.values['ui-origin'] } : {}),
   });
   console.log(`Installed ${installed.id} ${installed.version} as ${installed.image}`);
   console.log(`Publisher key ${installed.publisherKey}. Enable it per tenant in /admin/plugins.`);
+  if (installed.ui)
+    console.log(`Pages: point ${installed.ui.origin} (TLS) at 127.0.0.1:${installed.ui.port}.`);
 } catch (error) {
   process.exitCode = 1;
   if (error instanceof PluginRefusedError) console.error(`Refused: ${error.message}`);

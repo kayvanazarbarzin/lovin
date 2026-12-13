@@ -18,6 +18,7 @@ import {
 } from '../../../../../features/crm/lead-load.ts';
 import type { Lead, Person } from '../../../../../features/crm/lead-model.ts';
 import { MergeHistory } from '../../../../../features/crm/MergeHistory.tsx';
+import { PluginSlot } from '../../../../../features/plugins/PluginSlot.tsx';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import { UUID } from '../../../../../lib/api-call.ts';
 import { getLocale, getT } from '../../../../../lib/locale.ts';
@@ -72,6 +73,7 @@ export default async function LeadPage(props: { params: Promise<{ id: string }> 
         <LeadActions lead={lead} people={canAssign ? people : null} accounts={accounts} />
       ) : null}
       <MergeHistory merges={merges} canRollback={canMerge} />
+      <PluginSlot slot="lead.panel" record={{ type: 'lead', id }} />
     </main>
   );
 }

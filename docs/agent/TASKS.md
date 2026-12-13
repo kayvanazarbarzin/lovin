@@ -1376,11 +1376,11 @@ Done when: integration: a subscribed endpoint gets a correctly signed event exac
 Evidence:
 
 ### T-547 · Plugin UI slots in a sandboxed iframe (ADR-012 §2 UI)
-Status: todo · Size: M · Mode: single · Depends: T-545
+Status: done · Size: M · Mode: single · Depends: T-545
 Read: ADR-012; `apps/web/src/lib/navigation.ts`; lead / deal / case pages; `packages/ui` tokens
 Do: fixed slots (lead / deal / case side panel, settings section, nav entry) that render an enabled plugin's page in an iframe on its own origin (`sandbox` without same-origin, CSP `frame-src` from the manifest); context (record id, locale, direction) by `postMessage` with origin checks; a 5-minute signed context token (audience = plugin, user, tenant, record) the plugin can verify; a slot shows only when the server says the user may see the record; publish the RTL CSS tokens for plugin authors.
 Done when: e2e: the slot appears only for a user who can see the record; the iframe cannot read Lavin's cookies or DOM; a message from another origin is ignored; axe 0 on a page with a slot.
-Evidence:
+Evidence: 2026-12-14 local. e2e `apps/web/e2e/plugin-slots.e2e.ts` 4/4 on real Keycloak + Corteza with a local plugin page server: (1) the lead owner's manager gets the lead panel frame (`sandbox="allow-scripts allow-forms"`, CSP meta `frame-src 'self' <origin>`); in the frame, parent DOM, cookie and storage all throw `SecurityError`; the context token verifies against the tenant JWKS (aud = plugin client, iss, sub = user, record = the lead). (2) A ready message from Lavin's own window and one from a second frame get no answer (count stays 1). (3) A manager of the other team gets the forbidden page and 0 iframes. (4) The nav entry opens `/plugins/<id>` with its frame. axe 0 on the lead page with its slot and on the plugin page. Integration `plugin-slots` 6/6: case allow; cross-team and no-permission 404, audited `support.case.view`; settings only tenant-wide (team admin and supervisor 403, audited `iam.role.manage`); nav by approved permission; disabled and headless plugins absent; plugin token 403 on slots and 200 on keys; token checked against the JWKS; key persisted across instances. Installer unit 30/30, integration 3/3 (real Squid `-k parse` with the accel config; `ui_port` 9101 kept on reinstall). plugin-grants 7/7; e2e plugins 1/1; security sweep 1/1 (the 3 new paths answer 401 anonymous, no list leak). OpenAPI diff 389/392, 0 problems. Unit: api 618 (+1 skipped), web 189, ui tokens 1, i18n 23. `pnpm typecheck` 28/28; eslint clean; depcruise clean. Case page + case panel → T-550.
 
 ### T-548 · HTTP adapter contract for channel and PBX plugins (ADR-012 §2 adapters)
 Status: todo · Size: M · Mode: single · Depends: T-545
@@ -1394,4 +1394,11 @@ Status: todo · Size: M · Mode: single · Depends: T-546, T-547, T-548
 Read: ADR-012; `docs/security`; the T-417 pen-test setup
 Do: a minimal sample plugin (`examples/plugin-sample`) using all four extension points, signed with a test key; security tests: the plugin container reaches none of postgres/valkey/nats/seaweedfs/Jitsi, egress only to its manifest hosts, no secrets in its environment but its own; ZAP pass over the new endpoints; a short plugin author guide (`docs/plugins/README.md`).
 Done when: the plugin security suite and the sample plugin's integration run green in CI; ZAP finds no high or medium issue on the new endpoints.
+Evidence:
+
+### T-550 · Support case page with the plugin case panel
+Status: todo · Size: M · Mode: single · Depends: T-547
+Read: `apps/api/src/modules/support/index.ts`; `docs/api/openapi.yaml` `/cases*`; `apps/web/src/features/plugins/PluginSlot.tsx`; `apps/web/src/app/(app)/crm/leads/[id]/page.tsx`
+Do: web `/support/cases/[id]` in the (app) shell: fields, status, assignee, SLA due, consent and recording references, and closing with a resolution as the API allows. Add a nav entry for `support.case.view`. Put the `case.panel` plugin slot on the page; the API already checks the case scope (T-547).
+Done when: e2e: a support agent opens a case assigned to them; a case outside their scope shows the forbidden page; the plugin case panel shows on the case page only for a user who may see the case; axe 0.
 Evidence:

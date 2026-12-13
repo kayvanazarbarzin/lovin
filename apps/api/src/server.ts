@@ -49,6 +49,7 @@ import { analyticsRoutes } from './modules/analytics/index.ts';
 import { identityRoutes, inboxRoutes } from './modules/inbox/index.ts';
 import { iamRoutes, identityService } from './modules/iam/index.ts';
 import {
+  contextKeys,
   onPluginDisabled,
   PLUGIN_CLIENTS_CONSUMER,
   PLUGIN_DISABLED_EVENT,
@@ -171,7 +172,12 @@ const app = await buildApp({
     }),
     translationRoutes({ pool, audit, cache: translations }),
     iamRoutes({ pool, audit, directory: identity?.directory ?? null }),
-    pluginRoutes({ pool, audit, directory: identity?.directory ?? null }),
+    pluginRoutes({
+      pool,
+      audit,
+      directory: identity?.directory ?? null,
+      ui: { keys: contextKeys(pool, kek), crm },
+    }),
     tasksRoutes({
       pool,
       audit,

@@ -33,6 +33,7 @@ tags:
   - { name: meetings }
   - { name: inbox }
   - { name: i18n }
+  - { name: plugins }
 
 paths:
   /sales/documents:
@@ -5751,6 +5752,49 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /plugins/ui:
+    get:
+      tags: [plugins]
+      summary: مبداهای صفحهٔ پلاگین‌های فعال این سازمان (frame-src وب) و ورودی‌های منوی پلاگین (T-547، ADR-012 §2)
+      description: >-
+        هر کاربر واردشده. ورودی منو فقط برای کسی است که دست‌کم یکی از مجوزهای تأییدشدهٔ پلاگین را دارد.
+        پلاگین غیرفعال یا بدون ui_origin (نصب با --ui-origin) در هیچ‌کدام نیست.
+      x-permission: authenticated
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PluginUiView' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /plugins/ui/slots:
+    get:
+      tags: [plugins]
+      summary: قاب‌های پلاگین یک slot، هر کدام با توکن زمینهٔ ۵ دقیقه‌ای (T-547)
+      description: >-
+        فقط کاربر (توکن سرویس یا پلاگین → 403). settings.section فقط برای دارندهٔ iam.role.manage در سطح کل سازمان (403 ممیزی‌شده).
+        پنل رکورد (lead.panel، deal.panel، case.panel) record_id می‌خواهد و فقط وقتی قاب می‌دهد که کاربر رکورد را ببیند
+        (crm.lead.view، crm.deal.view، support.case.view با scope؛ وگرنه 404 ممیزی‌شده). nav.entry فقط پلاگین‌هایی که کاربر یکی از مجوزهایشان را دارد.
+        توکن ES256 با iss=urn:lavin:plugin-context، typ=lavin-plugin-context+jwt، aud=client id پلاگین، sub=شناسهٔ کاربر،
+        و ادعاهای tenant_id، slot و record؛ با GET /plugins/context-keys بررسی می‌شود.
+      x-permission: authenticated
+      parameters:
+        - { name: slot, in: query, required: true, schema: { type: string, enum: [lead.panel, deal.panel, case.panel, settings.section, nav.entry] } }
+        - { name: record_id, in: query, required: false, schema: { type: string, format: uuid }, description: فقط و الزاماً برای پنل رکورد }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PluginSlotFrames' } } } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /plugins/context-keys:
+    get:
+      tags: [plugins]
+      summary: کلیدهای عمومی (JWKS) توکن زمینهٔ پلاگین این سازمان (T-547)
+      description: هر توکن معتبر، از جمله توکن خود پلاگین. کلید ES256 هر سازمان در اولین استفاده ساخته و رمزشده در conf.secret_ref نگه داشته می‌شود.
+      x-permission: authenticated
+      responses:
+        '200': { description: JWKS, content: { application/json: { schema: { $ref: '#/components/schemas/Jwks' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
   /admin/organization:
     get:
       tags: [admin]
@@ -6321,6 +6365,40 @@ components:
           properties:
             business_units: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string } } } }
             teams: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, name: { type: string }, business_unit_id: { type: string, format: uuid } } } }
+    PluginUiView:
+      type: object
+      required: [origins, nav]
+      properties:
+        origins: { type: array, items: { type: string }, description: مبدأ صفحه‌های هر پلاگین فعال (CSP frame-src) }
+        nav:
+          type: array
+          items:
+            type: object
+            required: [plugin_id, name]
+            properties:
+              plugin_id: { type: string }
+              name: { type: string }
+    PluginSlotFrames:
+      type: object
+      required: [frames]
+      properties:
+        frames:
+          type: array
+          items:
+            type: object
+            required: [plugin_id, name, origin, src, token, expires_at]
+            properties:
+              plugin_id: { type: string }
+              name: { type: string }
+              origin: { type: string }
+              src: { type: string, description: '<origin>/slots/<slot>' }
+              token: { type: string, description: توکن زمینه؛ فقط با postMessage به قاب داده می‌شود، نه در URL }
+              expires_at: { type: string }
+    Jwks:
+      type: object
+      required: [keys]
+      properties:
+        keys: { type: array, items: { type: object, additionalProperties: true } }
     GroupMappingResult:
       type: object
       required: [status, id, request_id]

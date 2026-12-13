@@ -11,7 +11,10 @@ export type RefusalCode =
   /** The image declares something the sandbox cannot contain (VOLUME paths). */
   | 'IMAGE_NOT_ALLOWED'
   /** A reinstall would change what enabled tenants approved (client key, a granted permission). */
-  | 'PLUGIN_IN_USE';
+  | 'PLUGIN_IN_USE'
+  /** The manifest declares UI slots but no `--ui-origin` was given, or it is not a bare origin. */
+  | 'UI_ORIGIN_REQUIRED'
+  | 'UI_ORIGIN_INVALID';
 
 export class PluginRefusedError extends Error {
   readonly code: RefusalCode;

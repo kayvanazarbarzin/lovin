@@ -4,13 +4,18 @@
 // or Jitsi. The proxies sit on their own `plugin-egress` bridge, not on the stack's networks, and
 // reach Lavin through the host's published ports (`host.docker.internal`); squid.ts lets a plugin
 // reach Lavin's API and token endpoint and the manifest's egress hosts, nothing else. The plugin
-// runs non-root on a read-only root fs without capabilities, swap or writable volumes.
+// runs non-root on a read-only root fs without capabilities, swap or writable volumes. A plugin
+// with UI slots (T-547) serves its pages on PLUGIN_UI_PORT; its proxy forwards them from
+// UI_PROXY_PORT, published on the host's loopback only, where the operator's TLS reverse proxy
+// sends the plugin's own hostname (its `--ui-origin`).
 import type { PluginManifest } from './manifest.ts';
 
 export interface InstalledPlugin {
   manifest: PluginManifest;
   /** Local tag of the loaded, verified image. */
   image: string;
+  /** Host port (127.0.0.1) of the plugin's pages; null without UI slots. */
+  uiPort: number | null;
 }
 
 export interface ComposeContext {
@@ -21,6 +26,8 @@ export interface ComposeContext {
 }
 
 export const PROXY_PORT = 3128;
+export const UI_PROXY_PORT = 3129;
+export const PLUGIN_UI_PORT = 8080;
 export const NONROOT = '65532:65532';
 export const PROXY_IMAGE = 'lavin-plugin-proxy:local';
 export const EGRESS_NETWORK = 'plugin-egress';
@@ -59,13 +66,14 @@ function pluginService(plugin: InstalledPlugin, context: ComposeContext) {
       http_proxy: proxy,
       https_proxy: proxy,
       NO_PROXY: '',
+      ...(plugin.uiPort ? { LAVIN_UI_PORT: String(PLUGIN_UI_PORT) } : {}),
     },
     secrets: [{ source: `plugin-${name}-key`, target: 'client_key' }],
     depends_on: [`plugin-${name}-proxy`],
   };
 }
 
-function proxyService(pluginId: string) {
+function proxyService(pluginId: string, uiPort: number | null) {
   const name = slug(pluginId);
   return {
     profiles: ['plugins'],
@@ -83,6 +91,7 @@ function proxyService(pluginId: string) {
     networks: [`plugin-${name}`, EGRESS_NETWORK],
     extra_hosts: ['host.docker.internal:host-gateway'],
     volumes: [`./plugins/${pluginId}/squid.conf:/etc/squid/squid.conf:ro`],
+    ...(uiPort ? { ports: [`127.0.0.1:${uiPort}:${UI_PROXY_PORT}`] } : {}),
   };
 }
 
@@ -94,7 +103,7 @@ export function renderOverride(plugins: readonly InstalledPlugin[], context: Com
     const id = plugin.manifest.id;
     const name = slug(id);
     services[`plugin-${name}`] = pluginService(plugin, context);
-    services[`plugin-${name}-proxy`] = proxyService(id);
+    services[`plugin-${name}-proxy`] = proxyService(id, plugin.uiPort);
     networks[`plugin-${name}`] = { internal: true };
     secrets[`plugin-${name}-key`] = { file: `./plugins/${id}/client-key.pem` };
   }

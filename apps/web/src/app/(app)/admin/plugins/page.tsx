@@ -1,6 +1,7 @@
 // Plugins (T-545, ADR-012 §4): installed plugins and this organization's switch. The API answers
 // only a tenant-wide `iam.role.manage` grant; enabling waits for a second admin.
 import { PluginList } from '../../../../features/plugins/PluginList.tsx';
+import { PluginSlot } from '../../../../features/plugins/PluginSlot.tsx';
 import type { PluginsView } from '../../../../features/plugins/model.ts';
 import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
 import { getT } from '../../../../lib/locale.ts';
@@ -26,6 +27,7 @@ export default async function PluginsPage() {
         <p className="text-sm text-muted">{t('plugins.intro')}</p>
       </header>
       <PluginList view={view} names={names} />
+      <PluginSlot slot="settings.section" />
     </main>
   );
 }

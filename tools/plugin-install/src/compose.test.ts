@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { clientId, renderOverride, slug } from './compose.ts';
 import { manifestSchema } from './manifest.ts';
 import { renderSquidConf } from './squid.ts';
+import { uiOrigin } from './ui.ts';
 
 const manifest = manifestSchema.parse({
   schema: 1,
@@ -26,7 +27,10 @@ const DATA_SERVICES = ['postgres', 'valkey', 'nats', 'seaweedfs', 'jitsi-web', '
 
 describe('renderOverride', () => {
   const override = JSON.parse(
-    renderOverride([{ manifest, image: 'lavin-plugin/acme--lead-sync:1.0.0' }], context),
+    renderOverride(
+      [{ manifest, image: 'lavin-plugin/acme--lead-sync:1.0.0', uiPort: null }],
+      context,
+    ),
   );
   const plugin = override.services['plugin-acme--lead-sync'];
   const proxy = override.services['plugin-acme--lead-sync-proxy'];
@@ -48,6 +52,17 @@ describe('renderOverride', () => {
     expect(plugin.environment.HTTPS_PROXY).toBe('http://plugin-acme--lead-sync-proxy:3128');
     expect(plugin.environment.LAVIN_CLIENT_ID).toBe(clientId(manifest.id, context.tenantId));
     expect(JSON.stringify(plugin.environment)).not.toMatch(/PASSWORD|SECRET|KEK/);
+    expect(plugin.environment.LAVIN_UI_PORT).toBeUndefined();
+    expect(proxy.ports).toBeUndefined();
+  });
+
+  it("publishes a plugin's pages through its proxy on the host loopback only (T-547)", () => {
+    const withUi = JSON.parse(
+      renderOverride([{ manifest, image: 'lavin-plugin/x:1', uiPort: 9101 }], context),
+    );
+    expect(withUi.services['plugin-acme--lead-sync-proxy'].ports).toEqual(['127.0.0.1:9101:3129']);
+    expect(withUi.services['plugin-acme--lead-sync'].environment.LAVIN_UI_PORT).toBe('8080');
+    expect(withUi.services['plugin-acme--lead-sync'].ports).toBeUndefined();
   });
 
   it('gives only the proxy a way out, on its own bridge rather than the stack networks', () => {
@@ -67,7 +82,12 @@ describe('renderOverride', () => {
 });
 
 describe('renderSquidConf', () => {
-  const conf = renderSquidConf({ pluginId: manifest.id, egress: manifest.egress, ...context });
+  const conf = renderSquidConf({
+    pluginId: manifest.id,
+    egress: manifest.egress,
+    ui: false,
+    ...context,
+  });
   const access = conf.split('\n').filter((line) => line.startsWith('http_access'));
 
   it('allows the API, only the token endpoints of the issuer, then manifest hosts', () => {
@@ -98,6 +118,7 @@ describe('renderSquidConf', () => {
       egress: [],
       apiUrl: 'https://lavin.example.ir',
       issuer: 'https://lavin.example.ir/realms/lavin',
+      ui: false,
     });
     expect(closed).not.toContain('urlpath_regex');
     expect(closed.split('\n').filter((line) => line.startsWith('http_access'))).toEqual([
@@ -108,5 +129,49 @@ describe('renderSquidConf', () => {
       'http_access deny !web_ports',
       'http_access deny all',
     ]);
+  });
+});
+
+describe('plugin pages (T-547)', () => {
+  it('reverse-proxies the UI port to the plugin only, before the private-range deny', () => {
+    const conf = renderSquidConf({ pluginId: manifest.id, egress: [], ui: true, ...context });
+    expect(conf).toContain(
+      'http_port 3129 accel no-vhost defaultsite=plugin-acme--lead-sync name=ui',
+    );
+    expect(conf).toContain(
+      'cache_peer plugin-acme--lead-sync parent 8080 0 no-query no-digest originserver name=pages',
+    );
+    expect(conf).toContain('cache_peer_access pages deny all');
+    expect(conf).toContain('never_direct allow ui');
+    const access = conf.split('\n').filter((line) => line.startsWith('http_access'));
+    expect(access.slice(0, 2)).toEqual([
+      'http_access allow ui',
+      'http_access allow !CONNECT lavin_0 lavin_0_port',
+    ]);
+  });
+
+  it('needs a bare https origin (http only on localhost) when slots are declared', () => {
+    const slotted = manifestSchema.parse({ ...manifest, slots: ['lead.panel'] });
+    expect(uiOrigin(manifest, undefined)).toBeNull();
+    expect(uiOrigin(slotted, 'https://acme.plugins.example.ir')).toBe(
+      'https://acme.plugins.example.ir',
+    );
+    expect(uiOrigin(slotted, 'http://127.0.0.1:9300')).toBe('http://127.0.0.1:9300');
+    expect(() => uiOrigin(slotted, undefined)).toThrow(/UI_ORIGIN_REQUIRED/);
+    for (const bad of [
+      'http://acme.example.ir',
+      'https://acme.example.ir/',
+      'https://acme.example.ir/app',
+      'https://user@acme.example.ir',
+      'javascript:alert(1)',
+    ])
+      expect(() => uiOrigin(slotted, bad)).toThrow(/UI_ORIGIN_INVALID/);
+  });
+
+  it('accepts only the fixed slot names', () => {
+    expect(manifestSchema.safeParse({ ...manifest, slots: ['account.panel'] }).success).toBe(false);
+    expect(
+      manifestSchema.safeParse({ ...manifest, slots: ['nav.entry', 'nav.entry'] }).success,
+    ).toBe(false);
   });
 });

@@ -16,6 +16,7 @@ import type { PluginLicensePolicy } from './license.ts';
 import { manifestSchema, type PluginManifest } from './manifest.ts';
 import { refuse } from './refusal.ts';
 import { renderSquidConf } from './squid.ts';
+import { uiOrigin, uiPort } from './ui.ts';
 
 export const OVERRIDE_FILE = 'docker-compose.plugins.json';
 export const TRUST_DIR = 'trusted';
@@ -28,6 +29,13 @@ export interface InstallOptions {
   policy: PluginLicensePolicy;
   pool: Pool;
   context: ComposeContext;
+  /** The plugin's own origin for its UI slots (operator, `--ui-origin`); needed when it has slots. */
+  uiOrigin?: string;
+}
+
+interface Ui {
+  origin: string;
+  port: number;
 }
 
 export const imageTag = (manifest: PluginManifest) =>
@@ -61,16 +69,20 @@ async function refuseInUse(tx: PoolClient, manifest: PluginManifest, jwk: Public
     refuse('PLUGIN_IN_USE', `${dropped.join(', ')} is still granted in ${tenants}`);
 }
 
-async function record(tx: PoolClient, bundle: VerifiedBundle, jwk: PublicJwk) {
+async function record(
+  tx: PoolClient,
+  bundle: VerifiedBundle,
+  input: { jwk: PublicJwk; ui: Ui | null },
+) {
   const { manifest } = bundle;
   await tx.query(
-    `INSERT INTO conf.plugin
-       (id, version, publisher, publisher_key, image_digest, license, manifest, client_jwk)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `INSERT INTO conf.plugin (id, version, publisher, publisher_key, image_digest, license,
+       manifest, client_jwk, ui_origin, ui_port)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      ON CONFLICT (id) DO UPDATE SET version = EXCLUDED.version, publisher = EXCLUDED.publisher,
        publisher_key = EXCLUDED.publisher_key, image_digest = EXCLUDED.image_digest,
        license = EXCLUDED.license, manifest = EXCLUDED.manifest, client_jwk = EXCLUDED.client_jwk,
-       installed_at = now()`,
+       ui_origin = EXCLUDED.ui_origin, ui_port = EXCLUDED.ui_port, installed_at = now()`,
     [
       manifest.id,
       manifest.version,
@@ -79,18 +91,20 @@ async function record(tx: PoolClient, bundle: VerifiedBundle, jwk: PublicJwk) {
       manifest.image.digest,
       manifest.license,
       JSON.stringify(manifest),
-      JSON.stringify(jwk),
+      JSON.stringify(input.jwk),
+      input.ui?.origin ?? null,
+      input.ui?.port ?? null,
     ],
   );
 }
 
 async function installedPlugins(tx: PoolClient): Promise<InstalledPlugin[]> {
-  const { rows } = await tx.query<{ manifest: unknown }>(
-    'SELECT manifest FROM conf.plugin ORDER BY id',
+  const { rows } = await tx.query<{ manifest: unknown; ui_port: number | null }>(
+    'SELECT manifest, ui_port FROM conf.plugin ORDER BY id',
   );
   return rows.map((row) => {
     const manifest = manifestSchema.parse(row.manifest);
-    return { manifest, image: imageTag(manifest) };
+    return { manifest, image: imageTag(manifest), uiPort: row.ui_port };
   });
 }
 
@@ -111,14 +125,16 @@ async function pluginFolder(options: InstallOptions, pluginId: string) {
 /** Inside the install transaction: checks, image, key, row. */
 async function register(tx: PoolClient, options: InstallOptions, bundle: VerifiedBundle) {
   const { manifest } = bundle;
+  const origin = uiOrigin(manifest, options.uiOrigin);
   const folder = await pluginFolder(options, manifest.id);
   const key = await clientKey(folder);
   await refuseInUse(tx, manifest, key.publicJwk);
+  const ui = origin ? { origin, port: await uiPort(tx, manifest.id) } : null;
   const image = await loadVerifiedImage({ image: bundle.image, tag: imageTag(manifest) });
   // Readable by the container's non-root user through the secret mount; the folder is 0700.
   if (key.privatePem) await writeAtomic(join(folder, KEY_FILE), key.privatePem);
-  await record(tx, bundle, key.publicJwk);
-  return { folder, image };
+  await record(tx, bundle, { jwk: key.publicJwk, ui });
+  return { folder, image, ui };
 }
 
 async function locked<T>(pool: Pool, work: (tx: PoolClient) => Promise<T>) {
@@ -149,12 +165,14 @@ export async function installPlugin(options: InstallOptions) {
       await tx.query('COMMIT');
       const { context } = options;
       const egress = manifest.egress;
-      const squid = renderSquidConf({ pluginId: manifest.id, egress, ...context });
+      const ui = done.ui !== null;
+      const squid = renderSquidConf({ pluginId: manifest.id, egress, ui, ...context });
       await writeAtomic(join(done.folder, 'squid.conf'), squid);
       const override = renderOverride(await installedPlugins(tx), context);
       await writeAtomic(join(options.pluginsDir, OVERRIDE_FILE), override);
       const { publisherKey } = bundle;
-      return { id: manifest.id, version: manifest.version, image: done.image, publisherKey };
+      const { version } = manifest;
+      return { id: manifest.id, version, image: done.image, publisherKey, ui: done.ui };
     });
   } finally {
     await rm(staging, { recursive: true, force: true });

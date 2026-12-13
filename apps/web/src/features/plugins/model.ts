@@ -58,3 +58,33 @@ const DONE: Record<ChangeStatus, MessageKey> = {
 };
 
 export const doneMessage = (status: ChangeStatus) => DONE[status] ?? 'plugins.done.applied';
+
+// Plugin UI slots (T-547).
+export type Slot = 'lead.panel' | 'deal.panel' | 'case.panel' | 'settings.section' | 'nav.entry';
+export type RecordType = 'lead' | 'deal' | 'case';
+
+export interface PluginFrameView {
+  plugin_id: string;
+  name: string;
+  origin: string;
+  src: string;
+  token: string;
+  expires_at: string;
+}
+
+export interface PluginUi {
+  origins: string[];
+  nav: { plugin_id: string; name: string }[];
+}
+
+const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:[0-9]{1,5})?$/u;
+export const PLUGIN_ID = /^[a-z][a-z0-9.-]{0,99}$/u;
+
+export function framable(origin: string, webUrl: URL): boolean {
+  return ORIGIN.test(origin) && new URL(origin).hostname !== webUrl.hostname;
+}
+
+/** The CSP the (app) layout sets: the same on every page, so soft navigation never narrows it. */
+export function frameSourcePolicy(origins: string[]): string {
+  return ["frame-src 'self'", ...origins].join(' ');
+}

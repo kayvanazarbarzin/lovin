@@ -1,7 +1,8 @@
 // @integration — T-545: the real cosign CLI (pinned image) signs a bundle the offline check accepts;
 // a real image (pinned alpine, `docker save`) goes through installPlugin end to end: loaded under its
 // tag at the signed digest, recorded in conf.plugin, the override passes `docker compose config`,
-// a reinstall keeps the client key, and the real Squid parses the generated squid.conf. While a
+// a reinstall keeps the client key and UI port, and the real Squid parses the generated squid.conf
+// (with the UI reverse proxy, T-547); slots without `--ui-origin` are refused. While a
 // tenant has it enabled, a reinstall that drops a granted permission or replaces the key is refused.
 import { execFile } from 'node:child_process';
 import {
@@ -178,15 +179,14 @@ describe('installPlugin', () => {
     const pluginsDir = join(composeDir, 'plugins');
     const publisher = testPublisher();
     await trustPublisher(join(pluginsDir, TRUST_DIR), publisher);
-    const bundle = await writeBundle({ publisher, image: savedAlpine });
+    const slots = { slots: ['lead.panel', 'nav.entry'] };
+    const bundle = await writeBundle({ publisher, image: savedAlpine, manifest: slots });
     temporary.push(bundle.dir);
-    const installed = await installPlugin({
-      bundleDir: bundle.dir,
-      pluginsDir,
-      policy,
-      pool,
-      context,
-    });
+    const options = { bundleDir: bundle.dir, pluginsDir, policy, pool, context };
+    await expect(installPlugin(options)).rejects.toThrow(/UI_ORIGIN_REQUIRED/);
+    const uiOrigin = 'https://acme.plugins.example.ir';
+    const installed = await installPlugin({ ...options, uiOrigin });
+    expect(installed.ui).toEqual({ origin: uiOrigin, port: 9101 });
     expect(installed.image).toBe('lavin-plugin/acme--lead-sync:1.0.0');
     const { stdout } = await run('docker', [
       'image',
@@ -203,6 +203,8 @@ describe('installPlugin', () => {
       image_digest: digest,
       publisher: 'acme',
       license: 'Apache-2.0',
+      ui_origin: uiOrigin,
+      ui_port: 9101,
     });
     expect(stdout.trim()).toMatch(/^sha256:[0-9a-f]{64}$/); // installPlugin checked it is signed
     const key = await readFile(join(pluginsDir, 'acme.lead-sync', 'client-key.pem'), 'utf8');
@@ -223,11 +225,11 @@ describe('installPlugin', () => {
       '--quiet',
     ]);
 
-    await installPlugin({ bundleDir: bundle.dir, pluginsDir, policy, pool, context });
-    const again = await pool.query('SELECT client_jwk FROM conf.plugin WHERE id = $1', [
+    await installPlugin({ ...options, uiOrigin });
+    const again = await pool.query('SELECT client_jwk, ui_port FROM conf.plugin WHERE id = $1', [
       'acme.lead-sync',
     ]);
-    expect(again.rows[0].client_jwk).toEqual(rows[0].client_jwk);
+    expect(again.rows[0]).toEqual({ client_jwk: rows[0].client_jwk, ui_port: 9101 });
 
     await run('docker', ['build', '--quiet', '-t', 'lavin-plugin-proxy:test', PROXY_DIR]);
     const conf = join(pluginsDir, 'acme.lead-sync', 'squid.conf');

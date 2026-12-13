@@ -1,0 +1,32 @@
+/* Lavin's design tokens for a plugin page in a UI slot (T-547). Bundle this file with your page:
+   Lavin serves its own files to its own origin only. The values equal packages/ui/src/styles.css
+   (a test keeps them equal). Set `lang` and `dir` on <html> from the lavin.plugin.context message
+   and use logical properties (margin-inline-start, padding-inline-end, text-align: start) so one
+   stylesheet serves right-to-left Persian and left-to-right English. Vazirmatn (SIL OFL 1.1) is
+   not included: bundle it with your page or let the stack fall back to system-ui. */
+:root {
+  --font-sans: 'Vazirmatn', system-ui, sans-serif;
+  --color-surface: #ffffff;
+  --color-subtle: #f3f4f6;
+  --color-line: #d1d5db;
+  --color-ink: #111827;
+  --color-muted: #4b5563;
+  --color-brand-600: #1d4ed8;
+  --color-brand-700: #1e40af;
+  --color-danger-600: #b91c1c;
+  --color-danger-700: #991b1b;
+  --color-success-600: #15803d;
+  --color-focus: #2563eb;
+  --radius-control: 0.5rem;
+}
+
+html {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
