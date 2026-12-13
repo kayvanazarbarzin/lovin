@@ -8,8 +8,8 @@ import { framable, type PluginFrameView, type PluginUi, type Slot } from './mode
 
 /** Empty when the API is unreachable or refuses: a page never fails for its plugins. */
 export const loadPluginUi = cache(async (): Promise<PluginUi> => {
-  const result = await callApi<PluginUi>('/plugins/ui');
-  if (!result.ok) return { origins: [], nav: [] };
+  const result = await callApi<PluginUi>('/plugins/ui').catch(() => null);
+  if (!result?.ok) return { origins: [], nav: [] };
   const { config } = await server();
   const origins = result.value.origins.filter((origin) => framable(origin, config.webUrl));
   return { origins, nav: result.value.nav };
@@ -18,10 +18,12 @@ export const loadPluginUi = cache(async (): Promise<PluginUi> => {
 export async function loadFrames(slot: Slot, recordId?: string): Promise<PluginFrameView[]> {
   const query = new URLSearchParams({ slot, ...(recordId ? { record_id: recordId } : {}) });
   const [result, ui] = await Promise.all([
-    callApi<{ frames: PluginFrameView[] }>(`/plugins/ui/slots?${query.toString()}`),
+    callApi<{ frames: PluginFrameView[] }>(`/plugins/ui/slots?${query.toString()}`).catch(
+      () => null,
+    ),
     loadPluginUi(),
   ]);
-  if (!result.ok) return [];
+  if (!result?.ok) return [];
   return result.value.frames.filter(
     (frame) => ui.origins.includes(frame.origin) && frame.src.startsWith(`${frame.origin}/`),
   );

@@ -34,9 +34,17 @@ The page is part of a Lavin page:
 
 ## Getting the context
 
-1. When your page loads, post `{ type: 'lavin.plugin.ready' }` to `window.parent` with target `'*'`.
-2. Repeat every few hundred milliseconds until the answer comes. Lavin may still be loading when your first message arrives.
-3. The answer is a message from `window.parent`:
+1. When your page loads, make a `MessageChannel`. Post `{ type: 'lavin.plugin.ready' }` to `window.parent` and pass `port2` in the transfer list. Use Lavin's web origin as the target (from your configuration); the message carries nothing secret, so `'*'` also works.
+2. Repeat every few hundred milliseconds, with a new channel each time, until the answer comes. Lavin may still be loading when your first message arrives.
+3. The answer arrives on `port1`:
+
+```js
+const channel = new MessageChannel();
+channel.port1.onmessage = (event) => useContext(event.data);
+window.parent.postMessage({ type: 'lavin.plugin.ready' }, lavinOrigin, [channel.port2]);
+```
+
+The answer looks like this:
 
 ```json
 {
@@ -49,7 +57,7 @@ The page is part of a Lavin page:
 }
 ```
 
-`record` is `null` outside the record panels. Lavin answers only messages that come from your frame's own window, and it never puts the token in the URL.
+`record` is `null` outside the record panels. Lavin answers only a ready message that comes from your frame's own window and carries a port. It answers on that port only, so the token reaches the document that asked and never goes in a URL.
 
 ## The context token
 

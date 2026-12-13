@@ -53,12 +53,20 @@ const stranger: RealmUser = { username: 'manager2', password: randomBytes(12).to
 
 test.describe.configure({ mode: 'serial' });
 
-// The plugin's page: it probes what the sandbox lets it reach, asks for its context until Lavin
-// answers, and shows how many answers came. A slot page is part of a Lavin page, so it has no
-// <main> and starts at h2 (axe: landmark-unique). /forge is another frame asking in its own name.
-const SLOT_PAGE = `<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">
-<title>یادداشت‌ها</title></head><body><h2>یادداشت‌ها</h2>
+// The plugin's page: it probes what the sandbox lets it reach, asks Lavin (at its origin) for its
+// context with a port of its own until an answer comes, and shows how many answers came. A slot
+// page is part of a Lavin page, so it has no <main> and starts at h2 (axe: landmark-unique).
+// /forge is another frame asking with its own port: it reports whether anything answered.
+const ASK = `const ready = (onAnswer) => {
+  const channel = new MessageChannel();
+  channel.port1.onmessage = (event) => onAnswer(event.data);
+  window.parent.postMessage({ type: 'lavin.plugin.ready' }, LAVIN, [channel.port2]);
+};`;
+const slotPage = (lavin: string) => `<!doctype html><html lang="fa" dir="rtl"><head>
+<meta charset="utf-8"><title>یادداشت‌ها</title></head><body><h2>یادداشت‌ها</h2>
 <p id="probe">…</p><p id="context" data-token="">۰</p><script>
+const LAVIN = ${JSON.stringify(lavin)};
+${ASK}
 const probe = (name, read) => { try { read(); return name + ':open'; } catch (error) { return name + ':' + error.name; } };
 document.getElementById('probe').textContent = [
   probe('dom', () => window.parent.document.body.innerHTML),
@@ -66,26 +74,29 @@ document.getElementById('probe').textContent = [
   probe('storage', () => window.localStorage.length),
 ].join(' ');
 let answers = 0;
-const ask = () => { if (answers === 0) window.parent.postMessage({ type: 'lavin.plugin.ready' }, '*'); };
-ask(); setInterval(ask, 300);
-window.addEventListener('message', (event) => {
-  if (event.source !== window.parent || event.data?.type !== 'lavin.plugin.context') return;
+const show = (data) => {
+  if (data?.type !== 'lavin.plugin.context') return;
   answers += 1;
-  const { slot, record, locale, dir, token } = event.data;
+  const { slot, record, locale, dir, token } = data;
   const shown = document.getElementById('context');
   shown.textContent = [answers, slot, record ? record.type + ':' + record.id : 'none', locale, dir].join(' ');
   shown.dataset.token = token;
-});
+};
+const ask = () => { if (answers === 0) ready(show); };
+ask(); setInterval(ask, 300);
 </script></body></html>`;
-const FORGE_PAGE = `<!doctype html><html lang="fa"><head><meta charset="utf-8"><title>جعل</title></head>
-<body><p id="forged">…</p><script>
-window.parent.postMessage({ type: 'lavin.plugin.ready' }, '*');
-document.getElementById('forged').textContent = 'sent';
+const forgePage = (lavin: string) => `<!doctype html><html lang="fa"><head><meta charset="utf-8">
+<title>جعل</title></head><body><p id="forged">…</p><script>
+const LAVIN = ${JSON.stringify(lavin)};
+${ASK}
+let answered = false;
+ready(() => { answered = true; });
+setTimeout(() => { document.getElementById('forged').textContent = answered ? 'answered' : 'silent'; }, 1500);
 </script></body></html>`;
 
-async function startPages() {
+async function startPages(lavin: string) {
   const server = createServer((request, response) => {
-    const body = request.url === '/forge' ? FORGE_PAGE : SLOT_PAGE;
+    const body = request.url === '/forge' ? forgePage(lavin) : slotPage(lavin);
     const known = request.url === '/forge' || request.url?.startsWith('/slots/');
     response.writeHead(known ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
     response.end(known ? body : '');
@@ -130,7 +141,7 @@ test.beforeAll(async () => {
   test.setTimeout(900_000);
   const port = await freePort();
   base = `http://localhost:${port}`;
-  pages = await startPages();
+  pages = await startPages(base);
   origin = `http://127.0.0.1:${(pages.address() as AddressInfo).port}`;
   [realm, valkey, database] = await Promise.all([
     startRealmStack({ LAVIN_WEB_URL: base }),
@@ -238,15 +249,24 @@ test('a ready message from Lavin’s own window or from another frame gets no an
   const frame = page.frameLocator(`iframe[title="صفحهٔ افزونهٔ ${NAME}"]`);
   await page.locator(`iframe[title="صفحهٔ افزونهٔ ${NAME}"]`).scrollIntoViewIfNeeded();
   await expect(frame.locator('#context')).toHaveText(/^1 lead\.panel/u);
-  await page.evaluate(() => window.postMessage({ type: 'lavin.plugin.ready' }, '*'));
+  const answered = await page.evaluate(
+    () =>
+      new Promise<boolean>((done) => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = () => done(true);
+        const ready = { type: 'lavin.plugin.ready' };
+        window.postMessage(ready, window.location.origin, [channel.port2]);
+        setTimeout(() => done(false), 1_000);
+      }),
+  );
+  expect(answered).toBe(false);
   await page.evaluate((src) => {
     const forged = document.createElement('iframe');
     forged.title = 'forged';
     forged.src = src;
     document.body.append(forged);
   }, `${origin}/forge`);
-  await expect(page.frameLocator('iframe[title="forged"]').locator('#forged')).toHaveText('sent');
-  await page.waitForTimeout(1_000);
+  await expect(page.frameLocator('iframe[title="forged"]').locator('#forged')).toHaveText('silent');
   await expect(frame.locator('#context')).toHaveText(/^1 lead\.panel/u);
 });
 
