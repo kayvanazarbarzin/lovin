@@ -4,8 +4,12 @@
 // Opus, both BSD-licensed, linked into an LGPL build), frames JPEG. A clip may be cropped to 9:16
 // around the centre with an even width. A cover (T-519) scales and crops the background (an image,
 // or the frame at `at` of a video) to each size and lays that size's text overlay (a transparent
-// PNG drawn by the Lavin worker) on top, as PNG.
-export type JobKind = 'probe' | 'clips' | 'frames' | 'transcode' | 'cover';
+// PNG drawn by the Lavin worker) on top, as PNG. A transcript job (T-518) extracts the audio as
+// 16 kHz mono PCM16 WAV for speech to text; a burn-in scales the subtitle bands the Lavin worker
+// drew (an ffconcat list of PNGs, each shown for its cue's time) to the video's width and lays them
+// over its bottom, as WebM of the same duration.
+export type JobKind =
+  'probe' | 'clips' | 'frames' | 'transcode' | 'cover' | 'transcript' | 'burn_in';
 
 export interface CoverSize {
   name: string;
@@ -23,6 +27,8 @@ export interface JobSpec {
   /** Cover: the frame of a video background, in seconds. */
   frame?: number | null;
   sizes?: CoverSize[];
+  /** Burn-in: the ffconcat list of subtitle bands inside the job directory. */
+  cues?: string;
 }
 
 const INPUT = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-protocol_whitelist', 'file'];
@@ -48,7 +54,7 @@ export const probeArgs = (file: string) => [
   '-protocol_whitelist',
   'file',
   '-show_entries',
-  'format=duration:stream=codec_type,width,height',
+  'format=duration:stream=codec_type,width,height:stream_side_data=rotation',
   '-of',
   'json',
   file,
@@ -74,44 +80,76 @@ function coverCommands(spec: JobSpec, dir: string): Command[] {
   });
 }
 
-/** The commands of a job whose files are `<dir>/input` (and overlays) with outputs in `<dir>/out`. */
-export function commandsOf(spec: JobSpec, dir: string): Command[] {
-  const input = `${dir}/input`;
-  const out = `${dir}/out`;
+function transcriptCommand(dir: string, source: Probe): Command {
+  if (!source.audio) throw new Error('MEDIA_NO_AUDIO');
+  const output = `${dir}/out/audio.wav`;
+  const audio = ['-vn', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', '-f', 'wav'];
+  return { output, args: [...INPUT, '-i', `${dir}/input`, ...audio, '-y', output] };
+}
+
+function burnInCommand(spec: JobSpec, dir: string, source: Probe): Command {
+  if (!source.width || !spec.cues) throw new Error('MEDIA_NOT_VIDEO');
+  const output = `${dir}/out/subtitled.webm`;
+  const bands = ['-protocol_whitelist', 'file', '-f', 'concat', '-i', `${dir}/${spec.cues}`];
+  const filter = `[1:v]scale=${source.width}:-2[band];[0:v][band]overlay=x=0:y=main_h-overlay_h-main_h/20:eof_action=repeat,format=yuv420p[v]`;
+  const map = ['-filter_complex', filter, '-map', '[v]', '-map', '0:a?'];
+  // A cue may end after the video: the overlay would hold the last frame until it does.
+  const length = source.duration ? ['-t', seconds(source.duration)] : [];
+  return {
+    output,
+    args: [
+      ...INPUT,
+      '-i',
+      `${dir}/input`,
+      ...bands,
+      ...map,
+      ...length,
+      ...VP9,
+      ...OPUS,
+      '-y',
+      output,
+    ],
+  };
+}
+
+function clipCommands(spec: JobSpec, dir: string): Command[] {
+  return (spec.ranges ?? []).map((range, index) => {
+    const output = `${dir}/out/clip-${index + 1}.webm`;
+    const crop = spec.crop916 ? ['-vf', CROP_916] : [];
+    const cut = ['-ss', seconds(range.start), '-to', seconds(range.end)];
+    return {
+      output,
+      args: [...INPUT, '-i', `${dir}/input`, ...cut, ...crop, ...VP9, ...OPUS, '-y', output],
+    };
+  });
+}
+
+function frameCommands(spec: JobSpec, dir: string): Command[] {
+  return (spec.at ?? []).map((at, index) => {
+    const output = `${dir}/out/frame-${index + 1}.jpg`;
+    const frame = ['-frames:v', '1', '-q:v', '3'];
+    return {
+      output,
+      args: [...INPUT, '-ss', seconds(at), '-i', `${dir}/input`, ...frame, '-y', output],
+    };
+  });
+}
+
+const UNPROBED: Probe = { duration: null, width: null, height: null, video: false, audio: false };
+
+/**
+ * The commands of a job whose files are `<dir>/input` (and overlays or subtitle bands) with
+ * outputs in `<dir>/out`; `source` is the probe of the input.
+ */
+export function commandsOf(spec: JobSpec, dir: string, source: Probe = UNPROBED): Command[] {
   if (spec.kind === 'cover') return coverCommands(spec, dir);
-  if (spec.kind === 'clips')
-    return (spec.ranges ?? []).map((range, index) => {
-      const output = `${out}/clip-${index + 1}.webm`;
-      const crop = spec.crop916 ? ['-vf', CROP_916] : [];
-      const cut = ['-ss', seconds(range.start), '-to', seconds(range.end)];
-      return {
-        output,
-        args: [...INPUT, '-i', input, ...cut, ...crop, ...VP9, ...OPUS, '-y', output],
-      };
-    });
-  if (spec.kind === 'frames')
-    return (spec.at ?? []).map((at, index) => {
-      const output = `${out}/frame-${index + 1}.jpg`;
-      return {
-        output,
-        args: [
-          ...INPUT,
-          '-ss',
-          seconds(at),
-          '-i',
-          input,
-          '-frames:v',
-          '1',
-          '-q:v',
-          '3',
-          '-y',
-          output,
-        ],
-      };
-    });
+  if (spec.kind === 'transcript') return [transcriptCommand(dir, source)];
+  if (spec.kind === 'burn_in') return [burnInCommand(spec, dir, source)];
+  if (spec.kind === 'clips') return clipCommands(spec, dir);
+  if (spec.kind === 'frames') return frameCommands(spec, dir);
   if (spec.kind === 'transcode') {
-    const output = `${out}/video.webm`;
-    return [{ output, args: [...INPUT, '-i', input, ...VP9, ...OPUS, '-y', output] }];
+    const output = `${dir}/out/video.webm`;
+    return [{ output, args: [...INPUT, '-i', `${dir}/input`, ...VP9, ...OPUS, '-y', output] }];
   }
   return [];
 }
@@ -124,19 +162,28 @@ export interface Probe {
   audio: boolean;
 }
 
-/** ffprobe's JSON (format duration, streams) as the facts a job result reports. */
+interface ProbedStream {
+  codec_type?: string;
+  width?: number;
+  height?: number;
+  side_data_list?: { rotation?: number }[];
+}
+
+/**
+ * ffprobe's JSON (format duration, streams) as the facts a job result reports. Width and height
+ * are as shown: a phone video stored landscape with a quarter-turn display matrix decodes upright.
+ */
 export function parseProbe(text: string): Probe {
-  const json = JSON.parse(text) as {
-    format?: { duration?: string };
-    streams?: { codec_type?: string; width?: number; height?: number }[];
-  };
+  const json = JSON.parse(text) as { format?: { duration?: string }; streams?: ProbedStream[] };
   const streams = json.streams ?? [];
   const video = streams.find((stream) => stream.codec_type === 'video');
+  const rotation = video?.side_data_list?.find((data) => data.rotation !== undefined)?.rotation;
+  const turned = Math.abs(rotation ?? 0) % 180 === 90;
   const duration = Number(json.format?.duration);
   return {
     duration: Number.isFinite(duration) ? Math.round(duration * 1000) / 1000 : null,
-    width: video?.width ?? null,
-    height: video?.height ?? null,
+    width: (turned ? video?.height : video?.width) ?? null,
+    height: (turned ? video?.width : video?.height) ?? null,
     video: Boolean(video),
     audio: streams.some((stream) => stream.codec_type === 'audio'),
   };

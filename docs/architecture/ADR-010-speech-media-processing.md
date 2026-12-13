@@ -96,3 +96,22 @@ typing_extensions) for the STT container.
   revision once, every file checked by sha256.
 - Lease queues live in the consumers' schemas (§3, T-518/T-522). The GPU engine moves to T-544
   (CUDA runtime libraries are under NVIDIA's licence, not on the allowlist).
+
+## Implementation notes (T-518, 2026-12-13)
+- The content lease queue for speech is `cntn.media_job` itself (kinds `transcript`, `burn_in`,
+  migration 0095): the media worker extracts a 16 kHz mono PCM16 WAV (`-vn`), the Lavin worker
+  streams it to the gateway `POST /v1/transcribe` (lease extended first, 2 h idle timeout) and
+  stores the segments as `cntn.transcript` version 1 with origin `stt` and `{model_version,
+  trace_id}`. No gateway configured, or no audio, fails the job with a code; the video is untouched.
+- Transcripts are versioned (`cntn.transcript_version`, origin `stt | person | ai`, `ai` provenance
+  required unless a person wrote it). A version from AI (translation, rewrite) is not "reviewed":
+  subtitles export, burn-in, and further translation refuse it (409) until a person saves a version.
+- Burn-in draws no text in FFmpeg (no libass/fribidi/harfbuzz build): the worker renders each cue
+  as a 1920×270 PNG band (Satori + Vazirmatn, the T-519 renderer), lists them with integer-ms
+  durations in an `ffconcat` file, and the media worker overlays the band near the bottom
+  (`overlay … eof_action=repeat`) into WebM with the source's audio, cut at the source's length
+  (`-t`) so a cue ending after the video does not extend it. Probes report the display size: a
+  phone video stored landscape with a quarter-turn display matrix has width and height swapped.
+- The runner writes `result.json` (and its timeout result) through `result.json.part` + rename:
+  the Lavin worker could read a half-written file, and a timeout result for a removed directory
+  crashed the runner (found by the T-518 integration test; T-516 had the same race).

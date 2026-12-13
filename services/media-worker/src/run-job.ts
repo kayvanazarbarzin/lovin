@@ -3,7 +3,7 @@
 // writes `<jobDir>/result.json` — `{ ok: true, input, outputs }` or `{ ok: false, error }`. It never
 // opens anything but files of its job directory; the supervisor (main.ts) bounds its wall time.
 import { spawnSync } from 'node:child_process';
-import { readFileSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, renameSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { commandsOf, parseProbe, probeArgs, type JobSpec } from './commands.ts';
 
 const MAX_OUTPUT_BYTES = Number(process.env['MEDIA_MAX_OUTPUT_MB'] ?? '500') * 1024 * 1024;
@@ -20,7 +20,7 @@ function runJob(dir: string) {
   const source = probe(input);
   mkdirSync(`${dir}/out`, { recursive: true });
   const outputs = [];
-  for (const command of commandsOf(spec, dir)) {
+  for (const command of commandsOf(spec, dir, source)) {
     const run = spawnSync('ffmpeg', command.args, { encoding: 'utf8' });
     if (run.status !== 0) throw new Error(`MEDIA_FAILED: ${run.stderr.trim().slice(0, 300)}`);
     const bytes = statSync(command.output).size;
@@ -38,4 +38,6 @@ try {
 } catch (error) {
   result = { ok: false, error: error instanceof Error ? error.message : String(error) };
 }
-writeFileSync(`${dir}/result.json`, JSON.stringify(result));
+// Written whole, then renamed: the Lavin worker never reads a half-written result.
+writeFileSync(`${dir}/result.json.part`, JSON.stringify(result));
+renameSync(`${dir}/result.json.part`, `${dir}/result.json`);

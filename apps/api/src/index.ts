@@ -34,6 +34,7 @@ export { aiRoutes, liveGateway } from './modules/ai/index.ts';
 export { channelRoutes } from './modules/channels/index.ts';
 export {
   contentRoutes,
+  CUE_BAND,
   isPageJob,
   publishDueContent,
   renderPendingContent,
@@ -46,6 +47,7 @@ export {
   type MediaRunDeps,
   type PublishJobDeps,
   type RenderBlock,
+  type SubtitleCue,
   type RenderedFile,
   type RenderJob,
   type RenderJobDeps,

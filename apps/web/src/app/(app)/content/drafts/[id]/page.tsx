@@ -14,6 +14,7 @@ import {
 import { DraftBrandguard } from '../../../../../features/content/DraftBrandguard.tsx';
 import { DraftRenders } from '../../../../../features/content/DraftRenders.tsx';
 import { DraftView } from '../../../../../features/content/DraftView.tsx';
+import { TeleprompterLink } from '../../../../../features/content/Teleprompter.tsx';
 import type { Render, Template } from '../../../../../features/content/template-model.ts';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import type { Session } from '../../../../../lib/auth/store.ts';
@@ -77,6 +78,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
       <h1 className="text-xl font-semibold" dir="auto">
         {draft.title}
       </h1>
+      {draft.format === 'video_script' ? <TeleprompterLink draftId={draft.id} /> : null}
       <DraftBrandguard checks={guard} />
       <DraftView {...{ draft, versions, comments, images, can }} userId={me?.id} />
       <DraftRenders

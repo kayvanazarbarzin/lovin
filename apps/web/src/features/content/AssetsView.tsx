@@ -91,6 +91,11 @@ function AssetRow({ asset, canDelete, busy, onDownload, onDelete }: RowProps) {
         <Button variant="secondary" disabled={busy} onClick={() => onDownload(asset)}>
           {t('asset.download')}
         </Button>
+        {asset.kind === 'video' || asset.kind === 'audio' ? (
+          <a className="self-center underline" href={`/content/assets/${asset.id}/transcripts`}>
+            {t('asset.transcripts')}
+          </a>
+        ) : null}
         {canDelete ? (
           <Button variant="danger" disabled={busy} onClick={() => onDelete(asset)}>
             {t('asset.delete')}

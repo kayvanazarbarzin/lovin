@@ -2417,6 +2417,164 @@ paths:
         '413': { description: 'MEDIA_TOO_LARGE | MEDIA_TOO_LONG' }
         '422': { description: 'VALIDATION_FAILED | MEDIA_NOT_VIDEO | MEDIA_RANGE_OUTSIDE' }
 
+  /assets/{id}/transcripts:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: متن‌های گفتار یک دارایی ویدئو/صوت با زبان، منبع نسخهٔ جاری (stt/person/ai) و بازبینی‌شدن آن (T-518، CNT-011)
+      x-permission: content.asset.view
+      x-feature: feature.content.transcripts
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/TranscriptSummary' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [content]
+      summary: متن گفتاری که یک شخص می‌نویسد (نسخهٔ ۱، منبع person) برای دارایی ویدئو/صوت (T-518)
+      x-permission: content.asset.upload
+      x-feature: feature.content.transcripts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [segments]
+              properties:
+                language: { type: string, enum: [fa, en, ar, tr], default: fa }
+                segments: { $ref: '#/components/schemas/TranscriptSegments' }
+      responses:
+        '201': { description: Created (ETag = version), content: { application/json: { schema: { $ref: '#/components/schemas/Transcript' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'VALIDATION_FAILED | MEDIA_NOT_VIDEO' }
+
+  /assets/{id}/transcripts/generate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: صف‌کردن تبدیل گفتار به متن نسخهٔ جاری دارایی (T-518، ADR-010)
+      description: >-
+        کار رسانه‌ای transcript صدای ۱۶ کیلوهرتز تک‌کاناله را در کانتینر بدون شبکه جدا می‌کند؛ worker آن را به STT درگاه هوش مصنوعی می‌فرستد
+        (بودجهٔ دقیقه‌های ماهانه) و متن فارسی با منبع stt، نسخهٔ مدل و trace ذخیره می‌شود. بی‌درگاه یا رد شدن، کار با کد خطا failed می‌شود.
+      x-permission: content.asset.upload
+      x-feature: feature.content.transcripts
+      responses:
+        '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/MediaJob' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { description: 'MEDIA_TOO_LARGE | MEDIA_TOO_LONG' }
+        '422': { description: MEDIA_NOT_VIDEO }
+
+  /transcripts/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: یک متن گفتار با بخش‌های نسخهٔ جاری؛ ETag = version (T-518)
+      x-permission: content.asset.view
+      x-feature: feature.content.transcripts
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Transcript' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /transcripts/{id}/versions:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: ذخیرهٔ نسخهٔ تازه به دست یک شخص (If-Match)؛ این همان بازبینی خروجی هوش مصنوعی است (T-518)
+      x-permission: content.asset.upload
+      x-feature: feature.content.transcripts
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [segments]
+              properties:
+                segments: { $ref: '#/components/schemas/TranscriptSegments' }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Transcript' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { description: VERSION_CONFLICT }
+        '422': { description: VALIDATION_FAILED }
+
+  /transcripts/{id}/subtitles:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: خروجی SRT یا WebVTT با RLM و قاعدهٔ حداکثر دو خط ۴۲ نویسه‌ای (T-518)
+      description: نسخهٔ جاری‌ای که خروجی هوش مصنوعی است و شخصی آن را ذخیره نکرده، خروجی نمی‌گیرد (409).
+      x-permission: content.asset.view
+      x-feature: feature.content.transcripts
+      parameters:
+        - { name: format, in: query, required: false, schema: { type: string, enum: [srt, vtt], default: vtt } }
+      responses:
+        '200': { description: 'application/x-subrip or text/vtt (attachment)' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: TRANSCRIPT_NOT_REVIEWED }
+
+  /transcripts/{id}/burn-in:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: صف‌کردن ویدئوی زیرنویس‌دار (WebM با همان مدت) از نسخهٔ جاری بازبینی‌شده (T-518)
+      x-permission: content.asset.upload
+      x-feature: feature.content.transcripts
+      responses:
+        '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/MediaJob' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: TRANSCRIPT_NOT_REVIEWED }
+        '413': { description: 'MEDIA_TOO_LARGE | MEDIA_TOO_LONG' }
+        '422': { description: MEDIA_NOT_VIDEO }
+
+  /transcripts/{id}/translate:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: ترجمهٔ متن بازبینی‌شده با درگاه هوش مصنوعی به متن تازه با همان زمان‌ها؛ تا بازبینی شخص به کار نمی‌رود (T-518)
+      description: پرامپت content.translate باید فعال باشد؛ حداکثر ۴۰۰ بخش. نتیجه منبع ai و ai = {mode, prompt_key, model_version, trace_ids, source_id, source_version} دارد.
+      x-permission: content.asset.upload
+      x-feature: feature.content.transcripts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [language]
+              properties:
+                language: { type: string, enum: [fa, en, ar, tr] }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Transcript' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: TRANSCRIPT_NOT_REVIEWED }
+        '413': { description: TRANSCRIPT_TOO_LONG }
+        '422': { description: 'VALIDATION_FAILED | SAME_LANGUAGE | AI_PROMPT_VERSION_NOT_FOUND' }
+        '502': { description: 'AI_GATEWAY_FAILED | AI_OUTPUT_INVALID' }
+        '503': { description: 'AI_NOT_CONFIGURED | AI_PROMPT_NOT_ACTIVE' }
+
+  /transcripts/{id}/rewrite:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [content]
+      summary: بازنویسی متن فارسی بازبینی‌شده با درگاه هوش مصنوعی به نسخهٔ تازهٔ بازبینی‌نشده (If-Match، T-518)
+      x-permission: content.asset.upload
+      x-feature: feature.content.transcripts
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      responses:
+        '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Transcript' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: TRANSCRIPT_NOT_REVIEWED }
+        '412': { description: VERSION_CONFLICT }
+        '413': { description: TRANSCRIPT_TOO_LONG }
+        '422': { description: LANGUAGE_NOT_SUPPORTED }
+        '502': { description: 'AI_GATEWAY_FAILED | AI_OUTPUT_INVALID' }
+        '503': { description: 'AI_NOT_CONFIGURED | AI_PROMPT_NOT_ACTIVE' }
+
   /content/covers:
     post:
       tags: [content]
@@ -7923,6 +8081,53 @@ components:
             properties:
               skill: { type: string, pattern: '^[a-z0-9_.-]{1,64}$' }
               level: { type: integer, minimum: 1, maximum: 5 }
+    TranscriptSegments:
+      type: array
+      minItems: 1
+      maxItems: 5000
+      description: به ترتیب start؛ end ≥ start؛ ثانیه (حداکثر ۱۰۸۰۰)
+      items:
+        type: object
+        additionalProperties: false
+        required: [start, end, text]
+        properties:
+          start: { type: number, minimum: 0, maximum: 10800 }
+          end: { type: number, minimum: 0, maximum: 10800 }
+          text: { type: string, minLength: 1, maxLength: 1000 }
+    TranscriptSummary:
+      type: object
+      required: [id, asset_id, language, source_id, media_job_id, current_version, version, origin, reviewed, ai, segment_count, created_by, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        asset_id: { type: string, format: uuid }
+        language: { type: string }
+        source_id: { type: [string, 'null'], format: uuid, description: متن مبدأ یک ترجمه }
+        media_job_id: { type: [string, 'null'], format: uuid }
+        current_version: { type: integer }
+        version: { type: integer }
+        origin: { type: string, enum: [stt, person, ai] }
+        reviewed: { type: boolean, description: نسخهٔ جاری خروجی بازبینی‌نشدهٔ هوش مصنوعی نیست }
+        ai: { type: [object, 'null'], additionalProperties: true, description: 'خاستگاه: stt = {model_version, trace_id}؛ ai = {mode, prompt_key, model_version, trace_ids, source_id, source_version}' }
+        segment_count: { type: integer }
+        created_by: { type: string, format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Transcript:
+      allOf:
+        - { $ref: '#/components/schemas/TranscriptSummary' }
+        - type: object
+          required: [segments]
+          properties:
+            segments:
+              type: array
+              items:
+                type: object
+                required: [start, end, text]
+                properties:
+                  start: { type: number }
+                  end: { type: number }
+                  text: { type: string }
+                  confidence: { type: number, minimum: 0, maximum: 1, description: فقط نسخهٔ stt }
     MediaJob:
       type: object
       required: [id, asset_id, asset_version, kind, params, status, attempts, error, result, created_at, updated_at]
@@ -7930,7 +8135,7 @@ components:
         id: { type: string, format: uuid }
         asset_id: { type: string, format: uuid }
         asset_version: { type: integer }
-        kind: { type: string, enum: [probe, clips, frames, transcode, cover] }
+        kind: { type: string, enum: [probe, clips, frames, transcode, cover, transcript, burn_in] }
         params: { type: object, additionalProperties: true }
         status: { type: string, enum: [queued, running, done, failed] }
         attempts: { type: integer }

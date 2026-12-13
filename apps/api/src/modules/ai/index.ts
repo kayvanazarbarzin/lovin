@@ -16,6 +16,8 @@ export {
   type GeneratedCopy,
 } from './copy.ts';
 export { GatewayError, liveGateway, type AiGateway } from './gateway-chat.ts';
+export { parseNumbered, rewriteLines, TEXT_PROMPTS, type LinesRequest } from './lines.ts';
+export { transcribeFile, type Transcription } from './transcribe.ts';
 export { generatePlan, PLAN_PROMPTS, type PlanLine } from './plan.ts';
 export { judgeTone, TONE_PROMPT, type ToneVerdict } from './tone.ts';
 export { uncitedClaims } from './guard/claims.ts';

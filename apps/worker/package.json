@@ -9,7 +9,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --exclude \"**/*.integration.test.ts\"",
-    "test:integration": "vitest run integration --testTimeout=180000 --hookTimeout=900000"
+    "test:integration": "vitest run integration --exclude \"**/transcript-stt.integration.test.ts\" --testTimeout=180000 --hookTimeout=900000",
+    "test:stt": "vitest run transcript-stt.integration --reporter=verbose --testTimeout=1800000 --hookTimeout=1800000"
   },
   "dependencies": {
     "@lavin/api": "workspace:*",
@@ -29,6 +30,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@lavin/ai-gateway": "workspace:*",
     "@lavin/authz": "workspace:*",
     "@lavin/bpmn": "workspace:*",
     "@lavin/test-kit": "workspace:*",

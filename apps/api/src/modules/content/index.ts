@@ -35,3 +35,4 @@ export {
   type CoverOverlayInput,
   type MediaRunDeps,
 } from './media-run.ts';
+export { CUE_BAND, type SubtitleCue } from './transcript-run.ts';

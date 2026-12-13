@@ -30,6 +30,11 @@ export const mediaJobCreate = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('frames'), at: z.array(z.number().min(0)).min(1).max(20) }),
 ]);
 export type MediaJobInput = z.infer<typeof mediaJobCreate>;
+/** Jobs queued by transcripts (T-518): the audio for speech to text, or subtitles burned in. */
+export type MediaJobSpec =
+  | MediaJobInput
+  | { kind: 'transcript' }
+  | { kind: 'burn_in'; transcript_id: string; transcript_version: number };
 
 export interface MediaJobRow {
   id: string;
@@ -37,7 +42,7 @@ export interface MediaJobRow {
   business_unit_id: string;
   asset_id: string;
   asset_version: number;
-  kind: MediaJobInput['kind'] | 'cover';
+  kind: MediaJobSpec['kind'] | 'cover';
   params: Record<string, unknown>;
   status: 'queued' | 'running' | 'done' | 'failed';
   attempts: number;
@@ -53,7 +58,7 @@ export const JOB_COLUMNS = `j.id, j.tenant_id, j.business_unit_id, j.asset_id, j
   j.updated_at`;
 
 /** Why the input may not be queued, or null: too large, or longer than the limit once probed. */
-async function inputRefusal(db: Queryable, asset: AssetRow, input: MediaJobInput) {
+async function inputRefusal(db: Queryable, asset: AssetRow, input: MediaJobSpec) {
   const { rows } = await db.query<{ size_bytes: string; duration: string | null }>(
     `SELECT v.size_bytes,
             (SELECT j.result -> 'input' ->> 'duration' FROM cntn.media_job j
@@ -79,7 +84,7 @@ async function inputRefusal(db: Queryable, asset: AssetRow, input: MediaJobInput
 export async function createMediaJob(
   tx: ClientBase,
   actor: Actor,
-  input: { asset: AssetRow; job: MediaJobInput },
+  input: { asset: AssetRow; job: MediaJobSpec },
 ) {
   const { asset, job } = input;
   if (asset.kind !== 'video' && asset.kind !== 'audio') return 'MEDIA_NOT_VIDEO' as const;

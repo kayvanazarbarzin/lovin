@@ -20,11 +20,11 @@ import {
 
 const tags = ['content'];
 const params = z.object({ id: z.guid() });
-const jobView = z.object({
+export const jobView = z.object({
   id: z.guid(),
   asset_id: z.guid(),
   asset_version: z.int(),
-  kind: z.enum(['probe', 'clips', 'frames', 'transcode', 'cover']),
+  kind: z.enum(['probe', 'clips', 'frames', 'transcode', 'cover', 'transcript', 'burn_in']),
   params: z.record(z.string(), z.unknown()),
   status: z.enum(['queued', 'running', 'done', 'failed']),
   attempts: z.int(),
@@ -33,13 +33,13 @@ const jobView = z.object({
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });
-const toView = (row: MediaJobRow) => ({
+export const toJobView = (row: MediaJobRow) => ({
   ...row,
   created_at: row.created_at.toISOString(),
   updated_at: row.updated_at.toISOString(),
 });
 
-const REFUSALS = {
+export const MEDIA_REFUSALS = {
   MEDIA_TOO_LARGE: 413,
   MEDIA_TOO_LONG: 413,
   MEDIA_RANGE_OUTSIDE: 422,
@@ -66,8 +66,8 @@ function createRoute(app: App, options: ContentDeps) {
     if (!outcome)
       return sendDenied(options.audit, request, reply, { status: 404, action: ASSET_UPLOAD });
     if (typeof outcome === 'string')
-      return sendProblem(request, reply, { status: REFUSALS[outcome], code: outcome });
-    return reply.code(202).send(toView(outcome));
+      return sendProblem(request, reply, { status: MEDIA_REFUSALS[outcome], code: outcome });
+    return reply.code(202).send(toJobView(outcome));
   });
 }
 
@@ -84,7 +84,7 @@ function listRoute(app: App, options: ContentDeps) {
       }));
     if (!asset)
       return sendDenied(options.audit, request, reply, { status: 404, action: ASSET_VIEW });
-    return { items: (await listMediaJobs(options.pool, asset.id)).map(toView) };
+    return { items: (await listMediaJobs(options.pool, asset.id)).map(toJobView) };
   });
 }
 

@@ -3,7 +3,7 @@
 // Each job runs in its own process (run-job.ts); one that outlives MEDIA_WALL_SECONDS is killed
 // and answered with MEDIA_TIMEOUT, so a hostile file stalls or crashes only its own job.
 import { spawn } from 'node:child_process';
-import { existsSync, openSync, closeSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, openSync, closeSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const root = process.env['MEDIA_JOBS_DIR'] ?? '/jobs';
@@ -29,8 +29,17 @@ function start(dir: string) {
   child.on('exit', () => {
     clearTimeout(timer);
     running -= 1;
-    if (!existsSync(`${dir}/result.json`))
-      writeFileSync(`${dir}/result.json`, JSON.stringify({ ok: false, error: 'MEDIA_TIMEOUT' }));
+    if (existsSync(`${dir}/result.json`)) return;
+    // The Lavin worker may have given up and removed the job directory meanwhile.
+    try {
+      writeFileSync(
+        `${dir}/result.json.part`,
+        JSON.stringify({ ok: false, error: 'MEDIA_TIMEOUT' }),
+      );
+      renameSync(`${dir}/result.json.part`, `${dir}/result.json`);
+    } catch {
+      // nothing left to answer
+    }
   });
 }
 

@@ -4,7 +4,9 @@
 // naming their source and job, with the job's result, in one transaction. No result in time, or a
 // failed result, puts the job back once; the second time it fails with its error. A cover (T-519)
 // first gets its text overlays from the injected renderer, which also says where the text landed
-// for the logo-safe-area check; the job's result carries all of its brand guard checks.
+// for the logo-safe-area check; the job's result carries all of its brand guard checks. Transcript
+// jobs (T-518): a burn-in first gets its subtitle bands; speech to text ends in a transcript. An
+// error while handing over or storing is retried or failed the same way.
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -14,6 +16,7 @@ import type { ClientBase, Pool } from 'pg';
 import { transaction } from '../../db.ts';
 import { logoCheck, mergeChecks, type CoverCheck, type Rect } from './cover-guard.ts';
 import { claimMediaJob, MAX_ATTEMPTS, retryOrFail, type MediaJobRow } from './media-jobs.ts';
+import { burnInHandOver, finishTranscript, type TranscriptRunDeps } from './transcript-run.ts';
 
 export interface CoverSizeParams {
   name: string;
@@ -32,7 +35,7 @@ export interface CoverOverlayInput {
 /** Draws one size's text as a transparent PNG; `boxes` are where the text landed. */
 export type CoverOverlay = (input: CoverOverlayInput) => Promise<{ png: Buffer; boxes: Rect[] }>;
 
-export interface MediaRunDeps {
+export interface MediaRunDeps extends TranscriptRunDeps {
   pool: Pool;
   store: Pick<ObjectStore, 'get' | 'put'>;
   /** The directory shared with the runner (a tmpfs in production). */
@@ -101,6 +104,7 @@ async function coverHandOver(deps: MediaRunDeps, job: MediaJobRow, dir: string) 
 }
 
 async function handOver(deps: MediaRunDeps, job: MediaJobRow, dir: string): Promise<CoverCheck[]> {
+  if (job.kind === 'transcript' && !deps.gateway) throw new Error('STT_NOT_CONFIGURED');
   const { rows } = await deps.pool.query<{ object_key: string }>(
     'SELECT object_key FROM cntn.asset_version WHERE asset_id = $1 AND number = $2',
     [job.asset_id, job.asset_version],
@@ -108,6 +112,10 @@ async function handOver(deps: MediaRunDeps, job: MediaJobRow, dir: string): Prom
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'input'), await deps.store.get(String(rows[0]?.object_key)));
   if (job.kind === 'cover') return coverHandOver(deps, job, dir);
+  if (job.kind === 'burn_in') {
+    await burnInHandOver(deps, job, dir);
+    return [];
+  }
   const { ranges, crop_9_16: crop916, at } = job.params as Record<string, unknown>;
   await writeFile(join(dir, 'job.json'), JSON.stringify({ kind: job.kind, ranges, crop916, at }));
   return [];
@@ -118,6 +126,8 @@ const OUTPUT = {
   jpg: { kind: 'image', fileType: 'jpeg', mime: 'image/jpeg', label: 'فریم' },
   png: { kind: 'image', fileType: 'png', mime: 'image/png', label: 'کاور' },
 } as const;
+const labelOf = (job: MediaJobRow, label: string) =>
+  job.kind === 'burn_in' ? 'زیرنویس‌دار' : label;
 const typeOf = (file: string) =>
   OUTPUT[file.endsWith('.jpg') ? 'jpg' : file.endsWith('.png') ? 'png' : 'webm'];
 
@@ -134,7 +144,7 @@ async function saveOutput(
      SELECT a.tenant_id, a.business_unit_id, $2, left(a.title || ' (' || $3 || ' ' || $4 || ')', 200),
             $5, a.usage_rights, a.tags, a.id, $6
        FROM cntn.asset a WHERE a.id = $1 RETURNING id, title`,
-    [job.asset_id, type.kind, type.label, index + 1, job.created_by, job.id],
+    [job.asset_id, type.kind, labelOf(job, type.label), index + 1, job.created_by, job.id],
   );
   const asset = rows[0] as { id: string };
   await tx.query(
@@ -217,7 +227,17 @@ export async function runMediaJob(deps: MediaRunDeps) {
     if (!result) await retryOrFail(deps.pool, job, 'MEDIA_TIMEOUT');
     else if (!result.ok)
       await retryOrFail(deps.pool, job, result.error.split(':')[0] ?? 'MEDIA_FAILED');
-    else await finish(deps, job, { dir, result, checks });
+    else if (job.kind !== 'transcript') await finish(deps, job, { dir, result, checks });
+    else {
+      const error = await finishTranscript(deps, job, { dir, result });
+      if (error) await retryOrFail(deps.pool, job, error);
+    }
+  } catch (error) {
+    // A coded refusal (no renderer, no gateway…) fails at once instead of when the lease ends;
+    // anything else is retried or failed too, and still thrown so the worker logs it.
+    const coded = error instanceof Error && /^[A-Z][A-Z_]+$/.test(error.message);
+    await retryOrFail(deps.pool, job, coded ? error.message : 'MEDIA_FAILED');
+    if (!coded) throw error;
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }

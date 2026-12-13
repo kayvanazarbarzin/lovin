@@ -34,6 +34,7 @@ import { startJobs } from './jobs.ts';
 import { alertsHandler } from './alert-mail.ts';
 import { startOpsMetrics } from './ops-metrics.ts';
 import { renderCoverOverlay } from './content-cover.ts';
+import { renderSubtitleCue } from './content-subtitle.ts';
 
 export type Log = (job: string, error: unknown) => void;
 
@@ -246,6 +247,12 @@ async function workerFiles(config: WorkerConfig, lavin: pg.Pool) {
   return liveFileServices({ boot: config.files, read });
 }
 
+/** What media jobs draw (cover text, subtitle bands) and speech to text (T-518) through the gateway. */
+function mediaRenderers(config: WorkerConfig, lavin: pg.Pool) {
+  const gateway = config.knowledge ? aiGateway(config.knowledge, lavin) : undefined;
+  return { coverOverlay: renderCoverOverlay, subtitleCue: renderSubtitleCue, gateway };
+}
+
 /** Jobs on stored files: antivirus scan, recording retention, template renders, exports, media. */
 function fileJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
   if (!files) {
@@ -264,7 +271,7 @@ function fileJobs(config: WorkerConfig, lavin: pg.Pool, files: Files) {
     contentRender: { pool: lavin, tenantId: config.tenantId, store },
     reportExport: { pool: lavin, tenantId: config.tenantId, store },
     mediaJobs: config.media
-      ? { pool: lavin, store, ...config.media, coverOverlay: renderCoverOverlay }
+      ? { pool: lavin, store, ...config.media, ...mediaRenderers(config, lavin) }
       : null,
   };
 }

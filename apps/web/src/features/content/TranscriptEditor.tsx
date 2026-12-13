@@ -1,0 +1,161 @@
+'use client';
+// Transcript editor (T-518, CNT-011): the segments of a transcript's current version as rows of
+// start, end and text in the language's direction; saving makes a new version (If-Match — a page
+// that went stale is told to reload). AI output is marked unreviewed: it is exported and burned in
+// only after a person saves it. Without upload permission the segments are read only.
+import { Button, Input } from '@lavin/ui';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { saveTranscript } from '../../app/(app)/content/transcripts/actions.ts';
+import { problemKey } from '../../lib/problems.ts';
+import { useT } from '../shell/LocaleProvider.tsx';
+import { TextArea } from './TextArea.tsx';
+import { TRANSCRIPT_PROBLEMS, TranscriptActions } from './TranscriptActions.tsx';
+import {
+  appendSegment,
+  clock,
+  directionOf,
+  savedSegments,
+  segmentsValid,
+  type Segment,
+  type Transcript,
+} from './transcript-model.ts';
+
+interface RowProps {
+  segment: Segment;
+  index: number;
+  dir: 'rtl' | 'ltr';
+  onChange: (next: Segment) => void;
+  onRemove: () => void;
+}
+
+function SegmentRow({ segment, index, dir, onChange, onRemove }: RowProps) {
+  const t = useT();
+  const number = index + 1;
+  const time = (field: 'start' | 'end') => (
+    <Input
+      type="number"
+      min={0}
+      step={0.01}
+      dir="ltr"
+      label={t(`transcript.${field}`, { number })}
+      value={segment[field]}
+      onChange={(event) => onChange({ ...segment, [field]: Number(event.target.value) })}
+    />
+  );
+  return (
+    <li
+      data-testid="transcript-segment"
+      className="grid items-end gap-3 border-t border-line py-3 sm:grid-cols-[8rem_8rem_1fr_auto]"
+    >
+      {time('start')}
+      {time('end')}
+      <TextArea
+        label={t('transcript.text', { number })}
+        value={segment.text}
+        maxLength={1000}
+        rows={2}
+        dir={dir}
+        onChange={(text) => onChange({ ...segment, text })}
+      />
+      <Button variant="secondary" onClick={onRemove}>
+        {t('transcript.remove', { number })}
+      </Button>
+    </li>
+  );
+}
+
+function ReadOnlySegments(props: { segments: Segment[]; dir: 'rtl' | 'ltr' }) {
+  return (
+    <ol className="flex flex-col">
+      {props.segments.map((segment, index) => (
+        <li key={index} className="flex gap-4 border-t border-line py-2">
+          <span dir="ltr" className="shrink-0 font-mono text-sm text-muted">
+            {clock(segment.start)} – {clock(segment.end)}
+          </span>
+          <span dir={props.dir}>{segment.text}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function useSegments(transcript: Transcript) {
+  const t = useT();
+  const router = useRouter();
+  const [segments, setSegments] = useState(transcript.segments);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const save = async () => {
+    setBusy(true);
+    setNotice('');
+    const input = { version: transcript.version, segments: savedSegments(segments) };
+    const outcome = await saveTranscript(transcript.id, input);
+    setBusy(false);
+    if (!outcome.ok) return setNotice(t(problemKey(TRANSCRIPT_PROBLEMS, outcome)));
+    setNotice(t('transcript.saved', { version: outcome.value.current_version }));
+    router.refresh();
+  };
+  const change = (index: number, next: Segment) =>
+    setSegments(segments.map((item, at) => (at === index ? next : item)));
+  const remove = (index: number) => setSegments(segments.filter((_, at) => at !== index));
+  return { segments, setSegments, busy, notice, save, change, remove };
+}
+
+function SegmentsForm(props: { transcript: Transcript; dir: 'rtl' | 'ltr' }) {
+  const t = useT();
+  const form = useSegments(props.transcript);
+  return (
+    <form
+      aria-label={t('transcript.form')}
+      className="flex flex-col gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.save();
+      }}
+    >
+      <ol className="flex flex-col">
+        {form.segments.map((segment, index) => (
+          <SegmentRow
+            key={index}
+            {...{ segment, index, dir: props.dir }}
+            onChange={(next) => form.change(index, next)}
+            onRemove={() => form.remove(index)}
+          />
+        ))}
+      </ol>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => form.setSegments(appendSegment(form.segments))}>
+          {t('transcript.add')}
+        </Button>
+        <Button type="submit" disabled={form.busy || !segmentsValid(form.segments)}>
+          {t('transcript.save')}
+        </Button>
+      </div>
+      <p role="status" aria-live="polite">
+        {form.notice}
+      </p>
+    </form>
+  );
+}
+
+export function TranscriptEditor(props: { transcript: Transcript; canEdit: boolean }) {
+  const t = useT();
+  const { transcript } = props;
+  const dir = directionOf(transcript.language);
+  return (
+    <div className="flex flex-col gap-4">
+      {transcript.reviewed ? null : (
+        <p role="note" className="rounded-control border border-danger-600 bg-surface p-3">
+          {t('transcript.unreviewed')}
+        </p>
+      )}
+      {props.canEdit ? (
+        <SegmentsForm transcript={transcript} dir={dir} />
+      ) : (
+        <ReadOnlySegments segments={transcript.segments} dir={dir} />
+      )}
+      <TranscriptActions transcript={transcript} canEdit={props.canEdit} />
+    </div>
+  );
+}
