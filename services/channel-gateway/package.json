@@ -16,6 +16,7 @@
   "dependencies": {
     "@lavin/events": "workspace:*",
     "@lavin/files": "workspace:*",
+    "@lavin/http": "workspace:*",
     "@lavin/i18n": "workspace:*",
     "@lavin/settings": "workspace:*",
     "fastify": "^5.12.8",

@@ -4,6 +4,9 @@
 // pnpm stack:up:plugins. A refusal prints its code and reason: nothing is recorded or written.
 // Needs Docker Engine 26 or newer. A plugin with UI slots needs `--ui-origin`: its own hostname
 // (not Lavin's), which the TLS reverse proxy forwards to the 127.0.0.1 port printed at the end.
+// A plugin with a channel adapter needs Lavin's channel ingress as the plugin reaches it
+// (`PLUGIN_CHANNEL_URL`, else `CHANNEL_PUBLIC_URL`). Over http only the plugin webhook path is
+// opened there; over https Squid sees host and port only, so the whole ingress is.
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -26,6 +29,9 @@ const env = z
     // accepts (OIDC_ISSUER), or the plugin's tokens are refused.
     PLUGIN_OIDC_ISSUER: z.url().optional(),
     PLUGIN_LAVIN_API_URL: z.url().optional(),
+    // Lavin's channel ingress for a channel adapter's webhook posts (T-548).
+    PLUGIN_CHANNEL_URL: z.url().optional(),
+    CHANNEL_PUBLIC_URL: z.url().optional(),
   })
   .parse(process.env);
 
@@ -43,14 +49,17 @@ const policy = JSON.parse(
   await readFile('docs/compliance/license-policy.json', 'utf8'),
 ) as PluginLicensePolicy;
 const webUrl = z.url({ protocol: /^https?$/ });
-const context = z.object({ tenantId: z.guid(), issuer: webUrl, apiUrl: webUrl }).parse({
-  tenantId: env.LAVIN_TENANT_ID,
-  issuer:
-    env.PLUGIN_OIDC_ISSUER ??
-    env.OIDC_ISSUER ??
-    `http://localhost:${env.KEYCLOAK_PORT}/realms/lavin`,
-  apiUrl: env.PLUGIN_LAVIN_API_URL ?? `http://host.docker.internal:${env.API_PORT}`,
-});
+const context = z
+  .object({ tenantId: z.guid(), issuer: webUrl, apiUrl: webUrl, channelUrl: webUrl.optional() })
+  .parse({
+    tenantId: env.LAVIN_TENANT_ID,
+    issuer:
+      env.PLUGIN_OIDC_ISSUER ??
+      env.OIDC_ISSUER ??
+      `http://localhost:${env.KEYCLOAK_PORT}/realms/lavin`,
+    apiUrl: env.PLUGIN_LAVIN_API_URL ?? `http://host.docker.internal:${env.API_PORT}`,
+    channelUrl: env.PLUGIN_CHANNEL_URL ?? env.CHANNEL_PUBLIC_URL,
+  });
 
 try {
   const installed = await installPlugin({

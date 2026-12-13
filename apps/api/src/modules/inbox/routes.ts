@@ -26,7 +26,7 @@ const listQuery = z.object({
   assignee: z.union([z.enum(['me', 'none']), z.guid()]).optional(),
   team_id: z.guid().optional(),
   tag: z.string().min(1).max(50).optional(),
-  provider: z.enum(['bale', 'telegram', 'rubika', 'email', 'webchat']).optional(),
+  provider: z.enum(['bale', 'telegram', 'rubika', 'email', 'webchat', 'plugin']).optional(),
   breached: z
     .enum(['true', 'false'])
     .transform((value) => value === 'true')

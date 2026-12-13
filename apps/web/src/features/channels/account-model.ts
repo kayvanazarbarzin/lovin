@@ -3,7 +3,7 @@
 // kept here or shown — the list only ever has the credential fingerprint.
 import type { MessageKey, Translate } from '@lavin/i18n';
 
-export type Provider = 'bale' | 'rubika' | 'telegram' | 'email' | 'webchat';
+export type Provider = 'bale' | 'rubika' | 'telegram' | 'email' | 'webchat' | 'plugin';
 export const CREATABLE: readonly Provider[] = ['bale', 'telegram', 'email'];
 
 export interface ChannelAccount {

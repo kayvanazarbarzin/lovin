@@ -14,8 +14,10 @@
   "dependencies": {
     "@lavin/events": "workspace:*",
     "@lavin/files": "workspace:*",
+    "@lavin/http": "workspace:*",
     "pg": "^8.23.1",
-    "@lavin/settings": "workspace:*"
+    "@lavin/settings": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@lavin/test-kit": "workspace:*",

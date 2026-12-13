@@ -4,7 +4,10 @@
 // channel are deferred (the event is redelivered later, never dead-lettered) while other channels,
 // which have their own consumers, keep going. When the open period ends, exactly one send is let
 // through as the probe; its success closes the breaker, its failure opens it again. The clock is
-// the Valkey server's, so processes agree on it.
+// the Valkey server's, so processes agree on it. Each plugin adapter (T-548) has its own breaker, so
+// one plugin cannot hold up another; a health pass in which the plugin answered for none of its
+// accounts counts like one failed send, and a pass in which it answered up clears the count (an open
+// breaker still waits for its probe), so a plugin that stays down opens before sends pile up.
 import { DeferredError } from '@lavin/events';
 import { readChannelRateLimit, type RateLimitedProvider } from '@lavin/settings';
 import type { Pool } from 'pg';
@@ -30,7 +33,14 @@ export interface SendTarget {
   tenantId: string;
   provider: RateLimitedProvider;
   accountId: string;
+  /** A breaker narrower than the provider's: the plugin id for plugin channels (T-548). */
+  scope?: string | undefined;
 }
+
+export type BreakerTarget = Pick<SendTarget, 'tenantId' | 'provider' | 'scope'>;
+
+const breakerKey = ({ tenantId, provider, scope }: BreakerTarget) =>
+  `lavin:chnl:breaker:${tenantId}:${provider}${scope ? `:${scope}` : ''}`;
 
 /** One admitted send. Report how the provider call went; `release` (always, in `finally`) frees an
  * unused probe lease when the send never reached the provider (duplicate, refused). */
@@ -80,6 +90,11 @@ return tonumber(ARGV[2])`;
 
 const RELEASE_PROBE = `if redis.call('EXISTS', KEYS[1]) == 1 then
   redis.call('HSET', KEYS[1], 'probe_until', 0) end
+return 0`;
+
+/** A good health check: failures are no longer consecutive; an open breaker stays open. */
+const HEALTHY = `if redis.call('EXISTS', KEYS[1]) == 1 then
+  redis.call('HSET', KEYS[1], 'failures', 0) end
 return 0`;
 
 /** While a probe is in flight, others look again this soon instead of waiting out its lease. */
@@ -146,7 +161,7 @@ export function channelThrottle(options: ThrottleOptions) {
 
   /** Admits one send or throws DeferredError (breaker open, or rate limit far off). */
   async function admit(pool: Pool, target: SendTarget): Promise<Permit> {
-    const breaker = `lavin:chnl:breaker:${target.tenantId}:${target.provider}`;
+    const breaker = breakerKey(target);
     const state = await settings.run(ADMIT, breaker, settings.probeMs, PROBE_BUSY_MS);
     if (state > 0) throw new DeferredError(`${target.provider} circuit open`, state + jitter());
     const permit = permitFor(settings, { breaker, provider: target.provider, probe: state === -1 });
@@ -159,7 +174,18 @@ export function channelThrottle(options: ThrottleOptions) {
     return permit;
   }
 
-  return { admit };
+  /** Counts a failed health check of the channel as one failure of its breaker. */
+  async function healthFailed(target: BreakerTarget) {
+    const args = [settings.threshold, settings.openMs, BREAKER_MEMORY_MS];
+    await settings.run(FAILED, breakerKey(target), ...args);
+  }
+
+  /** A passed health check ends the run of consecutive failures. */
+  async function healthPassed(target: BreakerTarget) {
+    await settings.run(HEALTHY, breakerKey(target));
+  }
+
+  return { admit, healthFailed, healthPassed };
 }
 
 export type ChannelThrottle = ReturnType<typeof channelThrottle>;

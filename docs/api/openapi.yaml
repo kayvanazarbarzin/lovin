@@ -1850,7 +1850,7 @@ paths:
         - { name: assignee, in: query, schema: { type: string }, description: 'me | none | شناسهٔ کاربر' }
         - { name: team_id, in: query, schema: { type: string, format: uuid } }
         - { name: tag, in: query, schema: { type: string, maxLength: 50 } }
-        - { name: provider, in: query, schema: { type: string, enum: [bale, telegram, rubika, email, webchat] } }
+        - { name: provider, in: query, schema: { type: string, enum: [bale, telegram, rubika, email, webchat, plugin] } }
         - { name: breached, in: query, schema: { type: boolean } }
         - { $ref: '#/components/parameters/Cursor' }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
@@ -7596,7 +7596,10 @@ components:
       type: object
       properties:
         id: { type: string, format: uuid }
-        provider: { type: string, enum: [bale, rubika, telegram, email, webchat] }
+        provider:
+          type: string
+          enum: [bale, rubika, telegram, email, webchat, plugin]
+          description: '`plugin` = حساب با درایور افزونه (T-548، docs/api/plugin-adapter.yaml)'
         display_name: { type: string }
         mode: { type: string, enum: [webhook, polling] }
         status: { type: string, enum: [active, disabled, degraded] }

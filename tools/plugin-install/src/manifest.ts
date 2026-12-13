@@ -1,6 +1,7 @@
 // `lavin-plugin.json` (ADR-012 §3): what a plugin is, what it may ask for and where it may connect.
 // The publisher signs these exact bytes; the image and the SBOM are bound to the signature by
 // their digests. Permissions of the iam and admin modules are never granted to a plugin.
+import { ADAPTER_CAPABILITIES } from '@lavin/http';
 import { z } from 'zod';
 
 // Labels have no double or trailing hyphen, so `id.replaceAll('.', '--')` (compose service and
@@ -23,6 +24,20 @@ export const SLOTS = [
 ] as const;
 
 const unique = (values: readonly string[]) => new Set(values).size === values.length;
+
+/** Drivers the plugin offers over the HTTP adapter contract (T-548), with what each can do. */
+const adapters = z
+  .strictObject({
+    channel: z
+      .strictObject({
+        capabilities: z.array(z.enum(ADAPTER_CAPABILITIES.channel)).min(1).refine(unique),
+      })
+      .optional(),
+    pbx: z
+      .strictObject({ capabilities: z.array(z.enum(ADAPTER_CAPABILITIES.pbx)).refine(unique) })
+      .optional(),
+  })
+  .prefault({});
 
 const resources = z
   .strictObject({
@@ -49,6 +64,7 @@ export const manifestSchema = z
       .default([]),
     slots: z.array(z.enum(SLOTS)).refine(unique).default([]),
     egress: z.array(z.string().regex(HOSTNAME)).max(20).refine(unique).default([]),
+    adapters,
     resources,
   })
   .refine((manifest) => manifest.id.startsWith(manifest.publisher + '.'), {
@@ -62,3 +78,6 @@ export const manifestSchema = z
   );
 
 export type PluginManifest = z.infer<typeof manifestSchema>;
+
+export const hasAdapters = (manifest: PluginManifest) =>
+  Boolean(manifest.adapters.channel ?? manifest.adapters.pbx);

@@ -5,4 +5,20 @@ export type { DirectorySpec, LdapCheck } from './keycloak-identity.ts';
 export { ADMIN_REALM_ROLES, type AdminRealmRole, type AdminRoleSync } from './keycloak-roles.ts';
 export type { MailSender, NewLocalUser, UserRefusal, UserResult } from './keycloak-users.ts';
 export { checkOutboundUrl, hostPort, probeStatus, type OutboundCheck } from './outbound.ts';
+export {
+  ADAPTER_CAPABILITIES,
+  ADAPTER_PREFIX,
+  ADAPTER_PROXY_PORT,
+  ADAPTER_ROUTES,
+  adapterBaseUrl,
+  AdapterError,
+  callAdapter,
+  PLUGIN_ADAPTER_PORT,
+  PLUGIN_WEBHOOK_PATH,
+  signatureHeaders,
+  verifySignature,
+  type AdapterCall,
+  type AdapterRoute,
+  type AdapterTarget,
+} from './plugin-adapter.ts';
 export { serviceToken } from './service-token.ts';

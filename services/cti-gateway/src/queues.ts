@@ -79,22 +79,35 @@ export async function syncQueues(pool: Pool, drivers: Map<string, PbxDriver>) {
   while (await transaction(pool, (tx) => syncOne(tx, drivers)));
 }
 
-/** Records the PBX's view (waiting callers, members) of each configured queue. */
+async function observeOne(
+  pool: Pool,
+  driver: PbxDriver,
+  row: { connection_id: string; names: string[] },
+) {
+  const status = await driver.getQueueStatus();
+  for (const queue of status.filter((item) => row.names.includes(item.queue))) {
+    await pool.query(
+      `UPDATE call.queue SET waiting = $3, observed = $4, observed_at = now()
+        WHERE connection_id = $1 AND name = $2`,
+      [row.connection_id, queue.queue, queue.waiting, JSON.stringify(queue.members)],
+    );
+  }
+}
+
+/** Records the PBX's view (waiting callers, members) of each configured queue. One connection's
+ * failure does not hold up the others; a driver without queue status (a plugin that does not
+ * declare it) is skipped quietly, and the first other failure is thrown at the end. */
 export async function observeQueues(pool: Pool, drivers: Map<string, PbxDriver>) {
   const { rows } = await pool.query<{ connection_id: string; names: string[] }>(
     `SELECT connection_id, array_agg(name) AS names FROM call.queue
       WHERE connection_id = ANY($1) GROUP BY connection_id`,
     [[...drivers.keys()]],
   );
+  const errors: unknown[] = [];
   for (const row of rows) {
-    const driver = drivers.get(row.connection_id) as PbxDriver;
-    const status = await driver.getQueueStatus();
-    for (const queue of status.filter((item) => row.names.includes(item.queue))) {
-      await pool.query(
-        `UPDATE call.queue SET waiting = $3, observed = $4, observed_at = now()
-          WHERE connection_id = $1 AND name = $2`,
-        [row.connection_id, queue.queue, queue.waiting, JSON.stringify(queue.members)],
-      );
-    }
+    await observeOne(pool, drivers.get(row.connection_id) as PbxDriver, row).catch((error) => {
+      if (!(error instanceof PbxCapabilityMissingError)) errors.push(error);
+    });
   }
+  if (errors.length > 0) throw errors[0];
 }

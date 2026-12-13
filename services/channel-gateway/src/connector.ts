@@ -44,12 +44,15 @@ export interface OutboundText {
   headers?: Record<string, string>;
   /** List-Unsubscribe URL (email marketing). */
   unsubscribeUrl?: string;
+  /** The request's idempotency key, for drivers that pass it on (plugins). */
+  clientMsgId?: string;
 }
 
 export interface OutboundMedia {
   to: string;
   caption?: string;
   file: { name: string; contentType: string; content: Buffer };
+  clientMsgId?: string;
 }
 
 export interface Sent {
@@ -81,7 +84,7 @@ export type CapabilityMatrix = Partial<
 
 /** Throws UNSUPPORTED_CAPABILITY unless the driver offers it AND it was verified on the account. */
 export function requireCapability(
-  connector: ChannelConnector,
+  connector: Pick<ChannelConnector, 'listCapabilities'>,
   matrix: CapabilityMatrix,
   capability: Capability,
 ): void {
@@ -91,7 +94,7 @@ export function requireCapability(
 
 /** The UNSUPPORTED_CAPABILITY message when the capability is off on this account, else null. */
 export function capabilityRefusal(
-  connector: ChannelConnector,
+  connector: Pick<ChannelConnector, 'listCapabilities'>,
   matrix: CapabilityMatrix,
   capability: Capability,
 ): string | null {

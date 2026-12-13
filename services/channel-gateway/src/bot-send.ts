@@ -1,5 +1,5 @@
-// Outbound bot messages for Bale, Telegram and Rubika (ADR-005 §Channel 4): only from
-// `message.send.requested.v1` with `channel: 'bale' | 'telegram' | 'rubika'`. Same idempotency as email
+// Outbound bot messages for Bale, Telegram, Rubika and plugin adapters (ADR-005 §Channel 4, T-548):
+// only from `message.send.requested.v1` with `channel: 'bale' | 'telegram' | 'rubika' | 'plugin'`. Same idempotency as email
 // (claim.ts): a duplicate request never reaches the provider twice; a failed attempt is recorded
 // and thrown, so the consumer retries it with backoff without holding up other channels. The bot
 // token is the account's `credential_ref` secret; calls go through the tenant's proxy when the
@@ -14,37 +14,46 @@ import type { BotProvider } from './bot-api.ts';
 import { botConnector, type BotConnectorOptions } from './bot-connector.ts';
 import { claimOutbound, receipt } from './claim.ts';
 import { capabilityRefusal, type CapabilityMatrix, type ChannelConnector } from './connector.ts';
+import { loadPluginAccount, type PluginAccountDeps } from './plugin/account.ts';
+import { PLUGIN_ID_TEXT } from './plugin/connector.ts';
 import { proxyDispatcher } from './proxy.ts';
 import { rubikaConnector } from './rubika/connector.ts';
 import { admitSend, type ChannelThrottle, type Permit } from './throttle.ts';
 
-/** Bot providers that send through this module (Rubika has its own API, same contract). */
-export type SendProvider = BotProvider | 'rubika';
+/** Providers that send through this module (Rubika and plugins have their own API, same contract). */
+export type SendProvider = BotProvider | 'rubika' | 'plugin';
 
-export const botSendSchema = z.object({
-  channel: z.enum(['bale', 'telegram', 'rubika']),
-  account_id: z.uuid(),
-  /** Chat id (Bot API: number; Rubika: letters and digits), or for `target: 'channel'` also a
-   * public `@channel` name. */
-  chat_id: z.string().regex(/^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31}|[A-Za-z][A-Za-z0-9]{7,63})$/),
-  /** `channel` = a post in a channel (AT-04): needs the verified `channel_post` capability. */
-  target: z.enum(['chat', 'channel']).default('chat'),
-  text: z.string().min(1).max(4096),
-  /** A stored file (packages/files) of the same tenant, sent with `text` as caption. */
-  attachment: z
-    .object({
-      object_key: z.string().min(1).max(500),
-      name: z.string().min(1).max(255),
-      content_type: z.string().min(1).max(100),
-    })
-    .optional(),
-  /** Caller-chosen idempotency key. */
-  client_msg_id: z.uuid(),
-});
+const BOT_CHAT = /^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31}|[A-Za-z][A-Za-z0-9]{7,63})$/;
+
+export const botSendSchema = z
+  .object({
+    channel: z.enum(['bale', 'telegram', 'rubika', 'plugin']),
+    account_id: z.uuid(),
+    /** Chat id (Bot API: number; Rubika: letters and digits), or for `target: 'channel'` also a
+     * public `@channel` name; for a plugin, its recipient id (docs/api/plugin-adapter.yaml). */
+    chat_id: z.string().max(200),
+    /** `channel` = a post in a channel (AT-04): needs the verified `channel_post` capability. */
+    target: z.enum(['chat', 'channel']).default('chat'),
+    text: z.string().min(1).max(4096),
+    /** A stored file (packages/files) of the same tenant, sent with `text` as caption. */
+    attachment: z
+      .object({
+        object_key: z.string().min(1).max(500),
+        name: z.string().min(1).max(255),
+        content_type: z.string().min(1).max(100),
+      })
+      .optional(),
+    /** Caller-chosen idempotency key. */
+    client_msg_id: z.uuid(),
+  })
+  .refine((send) => (send.channel === 'plugin' ? PLUGIN_ID_TEXT : BOT_CHAT).test(send.chat_id), {
+    message: 'invalid chat id',
+    path: ['chat_id'],
+  });
 export type BotSend = z.input<typeof botSendSchema>;
 export type BotSendResult = 'sent' | 'duplicate' | 'unsupported' | 'manual_handoff';
 
-export interface BotSendDeps {
+export interface BotSendDeps extends PluginAccountDeps {
   pool: Pool;
   kek: Kek;
   /** File store for outbound attachments; without it media sends are `unsupported`. */
@@ -53,7 +62,7 @@ export interface BotSendDeps {
    * neither = the public API. */
   baseUrls?: Partial<Record<SendProvider, string>>;
   /** Valkey rate limit + circuit breaker (T-212); without it sends are not throttled. */
-  throttle?: ChannelThrottle;
+  throttle?: ChannelThrottle | undefined;
 }
 
 export class BotAccountError extends Error {}
@@ -65,6 +74,18 @@ export interface BotAccount {
   connector: ChannelConnector;
   /** For API calls outside the contract (file download, channel check, polling). */
   options: Omit<BotConnectorOptions, 'provider'>;
+  /** The plugin behind a plugin account: it names the account's circuit breaker (T-548). */
+  pluginId?: string | undefined;
+}
+
+/** A plugin-driven account (T-548): only while the plugin is enabled for its tenant. */
+async function loadPluginBotAccount(deps: BotSendDeps, accountId: string): Promise<BotAccount> {
+  const account = await loadPluginAccount(deps, accountId);
+  if (!account) throw new BotAccountError('plugin account not found, not active or not enabled');
+  const { tenantId, capabilities, connector, pluginId } = account;
+  // No Bot API calls go to a plugin, so its secret never lands where URLs are built from `token`.
+  const options = { token: '', baseUrl: account.baseUrl };
+  return { tenantId, provider: 'plugin', capabilities, connector, options, pluginId };
 }
 
 /** The active account of `provider`, with its connector (token + tenant proxy). */
@@ -72,6 +93,7 @@ export async function loadBotAccount(
   deps: BotSendDeps,
   input: { accountId: string; provider: SendProvider },
 ): Promise<BotAccount> {
+  if (input.provider === 'plugin') return loadPluginBotAccount(deps, input.accountId);
   const { rows } = await deps.pool.query<{
     tenant_id: string;
     name: string;
@@ -123,11 +145,12 @@ function refusalOf(deps: BotSendDeps, account: BotAccount, request: BotSend): Re
 
 async function deliver(deps: BotSendDeps, account: BotAccount, request: BotSend) {
   const { attachment } = request;
+  const common = { to: request.chat_id, clientMsgId: request.client_msg_id };
   if (!attachment || !deps.store)
-    return account.connector.sendText({ to: request.chat_id, text: request.text });
+    return account.connector.sendText({ ...common, text: request.text });
   const content = await deps.store.get(attachment.object_key);
   const file = { name: attachment.name, contentType: attachment.content_type, content };
-  return account.connector.sendMedia({ to: request.chat_id, caption: request.text, file });
+  return account.connector.sendMedia({ ...common, caption: request.text, file });
 }
 
 /** Sends one claimed message, recording the real receipt. A failure is thrown so the consumer
@@ -165,6 +188,7 @@ export async function sendBot(deps: BotSendDeps, input: BotSend): Promise<BotSen
     tenantId: account.tenantId,
     provider: request.channel,
     accountId: request.account_id,
+    scope: account.pluginId,
   });
   try {
     const { messageId, send } = await claimOutbound(deps.pool, {

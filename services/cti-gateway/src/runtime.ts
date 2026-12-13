@@ -1,13 +1,17 @@
 // CTI runtime (ADR-005 §CTI 1): one worker per active `call.pbx_connection` row. The rows are
 // re-read every `pollMs`; a new or re-enabled row starts its worker, `disabled` or a deleted row
 // stops it, and a changed endpoint or rotated credential restarts it — no process restart needed.
+// A `plugin` connection (T-548) runs the plugin's adapter as its driver while the plugin is enabled
+// for the tenant; enabling, disabling or reinstalling the plugin changes the row and restarts it.
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Kek } from '@lavin/settings';
+import { adapterBaseUrl } from '@lavin/http';
+import { readSecret, type Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
 import { asteriskAmiDriver } from './asterisk-ami-driver.ts';
 import { amiEndpoint } from './connection-test.ts';
 import { dialPending } from './dialer.ts';
 import { monitorPending } from './monitor.ts';
+import { declaredPbxCapabilities, pluginPbxDriver } from './plugin-driver.ts';
 import { observeQueues, syncQueues } from './queues.ts';
 import { collectRecordings, type RecordingCopier } from './recordings.ts';
 import type { PbxDriver } from './driver.ts';
@@ -27,6 +31,9 @@ interface ConnectionRow {
   events_rotated: Date | null;
   control_secret: string | null;
   control_rotated: Date | null;
+  plugin_id: string | null;
+  plugin_enabled: boolean | null;
+  plugin_declared: unknown;
 }
 
 export interface CtiRuntimeOptions {
@@ -44,35 +51,67 @@ export interface CtiRuntimeOptions {
   recordings?: (Omit<RecordingCopier, 'pool' | 'kek'> & { pollMs?: number }) | undefined;
   /** Connection and event-processing failures, never with credential values (PoC finding 3). */
   onError: (error: unknown, connectionId: string | null) => void;
+  /** Base URL of a plugin's adapter routes (T-548); default its proxy on `plugin-adapters`. */
+  pluginAdapterUrl?: ((pluginId: string) => string) | undefined;
 }
 
 const ACTIVE = `
   SELECT c.id, c.tenant_id, c.driver, c.host, c.port, c.tls, c.reconnect_policy, c.inbound_contexts,
          e.name AS events_secret, e.rotated_at AS events_rotated,
-         k.name AS control_secret, k.rotated_at AS control_rotated
+         k.name AS control_secret, k.rotated_at AS control_rotated,
+         c.plugin_id, pt.enabled AS plugin_enabled,
+         p.manifest->'adapters'->'pbx'->'capabilities' AS plugin_declared
     FROM call.pbx_connection c
     LEFT JOIN conf.secret_ref e ON e.id = c.events_cred_ref AND e.revoked_at IS NULL
     LEFT JOIN conf.secret_ref k ON k.id = c.control_cred_ref AND k.revoked_at IS NULL
+    LEFT JOIN conf.plugin_tenant pt ON pt.plugin_id = c.plugin_id AND pt.tenant_id = c.tenant_id
+    LEFT JOIN conf.plugin p ON p.id = c.plugin_id AND p.manifest->'adapters' ? 'pbx'
    WHERE c.status <> 'disabled'`;
 
 function endpoint(options: CtiRuntimeOptions, row: ConnectionRow, name: string | null) {
   return name ? amiEndpoint(options, row, name) : Promise.resolve(undefined);
 }
 
-async function openWorker(options: CtiRuntimeOptions, row: ConnectionRow): Promise<PbxDriver> {
+const backoffOf = (row: ConnectionRow) => ({
+  baseMs: row.reconnect_policy.base_ms ?? 1_000,
+  capMs: row.reconnect_policy.max_ms ?? 60_000,
+});
+
+/** Only while the plugin is enabled for the tenant and its manifest declares a PBX adapter. */
+async function pluginDriver(options: CtiRuntimeOptions, row: ConnectionRow): Promise<PbxDriver> {
+  if (!row.plugin_id || !row.plugin_enabled || row.plugin_declared === null)
+    throw new Error('plugin is not enabled for this tenant or declares no PBX adapter');
+  const secret = (name: string | null) =>
+    name ? readSecret(options.pool, options.kek, { tenantId: row.tenant_id, name }) : null;
+  const eventsSecret = await secret(row.events_secret);
+  if (!eventsSecret) throw new Error('connection has no events credential');
+  return pluginPbxDriver({
+    baseUrl: (options.pluginAdapterUrl ?? adapterBaseUrl)(row.plugin_id),
+    connectionId: row.id,
+    eventsSecret,
+    controlSecret: (await secret(row.control_secret)) ?? undefined,
+    declared: declaredPbxCapabilities(row.plugin_declared),
+    backoff: backoffOf(row),
+    onError: (error) => options.onError(error, row.id),
+  });
+}
+
+async function amiDriver(options: CtiRuntimeOptions, row: ConnectionRow): Promise<PbxDriver> {
   if (row.driver !== 'asterisk_ami') throw new Error(`driver ${row.driver} is not available`);
   const events = await endpoint(options, row, row.events_secret);
   if (!events) throw new Error('connection has no events credential');
-  const driver = asteriskAmiDriver({
+  return asteriskAmiDriver({
     events,
     control: await endpoint(options, row, row.control_secret),
     heartbeatMs: options.heartbeatMs,
-    backoff: {
-      baseMs: row.reconnect_policy.base_ms ?? 1_000,
-      capMs: row.reconnect_policy.max_ms ?? 60_000,
-    },
+    backoff: backoffOf(row),
     onError: (error) => options.onError(error, row.id),
   });
+}
+
+async function openWorker(options: CtiRuntimeOptions, row: ConnectionRow): Promise<PbxDriver> {
+  const driver =
+    row.driver === 'plugin' ? await pluginDriver(options, row) : await amiDriver(options, row);
   const connection = { id: row.id, tenantId: row.tenant_id, inboundContexts: row.inbound_contexts };
   return startConnection(options.pool, connection, driver);
 }

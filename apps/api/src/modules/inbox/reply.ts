@@ -17,7 +17,8 @@ export const replyBody = z.strictObject({
 });
 type Reply = z.infer<typeof replyBody>;
 
-const CHAT_PROVIDERS = new Set(['bale', 'telegram', 'rubika', 'webchat']);
+// `plugin` (T-548): the plugin's own recipient id, sent through its adapter by the gateway.
+const CHAT_PROVIDERS = new Set(['bale', 'telegram', 'rubika', 'webchat', 'plugin']);
 
 function replySubject(subject: string | null) {
   if (!subject) return t('inbox.reply.subject');

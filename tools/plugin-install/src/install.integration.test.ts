@@ -2,7 +2,8 @@
 // a real image (pinned alpine, `docker save`) goes through installPlugin end to end: loaded under its
 // tag at the signed digest, recorded in conf.plugin, the override passes `docker compose config`,
 // a reinstall keeps the client key and UI port, and the real Squid parses the generated squid.conf
-// (with the UI reverse proxy, T-547); slots without `--ui-origin` are refused. While a
+// (with the UI reverse proxy, T-547, and the adapter reverse proxy, T-548); slots without
+// `--ui-origin` are refused. While a
 // tenant has it enabled, a reinstall that drops a granted permission or replaces the key is refused.
 import { execFile } from 'node:child_process';
 import {
@@ -45,6 +46,7 @@ const context = {
   tenantId: '00000000-0000-4000-8000-000000000001',
   apiUrl: 'http://host.docker.internal:3001',
   issuer: 'http://host.docker.internal:8080/realms/lavin',
+  channelUrl: 'http://host.docker.internal:3000',
 };
 
 let database: LavinDatabase;
@@ -179,7 +181,10 @@ describe('installPlugin', () => {
     const pluginsDir = join(composeDir, 'plugins');
     const publisher = testPublisher();
     await trustPublisher(join(pluginsDir, TRUST_DIR), publisher);
-    const slots = { slots: ['lead.panel', 'nav.entry'] };
+    const slots = {
+      slots: ['lead.panel', 'nav.entry'],
+      adapters: { channel: { capabilities: ['text', 'webhook'] }, pbx: { capabilities: [] } },
+    };
     const bundle = await writeBundle({ publisher, image: savedAlpine, manifest: slots });
     temporary.push(bundle.dir);
     const options = { bundleDir: bundle.dir, pluginsDir, policy, pool, context };

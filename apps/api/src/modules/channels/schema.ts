@@ -51,7 +51,8 @@ export const idParams = z.object({ id: z.guid() });
 
 export const accountView = z.object({
   id: z.guid(),
-  provider: z.enum(['bale', 'rubika', 'telegram', 'email', 'webchat']),
+  /** `plugin` (T-548): an account driven by a plugin adapter. */
+  provider: z.enum(['bale', 'rubika', 'telegram', 'email', 'webchat', 'plugin']),
   display_name: z.string(),
   mode,
   status: z.enum(['active', 'disabled', 'degraded']),

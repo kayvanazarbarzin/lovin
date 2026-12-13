@@ -14,7 +14,9 @@ export type RefusalCode =
   | 'PLUGIN_IN_USE'
   /** The manifest declares UI slots but no `--ui-origin` was given, or it is not a bare origin. */
   | 'UI_ORIGIN_REQUIRED'
-  | 'UI_ORIGIN_INVALID';
+  | 'UI_ORIGIN_INVALID'
+  /** The manifest declares a channel adapter but Lavin's channel ingress URL is not configured. */
+  | 'CHANNEL_URL_REQUIRED';
 
 export class PluginRefusedError extends Error {
   readonly code: RefusalCode;

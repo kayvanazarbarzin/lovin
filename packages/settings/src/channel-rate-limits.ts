@@ -2,11 +2,12 @@
 // in Valkey, shared by every worker process. Providers limit per bot token / mailbox, so the
 // tenant sets one limit per provider and it applies to each account of that provider. Defaults
 // stay below the documented Telegram limit (30 msg/s per bot); Bale, Rubika and SMTP publish no
-// limit, so they get conservative values an admin can raise.
+// limit, so they get conservative values an admin can raise. `plugin` (T-548) applies to each account
+// driven by a plugin adapter.
 import { z } from 'zod';
 
 export const CHANNEL_RATE_LIMITS_KEY = 'channels.rate_limits';
-export const RATE_LIMITED_PROVIDERS = ['telegram', 'bale', 'rubika', 'email'] as const;
+export const RATE_LIMITED_PROVIDERS = ['telegram', 'bale', 'rubika', 'email', 'plugin'] as const;
 export type RateLimitedProvider = (typeof RATE_LIMITED_PROVIDERS)[number];
 
 const limitSchema = z.strictObject({
@@ -22,6 +23,7 @@ export const channelRateLimitsSchema = z.strictObject({
   bale: limitSchema.optional(),
   rubika: limitSchema.optional(),
   email: limitSchema.optional(),
+  plugin: limitSchema.optional(),
 });
 
 export const DEFAULT_RATE_LIMITS: Record<RateLimitedProvider, RateLimit> = {
@@ -29,4 +31,5 @@ export const DEFAULT_RATE_LIMITS: Record<RateLimitedProvider, RateLimit> = {
   bale: { per_second: 10, burst: 10 },
   rubika: { per_second: 5, burst: 5 },
   email: { per_second: 5, burst: 10 },
+  plugin: { per_second: 5, burst: 5 },
 };

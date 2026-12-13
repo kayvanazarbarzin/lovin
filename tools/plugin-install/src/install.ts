@@ -9,7 +9,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Pool, PoolClient } from 'pg';
 import { verifyBundle, type VerifiedBundle } from './bundle.ts';
-import { renderOverride, slug, type ComposeContext, type InstalledPlugin } from './compose.ts';
+import {
+  renderOverride,
+  requireChannelUrl,
+  slug,
+  type ComposeContext,
+  type InstalledPlugin,
+} from './compose.ts';
 import { loadVerifiedImage, requireDockerEngine } from './docker.ts';
 import { newClientKey, publicJwk, thumbprint, type PublicJwk } from './keys.ts';
 import type { PluginLicensePolicy } from './license.ts';
@@ -126,6 +132,7 @@ async function pluginFolder(options: InstallOptions, pluginId: string) {
 async function register(tx: PoolClient, options: InstallOptions, bundle: VerifiedBundle) {
   const { manifest } = bundle;
   const origin = uiOrigin(manifest, options.uiOrigin);
+  requireChannelUrl(manifest, options.context);
   const folder = await pluginFolder(options, manifest.id);
   const key = await clientKey(folder);
   await refuseInUse(tx, manifest, key.publicJwk);
@@ -166,7 +173,8 @@ export async function installPlugin(options: InstallOptions) {
       const { context } = options;
       const egress = manifest.egress;
       const ui = done.ui !== null;
-      const squid = renderSquidConf({ pluginId: manifest.id, egress, ui, ...context });
+      const { adapters } = manifest;
+      const squid = renderSquidConf({ pluginId: manifest.id, egress, ui, adapters, ...context });
       await writeAtomic(join(done.folder, 'squid.conf'), squid);
       const override = renderOverride(await installedPlugins(tx), context);
       await writeAtomic(join(options.pluginsDir, OVERRIDE_FILE), override);

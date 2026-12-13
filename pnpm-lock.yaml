@@ -414,7 +414,11 @@ importers:
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
 
-  packages/http: {}
+  packages/http:
+    devDependencies:
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
 
   packages/i18n: {}
 
@@ -563,6 +567,9 @@ importers:
       '@lavin/files':
         specifier: workspace:*
         version: link:../../packages/files
+      '@lavin/http':
+        specifier: workspace:*
+        version: link:../../packages/http
       '@lavin/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -631,12 +638,18 @@ importers:
       '@lavin/files':
         specifier: workspace:*
         version: link:../../packages/files
+      '@lavin/http':
+        specifier: workspace:*
+        version: link:../../packages/http
       '@lavin/settings':
         specifier: workspace:*
         version: link:../../packages/settings
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@lavin/test-kit':
         specifier: workspace:*
@@ -751,6 +764,9 @@ importers:
 
   tools/plugin-install:
     dependencies:
+      '@lavin/http':
+        specifier: workspace:*
+        version: link:../../packages/http
       '@lavin/license-gate':
         specifier: workspace:*
         version: link:../license-gate

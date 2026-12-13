@@ -1,0 +1,378 @@
+openapi: 3.1.0
+info:
+  title: Lavin plugin adapter contract
+  version: 1.0.0
+  description: |
+    How a plugin acts as a channel or PBX driver for Lavin (ADR-012 §2 adapters, T-548). The plugin
+    serves the `/adapter/v1/...` routes on port 8081 of its container; Lavin's gateways reach them
+    only through the plugin's own proxy (`http://plugin-<id with . as -->-proxy:3130`). A channel
+    plugin posts inbound messages to Lavin's channel webhook.
+
+    **Declared and off by default.** The signed manifest declares what the plugin offers:
+    `"adapters": {"channel": {"capabilities": ["text", "media", "webhook"]}, "pbx": {"capabilities":
+    ["originate", "transfer", "hangup", "queue_status", "agent_state"]}}` (any subset). Lavin uses a
+    plugin driver only for a channel account or PBX connection an admin pointed at it, only while
+    the plugin is enabled for that tenant, and a channel capability only once it is both declared
+    and verified on the account. A route of an undeclared capability is never called.
+
+    **Signatures, both directions.** Every request carries `X-Lavin-Timestamp` (unix seconds) and
+    `X-Lavin-Signature: v1=<hex>`: HMAC-SHA256 under the account's shared secret of the text
+    `v1:<timestamp>:<METHOD> <path with query>:<raw body>` (empty body for GET). The receiver checks
+    it on the raw body before parsing, in constant time, and refuses a timestamp more than 300 s
+    off. `{account}` is the channel account id or PBX connection id; each has its own secrets, which
+    the admin enters in Lavin (write-only) and in the plugin. Channel: Lavin signs with the account's
+    credential secret, the plugin signs its webhooks with the account's webhook secret. PBX: Lavin
+    signs event and read calls with the events secret and call control with the control secret.
+
+    **Errors and limits.** Any non-2xx answer, an answer that is not JSON, an answer over 2 MiB
+    or no answer within 10 s (35 s for `pbx/events`) is a failed call. Each plugin has its own
+    circuit breaker: failed sends count towards it, and so does a health pass in which the plugin
+    answered up for none of its accounts; sends are rate limited per account
+    (`channels.rate_limits`, provider `plugin`). An empty `pbx/events` answer sooner than 1 s is
+    held back that long. Breaking changes get a new `/adapter/v2`.
+servers:
+  - url: http://plugin-{name}-proxy:3130
+    description: The plugin, as Lavin's gateways reach it.
+    variables:
+      name: { default: acme--sms, description: Plugin id with every `.` replaced by `--`. }
+security:
+  - lavinSignature: []
+
+paths:
+  /adapter/v1/{account}/health:
+    get:
+      summary: Is the plugin able to serve this account now
+      description: Called by the channel health job (every minute) and before PBX events are read.
+      parameters: [{ $ref: '#/components/parameters/account' }]
+      responses:
+        '200':
+          description: 'Health; `up: false` counts as a failure.'
+          content: { application/json: { schema: { $ref: '#/components/schemas/Health' } } }
+  /adapter/v1/{account}/capabilities:
+    get:
+      summary: What the plugin offers for this account
+      description: Must include every capability the manifest declares, or the account does not connect.
+      parameters: [{ $ref: '#/components/parameters/account' }]
+      responses:
+        '200':
+          description: Capabilities per adapter kind.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Capabilities' } } }
+  /adapter/v1/{account}/channel/send:
+    post:
+      summary: Send one message (capability `text`; with `file` also `media`)
+      description: |
+        Lavin sends each message at most once (idempotent claim before the call); a failed call is
+        retried later with backoff, so the plugin should dedupe by `client_msg_id`.
+      parameters: [{ $ref: '#/components/parameters/account' }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ChannelSend' } } }
+      responses:
+        '200':
+          description: Accepted by the provider.
+          content: { application/json: { schema: { $ref: '#/components/schemas/Sent' } } }
+  /adapter/v1/{account}/pbx/channels:
+    get:
+      summary: Live channels after a (re)connect, and the event cursor that follows them
+      parameters: [{ $ref: '#/components/parameters/account' }]
+      responses:
+        '200':
+          description: Snapshot.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PbxSnapshot' } } }
+  /adapter/v1/{account}/pbx/events:
+    get:
+      summary: Call events after `cursor` (long poll)
+      description: Hold the request up to `wait` seconds while there is nothing new; answer at once otherwise.
+      parameters:
+        - { $ref: '#/components/parameters/account' }
+        - { name: cursor, in: query, required: true, schema: { type: string, maxLength: 200 } }
+        - { name: wait, in: query, required: true, schema: { type: string, enum: ['25'] } }
+      responses:
+        '200':
+          description: Events in PBX order and the cursor to ask with next.
+          content: { application/json: { schema: { $ref: '#/components/schemas/PbxEvents' } } }
+  /adapter/v1/{account}/pbx/originate:
+    post:
+      summary: Ring `extension`, then dial `number` (capability `originate`; control secret)
+      parameters: [{ $ref: '#/components/parameters/account' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [extension, number, context]
+              properties:
+                extension: { type: string, maxLength: 40 }
+                number: { type: string, maxLength: 40 }
+                context: { type: string, maxLength: 80 }
+      responses: { '200': { $ref: '#/components/responses/Done' } }
+  /adapter/v1/{account}/pbx/transfer:
+    post:
+      summary: Blind transfer of a channel (capability `transfer`; control secret)
+      parameters: [{ $ref: '#/components/parameters/account' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel, extension, context]
+              properties:
+                channel: { type: string, maxLength: 200 }
+                extension: { type: string, maxLength: 40 }
+                context: { type: string, maxLength: 80 }
+      responses: { '200': { $ref: '#/components/responses/Done' } }
+  /adapter/v1/{account}/pbx/hangup:
+    post:
+      summary: Hang up a channel (capability `hangup`; control secret)
+      parameters: [{ $ref: '#/components/parameters/account' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel]
+              properties: { channel: { type: string, maxLength: 200 } }
+      responses: { '200': { $ref: '#/components/responses/Done' } }
+  /adapter/v1/{account}/pbx/queues:
+    get:
+      summary: Queue status (capability `queue_status`)
+      parameters:
+        - { $ref: '#/components/parameters/account' }
+        - { name: queue, in: query, required: false, schema: { type: string, maxLength: 80 } }
+      responses:
+        '200':
+          description: Queues.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [queues]
+                properties:
+                  queues: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/Queue' } }
+  /adapter/v1/{account}/pbx/agents/{extension}:
+    get:
+      summary: Device state of an extension (capability `agent_state`)
+      parameters:
+        - { $ref: '#/components/parameters/account' }
+        - { name: extension, in: path, required: true, schema: { type: string, maxLength: 40 } }
+        - { name: context, in: query, required: true, schema: { type: string, maxLength: 80 } }
+      responses:
+        '200':
+          description: Agent state.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [extension, status]
+                properties:
+                  extension: { type: string, maxLength: 40 }
+                  status: { type: string, maxLength: 40, examples: [Idle, InUse, Ringing, Unavailable] }
+
+  /api/v1/channels/plugin/webhook/{alias}:
+    servers:
+      - url: https://{channels}
+        description: Lavin's channel ingress (`CHANNEL_PUBLIC_URL`), as the plugin reaches it.
+        variables: { channels: { default: channels.lavin.example } }
+    post:
+      summary: Inbound messages from the plugin to Lavin (capability `webhook`)
+      description: |
+        Signed with the account's webhook secret over the path exactly as shown here,
+        `/api/v1/channels/plugin/webhook/<alias>`, even when the ingress URL has a path prefix. Order of
+        checks: alias (404), signature (401, before the body is parsed), `webhook` capability
+        declared and verified (403), body (400). A message already stored is not stored again.
+      parameters:
+        - { name: alias, in: path, required: true, schema: { type: string, maxLength: 100 } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/Inbound' } } }
+      responses:
+        '200':
+          description: Stored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, stored, duplicates]
+                properties:
+                  ok: { const: true }
+                  stored: { type: integer }
+                  duplicates: { type: integer }
+        '400': { description: Malformed body. }
+        '401': { description: Missing, stale or wrong signature. }
+        '403': { description: The account has no verified `webhook` capability. }
+        '404': { description: Unknown alias, or the plugin is not enabled for the account's tenant. }
+
+components:
+  securitySchemes:
+    lavinSignature:
+      type: apiKey
+      in: header
+      name: X-Lavin-Signature
+      description: HMAC-SHA256 with `X-Lavin-Timestamp`, as described above.
+  parameters:
+    account:
+      name: account
+      in: path
+      required: true
+      description: Channel account id or PBX connection id.
+      schema: { type: string, format: uuid }
+  responses:
+    Done:
+      description: Done.
+      content: { application/json: { schema: { type: object } } }
+  schemas:
+    Health:
+      type: object
+      required: [up]
+      properties:
+        up: { type: boolean }
+        detail: { type: string, maxLength: 500, description: Short reason; never a credential. }
+    Capabilities:
+      type: object
+      properties:
+        channel: { type: array, items: { enum: [text, media, webhook] } }
+        pbx: { type: array, items: { enum: [originate, transfer, hangup, queue_status, agent_state] } }
+    ChannelSend:
+      type: object
+      additionalProperties: false
+      required: [client_msg_id, to, text]
+      properties:
+        client_msg_id: { type: string, format: uuid }
+        to: { type: string, pattern: '^[A-Za-z0-9_@.+-]{1,200}$', description: Provider recipient. }
+        text: { type: string, minLength: 1, maxLength: 4096, description: Text, or the file's caption. }
+        file:
+          type: object
+          additionalProperties: false
+          required: [name, content_type, data_base64]
+          properties:
+            name: { type: string, maxLength: 255 }
+            content_type: { type: string, maxLength: 100 }
+            data_base64: { type: string, contentEncoding: base64 }
+    Sent:
+      type: object
+      required: [provider_ref]
+      properties:
+        provider_ref: { type: string, minLength: 1, maxLength: 200 }
+    Inbound:
+      type: object
+      additionalProperties: false
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [chat_id, message_id, date]
+            properties:
+              chat_id: { type: string, pattern: '^[A-Za-z0-9_@.+-]{1,200}$' }
+              message_id: { type: string, pattern: '^[A-Za-z0-9_@.+-]{1,200}$', description: Unique in the chat. }
+              sender_id: { type: [string, 'null'], pattern: '^[A-Za-z0-9_@.+-]{1,200}$' }
+              text: { type: [string, 'null'], maxLength: 4096 }
+              date: { type: integer, minimum: 1, description: Unix seconds. }
+    PbxChannel:
+      type: object
+      additionalProperties: false
+      required: [uniqueid, linkedid, channel, up, at]
+      properties:
+        uniqueid: { type: string, maxLength: 150 }
+        linkedid: { type: string, maxLength: 150 }
+        channel: { type: string, maxLength: 200 }
+        caller_number:
+          type: [string, 'null']
+          maxLength: 40
+          description: >-
+            E.164 (`+98912…`) or an Iranian national number (`0912…`, `0098…`), which Lavin
+            normalises to E.164; any other text is stored as no number.
+        exten: { type: [string, 'null'], maxLength: 40 }
+        context: { type: [string, 'null'], maxLength: 80 }
+        up: { type: boolean, description: Answered. }
+        at: { type: string, format: date-time }
+    PbxSnapshot:
+      type: object
+      required: [cursor, channels]
+      properties:
+        cursor: { type: string, maxLength: 200 }
+        channels: { type: array, maxItems: 5000, items: { $ref: '#/components/schemas/PbxChannel' } }
+    PbxEvents:
+      type: object
+      required: [cursor, events]
+      properties:
+        cursor: { type: string, maxLength: 200 }
+        events: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/PbxEvent' } }
+    PbxEvent:
+      description: |
+        One normalized call event. `uniqueid` is a call leg, `linkedid` the call (same meaning as in
+        Asterisk). `call_end` closes the call after its last leg is gone.
+      oneOf:
+        - type: object
+          required: [kind, channel]
+          properties:
+            kind: { const: channel }
+            channel: { $ref: '#/components/schemas/PbxChannel' }
+        - type: object
+          required: [kind, uniqueid, linkedid, at]
+          properties:
+            kind: { enum: [answered, hangup, bridged] }
+            uniqueid: { type: string, maxLength: 150 }
+            linkedid: { type: string, maxLength: 150 }
+            at: { type: string, format: date-time }
+        - type: object
+          required: [kind, uniqueid, linkedid, extension, at]
+          properties:
+            kind: { const: dial }
+            uniqueid: { type: string, maxLength: 150 }
+            linkedid: { type: string, maxLength: 150 }
+            extension: { type: [string, 'null'], maxLength: 40 }
+            at: { type: string, format: date-time }
+        - type: object
+          required: [kind, uniqueid, linkedid, disposition, at]
+          properties:
+            kind: { const: dial_end }
+            uniqueid: { type: string, maxLength: 150 }
+            linkedid: { type: string, maxLength: 150 }
+            disposition: { enum: [answered, missed, busy, failed] }
+            at: { type: string, format: date-time }
+        - type: object
+          required: [kind, linkedid, queue]
+          properties:
+            kind: { const: queued }
+            linkedid: { type: string, maxLength: 150 }
+            queue: { type: string, maxLength: 80 }
+        - type: object
+          required: [kind, linkedid, at]
+          properties:
+            kind: { const: call_end }
+            linkedid: { type: string, maxLength: 150 }
+            at: { type: string, format: date-time }
+        - type: object
+          required: [kind, linkedid, score, at]
+          properties:
+            kind: { const: survey }
+            linkedid: { type: string, maxLength: 150 }
+            score: { type: integer, minimum: 1, maximum: 5 }
+            at: { type: string, format: date-time }
+    Queue:
+      type: object
+      required: [queue, waiting, members]
+      properties:
+        queue: { type: string, maxLength: 80 }
+        waiting: { type: integer, minimum: 0 }
+        members:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [name, status, paused]
+            properties:
+              name: { type: string, maxLength: 200 }
+              status: { type: string, maxLength: 40 }
+              paused: { type: boolean }

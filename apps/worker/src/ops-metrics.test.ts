@@ -8,9 +8,12 @@ const ACCOUNTS = [
   { tenant_id: 't1', provider: 'bale', down: false },
   { tenant_id: 't1', provider: 'email', down: true },
   { tenant_id: 't1', provider: 'telegram', down: false },
+  { tenant_id: 't1', provider: 'plugin', plugin_id: 'acme.sms', down: false },
+  { tenant_id: 't1', provider: 'plugin', plugin_id: 'acme.chat', down: false },
 ];
 
-/** Stubs: the account rows above, no other rows, and a breaker `open_until` per provider. */
+/** Stubs: the account rows above, no other rows, and a breaker `open_until` per provider (or
+ * plugin: the last part of the breaker key). */
 function sources(openUntil: Record<string, number>): OpsSources {
   const pool = {
     query: async (sql: string) => ({ rows: sql.includes('FROM chnl.account') ? ACCOUNTS : [] }),
@@ -31,11 +34,15 @@ async function channelUp(openUntil: Record<string, number>) {
 
 describe('lavin.provider.up for channels', () => {
   it('reads down when an account failed its health check, even with the breaker closed', async () => {
-    expect(await channelUp({})).toEqual({ bale: 1, email: 0, telegram: 1 });
+    expect(await channelUp({})).toEqual({ bale: 1, email: 0, telegram: 1, plugin: 1 });
   });
 
   it('reads down while the breaker is open, up again once its open period has passed', async () => {
     expect(await channelUp({ telegram: NOW_MS + 30_000 })).toMatchObject({ telegram: 0 });
     expect(await channelUp({ telegram: NOW_MS - 1 })).toMatchObject({ telegram: 1 });
+  });
+
+  it('reads the breaker of each plugin (T-548)', async () => {
+    expect(await channelUp({ 'acme.chat': NOW_MS + 30_000 })).toMatchObject({ plugin: 0 });
   });
 });
