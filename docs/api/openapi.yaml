@@ -8218,7 +8218,7 @@ components:
         status: { type: string, enum: [queued, running, done, failed] }
         error: { type: [string, 'null'] }
         transcript_version: { type: integer, description: نسخهٔ متنی که خوانده شده (یا در صف خواندن است) }
-        summary: { type: [string, 'null'], description: خلاصهٔ فارسی، پاک‌سازی‌شده مثل متن }
+        summary: { type: [string, 'null'], description: خلاصهٔ فارسی، پاک‌سازی‌شده مثل متن؛ تا تحلیلِ همین نسخه null (برچسب‌ها و مدل هم) }
         sentiment: { type: [string, 'null'], enum: [positive, neutral, negative, null] }
         complaint: { type: [boolean, 'null'], description: فقط پیشنهاد؛ پرونده با تصمیم انسان }
         model_version: { type: [string, 'null'] }

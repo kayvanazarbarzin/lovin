@@ -32,6 +32,7 @@ let stack: AssistStack;
 let gateway: { url: string; token: () => Promise<string> };
 const people = {} as Record<'supervisor' | 'otherTeam' | 'operator' | 'viewer', TestPerson>;
 const calls = {} as Record<'complaint' | 'thanks', TranscribedCall>;
+let connection = '';
 
 const COMPLAINT = [
   'اپراتور: سلام، پشتیبانی اینترنت، بفرمایید.',
@@ -57,7 +58,7 @@ beforeAll(async () => {
   people.supervisor = await stack.person('support_supervisor', 'a');
   people.otherTeam = await stack.person('support_supervisor', 'b');
   people.viewer = await stack.person('analysis_viewer', 'a');
-  const connection = await pbxConnection(stack.pool, stack.tenant);
+  connection = await pbxConnection(stack.pool, stack.tenant);
   const call = (lines: string[]) =>
     transcribedCall(stack.pool, {
       tenant: stack.tenant,
@@ -189,6 +190,63 @@ describe('T-523 call analysis', () => {
       { decision: 'open_case', case_id: caseId },
       { decision: 'dismiss', case_id: null },
     ]);
+  });
+
+  it('hides a case from another team and the feature when it is off; dismissing needs the view', async () => {
+    const [opened] = await tickets();
+    const onCase = `/cti/call-analyses?case_id=${String(opened?.['id'])}`;
+    expect((await send(people.otherTeam, onCase)).json()['items']).toEqual([]);
+    const thanks = await analysisOf(calls.thanks);
+    expect((await decide(people.operator, thanks['id'], 'dismiss', thanks['version'])).status).toBe(
+      403,
+    );
+    const flag = (on: boolean) =>
+      stack.pool.query('UPDATE conf.value SET value = $2 WHERE key = $1 AND tenant_id = $3', [
+        'feature.cti.call_analysis',
+        JSON.stringify(on),
+        stack.tenant,
+      ]);
+    await flag(false);
+    expect((await send(people.supervisor, onCase)).status).toBe(404);
+    expect((await decide(people.supervisor, thanks['id'], 'dismiss', 1)).status).toBe(404);
+    await flag(true);
+  });
+
+  it("gives the case the caller's contact and survey score; two confirmations open one case", async () => {
+    const third = await transcribedCall(stack.pool, {
+      tenant: stack.tenant,
+      connection,
+      agent: people.operator.id,
+      lines: COMPLAINT,
+    });
+    await stack.pool.query('UPDATE call.call SET csat = 4 WHERE id = $1', [third.call]);
+    await stack.pool.query(
+      `INSERT INTO cust.identity
+         (tenant_id, crm_contact_id, identity_type, identity_value, confidence, verification, linked_by)
+       VALUES ($1, '700000000000000523', 'phone', '+989121234567', 1, 'agent_confirmed', 'test')`,
+      [stack.tenant],
+    );
+    const { rows } = await stack.pool.query<{ id: string; version: number }>(
+      `INSERT INTO call.analysis (tenant_id, transcript_id, call_id, transcript_version, status,
+         summary, sentiment, complaint, ai)
+       VALUES ($1, $2, $3, 1, 'done', 'اینترنت سه بار قطع شد.', 'negative', true, '{}')
+       RETURNING id, version::int AS version`,
+      [stack.tenant, third.transcript, third.call],
+    );
+    const [row] = rows;
+    const answers = await Promise.all(
+      [1, 2].map(() => decide(people.supervisor, row?.id, 'open_case', row?.version)),
+    );
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 412]);
+    const cases = await stack.pool.query(
+      'SELECT crm_contact_id, csat FROM care.ticket WHERE source_ref = $1',
+      [third.call],
+    );
+    expect(cases.rows).toEqual([{ crm_contact_id: '700000000000000523', csat: 4 }]);
+    const call = await stack.pool.query('SELECT identity_id FROM call.call WHERE id = $1', [
+      third.call,
+    ]);
+    expect(call.rows[0]?.identity_id).not.toBeNull();
   });
 
   it("analyses a person's newer transcript version again and keeps the decision", async () => {

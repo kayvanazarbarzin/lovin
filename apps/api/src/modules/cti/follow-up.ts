@@ -32,7 +32,7 @@ interface EndedCall {
 }
 
 /** The call, locked, with its caller's best phone match (the call's own identity first). */
-async function lockCall(tx: ClientBase, tenantId: string, callId: string) {
+export async function lockCall(tx: ClientBase, tenantId: string, callId: string) {
   const { rows } = await tx.query<EndedCall>(
     `SELECT c.id, c.tenant_id, c.direction, c.caller_number, c.queue, c.extension, c.agent_user_id,
             c.related_id, i.crm_contact_id AS contact_ref, i.id AS identity_id, c.ended_at, c.csat

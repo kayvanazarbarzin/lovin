@@ -2,15 +2,17 @@
 // calls of one case, in the caller's cti.recording.view scope on the call (the transcript's rule),
 // and a person's decision on a complaint suggestion. Only `open_case` opens a case — through the
 // support module's case starter, linked to the call both ways — and only for a call the model read
-// as a complaint that is not linked to anything yet; `dismiss` records the no. Both are audited.
+// as a complaint that is not linked to anything yet; like the automatic follow-up, the case gets the
+// caller's contact and a survey score the call already has. `dismiss` records the no. Both are audited.
 import { t } from '@lavin/i18n';
 import type { ClientBase } from 'pg';
 import { writeAudit } from '../audit/index.ts';
 import { openCase } from '../support/index.ts';
 import type { Access } from '@lavin/authz';
 import { callScope } from './call-scope.ts';
+import { scoreLinkedCase } from './call-survey.ts';
 import { RECORDING_VIEW, TRANSCRIPT_FROM, TRANSCRIPT_LIVE } from './call-transcripts.ts';
-import { agentTeam } from './follow-up.ts';
+import { agentTeam, lockCall } from './follow-up.ts';
 
 type Queryable = Pick<ClientBase, 'query'>;
 
@@ -89,6 +91,7 @@ export type Decided =
   | { kind: 'missing' | 'stale' | 'not_ready' | 'decided' | 'no_complaint' | 'linked' };
 
 async function openCaseFor(tx: ClientBase, who: Decider, found: Locked) {
+  const call = await lockCall(tx, found.tenant_id, found.call_id);
   const opened = await openCase(tx, {
     tenantId: found.tenant_id,
     title: t('cti.followUp.complaintTitle', {
@@ -96,15 +99,24 @@ async function openCaseFor(tx: ClientBase, who: Decider, found: Locked) {
     }),
     source: 'phone',
     sourceRef: found.call_id,
+    ...(call?.contact_ref ? { crmContactId: call.contact_ref } : {}),
     teamId: await agentTeam(tx, found.agent_user_id),
     assigneeId: found.agent_user_id,
     actor: { type: 'user', id: who.actorId },
     correlationId: who.correlationId,
   });
   await tx.query(
-    `UPDATE call.call SET related_type = 'case', related_id = $2 WHERE id = $1 AND related_id IS NULL`,
-    [found.call_id, opened.id],
+    `UPDATE call.call SET related_type = 'case', related_id = $2, identity_id = COALESCE(identity_id, $3)
+      WHERE id = $1 AND related_id IS NULL`,
+    [found.call_id, opened.id, call?.identity_id ?? null],
   );
+  // A survey answered before the case existed (T-521) scores it now.
+  if (call)
+    await scoreLinkedCase(
+      tx,
+      { ...call, related_type: 'case', related_id: opened.id },
+      who.correlationId,
+    );
   return opened.id;
 }
 

@@ -1,6 +1,10 @@
 // Test support for call analysis (T-523): what T-522 leaves behind — a finished inbound call of the
 // `support` queue with its recording kept on the PBX and a redacted transcript waiting for review —
-// without object storage or speech to text. One transcript segment per line.
+// without object storage or speech to text. One transcript segment per line. `fakeChatGateway` stands
+// in for the AI gateway's `/v1/chat` when a test is about the queue, not the model.
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type pg from 'pg';
 
 export interface TranscribedCall {
@@ -55,4 +59,45 @@ export async function transcribedCall(
     [input.tenant, transcript, JSON.stringify(segments)],
   );
   return { call, transcript };
+}
+
+/** A model answer (streamed like the gateway does) or a refusal with the gateway's status and code. */
+export type ChatReply = { answer: string } | { status: number; code: string };
+
+export interface FakeChat {
+  gateway: { url: string; token: () => Promise<string> };
+  /** Taken in order; when none is left the gateway answers 502 UPSTREAM_FAILED. */
+  replies: ChatReply[];
+  calls: () => number;
+  close: () => Promise<void>;
+}
+
+const sse = (event: string, data: object) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+
+export async function fakeChatGateway(): Promise<FakeChat> {
+  const replies: ChatReply[] = [];
+  let calls = 0;
+  const server = createServer((request, response) => {
+    request.resume();
+    request.on('end', () => {
+      calls += 1;
+      const reply = replies.shift() ?? { status: 502, code: 'UPSTREAM_FAILED' };
+      if ('status' in reply) {
+        response.writeHead(reply.status, { 'content-type': 'application/json' });
+        response.end(JSON.stringify({ code: reply.code }));
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'text/event-stream' });
+      response.write(sse('delta', { text: reply.answer }));
+      response.end(sse('done', { trace_id: randomUUID(), model_version: 'fake:chat@1' }));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    gateway: { url: `http://127.0.0.1:${port}`, token: async () => 'test-token' },
+    replies,
+    calls: () => calls,
+    close: () => new Promise((resolve) => server.close(() => resolve())),
+  };
 }
