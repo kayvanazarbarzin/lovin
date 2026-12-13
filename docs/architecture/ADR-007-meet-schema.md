@@ -53,3 +53,20 @@ holds them in the lobby until a moderator admits them. `meet.max_minutes_interna
 (off by default, PRD §4): while it is off a new meeting stores no chosen moderators, no guest lobby
 and no length cap, so only the organiser moderates (the T-124 token rule). Auto-owner stays off in
 both cases, so a guest never becomes owner by joining first.
+
+**Implementation note (T-543, recording).** A room token carries `context.features`
+(`recording`, `livestreaming: false`). `recording` is true only for a moderator who also holds
+`meeting.room.record` on the meeting's scope while the tenant flag `feature.meetings.recording` is on
+(off by default); Prosody's `filter_iq_jibri` (shipped in the pinned image) refuses a Jibri start or
+stop from any other token. Jibri (profile `meet-record`, one recording per container) is built from
+the pinned upstream Dockerfile with Debian's Chromium (owner, 2026-12-13). It writes
+`<session>/<room>_<time>.mp4` into `MEET_RECORDINGS_DIR`; the Lavin finalize script marks the folder
+complete. The worker job `meeting-recordings` (every 30 s) matches the file to its meeting by room
+name, streams it sealed (per-file AES-256-GCM key wrapped by the KEK, NFR-009) into the object store
+as `<tenant>/meet/recordings/<id>`, stores `meet.recording` (migration 0098) with
+`retain_until = recorded time + meet.recording_retention_days` (default 90) and an audit row, then
+deletes the folder. `GET /meetings/recordings` and `GET /meetings/recordings/{id}/file` need
+`meeting.recording.view` on the meeting's scope (out of scope: an audited 404); the API decrypts
+while it streams and audits every download. The hourly retention job removes the object, marks the
+row deleted and writes an audit row. No outbox event; transcripts of recordings (T-517) are not
+built.

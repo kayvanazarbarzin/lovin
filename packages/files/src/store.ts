@@ -10,6 +10,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { Readable } from 'node:stream';
 
 /** Longest validity of a download URL (security rules: short-lived signed URLs). */
 export const MAX_URL_SECONDS = 300;
@@ -28,6 +29,13 @@ export interface ObjectStore {
   ensureBucket(): Promise<void>;
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<Buffer>;
+  /** Streams a body of known length (files too large for memory, e.g. meeting recordings). */
+  putStream(
+    key: string,
+    body: Readable,
+    input: { length: number; contentType: string },
+  ): Promise<void>;
+  getStream(key: string): Promise<{ body: Readable; length: number }>;
   remove(key: string): Promise<void>;
   downloadUrl(key: string, input: { fileName: string; seconds: number }): Promise<string>;
 }
@@ -67,6 +75,28 @@ function disposition(fileName: string) {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
 }
 
+function streams(s3: S3Client, Bucket: string): Pick<ObjectStore, 'putStream' | 'getStream'> {
+  return {
+    async putStream(key, body, { length, contentType }) {
+      await s3.send(
+        new PutObjectCommand({
+          Bucket,
+          Key: key,
+          Body: body,
+          ContentLength: length,
+          ContentType: contentType,
+        }),
+      );
+    },
+    async getStream(key) {
+      const object = await s3.send(new GetObjectCommand({ Bucket, Key: key }));
+      // In Node the SDK answers with an http.IncomingMessage, which is a Readable.
+      if (!(object.Body instanceof Readable)) throw new Error(`object ${key} has no stream body`);
+      return { body: object.Body, length: object.ContentLength ?? 0 };
+    },
+  };
+}
+
 export function objectStore(config: ObjectStoreConfig): ObjectStore {
   const s3 = client(config.endpoint, config);
   const signer = client(config.publicUrl ?? config.endpoint, config);
@@ -89,6 +119,7 @@ export function objectStore(config: ObjectStoreConfig): ObjectStore {
       if (!object.Body) throw new Error(`object ${key} has no body`);
       return Buffer.from(await object.Body.transformToByteArray());
     },
+    ...streams(s3, Bucket),
     async remove(key) {
       await s3.send(new DeleteObjectCommand({ Bucket, Key: key }));
     },

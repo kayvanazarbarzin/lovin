@@ -25,6 +25,11 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { href: '/knowledge', label: 'nav.knowledge', permission: 'ai.knowledge.view' },
   { href: '/cti/supervisor', label: 'cti.supervisor.title', permission: 'cti.supervise.monitor' },
   { href: '/cti/transcripts', label: 'callTranscript.title', permission: 'cti.recording.view' },
+  {
+    href: '/meetings/recordings',
+    label: 'meetingRecording.title',
+    permission: 'meeting.recording.view',
+  },
   { href: '/content/brands', label: 'nav.brands', permission: 'content.brand.view' },
   { href: '/content/assets', label: 'nav.assets', permission: 'content.asset.view' },
   { href: '/content/covers', label: 'cover.title', permission: 'content.asset.upload' },

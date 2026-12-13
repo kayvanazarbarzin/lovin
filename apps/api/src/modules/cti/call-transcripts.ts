@@ -6,6 +6,7 @@ import type { Access } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
 import type { ClientBase } from 'pg';
 import { z } from 'zod';
+import { cursorAt, encodeCursor, type TimeCursor } from '../../time-cursor.ts';
 import { CALL_AGENT_JOINS, callScope } from './call-scope.ts';
 import { redactSegments } from './redact.ts';
 
@@ -80,33 +81,16 @@ export const TRANSCRIPT_LIVE = `t.status <> 'deleted' AND r.deleted_at IS NULL A
 const scoped = (access: Access, firstParameter: number) =>
   callScope(access, RECORDING_VIEW, firstParameter);
 
-/** A page's position: creation time to the microsecond and id (many rows share one `now()`). */
-interface Cursor {
-  at: string;
-  id: string;
-}
-
-export function decodeCursor(cursor: string | undefined): Cursor | null {
-  if (!cursor) return null;
-  const [at = '', id = ''] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
-  const valid =
-    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(at) && /^[0-9a-f-]{36}$/.test(id);
-  return valid ? { at, id } : null;
-}
-
-const encodeCursor = (row: { cursor_at: string; id: string }) =>
-  Buffer.from(`${row.cursor_at}|${row.id}`, 'utf8').toString('base64url');
-
 /** Newest first; the review queue is `status = review`. `next_cursor` when there may be more. */
 export async function listCallTranscripts(
   db: Queryable,
   access: Access,
-  input: { status?: TranscriptStatus | undefined; cursor: Cursor | null; limit: number },
+  input: { status?: TranscriptStatus | undefined; cursor: TimeCursor | null; limit: number },
 ) {
   const scope = scoped(access, 5);
   const { rows } = await db.query<CallTranscriptRow & { cursor_at: string }>(
     `SELECT DISTINCT ${COLUMNS},
-            to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+            ${cursorAt('t.created_at')}
        FROM ${TRANSCRIPT_FROM}
       WHERE ${TRANSCRIPT_LIVE} AND ($1::text IS NULL OR t.status = $1)
         AND ($2::timestamptz IS NULL OR (t.created_at, t.id) < ($2::timestamptz, $3::uuid))

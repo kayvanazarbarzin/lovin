@@ -22,6 +22,8 @@ import {
   JOIN,
   meetingType,
   moderates,
+  RECORD,
+  RECORDING_FEATURE,
   type MeetingRow,
 } from './meetings.ts';
 
@@ -104,6 +106,13 @@ async function relatedRecord(
 
 type Request = FastifyRequest<{ Params: { id: string } }>;
 
+/** A moderator with meeting.room.record over this meeting, while the tenant records meetings. */
+async function mayRecord(options: MeetingOptions, access: Access, meeting: MeetingRow) {
+  if (!(await isFeatureEnabled(options.pool, access.tenantId, RECORDING_FEATURE))) return false;
+  const input = { id: meeting.id, permission: RECORD } as const;
+  return (await findMeeting(options.pool, access, input)) !== undefined;
+}
+
 async function issueOwnToken(options: MeetingOptions, request: Request, reply: FastifyReply) {
   const access = request.access as Access;
   const userId = access.userId;
@@ -118,11 +127,13 @@ async function issueOwnToken(options: MeetingOptions, request: Request, reply: F
     [userId],
   );
   const profile = rows[0];
+  const moderator = moderates(meeting, await inviteesOf(options.pool, meeting.id), userId);
   const participant = {
     id: userId,
     name: profile?.display_name ?? userId,
     email: profile?.email,
-    moderator: moderates(meeting, await inviteesOf(options.pool, meeting.id), userId),
+    moderator,
+    recording: moderator && (await mayRecord(options, access, meeting)),
   };
   const token = await options.minter.mint(access.tenantId, meeting, participant);
   if (!token) return sendProblem(request, reply, { status: 503, code: 'MEETINGS_NOT_CONFIGURED' });

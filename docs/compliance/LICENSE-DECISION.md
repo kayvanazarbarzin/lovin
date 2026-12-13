@@ -54,6 +54,9 @@
 | NATS JetStream | Apache-2.0 | ✅ | |
 | SeaweedFS | Apache-2.0 | ✅ | جایگزین MinIO (AGPL) |
 | Jitsi Meet | Apache-2.0 | ✅ | |
+| Jibri (ضبط جلسه) | Apache-2.0 | ✅ | پروفایل `meet-record`؛ تصویر از Dockerfile بالادستی pin‌شده (commit `aa76415`) با `USE_CHROMIUM=1` ساخته می‌شود، نه تصویر رسمی amd64 که Google Chrome دارد (T-543، تأیید مالک 2026-12-13) |
+| Chromium (بستهٔ Debian، داخل کانتینر Jibri) | BSD-3-Clause (اجزای جانبی با مجوزهای ثبت‌شده در بستهٔ Debian) | ✅ | فقط داخل کانتینر `jitsi-jibri` برای ضبط؛ بدون link (T-543، تأیید مالک 2026-12-13) |
+| FFmpeg + x264 (بستهٔ Debian، داخل کانتینر Jibri) | GPL-2.0-or-later | ✅ | برنامهٔ جدا که Jibri اجرا می‌کند؛ Lavin فقط فایل MP4 خروجی را می‌خواند؛ بدون link، مثل Asterisk و ClamAV (T-543، تأیید مالک 2026-12-13) |
 | Ollama | MIT | ✅ | |
 | vLLM | Apache-2.0 | ✅ | نیازمند GPU |
 | مدل‌های زبانی | متغیر | ⚠️ | هر مدل جداگانه: Qwen (اکثراً Apache-2.0)، Llama (Community License با محدودیت) — در ADR-004 |

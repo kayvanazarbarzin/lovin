@@ -5,6 +5,9 @@ import {
   MAX_MINUTES_CUSTOMER_KEY,
   MAX_MINUTES_INTERNAL_KEY,
   meetingMinutesSchema,
+  RECORDING_DAYS_DEFAULT,
+  RECORDING_DAYS_KEY,
+  recordingDaysSchema,
   ROOM_POLICY_DEFAULT,
   type RoomPolicy,
 } from './meet-policy.ts';
@@ -29,4 +32,11 @@ export async function readRoomPolicy(db: Database, tenantId: string): Promise<Ro
       customer: minutes(MAX_MINUTES_CUSTOMER_KEY, maxMinutes.customer),
     },
   };
+}
+
+/** Days a new meeting recording is kept (T-543), else the default. */
+export async function readMeetingRecordingDays(db: Database, tenantId: string) {
+  const values = await activeValues(db, tenantId, 'prod', [RECORDING_DAYS_KEY]);
+  const parsed = recordingDaysSchema.safeParse(values.get(RECORDING_DAYS_KEY)?.value);
+  return parsed.success ? parsed.data : RECORDING_DAYS_DEFAULT;
 }

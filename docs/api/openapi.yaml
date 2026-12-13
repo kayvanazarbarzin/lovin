@@ -1647,13 +1647,50 @@ paths:
       description: >-
         T-526: context.user.moderator و affiliation (owner یا member) نقش اتاق را می‌گویند — برگزارکننده و
         دعوت‌شده‌های مدیر owner، بقیه member. توکن مشتری دعوت‌شده در جلسه‌ای با guest_lobby، lobby: true دارد
-        و تا پذیرش مدیر در اتاق انتظار می‌ماند.
+        و تا پذیرش مدیر در اتاق انتظار می‌ماند. T-543: context.features.recording فقط برای مدیر جلسه‌ای true است
+        که meeting.room.record را در scope همین جلسه دارد و feature.meetings.recording روشن است؛ در هر توکن دیگر
+        (و لینک مشتری) false است و livestreaming همیشه false. Prosody (filter_iq_jibri) شروع و توقف ضبط را
+        بدون این ویژگی رد می‌کند.
       x-permission: meeting.room.join
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/RoomToken' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: MEETING_ENDED }
         '503': { description: MEETINGS_NOT_CONFIGURED — راز meet.jitsi_app_secret ذخیره نشده }
+
+  /meetings/recordings:
+    get:
+      tags: [meetings]
+      summary: ضبط‌های جلسه در scope مشاهده (T-543، E17)؛ از جدید به قدیم
+      description: >-
+        scope همان scope جلسه است (تیم، واحد سازمانی، برگزارکننده). ضبط حذف‌شده یا گذشته از retain_until دیده
+        نمی‌شود. صفحهٔ بعد با cursor = next_cursor پاسخ قبلی (cursor نامعتبر → 400).
+      x-permission: meeting.recording.view
+      x-feature: feature.meetings.recording
+      parameters:
+        - { name: meeting_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items, next_cursor], properties: { items: { type: array, items: { $ref: '#/components/schemas/MeetingRecording' } }, next_cursor: { type: [string, 'null'] } } } } } }
+        '400': { description: VALIDATION_FAILED (cursor نامعتبر), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /meetings/recordings/{id}/file:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [meetings]
+      summary: فایل MP4 یک ضبط، هنگام ارسال رمزگشایی می‌شود (T-543)؛ هر خواندن audit می‌شود
+      description: >-
+        فایل در object storage رمزشده است (کلید هر فایل با KEK پیچیده شده، NFR-009). شناسهٔ بیرون از scope،
+        حذف‌شده یا منقضی همان 404 audit‌شده است. اگر رمزگشایی در انتها شکست بخورد اتصال قطع می‌شود و فایل ناقص
+        قابل استفاده نیست.
+      x-permission: meeting.recording.view
+      x-feature: feature.meetings.recording
+      responses:
+        '200': { description: MP4, content: { video/mp4: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { description: STORAGE_NOT_CONFIGURED }
 
   /meetings/{id}/invitees/{inviteeId}/link:
     parameters:
@@ -6825,6 +6862,16 @@ components:
         suggestion: { $ref: '#/components/schemas/CampaignSuggestion' }
         touchpoint_ids: { type: array, items: { type: string, format: uuid } }
         draft_ids: { type: array, items: { type: string, format: uuid } }
+    MeetingRecording:
+      type: object
+      required: [id, meeting_id, meeting_title, recorded_at, retain_until, size_bytes]
+      properties:
+        id: { type: string, format: uuid }
+        meeting_id: { type: string, format: uuid }
+        meeting_title: { type: string }
+        recorded_at: { type: string, format: date-time, description: 'پایان ضبط (زمان نوشته شدن فایل)' }
+        retain_until: { type: string, format: date-time, description: 'بعد از آن فایل حذف می‌شود (meet.recording_retention_days)' }
+        size_bytes: { type: integer }
     RoomToken:
       type: object
       required: [url, token, expires_at]

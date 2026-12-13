@@ -67,7 +67,7 @@ import { gatewayEmbedder, knowledgeRoutes } from './modules/knowledge/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
 import { quotaRoutes, salesRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
-import { jitsiMinter, meetingRoutes } from './modules/meetings/index.ts';
+import { jitsiMinter, meetingRecordingRoutes, meetingRoutes } from './modules/meetings/index.ts';
 import { notifyRoutes } from './modules/notify/index.ts';
 import { supportRoutes } from './modules/support/index.ts';
 import { tasksRoutes } from './modules/tasks/index.ts';
@@ -234,6 +234,8 @@ const app = await buildApp({
           }),
         ]
       : []),
+    // T-543: recordings need no CRM or Jitsi here (the worker stores them from Jibri's folder).
+    meetingRecordingRoutes({ pool, audit, kek, store: files?.store ?? null }),
   ],
 });
 const stopVerification = startAuditVerification(pool, app.log);

@@ -8,6 +8,10 @@ import type { SettingDefinition } from './definition.ts';
 export const GUEST_LOBBY_KEY = 'meet.guest_lobby';
 export const MAX_MINUTES_INTERNAL_KEY = 'meet.max_minutes_internal';
 export const MAX_MINUTES_CUSTOMER_KEY = 'meet.max_minutes_customer';
+/** Days a meeting recording is kept (T-543; owner default 90, 2026-12-13). */
+export const RECORDING_DAYS_KEY = 'meet.recording_retention_days';
+export const RECORDING_DAYS_DEFAULT = 90;
+export const recordingDaysSchema = z.int().min(1).max(3650);
 
 /** 15 minutes to a day (a meeting never lasts longer than 24 hours). */
 export const meetingMinutesSchema = z.int().min(15).max(1440);
@@ -49,5 +53,12 @@ export const ROOM_POLICY_DEFINITIONS: SettingDefinition[] = [
     key: MAX_MINUTES_CUSTOMER_KEY,
     defaultValue: ROOM_POLICY_DEFAULT.maxMinutes.customer,
     labelFa: 'بیشترین مدت جلسهٔ آنلاین با مشتری (دقیقه)',
+  },
+  {
+    ...policySetting,
+    key: RECORDING_DAYS_KEY,
+    sensitivity: 'sensitive',
+    defaultValue: RECORDING_DAYS_DEFAULT,
+    labelFa: 'مدت نگهداری ضبط جلسهٔ آنلاین (روز)',
   },
 ];

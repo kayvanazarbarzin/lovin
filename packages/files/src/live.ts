@@ -58,6 +58,8 @@ export function liveObjectStore(current: () => Promise<ObjectStoreConfig | null>
     ensureBucket: async () => void (await resolve()),
     put: async (key, body, contentType) => (await resolve()).put(key, body, contentType),
     get: async (key) => (await resolve()).get(key),
+    putStream: async (key, body, input) => (await resolve()).putStream(key, body, input),
+    getStream: async (key) => (await resolve()).getStream(key),
     remove: async (key) => (await resolve()).remove(key),
     downloadUrl: async (key, input) => (await resolve()).downloadUrl(key, input),
   };

@@ -23,6 +23,8 @@ export interface Participant {
   moderator: boolean;
   /** Wait in the lobby until a moderator admits them (T-526: invited customers). */
   lobby?: boolean | undefined;
+  /** May start and stop a recording (T-543); everyone else's token says no. */
+  recording?: boolean | undefined;
 }
 
 export interface RoomToken {
@@ -61,7 +63,7 @@ export interface Minter {
  * with `lobby: true` in the lobby until a moderator admits them.
  */
 function claims(participant: Participant) {
-  const { email, lobby, ...user } = participant;
+  const { email, lobby, recording, ...user } = participant;
   return {
     ...user,
     affiliation: user.moderator ? 'owner' : 'member',
@@ -69,6 +71,16 @@ function claims(participant: Participant) {
     ...(lobby ? { lobby: true } : {}),
   };
 }
+
+/**
+ * T-543: prosody's `filter_iq_jibri` allows a recording start or stop only when the token's
+ * features say so (Jicofo also wants a moderator). Every token states both features, so the
+ * filter never falls back to "any moderator may record".
+ */
+const features = (participant: Participant) => ({
+  recording: participant.recording === true,
+  livestreaming: false,
+});
 
 /** `config` is the `.env` default; the active `meet.jitsi` wins on every mint (T-350). */
 export function jitsiMinter(options: { pool: Pool; kek: Kek; config: JitsiConfig }): Minter {
@@ -81,7 +93,7 @@ export function jitsiMinter(options: { pool: Pool; kek: Kek; config: JitsiConfig
       const { notBefore, expiresAt } = tokenWindow(meeting);
       const token = await new SignJWT({
         room: meeting.room_name,
-        context: { user: claims(participant) },
+        context: { user: claims(participant), features: features(participant) },
       })
         .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
         .setIssuer(config.appId)

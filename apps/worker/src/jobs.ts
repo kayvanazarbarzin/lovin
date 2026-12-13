@@ -10,47 +10,31 @@ import {
   markSlaBreaches,
   purgeExpiredRecordings,
   scanPendingAttachments,
-  type AssistDeps,
-  type CallTranscriptionDeps,
   type ConsumerDefinition,
-  type DirectorySyncDeps,
-  type IngestDeps,
-  type MediaRunDeps,
-  type ExportJobDeps,
-  type RenderJobDeps,
-  type RetentionDeps,
-  type ScanDeps,
 } from '@lavin/api';
 import {
   botSendHandler,
   emailSendHandler,
   webchatSendHandler,
   SEND_REQUESTED_EVENT,
-  type BotSendDeps,
-  type EmailSendDeps,
-  type MediaDeps,
 } from '@lavin/channel-gateway';
 import {
   reconcileEntity,
   syncEntity,
-  type CortezaClient,
   type CrmEntity,
-  type CrmRepository,
   type ProjectionTarget,
 } from '@lavin/crm-adapter';
 import {
   consume,
   jetStreamPublisher,
   startRelay,
-  type EventBus,
   type EventHandler,
   type Running,
 } from '@lavin/events';
-import { relayEngineEvents, type FlowableClient } from '@lavin/workflow-facade';
-import type pg from 'pg';
+import { relayEngineEvents } from '@lavin/workflow-facade';
 import { analyticsRefresh } from './analytics-refresh.ts';
 import { channelHealth, channelMaintenance } from './channel-jobs.ts';
-import { startExternalJobs, type ExternalWorker } from './external-jobs.ts';
+import { startExternalJobs } from './external-jobs.ts';
 import { campaignRun } from './campaign-run.ts';
 import { contentMetrics } from './content-metrics.ts';
 import { contentPublishing } from './content-publish.ts';
@@ -60,6 +44,7 @@ import { marketingConsumers, marketingLoops } from './marketing-loops.ts';
 import { callAnalysis } from './call-analysis.ts';
 import { callTranscription } from './call-transcription.ts';
 import { mediaJobs } from './media-jobs.ts';
+import { meetingRecordings } from './meeting-recordings.ts';
 import { forecastSnapshots } from './forecast-snapshot.ts';
 import { knowledgeGate } from './knowledge-gate.ts';
 import { productionEval } from './production-eval.ts';
@@ -67,46 +52,7 @@ import { reportExports } from './report-export.ts';
 import { salesDocumentPdf } from './sales-document-pdf.ts';
 import type { Health } from './health.ts';
 import { startLoop, type Outcome } from './loop.ts';
-
-export interface Resources {
-  tenantId: string;
-  /** LAVIN_WEB_URL: base of public pages unless the tenant sets one (T-512). */
-  webUrl: string;
-  lavin: pg.Pool;
-  /** Flowable engine database; null keeps the engine relay off. */
-  engine: pg.Pool | null;
-  bus: EventBus;
-  flowable: FlowableClient | null;
-  crm: { client: CortezaClient; repository: CrmRepository } | null;
-  /** BPM service tasks (external worker); null keeps them off. */
-  external: ExternalWorker | null;
-  /** Email and Bot API senders (null keeps them off); `media` only with an object store (T-204). */
-  channels: {
-    email: EmailSendDeps;
-    bot: BotSendDeps;
-    media: MediaDeps | null;
-    imapPollMs: number;
-  } | null;
-  /** Deferred antivirus scan of attachments (T-117); null without S3 + clamd. */
-  attachmentScan: ScanDeps | null;
-  /** Call recording retention (T-218); null without an object store. */
-  recordingRetention: RetentionDeps | null;
-  /** Knowledge ingestion (T-304); null without object storage and the AI gateway. */
-  knowledgeIngestion: IngestDeps | null;
-  /** Template renders (T-317); null without object storage. */
-  contentRender: Omit<RenderJobDeps, 'render'> | null;
-  /** Sandboxed FFmpeg jobs (T-516); null without MEDIA_JOBS_DIR and object storage. */
-  mediaJobs: MediaRunDeps | null;
-  /** Call transcription (T-522); null without object storage, the KEK or the AI gateway. */
-  callTranscription: CallTranscriptionDeps | null;
-  /** CSV exports of the dashboard (T-331); null without object storage. */
-  reportExport: ExportJobDeps | null;
-  /** AI first responder in channel conversations (T-309); null without the AI gateway. */
-  aiResponder: AssistDeps | null;
-  /** AD sync (T-345); null without the Keycloak admin client. */
-  directorySync: DirectorySyncDeps | null;
-  pollMs: number;
-}
+import type { Resources } from './resources.ts';
 
 const ENGINE_BATCH = 100;
 const CRM_POLL_MS = 500;
@@ -296,6 +242,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     contentRenders(resources.contentRender, health),
     mediaJobs(resources.mediaJobs, health),
     callTranscription(resources.callTranscription, health),
+    ...meetingRecordings(resources.meetingRecordings, health),
     // the first responder's deps: the database and the AI gateway are all it needs
     callAnalysis(resources.aiResponder, health),
     reportExports(resources.reportExport, health),

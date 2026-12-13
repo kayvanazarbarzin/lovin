@@ -1,9 +1,12 @@
 // T-417 KEK rotation drill: secrets of two tenants and a sealed recording key move from the old
 // KEK to a new one in one transaction; the old KEK no longer opens anything, fingerprints come
 // from the new KEK, the audio body is untouched, every tenant's audit trail has the rotation, and
-// a row wrapped by an unknown KEK aborts the whole rotation.
+// a row wrapped by an unknown KEK aborts the whole rotation. T-543: a streamed meeting recording's
+// key moves too.
 import { randomBytes, randomUUID } from 'node:crypto';
-import { openFile, sealFile } from '@lavin/files';
+import { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
+import { openFile, openStream, sealFile, sealStream } from '@lavin/files';
 import { fingerprintOf, kekFromBytes, readSecret, storeSecret } from '@lavin/settings';
 import { disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,7 +22,10 @@ const newKek = kekFromBytes(randomBytes(32));
 const otherKek = kekFromBytes(randomBytes(32));
 const audio = Buffer.from('RIFF sweep audio');
 const locator = `${first}/call/recording.wav`;
+const video = Buffer.from('ftypmp42 ویدئوی جلسه');
+const videoLocator = `${first}/meet/recordings/one`;
 let sealedBody: Buffer;
+let sealedVideo: Buffer;
 
 async function seedRecording(tenant: string) {
   const { rows } = await db.pool.query<{ id: string }>(
@@ -41,6 +47,37 @@ async function seedRecording(tenant: string) {
   );
 }
 
+async function seedMeetingRecording(tenant: string) {
+  const person = await db.pool.query<{ id: string }>(
+    `INSERT INTO orgs.user_profile (tenant_id, keycloak_sub, username, display_name, source)
+     VALUES ($1, $2, 'organiser', 'برگزارکننده', 'local') RETURNING id`,
+    [tenant, randomUUID()],
+  );
+  const meeting = await db.pool.query<{ id: string }>(
+    `INSERT INTO meet.meeting (tenant_id, room_name, title, related_type, related_id, created_by,
+       starts_at, ends_at)
+     VALUES ($1, 'kekrotation000001', 'جلسه', 'lead', $2, $3, now(), now() + interval '1 hour')
+     RETURNING id`,
+    [tenant, randomUUID(), person.rows[0]?.id],
+  );
+  const sealed = sealStream(oldKek, Readable.from([video]), videoLocator);
+  sealedVideo = await buffer(sealed.body);
+  await db.pool.query(
+    `INSERT INTO meet.recording (tenant_id, meeting_id, source, locator, size_bytes, sha256,
+       kek_id, wrapped_dek, recorded_at, retain_until)
+     VALUES ($1, $2, 's/one.mp4', $3, $4, $5, $6, $7, now(), now() + interval '1 day')`,
+    [
+      tenant,
+      meeting.rows[0]?.id,
+      videoLocator,
+      video.length,
+      '0'.repeat(64),
+      sealed.kekId,
+      sealed.wrappedKey,
+    ],
+  );
+}
+
 beforeAll(async () => {
   db = await startMigratedDatabase(4);
   for (const tenant of tenants) {
@@ -56,6 +93,7 @@ beforeAll(async () => {
     );
   }
   await seedRecording(first);
+  await seedMeetingRecording(first);
 }, 600_000);
 
 afterAll(async () => {
@@ -65,7 +103,11 @@ afterAll(async () => {
 
 describe('KEK rotation (T-417 drill)', () => {
   it('re-wraps every secret and recording key and audits it per tenant', async () => {
-    expect(await rotateKek(db.pool, oldKek, newKek)).toEqual({ secrets: 2, recordings: 1 });
+    expect(await rotateKek(db.pool, oldKek, newKek)).toEqual({
+      secrets: 2,
+      recordings: 1,
+      meetingRecordings: 1,
+    });
     for (const tenant of tenants) {
       const address = { tenantId: tenant, name: 'channels.bale' };
       expect(await readSecret(db.pool, newKek, address)).toBe(`token-${tenant}`);
@@ -83,6 +125,18 @@ describe('KEK rotation (T-417 drill)', () => {
     if (!row) throw new Error('the recording row is missing');
     const sealed = { body: sealedBody, wrappedKey: row.wrapped_dek, kekId: row.kek_id };
     expect(openFile(newKek, sealed, locator)).toEqual(audio);
+    const meet = await db.pool.query<{ kek_id: string; wrapped_dek: Buffer }>(
+      'SELECT kek_id, wrapped_dek FROM meet.recording',
+    );
+    const key = meet.rows[0];
+    if (!key) throw new Error('the meeting recording row is missing');
+    const body = Readable.from([sealedVideo]);
+    const opened = openStream(
+      newKek,
+      { body, wrappedKey: key.wrapped_dek, kekId: key.kek_id },
+      videoLocator,
+    );
+    expect(await buffer(opened)).toEqual(video);
     const audited = await db.pool.query(
       "SELECT tenant_id FROM logs.audit_event WHERE action = 'admin.kek.rotated'",
     );

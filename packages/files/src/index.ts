@@ -31,3 +31,9 @@ export {
   type LiveFileInput,
 } from './live.ts';
 export { openFile, rewrapFileKey, sealFile, type SealedFile, type WrappingKey } from './sealed.ts';
+export {
+  openStream,
+  SEALED_STREAM_OVERHEAD,
+  sealStream,
+  type SealedStream,
+} from './sealed-stream.ts';

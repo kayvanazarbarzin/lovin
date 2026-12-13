@@ -40,7 +40,7 @@ import { LEAD_SCORING_KEY, LEAD_SCORING_TEST } from './lead-scoring.ts';
 import { ASSIGNMENT_RULES_KEY, ASSIGNMENT_RULES_TEST } from './assignment-rules.ts';
 import { PIPELINES_KEY } from './pipelines.ts';
 import { TASK_FORMS_KEY } from './task-forms.ts';
-import { featureFlag } from './features.ts';
+import { FEATURE_FLAG_DEFINITIONS } from './features.ts';
 
 export type { SettingDefinition, Sensitivity, ValueType } from './definition.ts';
 export { SETTING_KEY, valueSchema } from './value-schema.ts';
@@ -275,32 +275,5 @@ export const CATALOG: readonly SettingDefinition[] = [
   ...ROOM_POLICY_DEFINITIONS,
   ...ENDPOINT_DEFINITIONS,
   ...CRM_LIST_DEFINITIONS,
-  featureFlag('feature.sales.forecast', 'سهمیه‌ها، قلمروها و پیش‌بینی فروش'),
-  featureFlag('feature.marketing.ads', 'هزینهٔ تبلیغات، CAC، CPL و ROAS'),
-  featureFlag('feature.marketing.attribution', 'مدل‌های انتساب درآمد به کمپین و کانال'),
-  featureFlag('feature.marketing.experiments', 'آزمایش A/B عنوان، دکمه و متن'),
-  featureFlag('feature.marketing.seo', 'ممیزی سئو، نقشهٔ سایت و نگاشت کلیدواژه'),
-  featureFlag('feature.marketing.nurture', 'برنامه‌های پرورش مخاطب (nurture)'),
-  featureFlag('feature.content.media', 'برش ویدئو، فریم و تبدیل قالب (FFmpeg)'),
-  featureFlag('feature.content.transcripts', 'متن گفتار، زیرنویس فارسی و ترجمهٔ ویدئو'),
-  featureFlag(
-    'feature.cti.queues',
-    'صف‌های مهارت‌محور، تماس برگشتی سررسیددار و تماس زمان‌بندی‌شده',
-  ),
-  featureFlag('feature.cti.monitor', 'نظرسنجی پس از تماس و شنود، نجوا و ورود سرپرست به تماس'),
-  featureFlag(
-    'feature.cti.transcription',
-    'رونویسی فارسی تماس‌های ضبط‌شده با حذف اطلاعات شخصی و بازبینی انسانی',
-  ),
-  featureFlag(
-    'feature.cti.call_analysis',
-    'خلاصه، احساس و تشخیص شکایت تماس با هوش مصنوعی؛ پرونده فقط با تأیید انسان',
-  ),
-  featureFlag('feature.eval.production', 'ارزیابی نمونه‌های واقعی پاسخ‌های هوش مصنوعی'),
-  featureFlag('feature.content.smart_publish', 'پیشنهاد بهترین زمان انتشار از روی بازدهی گذشته'),
-  featureFlag('feature.ai.suggestions', 'پیشنهاد هوش مصنوعی برای کمپین و لحن برند'),
-  featureFlag(
-    'feature.meetings.room_policy',
-    'مدیران انتخابی، اتاق انتظار مهمان و سقف مدت جلسهٔ آنلاین',
-  ),
+  ...FEATURE_FLAG_DEFINITIONS,
 ];

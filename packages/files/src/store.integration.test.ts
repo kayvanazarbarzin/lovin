@@ -1,8 +1,18 @@
 // @integration — object store on a real SeaweedFS: put/get/remove and presigned download URLs that
-// carry the file name and expire after at most 5 minutes.
+// carry the file name and expire after at most 5 minutes; streamed upload and download of a large
+// sealed file (T-543 meeting recordings).
+import { randomBytes } from 'node:crypto';
+import { Readable } from 'node:stream';
+import { buffer } from 'node:stream/consumers';
 import { disableRyukOnWindows, startSeaweed, type StartedSeaweed } from '@lavin/test-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { objectStore, type ObjectStore } from './index.ts';
+import {
+  objectStore,
+  openStream,
+  SEALED_STREAM_OVERHEAD,
+  sealStream,
+  type ObjectStore,
+} from './index.ts';
 
 disableRyukOnWindows();
 let seaweed: StartedSeaweed;
@@ -42,5 +52,21 @@ describe('SeaweedFS object store', () => {
 
     await store.remove('t/1/a.pdf');
     await expect(store.get('t/1/a.pdf')).rejects.toThrow();
+  });
+
+  it('streams a sealed file in and out without holding it whole', async () => {
+    const kek = { id: 'file:test', key: randomBytes(32) };
+    const video = randomBytes(12 * 1024 * 1024 + 5);
+    const chunks = Array.from({ length: 13 }, (_, index) =>
+      video.subarray(index * 1024 * 1024, (index + 1) * 1024 * 1024),
+    );
+    const sealed = sealStream(kek, Readable.from(chunks), 't/2/rec');
+    const length = video.length + SEALED_STREAM_OVERHEAD;
+    await store.putStream('t/2/rec', sealed.body, { length, contentType: 'application/octet-stream' });
+    const stored = await store.getStream('t/2/rec');
+    expect(stored.length).toBe(length);
+    const opened = openStream(kek, { ...sealed, body: stored.body }, 't/2/rec');
+    expect((await buffer(opened)).equals(video)).toBe(true);
+    await store.remove('t/2/rec');
   });
 });

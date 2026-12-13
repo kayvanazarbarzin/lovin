@@ -39,6 +39,12 @@ export {
   type CallTranscriptionDeps,
   type RetentionDeps,
 } from './modules/cti/index.ts';
+export {
+  collectMeetingRecordings,
+  meetingRecordingRoutes,
+  purgeExpiredMeetingRecordings,
+  type RecordingIntakeDeps,
+} from './modules/meetings/index.ts';
 // Browser tests of apps/web (T-116) run the tasks API in-process against real Keycloak tokens.
 export { aiRoutes, liveGateway } from './modules/ai/index.ts';
 export { channelRoutes } from './modules/channels/index.ts';

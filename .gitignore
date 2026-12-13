@@ -61,3 +61,4 @@ output/load/
 infra/compose/stt-models/
 infra/compose/stt-samples/
 infra/compose/stt-jobs/
+infra/compose/meet-recordings/

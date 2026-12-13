@@ -3,7 +3,10 @@
 // only that meeting's room and expire; a user without `meeting.room.join` gets 403, another team 404.
 // T-526 room policy: the organiser and chosen invitees get the moderator role, everyone else is a
 // member; invited customers wait in the lobby; `meet.*` settings cap the length per meeting type —
-// all only while `feature.meetings.room_policy` is on.
+// all only while `feature.meetings.room_policy` is on. T-543: only a moderator holding
+// `meeting.room.record` over the meeting gets `context.features.recording: true` (prosody's
+// filter_iq_jibri refuses a recording start without it), and only while
+// `feature.meetings.recording` is on; every other token says false.
 import { randomBytes, randomUUID } from 'node:crypto';
 import {
   GUEST_LOBBY_KEY,
@@ -285,5 +288,53 @@ describe('room policy (T-526)', () => {
       const link = `POST /meetings/${String(allowed.body['id'])}/invitees/${String(customer?.['id'])}/link`;
       expect(userOf(String((await call(sales, link)).body['token']))).not.toHaveProperty('lobby');
     });
+  });
+});
+
+const featuresOf = (token: string) =>
+  (decodeJwt(token)['context'] as { features: Record<string, unknown> }).features;
+
+async function featuresFor(person: (typeof people)[keyof typeof people], meetingId: string) {
+  const reply = await call(person, `POST /meetings/${meetingId}/token`);
+  expect(reply.status).toBe(200);
+  return featuresOf(String(reply.body['token']));
+}
+
+describe('recording (T-543)', () => {
+  const off = { recording: false, livestreaming: false };
+
+  async function meetingWithModerator() {
+    const body = meetingBody(1, 'جلسهٔ ضبط‌شدنی');
+    body.invitees = [
+      { user_id: people.agentA.id, moderator: true },
+      { user_id: people.outsider.id },
+      { name: 'سارا احمدی' },
+    ] as typeof body.invitees;
+    const created = await call(sales, 'POST /meetings', body);
+    expect(created.status).toBe(201);
+    const customer = (created.body['invitees'] as Json[]).find((row) => row['kind'] === 'customer');
+    return { id: String(created.body['id']), customerId: String(customer?.['id']) };
+  }
+
+  it('no token may record while feature.meetings.recording is off', async () => {
+    const meeting = await meetingWithModerator();
+    expect(await featuresFor(sales, meeting.id)).toEqual(off);
+  });
+
+  it('only a moderator with meeting.room.record gets the recording feature', async () => {
+    // feature.meetings.room_policy is still on from the room policy tests: invitees can moderate.
+    await setPolicy('feature.meetings.recording', true, 0);
+    const meeting = await meetingWithModerator();
+    // The organiser (sales_manager: meeting.room.record on the team) may record.
+    expect(await featuresFor(sales, meeting.id)).toEqual({ recording: true, livestreaming: false });
+    // A chosen moderator without meeting.room.record (sales_agent) and a member may not.
+    expect(await tokenOf(people.agentA, meeting.id)).toMatchObject({ moderator: true });
+    expect(await featuresFor(people.agentA, meeting.id)).toEqual(off);
+    expect(await featuresFor(people.outsider, meeting.id)).toEqual(off);
+    const link = await call(
+      sales,
+      `POST /meetings/${meeting.id}/invitees/${meeting.customerId}/link`,
+    );
+    expect(featuresOf(String(link.body['token']))).toEqual(off);
   });
 });

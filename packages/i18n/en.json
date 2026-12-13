@@ -2422,5 +2422,18 @@
   "calendar.publishHint.evidence": "Engagement {rate}% from {samples} posts ({clicks} clicks of {impressions} impressions)",
   "calendar.publishHint.notEnoughData": "Not enough data: no hour in the last {days} days has at least {min} posts with impressions and clicks, so the organisation's default times are suggested.",
   "calendar.publishHint.default": "Organisation default time",
-  "calendar.publishHint.none": "No free time for this channel in the next two weeks."
+  "calendar.publishHint.none": "No free time for this channel in the next two weeks.",
+  "meetingRecording.title": "Meeting recordings",
+  "meetingRecording.intro": "Recordings of meetings you can see. Files are stored encrypted, every download is recorded, and they are removed after the “Removed on” date.",
+  "meetingRecording.off": "Meeting recording is not turned on for this organisation.",
+  "meetingRecording.caption": "Meeting recordings",
+  "meetingRecording.meeting": "Meeting",
+  "meetingRecording.recordedAt": "Recorded",
+  "meetingRecording.size": "Size",
+  "meetingRecording.megabytes": "{size} MB",
+  "meetingRecording.retainUntil": "Removed on",
+  "meetingRecording.file": "File",
+  "meetingRecording.download": "Download",
+  "meetingRecording.empty": "No recordings.",
+  "meetingRecording.older": "Older recordings"
 }

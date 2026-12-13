@@ -1,6 +1,7 @@
 // Envelope encryption for stored files that must stay unreadable in the object store (call
 // recordings, T-218): each file gets its own random 256-bit key (AES-256-GCM); that key is stored
-// wrapped by the KEK. `aad` binds a sealed file and its wrapped key to one record.
+// wrapped by the KEK. `aad` binds a sealed file and its wrapped key to one record. Files too large
+// for memory use the streamed body of sealed-stream.ts with the same key wrapping.
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 const IV = 12;
@@ -41,7 +42,7 @@ export function sealFile(kek: WrappingKey, plaintext: Buffer, aad: string): Seal
   try {
     return {
       body: seal(fileKey, plaintext, aad),
-      wrappedKey: seal(kek.key, fileKey, kek.id + aad),
+      wrappedKey: wrapFileKey(kek, fileKey, aad),
       kekId: kek.id,
     };
   } finally {
@@ -49,10 +50,24 @@ export function sealFile(kek: WrappingKey, plaintext: Buffer, aad: string): Seal
   }
 }
 
+/** The file key wrapped by the KEK, bound to `aad`. */
+export function wrapFileKey(kek: WrappingKey, fileKey: Buffer, aad: string): Buffer {
+  return seal(kek.key, fileKey, kek.id + aad);
+}
+
+/** The file key; throws when the KEK or the record binding does not match. */
+export function unwrapFileKey(
+  kek: WrappingKey,
+  sealed: Pick<SealedFile, 'wrappedKey' | 'kekId'>,
+  aad: string,
+): Buffer {
+  if (sealed.kekId !== kek.id) throw new Error(`file is wrapped by another KEK (${sealed.kekId})`);
+  return open(kek.key, sealed.wrappedKey, kek.id + aad);
+}
+
 /** Throws when the KEK, the record binding or any byte does not match. */
 export function openFile(kek: WrappingKey, sealed: SealedFile, aad: string): Buffer {
-  if (sealed.kekId !== kek.id) throw new Error(`file is wrapped by another KEK (${sealed.kekId})`);
-  const fileKey = open(kek.key, sealed.wrappedKey, kek.id + aad);
+  const fileKey = unwrapFileKey(kek, sealed, aad);
   try {
     return open(fileKey, sealed.body, aad);
   } finally {
@@ -67,10 +82,9 @@ export function rewrapFileKey(
   sealed: Pick<SealedFile, 'wrappedKey' | 'kekId'>,
   aad: string,
 ): Pick<SealedFile, 'wrappedKey' | 'kekId'> {
-  if (sealed.kekId !== from.id) throw new Error(`file is wrapped by another KEK (${sealed.kekId})`);
-  const fileKey = open(from.key, sealed.wrappedKey, from.id + aad);
+  const fileKey = unwrapFileKey(from, sealed, aad);
   try {
-    return { wrappedKey: seal(to.key, fileKey, to.id + aad), kekId: to.id };
+    return { wrappedKey: wrapFileKey(to, fileKey, aad), kekId: to.id };
   } finally {
     fileKey.fill(0);
   }

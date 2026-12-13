@@ -24,7 +24,7 @@ import { createTranslationCache, translationRoutes } from './modules/translation
 import { crmRoutes } from './modules/crm/index.ts';
 import { quotaRoutes, salesRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
-import { meetingRoutes } from './modules/meetings/index.ts';
+import { meetingRecordingRoutes, meetingRoutes } from './modules/meetings/index.ts';
 import { notifyRoutes } from './modules/notify/index.ts';
 import { supportRoutes } from './modules/support/index.ts';
 import { tasksRoutes } from './modules/tasks/index.ts';
@@ -51,6 +51,8 @@ const failing = new Proxy(
   },
 ) as never;
 
+const webUrl = 'http://localhost:3000';
+
 export function contractModules({ pool, audit, kek, unreachableEngines }: ContractDeps) {
   const crm = cortezaCrm(cortezaClient({ baseUrl: 'http://127.0.0.1:9', token: () => '' }), {
     namespace: 'lavin_crm',
@@ -62,13 +64,7 @@ export function contractModules({ pool, audit, kek, unreachableEngines }: Contra
     iamRoutes({ pool, audit, directory: engine }),
     localeRoutes({ pool, audit }),
     organizationRoutes({ pool, audit }),
-    systemRoutes({
-      pool,
-      audit,
-      components: [],
-      startedAt: new Date(),
-      webUrl: 'http://localhost:3000',
-    }),
+    systemRoutes({ pool, audit, components: [], startedAt: new Date(), webUrl }),
     tasksRoutes({ pool, audit, engine: { complete: async () => undefined } }),
     workflowRoutes({ pool, audit, engine }),
     supportRoutes({ pool, audit }),
@@ -79,7 +75,7 @@ export function contractModules({ pool, audit, kek, unreachableEngines }: Contra
     inboxRoutes({ pool, audit }),
     broadcastRoutes({ pool, audit, segments: segmentContacts }),
     contentRoutes({ pool, audit, files: engine, engine }),
-    marketingRoutes({ pool, audit, webUrl: 'http://localhost:3000' }),
+    marketingRoutes({ pool, audit, webUrl }),
     analyticsRoutes({ pool, audit }),
     calendarRoutes({ pool, audit }),
     aiRoutes({ pool, audit, activationGate: promptActivationGate, startEvalRun: startRun }),
@@ -89,5 +85,6 @@ export function contractModules({ pool, audit, kek, unreachableEngines }: Contra
     salesRoutes({ pool, audit, crm, kek }),
     quotaRoutes({ pool, audit }),
     meetingRoutes({ pool, audit, crm, minter: { mint: async () => null } }),
+    meetingRecordingRoutes({ pool, audit, kek, store: null }),
   ];
 }

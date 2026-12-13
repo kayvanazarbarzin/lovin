@@ -31,7 +31,8 @@ try {
   const [from, to] = await Promise.all([loadKek(config.LAVIN_KEK_FILE), loadKek(target)]);
   const done = await rotateKek(pool, from, to);
   console.log(
-    `KEK ${from.id} → ${to.id}: ${done.secrets} secret(s), ${done.recordings} recording key(s) re-wrapped`,
+    `KEK ${from.id} → ${to.id}: ${done.secrets} secret(s), ${done.recordings} call and ` +
+      `${done.meetingRecordings} meeting recording key(s) re-wrapped`,
   );
   console.log('Next: set LAVIN_KEK_FILE to the new file and restart the API, worker and gateways.');
 } catch (error) {

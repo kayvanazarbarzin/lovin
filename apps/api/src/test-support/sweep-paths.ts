@@ -25,6 +25,7 @@ const RESOURCES: [prefix: string, params: Record<string, string>][] = [
   ['/workflows/definitions/{id}', { id: 'workflowDefinition' }],
   ['/workflows/tasks/{id}', { id: 'task' }],
   ['/cases/{id}', { id: 'case' }],
+  ['/meetings/recordings/{id}', { id: 'meetingRecording' }],
   ['/meetings/{id}', { id: 'meeting', inviteeId: 'invitee' }],
   ['/channels/accounts/{id}', { id: 'channelAccount' }],
   ['/channels/broadcasts/{id}', { id: 'broadcast' }],

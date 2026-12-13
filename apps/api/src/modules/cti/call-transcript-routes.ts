@@ -12,7 +12,6 @@ import { writeAudit, type AuditStore } from '../audit/index.ts';
 import {
   addCallVersion,
   callSegmentsInput,
-  decodeCursor,
   findCallTranscript,
   listCallTranscripts,
   RECORDING_VIEW,
@@ -21,6 +20,7 @@ import {
   type CallTranscriptDetail,
   type CallTranscriptRow,
 } from './call-transcripts.ts';
+import { decodeCursor } from '../../time-cursor.ts';
 import { actorOf } from './connection-http.ts';
 
 interface Deps {

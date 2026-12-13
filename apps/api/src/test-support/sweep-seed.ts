@@ -221,7 +221,20 @@ async function seedMeeting(add: Add, victim: Victim): Promise<Ids> {
     kind: 'customer',
     display_name: 'مهمان',
   });
-  return { salesDocument, meeting, invitee };
+  const recordingId = randomUUID();
+  const meetingRecording = await add('meet.recording', {
+    id: recordingId,
+    meeting_id: meeting,
+    source: `sweep-${recordingId}/sweepmeeting00001_2026-12-13-10-00-00.mp4`,
+    locator: `sweep/meet/recordings/${recordingId}`,
+    size_bytes: 0,
+    sha256: '0'.repeat(64),
+    kek_id: 'file:sweep',
+    wrapped_dek: Buffer.alloc(60),
+    recorded_at: new Date(),
+    retain_until: new Date(Date.now() + 86_400_000),
+  });
+  return { salesDocument, meeting, invitee, meetingRecording };
 }
 
 async function seedEval(add: Add, victim: Victim): Promise<Ids> {

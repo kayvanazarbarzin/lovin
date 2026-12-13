@@ -476,6 +476,10 @@ services:
   # (`token_affiliation`, shipped in the image); tokens with `lobby: true` (invited customers under
   # `meet.guest_lobby`) wait in the lobby (`token_lobby_ondemand` from the image's contrib plugins,
   # Apache-2.0, with `persistent_lobby`).
+  # Recording (T-543): `filter_iq_jibri` (shipped in the image) lets a Jibri start/stop through only
+  # for tokens whose `context.features.recording` is true, which the API sets only for moderators
+  # with meeting.room.record while `feature.meetings.recording` is on. JITSI_ENABLE_RECORDING=1 (with
+  # profile meet-record) turns recording on in Prosody, Jicofo and the web app.
   jitsi-web:
     profiles: [meet]
     image: jitsi/web:stable-11031@sha256:2183593bbbe1b5e27c368e3737efc51915ce7742de93f594e5ca7950c864c233
@@ -498,7 +502,11 @@ services:
       JVB_AUTH_PASSWORD: ${JITSI_JVB_PASSWORD}
       ENABLE_AUTO_OWNER: 'false'
       ENABLE_LOBBY: 'true'
-      XMPP_MODULES: persistent_lobby
+      ENABLE_RECORDING: ${JITSI_ENABLE_RECORDING:-0}
+      ENABLE_LIVESTREAMING: 'false'
+      JIBRI_XMPP_PASSWORD: ${JITSI_JIBRI_PASSWORD:-}
+      JIBRI_RECORDER_PASSWORD: ${JITSI_RECORDER_PASSWORD:-}
+      XMPP_MODULES: persistent_lobby,filter_iq_jibri
       XMPP_MUC_MODULES: token_affiliation,token_lobby_ondemand
       DEFAULT_LANGUAGE: fa
       TZ: UTC
@@ -531,6 +539,34 @@ services:
       <<: *jitsi-env
       JVB_ADVERTISE_IPS: ${JITSI_JVB_ADVERTISE_IPS:-127.0.0.1}
     depends_on: [jitsi-prosody]
+
+  # Profile meet-record (`pnpm stack:up:meet-record`, T-543, ADR-007): Jibri, one recording at a
+  # time per container (more at once: `--scale jitsi-jibri=N`). Built here from the pinned upstream
+  # Dockerfile with Debian's Chromium (BSD-3; the upstream amd64 image bundles Google Chrome, which
+  # is not on the licence allowlist). FFmpeg inside is a separate GPL program, never linked
+  # (docs/compliance/LICENSE-DECISION.md). Finished recordings land in MEET_RECORDINGS_DIR; the
+  # worker seals them into the object store, then deletes the folder.
+  jitsi-jibri:
+    profiles: [meet-record]
+    image: lavin-jibri:stable-11031
+    build:
+      context: https://github.com/jitsi/docker-jitsi-meet.git#aa764157b47f56d6f6fe5acafccdfd2627c672a0:jibri
+      args:
+        BASE_TAG: stable-11031@sha256:524f50ff57f231d094345764909c9381f2d83e26811381e0503f4efa887ddbea
+        USE_CHROMIUM: '1'
+    restart: unless-stopped
+    networks: [meet]
+    shm_size: 2gb
+    cap_add: [SYS_ADMIN]
+    volumes:
+      - ${MEET_RECORDINGS_DIR:-./meet-recordings}:/config/recordings
+      - ./jibri/finalize.sh:/opt/lavin/finalize.sh:ro
+    environment:
+      <<: *jitsi-env
+      DISPLAY: ':0'
+      JIBRI_RECORDING_DIR: /config/recordings
+      JIBRI_FINALIZE_RECORDING_SCRIPT_PATH: /opt/lavin/finalize.sh
+    depends_on: [jitsi-jicofo]
 
   # Profile obs (`pnpm stack:up:obs`, T-018, all Apache-2.0): set OTEL_EXPORTER_OTLP_ENDPOINT for
   # web/api/worker to the Collector. UIs: Jaeger :16686, Prometheus :9090, VictoriaLogs :9428,

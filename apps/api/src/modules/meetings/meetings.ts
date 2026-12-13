@@ -9,6 +9,24 @@ import { writeAudit } from '../audit/index.ts';
 
 export const JOIN = 'meeting.room.join';
 export const CREATE = 'meeting.room.create';
+export const RECORD = 'meeting.room.record';
+export const RECORDING_VIEW = 'meeting.recording.view';
+type MeetingPermission = typeof JOIN | typeof CREATE | typeof RECORD | typeof RECORDING_VIEW;
+/** T-543: starting, listing and serving recordings only while this flag is on (PRD §4). */
+export const RECORDING_FEATURE = 'feature.meetings.recording' as const;
+
+/** The meeting rows (alias `m`) in the caller's scope for `permission`. */
+export const meetingScope = (access: Access, permission: MeetingPermission, first: number) =>
+  scopeFilter(access, permission, {
+    columns: {
+      tenant: 'm.tenant_id',
+      businessUnit: 'm.business_unit_id',
+      team: 'm.team_id',
+      assignee: 'm.created_by',
+      owner: 'm.created_by',
+    },
+    firstParameter: first,
+  });
 
 export interface MeetingRow {
   id: string;
@@ -68,18 +86,9 @@ const COLUMNS = `m.id, m.room_name, m.title, m.related_type, m.related_id, m.con
 export async function findMeeting(
   db: Queryable,
   access: Access,
-  input: { id: string; permission: typeof JOIN | typeof CREATE },
+  input: { id: string; permission: MeetingPermission },
 ): Promise<MeetingRow | undefined> {
-  const scope = scopeFilter(access, input.permission, {
-    columns: {
-      tenant: 'm.tenant_id',
-      businessUnit: 'm.business_unit_id',
-      team: 'm.team_id',
-      assignee: 'm.created_by',
-      owner: 'm.created_by',
-    },
-    firstParameter: 4,
-  });
+  const scope = meetingScope(access, input.permission, 4);
   // Invitations count for join only: for other permissions $3 is null and matches nobody.
   const invitedUser = input.permission === JOIN ? (access.userId ?? null) : null;
   const { rows } = await db.query<MeetingRow>(

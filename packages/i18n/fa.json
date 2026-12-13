@@ -2422,5 +2422,18 @@
   "calendar.publishHint.evidence": "نرخ تعامل {rate}٪ از {samples} انتشار ({clicks} کلیک از {impressions} نمایش)",
   "calendar.publishHint.notEnoughData": "دادهٔ کافی نیست: هیچ ساعتی در {days} روز گذشته دست‌کم {min} انتشار با آمار نمایش و کلیک ندارد؛ زمان‌های پیش‌فرض سازمان پیشنهاد شده‌اند.",
   "calendar.publishHint.default": "زمان پیش‌فرض سازمان",
-  "calendar.publishHint.none": "در دو هفتهٔ آینده زمان آزادی برای این کانال پیدا نشد."
+  "calendar.publishHint.none": "در دو هفتهٔ آینده زمان آزادی برای این کانال پیدا نشد.",
+  "meetingRecording.title": "ضبط جلسه‌های آنلاین",
+  "meetingRecording.intro": "ضبط جلسه‌هایی که به آن‌ها دسترسی دارید. فایل‌ها رمزشده نگهداری می‌شوند، هر دانلود ثبت می‌شود و پس از تاریخ «حذف خودکار» پاک می‌شوند.",
+  "meetingRecording.off": "ضبط جلسه‌ها برای این سازمان روشن نیست.",
+  "meetingRecording.caption": "ضبط جلسه‌ها",
+  "meetingRecording.meeting": "جلسه",
+  "meetingRecording.recordedAt": "زمان ضبط",
+  "meetingRecording.size": "حجم",
+  "meetingRecording.megabytes": "{size} مگابایت",
+  "meetingRecording.retainUntil": "حذف خودکار",
+  "meetingRecording.file": "فایل",
+  "meetingRecording.download": "دانلود",
+  "meetingRecording.empty": "ضبطی نیست.",
+  "meetingRecording.older": "ضبط‌های قدیمی‌تر"
 }

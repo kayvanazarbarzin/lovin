@@ -32,6 +32,8 @@ import {
   MAX_MINUTES_CUSTOMER_KEY,
   MAX_MINUTES_INTERNAL_KEY,
   meetingMinutesSchema,
+  RECORDING_DAYS_KEY,
+  recordingDaysSchema,
 } from './meet-policy.ts';
 import { SMART_PUBLISH_KEY, smartPublishSchema } from './smart-publish.ts';
 import {
@@ -93,6 +95,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [SMART_PUBLISH_KEY]: smartPublishSchema,
   [MAX_MINUTES_INTERNAL_KEY]: meetingMinutesSchema,
   [MAX_MINUTES_CUSTOMER_KEY]: meetingMinutesSchema,
+  [RECORDING_DAYS_KEY]: recordingDaysSchema,
   ...CRM_LIST_SCHEMAS,
 };
 
