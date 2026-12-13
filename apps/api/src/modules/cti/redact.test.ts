@@ -27,6 +27,30 @@ describe('redactSegments', () => {
     );
   });
 
+  it('replaces numbers written with other separators and one right after an .ir address', () => {
+    const cases = [
+      ['کارت ۶۰۳۷  ۹۹۱۸  ۱۲۳۴  ۵۶۷۸ است', `کارت ${NUMBER_MARK} است`],
+      ['کارت ۶۰۳۷\u00a0۹۹۱۸\u00a0۱۲۳۴\u00a0۵۶۷۸ است', `کارت ${NUMBER_MARK} است`],
+      ['card 6037.9918.1234.5678 ok', `card ${NUMBER_MARK} ok`],
+      ['کارتم ۶۰۳۷، ۹۹۱۸، ۱۲۳۴، ۵۶۷۸ است', `کارتم ${NUMBER_MARK} است`],
+      ['ایمیلم ali@shirkat.ir ۰۹۱۲۳۴۵۶۷۸۹ هست', `ایمیلم ${EMAIL_MARK} ${NUMBER_MARK} هست`],
+      ['mail me ali@co.ir 09123456789', `mail me ${EMAIL_MARK} ${NUMBER_MARK}`],
+    ];
+    for (const [text, expected] of cases) expect(one(text ?? '').segments[0]?.text).toBe(expected);
+  });
+
+  it('takes linear time on long words without @', () => {
+    const word = 'س'.repeat(1000);
+    const segments = Array.from({ length: 450 }, () => ({ text: `${word} ${word}` }));
+    const started = performance.now();
+    expect(redactSegments(segments).count).toBe(0);
+    expect(performance.now() - started).toBeLessThan(1000);
+    const almost = `${'a'.repeat(200_000)}@`;
+    const again = performance.now();
+    redactSegments([{ text: almost }]);
+    expect(performance.now() - again).toBeLessThan(1000);
+  });
+
   it('finds a number split across segments and keeps the other fields', () => {
     const result = redactSegments([
       { start: 0, end: 2, text: 'کارتم ۶۰۳۷ ۹۹۷۵' },

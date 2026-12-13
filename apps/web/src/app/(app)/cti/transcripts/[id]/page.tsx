@@ -39,7 +39,7 @@ export default async function CallTranscriptPage({ params }: { params: Promise<{
       <Link className="text-sm underline" href="/cti/transcripts">
         {t('callTranscript.back')}
       </Link>
-      <CallTranscriptReview key={transcript.version} transcript={transcript} />
+      <CallTranscriptReview transcript={transcript} />
     </main>
   );
 }

@@ -2222,15 +2222,16 @@ paths:
       summary: صف بازبینی متن تماس‌های ضبط‌شده (T-522، CTI-008)؛ فقط خلاصه، بدون متن
       description: >-
         cti.recording.view با scope کارشناس تماس؛ متن حذف‌شده یا متن تماسی که ضبطش پاک شده دیده نمی‌شود.
-        مرتب‌سازی از جدید به قدیم؛ صفحهٔ بعد با before = created_at آخرین ردیف.
+        مرتب‌سازی از جدید به قدیم؛ صفحهٔ بعد با cursor = next_cursor پاسخ قبلی (cursor نامعتبر → 400).
       x-permission: cti.recording.view
       x-feature: feature.cti.transcription
       parameters:
         - { name: status, in: query, required: false, schema: { type: string, enum: [queued, running, review, reviewed, failed] } }
-        - { name: before, in: query, required: false, schema: { type: string, format: date-time } }
+        - { $ref: '#/components/parameters/Cursor' }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
       responses:
-        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CallTranscriptSummary' } } } } } } }
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items, next_cursor], properties: { items: { type: array, items: { $ref: '#/components/schemas/CallTranscriptSummary' } }, next_cursor: { type: [string, 'null'] } } } } } }
+        '400': { description: VALIDATION_FAILED (cursor نامعتبر), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /cti/transcripts/{id}:

@@ -12,6 +12,7 @@ import { writeAudit, type AuditStore } from '../audit/index.ts';
 import {
   addCallVersion,
   callSegmentsInput,
+  decodeCursor,
   findCallTranscript,
   listCallTranscripts,
   RECORDING_VIEW,
@@ -93,20 +94,22 @@ const toDetail = (row: CallTranscriptDetail) => ({
 function listRoute(app: App, deps: Deps) {
   const query = z.object({
     status: z.enum(STATUSES).optional(),
-    before: z.iso.datetime().optional(),
+    cursor: z.string().max(200).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
   });
   const schema = {
     tags: ['cti'],
     querystring: query,
-    response: { 200: z.object({ items: z.array(summary) }) },
+    response: { 200: z.object({ items: z.array(summary), next_cursor: z.string().nullable() }) },
   };
-  app.get('/cti/transcripts', { config, schema }, async (request) => {
+  app.get('/cti/transcripts', { config, schema }, async (request, reply) => {
     if (!request.access) throw new Error('permission guard did not run');
-    const { status, before, limit } = request.query;
-    const input = { status, before: before ? new Date(before) : undefined, limit };
-    const rows = await listCallTranscripts(deps.pool, request.access, input);
-    return { items: rows.map(toSummary) };
+    const { status, limit } = request.query;
+    const cursor = decodeCursor(request.query.cursor);
+    if (request.query.cursor && !cursor)
+      return sendProblem(request, reply, { status: 400, code: 'VALIDATION_FAILED' });
+    const page = await listCallTranscripts(deps.pool, request.access, { status, cursor, limit });
+    return { items: page.rows.map(toSummary), next_cursor: page.next };
   });
 }
 

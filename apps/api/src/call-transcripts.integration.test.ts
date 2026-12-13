@@ -5,7 +5,8 @@
 // redacted, waiting for review; calls of other queues and tenants without the flag are not
 // transcribed. Without cti.recording.view the API answers 403, outside the caller's scope 404;
 // every read is audited. A person's correction is a new redacted, audited version (stale If-Match
-// 412). Retention deletes the transcript with its recording. A used-up budget pauses the job.
+// 412). Retention deletes the transcript with its recording. Pausing, retrying and paging:
+// call-transcripts-queue.integration.test.ts.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { loadAccess } from '@lavin/authz';
 import { objectStore, type ObjectStore } from '@lavin/files';
@@ -50,7 +51,7 @@ let seaweed: StartedSeaweed;
 let gateway: FakeGateway;
 let app: Awaited<ReturnType<typeof buildApp>>;
 let people: Record<'reviewer' | 'own' | 'operator' | 'supervisor' | 'otherTeam', TestPerson>;
-const recordings = { support: '', sales: '', off: '', budget: '' };
+const recordings = { support: '', sales: '', off: '' };
 type Json = Record<string, unknown>;
 
 const SPOKEN = [
@@ -267,28 +268,6 @@ describe('T-522 call transcription', () => {
     ]);
   });
 
-  it('pauses a job for an hour when the speech-to-text budget is used up', async () => {
-    recordings.budget = await sealedRecording(
-      { pool, store, kek },
-      {
-        tenant: tenants.on,
-        connection: await connectionOf(tenants.on),
-        agent: null,
-        queue: 'support',
-      },
-    );
-    expect(await queueCallTranscripts(pool)).toBe(1);
-    gateway.replies.push({ status: 429, body: { code: 'STT_BUDGET_EXCEEDED' } });
-    expect(await run()).toBe(true);
-    const paused = await pool.query<{ status: string; attempts: number; waits: boolean }>(
-      `SELECT status, attempts, lease_until > now() + interval '50 minutes' AS waits
-         FROM call.transcript WHERE recording_id = $1`,
-      [recordings.budget],
-    );
-    expect(paused.rows[0]).toEqual({ status: 'queued', attempts: 0, waits: true });
-    expect(await run()).toBe(false);
-  });
-
   it('retention deletes the transcript with its recording', async () => {
     const id = String((await transcriptOf(recordings.support))?.['id']);
     await pool.query(
@@ -307,11 +286,3 @@ describe('T-522 call transcription', () => {
     expect(deleted[0]?.changes).toMatchObject({ transcript_deleted: true });
   });
 });
-
-async function connectionOf(tenant: string) {
-  const { rows } = await pool.query<{ id: string }>(
-    'SELECT id FROM call.pbx_connection WHERE tenant_id = $1',
-    [tenant],
-  );
-  return rows[0]?.id ?? '';
-}

@@ -1,14 +1,12 @@
 // Call transcription jobs (T-522, CTI-008, ADR-010 §3/§5), run by apps/worker. A transcript row is
 // queued for every sealed recording of a tenant with `feature.cti.transcription` on whose call
 // the tenant's queue policy (cti.transcription_queues) allows. One job at a time is claimed (lease,
-// at most two attempts): the sealed recording is opened, converted to 16 kHz mono in a private temp
-// directory removed afterwards, and sent to the AI gateway's speech to text. The redacted segments
-// become version 1, waiting for review. Logs and errors carry ids and codes, never text. A month's
-// speech-to-text budget used up puts the job back for an hour without spending an attempt.
+// at most two attempts): the sealed recording is opened and converted to 16 kHz mono in memory
+// (decrypted audio never touches the disk) and sent to the AI gateway's speech to text. The redacted
+// segments become version 1, waiting for review. Logs and errors carry ids and codes, never text.
+// When the service refuses (budget used up, not configured, unreachable) no attempt is spent and the
+// tenant's other waiting calls wait too; a recording that cannot be transcribed fails at once.
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { openFile, type ObjectStore } from '@lavin/files';
 import { isFeatureEnabled, readTranscriptionQueues, type Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
@@ -36,7 +34,21 @@ interface Job {
 
 const MAX_ATTEMPTS = 2;
 const STT_WAIT_MS = 2 * 3600_000;
-const BUDGET_PAUSE = '1 hour';
+/** The service, not the recording, refused: how long the tenant's waiting calls wait. */
+const PAUSES: Readonly<Record<string, string>> = {
+  STT_BUDGET_EXCEEDED: '1 hour',
+  PROVIDER_NOT_CONFIGURED: '15 minutes',
+  AI_GATEWAY_FAILED: '5 minutes',
+};
+/** The recording itself cannot be transcribed: no second attempt. */
+const FINAL = new Set([
+  'RECORDING_GONE',
+  'RECORDING_FORMAT_UNSUPPORTED',
+  'RECORDING_TOO_LONG',
+  'STT_UNSUPPORTED_AUDIO',
+  'STT_AUDIO_TOO_LONG',
+]);
+const RETRY_AFTER = '10 minutes';
 const CLAIM = `
   UPDATE call.transcript SET status = 'running', attempts = attempts + 1, updated_at = now(),
          lease_until = now() + make_interval(secs => $1::double precision / 1000)
@@ -68,25 +80,31 @@ export async function queueCallTranscripts(pool: Pool, batch = 100) {
   return queued;
 }
 
-/** Puts a running job back, fails it, or (budget used up) pauses it; nothing if it was removed. */
+/** Puts a running job back for a later try, fails it, or pauses the tenant's waiting calls. */
 async function settle(pool: Pool, job: Job, code: string) {
-  if (code === 'STT_BUDGET_EXCEEDED') {
+  const wait = PAUSES[code];
+  if (wait) {
     await pool.query(
-      `UPDATE call.transcript SET status = 'queued', attempts = attempts - 1, updated_at = now(),
-              lease_until = now() + $2::interval WHERE id = $1 AND status = 'running'`,
-      [job.id, BUDGET_PAUSE],
+      `UPDATE call.transcript SET status = 'queued', updated_at = now(),
+              attempts = attempts - CASE WHEN id = $1 THEN 1 ELSE 0 END,
+              lease_until = now() + $3::interval
+        WHERE (id = $1 AND status = 'running')
+           OR (tenant_id = $2 AND status = 'queued'
+               AND coalesce(lease_until, now()) < now() + $3::interval)`,
+      [job.id, job.tenant_id, wait],
     );
     return;
   }
-  const final = job.attempts >= MAX_ATTEMPTS;
+  const final = FINAL.has(code) || job.attempts >= MAX_ATTEMPTS;
   await pool.query(
-    `UPDATE call.transcript SET status = $2, error = $3, lease_until = NULL, updated_at = now()
+    `UPDATE call.transcript SET status = $2, error = $3, updated_at = now(),
+            lease_until = CASE WHEN $2::text = 'queued' THEN now() + $4::interval END
       WHERE id = $1 AND status = 'running'`,
-    [job.id, final ? 'failed' : 'queued', final ? code : null],
+    [job.id, final ? 'failed' : 'queued', final ? code : null, RETRY_AFTER],
   );
 }
 
-async function hear(deps: CallTranscriptionDeps, job: Job, dir: string) {
+async function hear(deps: CallTranscriptionDeps, job: Job) {
   const { rows } = await deps.pool.query<{ locator: string; wrapped_dek: Buffer; kek_id: string }>(
     `SELECT locator, wrapped_dek, kek_id FROM call.recording
       WHERE id = $1 AND storage = 'object_store' AND deleted_at IS NULL AND retain_until > now()`,
@@ -99,8 +117,7 @@ async function hear(deps: CallTranscriptionDeps, job: Job, dir: string) {
     wrappedKey: recording.wrapped_dek,
     kekId: recording.kek_id,
   };
-  const file = join(dir, 'speech.wav');
-  await writeFile(file, speechWav(openFile(deps.kek, sealed, recording.locator)), { mode: 0o600 });
+  const audio = speechWav(openFile(deps.kek, sealed, recording.locator));
   const timeoutMs = deps.timeoutMs ?? STT_WAIT_MS;
   await deps.pool.query(
     `UPDATE call.transcript SET lease_until = now() + make_interval(secs => $2::double precision / 1000)
@@ -108,7 +125,7 @@ async function hear(deps: CallTranscriptionDeps, job: Job, dir: string) {
     [job.id, timeoutMs + 60_000],
   );
   try {
-    return await transcribeFile(deps.gateway, { file, correlationId: job.id, timeoutMs });
+    return await transcribeFile(deps.gateway, { audio, correlationId: job.id, timeoutMs });
   } catch (error) {
     if (error instanceof GatewayError) return error.code;
     throw error;
@@ -160,9 +177,8 @@ export async function runCallTranscription(deps: CallTranscriptionDeps) {
     await settle(deps.pool, job, 'TRANSCRIPTION_TIMEOUT');
     return true;
   }
-  const dir = await mkdtemp(join(tmpdir(), 'lavin-call-'));
   try {
-    const heard = await hear(deps, job, dir);
+    const heard = await hear(deps, job);
     if (typeof heard === 'string') await settle(deps.pool, job, heard);
     else await store(deps.pool, job, heard);
   } catch (error) {
@@ -171,8 +187,6 @@ export async function runCallTranscription(deps: CallTranscriptionDeps) {
     const coded = error instanceof Error && /^[A-Z][A-Z_]+$/.test(error.message);
     await settle(deps.pool, job, coded ? error.message : 'TRANSCRIPTION_FAILED');
     if (!coded) throw error;
-  } finally {
-    await rm(dir, { recursive: true, force: true });
   }
   return true;
 }

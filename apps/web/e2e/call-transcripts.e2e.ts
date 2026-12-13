@@ -164,6 +164,9 @@ test('a supervisor corrects a call transcript, saved redacted and reviewed', asy
   await form.getByLabel('متن بخش ۲').fill('لطفا با ۰۹۱۲۳۴۵۶۷۸۹ تماس بگیرید');
   await form.getByRole('button', { name: 'ذخیرهٔ نسخهٔ تازه' }).click();
   await expect(form.getByRole('status')).toContainText('نسخهٔ ۲ ذخیره شد.');
+  // The saved version replaces the form's text (redacted) and the notice stays.
+  await expect(form.getByLabel('متن بخش ۲')).toHaveValue('لطفا با [#] تماس بگیرید');
+  await expect(form.getByRole('status')).toContainText('نسخهٔ ۲ ذخیره شد.');
   const { rows } = await pool.query<{ origin: string; text: string; status: string }>(
     `SELECT v.origin, v.segments -> 1 ->> 'text' AS text, t.status FROM call.transcript t
        JOIN call.transcript_version v ON v.transcript_id = t.id AND v.number = t.current_version

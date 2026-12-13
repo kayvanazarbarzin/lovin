@@ -66,5 +66,13 @@ describe('speechWav', () => {
     expect(() => speechWav(Buffer.from('not a wav file at all'))).toThrow(
       'RECORDING_FORMAT_UNSUPPORTED',
     );
+    // WAVE_FORMAT_EXTENSIBLE without a PCM sub-format
+    const extensible = wav({ rate: 8000, channels: 1, seconds: 0.1, hertz: 1000, code: 0xfffe });
+    expect(() => speechWav(extensible)).toThrow('RECORDING_FORMAT_UNSUPPORTED');
+  });
+
+  it('refuses a recording longer than four hours before converting it', () => {
+    const long = wav({ rate: 1, channels: 1, seconds: 4 * 3600 + 1, hertz: 0 });
+    expect(() => speechWav(long)).toThrow('RECORDING_TOO_LONG');
   });
 });

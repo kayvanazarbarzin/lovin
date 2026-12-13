@@ -100,6 +100,13 @@ function useSegments(props: SegmentsFormProps) {
   const [segments, setSegments] = useState(props.segments);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [shown, setShown] = useState(props.version);
+  if (shown !== props.version) {
+    // The saved version came back (router.refresh): show its redacted text and keep the notice,
+    // which a remount would wipe before a screen reader announces it.
+    setShown(props.version);
+    setSegments(props.segments);
+  }
   const save = async () => {
     setBusy(true);
     setNotice('');

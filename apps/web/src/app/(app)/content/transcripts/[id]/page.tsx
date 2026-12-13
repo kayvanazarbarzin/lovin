@@ -38,7 +38,7 @@ export default async function TranscriptPage({ params }: { params: Promise<{ id:
       <a className="text-sm underline" href={`/content/assets/${transcript.asset_id}/transcripts`}>
         {t('transcript.back')}
       </a>
-      <TranscriptEditor key={transcript.version} transcript={transcript} canEdit={canEdit} />
+      <TranscriptEditor transcript={transcript} canEdit={canEdit} />
     </main>
   );
 }

@@ -21,6 +21,8 @@ const HEADINGS = [
   'callTranscript.updated',
 ] as const;
 const PAGE = 50;
+// The API's paging cursor is base64url; anything else in the address is dropped, not forwarded.
+const CURSOR = /^[A-Za-z0-9_-]{1,200}$/;
 
 function Row(props: { item: CallTranscriptSummary; t: Translate; when: (iso: string) => string }) {
   const { item, t, when } = props;
@@ -90,25 +92,25 @@ function Filters({ status, t }: { status: string; t: Translate }) {
 }
 
 export default async function CallTranscriptsPage(props: {
-  searchParams: Promise<{ status?: string; before?: string }>;
+  searchParams: Promise<{ status?: string; cursor?: string }>;
 }) {
   const t = await getT();
   const search = await props.searchParams;
   const status = statusFilter(search.status);
-  const before = search.before && !Number.isNaN(Date.parse(search.before)) ? search.before : null;
+  const cursor = search.cursor && CURSOR.test(search.cursor) ? search.cursor : null;
   const session = await requireSession('/cti/transcripts');
   const query = new URLSearchParams({ limit: String(PAGE) });
   if (status !== 'all') query.set('status', status);
-  if (before) query.set('before', new Date(before).toISOString());
+  if (cursor) query.set('cursor', cursor);
   const response = await apiFetch(session, `/cti/transcripts?${query.toString()}`);
   if (response.status === 403) return <Forbidden title="callTranscript.title" />;
   if (!response.ok && response.status !== 404) throw new Error(`transcripts: ${response.status}`);
-  const items = response.ok
-    ? ((await response.json()) as { items: CallTranscriptSummary[] }).items
+  const page = response.ok
+    ? ((await response.json()) as { items: CallTranscriptSummary[]; next_cursor: string | null })
     : null;
-  const last = items?.length === PAGE ? items.at(-1) : undefined;
-  const older = last
-    ? `/cti/transcripts?status=${status}&before=${encodeURIComponent(last.created_at)}`
+  const items = page?.items ?? null;
+  const older = page?.next_cursor
+    ? `/cti/transcripts?status=${status}&cursor=${encodeURIComponent(page.next_cursor)}`
     : null;
   return (
     <main className="flex flex-col gap-4 p-6">

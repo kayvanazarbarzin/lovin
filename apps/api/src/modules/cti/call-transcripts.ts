@@ -80,21 +80,49 @@ const LIVE = `t.status <> 'deleted' AND r.deleted_at IS NULL AND r.retain_until 
 const scoped = (access: Access, firstParameter: number) =>
   callScope(access, RECORDING_VIEW, firstParameter);
 
-/** Newest first; the review queue is `status = review`. */
+/** A page's position: creation time to the microsecond and id (many rows share one `now()`). */
+interface Cursor {
+  at: string;
+  id: string;
+}
+
+export function decodeCursor(cursor: string | undefined): Cursor | null {
+  if (!cursor) return null;
+  const [at = '', id = ''] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+  const valid =
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(at) && /^[0-9a-f-]{36}$/.test(id);
+  return valid ? { at, id } : null;
+}
+
+const encodeCursor = (row: { cursor_at: string; id: string }) =>
+  Buffer.from(`${row.cursor_at}|${row.id}`, 'utf8').toString('base64url');
+
+/** Newest first; the review queue is `status = review`. `next_cursor` when there may be more. */
 export async function listCallTranscripts(
   db: Queryable,
   access: Access,
-  input: { status?: TranscriptStatus | undefined; before?: Date | undefined; limit: number },
+  input: { status?: TranscriptStatus | undefined; cursor: Cursor | null; limit: number },
 ) {
-  const scope = scoped(access, 4);
-  const { rows } = await db.query<CallTranscriptRow>(
-    `SELECT DISTINCT ${COLUMNS} FROM ${FROM}
+  const scope = scoped(access, 5);
+  const { rows } = await db.query<CallTranscriptRow & { cursor_at: string }>(
+    `SELECT DISTINCT ${COLUMNS},
+            to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_at
+       FROM ${FROM}
       WHERE ${LIVE} AND ($1::text IS NULL OR t.status = $1)
-        AND ($2::timestamptz IS NULL OR t.created_at < $2) AND ${scope.text}
-      ORDER BY t.created_at DESC LIMIT $3`,
-    [input.status ?? null, input.before ?? null, input.limit, ...scope.values],
+        AND ($2::timestamptz IS NULL OR (t.created_at, t.id) < ($2::timestamptz, $3::uuid))
+        AND ${scope.text}
+      ORDER BY t.created_at DESC, t.id DESC LIMIT $4`,
+    [
+      input.status ?? null,
+      input.cursor?.at ?? null,
+      input.cursor?.id ?? null,
+      input.limit + 1,
+      ...scope.values,
+    ],
   );
-  return rows;
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  return { rows: page, next: rows.length > input.limit && last ? encodeCursor(last) : null };
 }
 
 /** The transcript with its current version, when the caller may view the call's recording. */

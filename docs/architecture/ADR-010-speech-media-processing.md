@@ -121,14 +121,19 @@ typing_extensions) for the STT container.
   attempts): every 30 s the worker queues live object-store recordings of tenants with
   `feature.cti.transcription` on whose queue the setting `cti.transcription_queues` allows (`all`
   by default, or named queues), then transcribes the oldest. Polling only: no outbox event yet
-  (T-523 adds the one its summary needs). A used-up STT budget (429) returns the attempt and pauses
-  the job for an hour.
+  (T-523 adds the one its summary needs). When the service refuses (budget used up: 1 h; not
+  configured: 15 min; unreachable or a garbled reply: 5 min) the attempt is returned and the
+  tenant's other waiting calls wait as long; any other failure is tried once more after 10 min; a
+  recording the service cannot take (gone, not PCM, over 4 h, format or length refused) fails at
+  once. The review queue pages by an opaque `(created_at, id)` cursor (µs precision).
 - The API opens the sealed 8 kHz PBX recording with the KEK and resamples it to 16 kHz mono PCM16
-  in TypeScript (channels averaged; linear interpolation up, window mean down) into a 0600 file in
-  a private temp directory: no media-worker job for a WAV the PBX writes. Checked with the real
+  in TypeScript (channels averaged on the fly; linear interpolation up, window mean down) in memory
+  and sends it from there: decrypted call audio never touches the disk, and no media-worker job is
+  needed for a WAV the PBX writes. Checked with the real
   model (`test:stt`): three FLEURS sentences brought to 8 kHz, 85.9% of heard words in the text.
 - Stricter than §5: **no raw text is stored at all.** Before storage, runs of 7 or more digits
-  (Persian, Arabic or Latin; spaces, hyphens, `+`, `IR` between them; across segment boundaries)
+  (Persian, Arabic or Latin; between digits up to three spaces/ZWNJs, one hyphen, dash or dot, or a
+  comma and a space; `+` or `IR` before them; across segment boundaries)
   become `[#]` and e-mail addresses `[@]`; a person's correction is redacted the same way. Numbers
   spoken as words are not caught; the human review is the backstop.
 - Reading and review need `cti.recording.view` on the call's scope, which is its agent's: own,
