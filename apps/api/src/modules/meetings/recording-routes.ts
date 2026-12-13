@@ -66,6 +66,20 @@ function listRoute(app: App, deps: MeetingRecordingDeps) {
   });
 }
 
+/** The decrypted video; the object store's response ends with it, or at once if opening fails. */
+async function openVideo(store: ObjectStore, kek: Kek, found: RecordingRow) {
+  const stored = await store.getStream(found.locator);
+  try {
+    const sealed = { body: stored.body, wrappedKey: found.wrapped_dek, kekId: found.kek_id };
+    const video = openStream(kek, sealed, found.locator);
+    video.once('close', () => stored.body.destroy());
+    return video;
+  } catch (error) {
+    stored.body.destroy();
+    throw error;
+  }
+}
+
 function fileRoute(app: App, deps: MeetingRecordingDeps) {
   const schema = { tags: ['meetings'], params: z.object({ id: z.guid() }) };
   app.get('/meetings/recordings/:id/file', { config, schema }, async (request, reply) => {
@@ -75,9 +89,7 @@ function fileRoute(app: App, deps: MeetingRecordingDeps) {
       return sendDenied(deps.audit, request, reply, { status: 404, action: RECORDING_VIEW });
     if (!deps.store)
       return sendProblem(request, reply, { status: 503, code: 'STORAGE_NOT_CONFIGURED' });
-    const stored = await deps.store.getStream(found.locator);
-    const sealed = { body: stored.body, wrappedKey: found.wrapped_dek, kekId: found.kek_id };
-    const video = openStream(deps.kek, sealed, found.locator);
+    // Audited before anything is opened, so no stream or key is left behind if the audit fails.
     await writeAudit(deps.pool, {
       tenant_id: found.tenant_id,
       actor_type: 'user',
@@ -89,6 +101,7 @@ function fileRoute(app: App, deps: MeetingRecordingDeps) {
       outcome: 'success',
       correlation_id: request.id,
     });
+    const video = await openVideo(deps.store, deps.kek, found);
     return reply
       .header('cache-control', 'no-store')
       .header('content-length', found.size_bytes)

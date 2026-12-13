@@ -18,22 +18,33 @@ const INTAKE_IDLE_MS = 30_000;
 const RETENTION_IDLE_MS = 60 * 60_000;
 
 export interface MeetingRecordingJobs {
-  intake: RecordingIntakeDeps | null;
+  /** The intake, or why it cannot run although MEET_RECORDINGS_DIR is set (a failing job). */
+  intake: RecordingIntakeDeps | string | null;
   retention: { pool: pg.Pool; store: ObjectStore } | null;
 }
+
+// Recordings Jibri writes would stay unencrypted on disk: say so on the health endpoint.
+const MISCONFIGURED =
+  'MEET_RECORDINGS_DIR is set but object storage or LAVIN_KEK_FILE is not: recordings are not taken in';
 
 export async function meetingRecordingJobs(
   config: WorkerConfig,
   lavin: pg.Pool,
   files: FileServices | null,
 ): Promise<MeetingRecordingJobs> {
-  if (!files) return { intake: null, retention: null };
-  const retention = { pool: lavin, store: files.store };
-  if (!config.meetRecordingsDir || !config.kekFile) return { intake: null, retention };
-  const kek = await loadKek(config.kekFile);
   const directory = config.meetRecordingsDir;
+  if (!files) return { intake: directory ? MISCONFIGURED : null, retention: null };
+  const retention = { pool: lavin, store: files.store };
+  if (!directory) return { intake: null, retention };
+  if (!config.kekFile) return { intake: MISCONFIGURED, retention };
+  const kek = await loadKek(config.kekFile);
   return { intake: { pool: lavin, store: files.store, kek, directory }, retention };
 }
+
+const intakeStep = (intake: RecordingIntakeDeps | string) =>
+  typeof intake === 'string'
+    ? () => Promise.reject(new Error(intake))
+    : () => collectMeetingRecordings(intake);
 
 export function meetingRecordings(jobs: MeetingRecordingJobs, health: Health): Running[] {
   const running: Running[] = [];
@@ -41,7 +52,7 @@ export function meetingRecordings(jobs: MeetingRecordingJobs, health: Health): R
   if (intake)
     running.push(
       startLoop({
-        step: () => collectMeetingRecordings(intake),
+        step: intakeStep(intake),
         idleMs: INTAKE_IDLE_MS,
         report: health.reporter('meeting-recordings'),
       }),

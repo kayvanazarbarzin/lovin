@@ -44,9 +44,24 @@ describe('sealed streams', () => {
     expect(() => openStream(kek, { ...stored, body: pieces(stored.bytes) }, 'other')).toThrow();
     const changed = Buffer.from(stored.bytes);
     changed[1000] = (changed[1000] ?? 0) ^ 1;
-    await expect(buffer(openStream(kek, { ...stored, body: pieces(changed) }, AAD))).rejects.toThrow();
+    await expect(
+      buffer(openStream(kek, { ...stored, body: pieces(changed) }, AAD)),
+    ).rejects.toThrow();
     const cut = stored.bytes.subarray(0, stored.bytes.length - 5);
     await expect(buffer(openStream(kek, { ...stored, body: pieces(cut) }, AAD))).rejects.toThrow();
+  });
+
+  it('never hands out the full length when a byte was changed', async () => {
+    const stored = await sealed();
+    const changed = Buffer.from(stored.bytes);
+    // The last ciphertext byte: everything before it decrypts fine, so only the tag can catch it.
+    const last = changed.length - SEALED_STREAM_OVERHEAD + 11;
+    changed[last] = (changed[last] ?? 0) ^ 1;
+    let received = 0;
+    const opened = openStream(kek, { ...stored, body: pieces(changed) }, AAD);
+    opened.on('data', (chunk: Buffer) => (received += chunk.length));
+    await expect(buffer(opened)).rejects.toThrow();
+    expect(received).toBeLessThan(video.length);
   });
 
   it('opens after the KEK is rotated', async () => {

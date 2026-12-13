@@ -2,12 +2,14 @@
 // writes each recording into `<directory>/<session>/<room>_<time>.mp4`; its finalize script
 // (infra/compose/jibri/finalize.sh) then marks the folder `lavin-finalized`. Each marked folder's
 // MP4s are copied into the object store sealed (streamed: recordings are large) with the tenant's
-// retention, and the folder is deleted, so no unencrypted copy stays on disk. A folder whose room
-// is not a Lavin meeting is marked `lavin-unmatched` and left for an operator. Stored whatever
-// the flag says: the flag decides who may start a recording, not whether a made one is kept.
+// retention, and the folder is deleted, so no unencrypted copy stays on disk. A folder with an MP4
+// that is not a plain file named for a Lavin meeting's room is marked `lavin-unmatched` and left
+// for an operator. The folder is written by the Jibri container, so no link in it is followed.
+// Stored whatever the flag says: the flag decides who may start a recording, not whether a made
+// one is kept.
 import { createHash, randomUUID, type Hash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { lstat, readdir, rm, writeFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, open, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { SEALED_STREAM_OVERHEAD, sealStream, type ObjectStore } from '@lavin/files';
 import { readMeetingRecordingDays, type Kek } from '@lavin/settings';
@@ -28,6 +30,8 @@ const UNMATCHED = 'lavin-unmatched';
 const SESSION = /^[A-Za-z0-9_-]{1,128}$/;
 // Jibri names a file `<room>_<yyyy-MM-dd-HH-mm-ss>.mp4`; Lavin room names are lowercase hex.
 const FILE = /^([a-z0-9]{16,64})_[0-9-]{1,40}\.mp4$/;
+// Windows has no O_NOFOLLOW; there lstat already refuses links before the file is opened.
+const NO_FOLLOW = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0);
 
 interface Meeting {
   id: string;
@@ -40,23 +44,29 @@ interface Recording {
   meeting: Meeting;
 }
 
-async function isFile(path: string) {
+/** What the path itself is (a link is not followed), or null when nothing is there. */
+async function entry(path: string) {
   try {
-    return (await lstat(path)).isFile();
+    return await lstat(path);
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** Session folders Jibri has finished and that were not set aside. */
+const errorCode = (error: unknown) => (error as NodeJS.ErrnoException).code;
+
+/** Session folders Jibri has finished and that were not set aside; none before Jibri first ran. */
 async function finishedSessions(directory: string) {
-  const entries = await readdir(directory, { withFileTypes: true });
+  const entries = await readdir(directory, { withFileTypes: true }).catch((error: unknown) => {
+    if (errorCode(error) === 'ENOENT') return [];
+    throw error;
+  });
   const finished: string[] = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory() || !SESSION.test(entry.name)) continue;
-    const folder = join(directory, entry.name);
-    if ((await isFile(join(folder, FINALIZED))) && !(await isFile(join(folder, UNMATCHED))))
-      finished.push(entry.name);
+  for (const item of entries) {
+    if (!item.isDirectory() || !SESSION.test(item.name)) continue;
+    const folder = join(directory, item.name);
+    const done = (await entry(join(folder, FINALIZED)))?.isFile() === true;
+    if (done && !(await entry(join(folder, UNMATCHED)))) finished.push(item.name);
   }
   return finished.sort();
 }
@@ -69,14 +79,15 @@ async function meetingOf(pool: Pool, room: string) {
   return rows[0];
 }
 
-/** The session's recordings, or null when one of them names a room that is no Lavin meeting. */
+/** The session's recordings, or null when an MP4 in it is not a plain file of a Lavin room. */
 async function recordingsOf(deps: RecordingIntakeDeps, session: string) {
   const folder = join(deps.directory, session);
   const found: Recording[] = [];
   for (const name of (await readdir(folder)).sort()) {
+    if (!name.toLowerCase().endsWith('.mp4')) continue;
     const room = FILE.exec(name)?.[1];
     const path = join(folder, name);
-    if (!room || !(await isFile(path))) continue;
+    if (!room || (await entry(path))?.isFile() !== true) return null;
     const meeting = await meetingOf(deps.pool, room);
     if (!meeting) return null;
     found.push({ source: `${session}/${name}`, path, meeting });
@@ -84,10 +95,44 @@ async function recordingsOf(deps: RecordingIntakeDeps, session: string) {
   return found;
 }
 
-async function* hashed(path: string, hash: Hash) {
-  for await (const chunk of createReadStream(path) as AsyncIterable<Buffer>) {
+async function* hashed(source: AsyncIterable<Buffer>, hash: Hash) {
+  for await (const chunk of source) {
     hash.update(chunk);
     yield chunk;
+  }
+}
+
+interface Upload {
+  id: string;
+  locator: string;
+  size: number;
+  recordedAt: Date;
+  sha256: string;
+  kekId: string;
+  wrappedKey: Buffer;
+}
+
+/** Seals the file into the object store, read through one handle that never follows a link. */
+async function upload(deps: RecordingIntakeDeps, recording: Recording): Promise<Upload> {
+  const handle = await open(recording.path, NO_FOLLOW);
+  try {
+    const info = await handle.stat();
+    if (!info.isFile()) throw new Error(`recording ${recording.source} is not a plain file`);
+    const id = randomUUID();
+    const locator = `${recording.meeting.tenant_id}/meet/recordings/${id}`;
+    const hash = createHash('sha256');
+    const plaintext = hashed(handle.createReadStream({ autoClose: false }), hash);
+    const sealed = sealStream(deps.kek, plaintext, locator);
+    const length = info.size + SEALED_STREAM_OVERHEAD;
+    await deps.store.putStream(locator, sealed.body, {
+      length,
+      contentType: 'application/octet-stream',
+    });
+    const { kekId, wrappedKey } = sealed;
+    const sha256 = hash.digest('hex');
+    return { id, locator, size: info.size, recordedAt: info.mtime, sha256, kekId, wrappedKey };
+  } finally {
+    await handle.close();
   }
 }
 
@@ -104,30 +149,33 @@ async function storeRecording(deps: RecordingIntakeDeps, recording: Recording) {
   ]);
   if (known.rowCount) return;
   const { meeting } = recording;
-  const info = await lstat(recording.path);
-  const id = randomUUID();
-  const locator = `${meeting.tenant_id}/meet/recordings/${id}`;
-  const hash = createHash('sha256');
-  const sealed = sealStream(deps.kek, hashed(recording.path, hash), locator);
-  const length = info.size + SEALED_STREAM_OVERHEAD;
-  await deps.store.putStream(locator, sealed.body, { length, contentType: 'application/octet-stream' });
   const days = await readMeetingRecordingDays(deps.pool, meeting.tenant_id);
-  const values = [id, meeting.tenant_id, meeting.id, recording.source, locator, info.size];
-  const key = [hash.digest('hex'), sealed.kekId, sealed.wrappedKey, info.mtime, days];
-  const stored = await transaction(deps.pool, async (tx) => {
-    const { rows } = await tx.query<{ retain_until: Date }>(INSERT, [...values, ...key]);
-    const row = rows[0];
-    if (row) await audited(tx, { id, meeting, size: info.size, retainUntil: row.retain_until });
-    return row !== undefined;
-  });
-  // Another worker stored the same file first: drop this copy.
-  if (!stored) await deps.store.remove(locator);
+  const file = await upload(deps, recording);
+  const values = [file.id, meeting.tenant_id, meeting.id, recording.source, file.locator];
+  const key = [file.size, file.sha256, file.kekId, file.wrappedKey, file.recordedAt, days];
+  let stored = false;
+  try {
+    stored = await transaction(deps.pool, async (tx) => {
+      const { rows } = await tx.query<{ retain_until: Date }>(INSERT, [...values, ...key]);
+      const row = rows[0];
+      if (!row) return false;
+      await audited(tx, { id: file.id, meeting, size: file.size, retainUntil: row.retain_until });
+      return true;
+    });
+  } finally {
+    // Not recorded (another worker stored this file first, or the insert failed): no orphan copy.
+    if (!stored) await deps.store.remove(file.locator);
+  }
 }
 
-async function audited(
-  tx: Parameters<typeof writeAudit>[0],
-  input: { id: string; meeting: Meeting; size: number; retainUntil: Date },
-) {
+interface AuditFact {
+  id: string;
+  meeting: Meeting;
+  size: number;
+  retainUntil: Date;
+}
+
+async function audited(tx: Parameters<typeof writeAudit>[0], input: AuditFact) {
   await writeAudit(tx, {
     tenant_id: input.meeting.tenant_id,
     actor_type: 'system',
@@ -149,7 +197,10 @@ async function takeSession(deps: RecordingIntakeDeps, session: string) {
   const folder = join(deps.directory, session);
   const recordings = await recordingsOf(deps, session);
   if (!recordings) {
-    await writeFile(join(folder, UNMATCHED), '');
+    // `wx` creates the marker and never follows a link left in its place (EEXIST: set aside).
+    await writeFile(join(folder, UNMATCHED), '', { flag: 'wx' }).catch((error: unknown) => {
+      if (errorCode(error) !== 'EEXIST') throw error;
+    });
     return;
   }
   for (const recording of recordings) await storeRecording(deps, recording);

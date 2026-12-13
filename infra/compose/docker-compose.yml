@@ -504,8 +504,6 @@ services:
       ENABLE_LOBBY: 'true'
       ENABLE_RECORDING: ${JITSI_ENABLE_RECORDING:-0}
       ENABLE_LIVESTREAMING: 'false'
-      JIBRI_XMPP_PASSWORD: ${JITSI_JIBRI_PASSWORD:-}
-      JIBRI_RECORDER_PASSWORD: ${JITSI_RECORDER_PASSWORD:-}
       XMPP_MODULES: persistent_lobby,filter_iq_jibri
       XMPP_MUC_MODULES: token_affiliation,token_lobby_ondemand
       DEFAULT_LANGUAGE: fa
@@ -519,7 +517,11 @@ services:
     networks:
       meet:
         aliases: [xmpp.meet.jitsi]
-    environment: *jitsi-env
+    environment:
+      <<: *jitsi-env
+      # Prosody creates Jibri's two accounts; no other Jitsi container gets these passwords.
+      JIBRI_XMPP_PASSWORD: ${JITSI_JIBRI_PASSWORD:-}
+      JIBRI_RECORDER_PASSWORD: ${JITSI_RECORDER_PASSWORD:-}
 
   jitsi-jicofo:
     profiles: [meet]
@@ -545,7 +547,8 @@ services:
   # Dockerfile with Debian's Chromium (BSD-3; the upstream amd64 image bundles Google Chrome, which
   # is not on the licence allowlist). FFmpeg inside is a separate GPL program, never linked
   # (docs/compliance/LICENSE-DECISION.md). Finished recordings land in MEET_RECORDINGS_DIR; the
-  # worker seals them into the object store, then deletes the folder.
+  # worker seals them into the object store, then deletes the folder. Its environment is only what
+  # Jibri reads: a browser on meeting media gets no token secret and no other component's password.
   jitsi-jibri:
     profiles: [meet-record]
     image: lavin-jibri:stable-11031
@@ -559,13 +562,16 @@ services:
     shm_size: 2gb
     cap_add: [SYS_ADMIN]
     volumes:
-      - ${MEET_RECORDINGS_DIR:-./meet-recordings}:/config/recordings
+      - ${MEET_RECORDINGS_DIR:-/var/lib/lavin/meet-recordings}:/config/recordings
       - ./jibri/finalize.sh:/opt/lavin/finalize.sh:ro
     environment:
-      <<: *jitsi-env
+      XMPP_SERVER: xmpp.meet.jitsi
+      JIBRI_XMPP_PASSWORD: ${JITSI_JIBRI_PASSWORD:-}
+      JIBRI_RECORDER_PASSWORD: ${JITSI_RECORDER_PASSWORD:-}
       DISPLAY: ':0'
       JIBRI_RECORDING_DIR: /config/recordings
       JIBRI_FINALIZE_RECORDING_SCRIPT_PATH: /opt/lavin/finalize.sh
+      TZ: UTC
     depends_on: [jitsi-jicofo]
 
   # Profile obs (`pnpm stack:up:obs`, T-018, all Apache-2.0): set OTEL_EXPORTER_OTLP_ENDPOINT for

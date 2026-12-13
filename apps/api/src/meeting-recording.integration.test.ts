@@ -6,7 +6,16 @@
 // is audited; another team's or tenant's id is the same audited 404. Retention removes the stored
 // copy and keeps an audit row. Everything is 404 while feature.meetings.recording is off.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadAccess } from '@lavin/authz';
@@ -195,6 +204,36 @@ describe('T-543 meeting recordings', () => {
     ]);
     expect(rows).toHaveLength(1);
     expect(await readdir(directory)).not.toContain('s-sales');
+  });
+
+  it('sets aside a folder with an MP4 it cannot place instead of deleting it', async () => {
+    const odd = join(directory, 's-odd');
+    await mkdir(odd);
+    await writeFile(join(odd, 'Recording 1.mp4'), randomBytes(100));
+    await writeFile(join(odd, 'lavin-finalized'), '');
+    await collectMeetingRecordings(deps());
+    const kept = ['Recording 1.mp4', 'lavin-finalized', 'lavin-unmatched'];
+    expect((await readdir(odd)).sort()).toEqual(kept);
+  });
+
+  // Windows needs extra rights to make links; CI (Linux) runs this.
+  it.skipIf(process.platform === 'win32')('never follows a link in a Jibri folder', async () => {
+    const outside = join(directory, 'outside.txt');
+    await writeFile(outside, 'keep');
+    const room = randomBytes(16).toString('hex');
+    await session('s-marker', { room, bytes: randomBytes(10), finished: true });
+    await symlink(outside, join(directory, 's-marker', 'lavin-unmatched'));
+    const linked = join(directory, 's-linked');
+    await mkdir(linked);
+    await symlink(outside, join(linked, `${rooms.sales}_2026-12-13-11-00-00.mp4`));
+    await writeFile(join(linked, 'lavin-finalized'), '');
+    await collectMeetingRecordings(deps());
+    expect(await readFile(outside, 'utf8')).toBe('keep');
+    expect(await readdir(linked)).toContain('lavin-unmatched');
+    const { rows } = await pool.query('SELECT 1 FROM meet.recording WHERE source LIKE $1', [
+      's-linked/%',
+    ]);
+    expect(rows).toHaveLength(0);
   });
 
   it('is 404 while feature.meetings.recording is off', async () => {
