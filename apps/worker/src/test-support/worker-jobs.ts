@@ -2,6 +2,7 @@
 export const WORKER_JOBS = [
   'ai-release-starter',
   'analytics-changes',
+  'api-plugin-events',
   'analytics-refresh',
   'attribution-refresh',
   'broadcast-fanout',
@@ -32,6 +33,7 @@ export const WORKER_JOBS = [
   'nurture-enroll',
   'nurture-runner',
   'outbox-relay',
+  'plugin-events',
   'production-eval',
   'sales-document-workflow',
   'seo-audit',
