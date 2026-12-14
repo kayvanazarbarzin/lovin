@@ -10,3 +10,5 @@ de1c1238cfb6d38f482de13077eb71eda887af70:packages/bpmn/src/workflow.test.ts:gene
 # gitleaks false positives: an actions/cache key name and the published sha256 of the STT model's tokenizer.json matched generic-api-key (reviewed 2026-12-13, T-517).
 307299dfb973ff2f928beb52c524add1ffb5dcec:.github/workflows/ci.yml:generic-api-key:109
 307299dfb973ff2f928beb52c524add1ffb5dcec:services/stt-service/fetch.py:generic-api-key:28
+# gitleaks false positive: the fixed fake secret of the T-551 probe unit test (now random per run) matched generic-api-key (reviewed 2026-12-14).
+0f83db82666adc664ac07372bafc1b3056849553:packages/http/src/plugin-probe.test.ts:generic-api-key:7

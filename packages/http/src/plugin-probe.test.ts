@@ -1,10 +1,11 @@
+import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { verifySignature } from './plugin-adapter.ts';
 import { probeAdapter } from './plugin-probe.ts';
 
-const SECRET = 'probe-secret-0123456789abcdef0123456789';
+const SECRET = randomBytes(24).toString('base64url');
 /** What the stub answers per route; tests set it before each probe. */
 const answers: Record<string, [number, string]> = {};
 const server = createServer((request, response) => {
