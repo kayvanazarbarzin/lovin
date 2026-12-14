@@ -1,12 +1,13 @@
 // PBX connection rows and versions (T-219, CTI-001, AT-14). Reads are scoped with scopeFilter; every
 // write runs in the caller's transaction with its audit row and `cti.connection.changed.v1` event.
 // AMI accounts only enter here to be sealed into per-version secrets; nothing below returns them.
+// T-551: a plugin connection's secrets are sealed as they are (the shared HMAC secrets).
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { Queryable } from '@lavin/events';
 import { storeSecret, type Kek } from '@lavin/settings';
 import type { ClientBase } from 'pg';
 import { recordChange, type Actor } from './connection-changes.ts';
-import type { AmiAccount, ConnectionConfig } from './connection-schema.ts';
+import type { ConnectionConfig } from './connection-schema.ts';
 
 export const CONFIGURE = 'cti.connection.configure';
 
@@ -20,11 +21,18 @@ export interface ConnectionRow extends ConnectionConfig {
   has_control_account: boolean;
   config_version: number;
   pending_version: number | null;
+  plugin_id: string | null;
+  /** Verified by the active version's test (plugin connections). */
+  capabilities: string[] | null;
 }
 
 const COLUMNS = `c.id, c.tenant_id, c.name, c.driver, c.status, c.host, c.port, c.tls, c.timezone,
   c.inbound_contexts, c.outbound_context, c.business_unit_id, c.config_version,
-  c.control_cred_ref IS NOT NULL AS has_control_account,
+  c.control_cred_ref IS NOT NULL AS has_control_account, c.plugin_id,
+  (SELECT ARRAY(SELECT jsonb_array_elements_text(v.test_result->'capabilities'))
+     FROM call.pbx_connection_version v
+    WHERE v.connection_id = c.id AND v.version = c.config_version
+      AND jsonb_typeof(v.test_result->'capabilities') = 'array') AS capabilities,
   (SELECT max(v.version) FROM call.pbx_connection_version v
     WHERE v.connection_id = c.id AND v.state = 'pending') AS pending_version`;
 
@@ -58,14 +66,13 @@ export async function findConnection(
   return rows[0];
 }
 
-/** Seals an AMI account as JSON `{username, secret}` (the form the gateway reads). */
-async function sealAccount(
+/** Seals one secret text: an AMI account as JSON `{username, secret}`, a plugin secret as is. */
+async function sealValue(
   tx: ClientBase,
   kek: Kek,
-  input: { tenantId: string; name: string; account: AmiAccount },
+  input: { tenantId: string; name: string; value: string },
 ) {
-  const { tenantId, name, account } = input;
-  const value = JSON.stringify({ username: account.username, secret: account.secret });
+  const { tenantId, name, value } = input;
   await storeSecret(tx, kek, { tenantId, name }, value);
   const { rows } = await tx.query<{ id: string }>(
     'SELECT id FROM conf.secret_ref WHERE tenant_id = $1 AND name = $2',
@@ -75,9 +82,10 @@ async function sealAccount(
 }
 
 export interface VersionInput extends ConnectionConfig {
-  events_account?: AmiAccount | undefined;
-  /** null removes the control account; omitted keeps the active one. */
-  control_account?: AmiAccount | null | undefined;
+  /** Secret texts in the form the gateway reads; omitted keeps the active one. */
+  events?: string | undefined;
+  /** null removes the control secret. */
+  control?: string | null | undefined;
 }
 
 /** Credential refs of the active configuration; before the first activation, of the newest version. */
@@ -100,18 +108,18 @@ async function credentialRefs(
 ) {
   const { kek, connection, next } = context;
   const current = await currentRefs(tx, connection);
-  const seal = (kind: string, account: AmiAccount) =>
-    sealAccount(tx, kek, {
+  const seal = (kind: string, value: string) =>
+    sealValue(tx, kek, {
       tenantId: connection.tenant_id,
       name: `cti.pbx.${connection.id}.v${next}.${kind}`,
-      account,
+      value,
     });
-  const events = input.events_account ? await seal('events', input.events_account) : current.events;
+  const events = input.events ? await seal('events', input.events) : current.events;
   const control =
-    input.control_account === null
+    input.control === null
       ? null
-      : input.control_account
-        ? await seal('control', input.control_account)
+      : input.control
+        ? await seal('control', input.control)
         : current.control;
   return { events, control };
 }
@@ -165,8 +173,10 @@ export async function addVersion(
 
 export interface NewConnection extends VersionInput {
   name: string;
-  events_account: AmiAccount;
+  events: string;
   business_unit_id?: string | undefined;
+  /** Set for a plugin driver (T-551); default AMI. */
+  plugin_id?: string | undefined;
 }
 
 /** A disabled connection (no operational version yet) + pending version 1. */
@@ -178,8 +188,8 @@ export async function createConnection(
   const { actor, kek } = context;
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO call.pbx_connection (tenant_id, name, host, port, tls, timezone, inbound_contexts,
-       outbound_context, status, business_unit_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'disabled', $9) RETURNING id`,
+       outbound_context, status, business_unit_id, driver, plugin_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'disabled', $9, $10, $11) RETURNING id`,
     [
       actor.access.tenantId,
       input.name,
@@ -190,6 +200,8 @@ export async function createConnection(
       input.inbound_contexts,
       input.outbound_context,
       input.business_unit_id ?? null,
+      input.plugin_id ? 'plugin' : 'asterisk_ami',
+      input.plugin_id ?? null,
     ],
   );
   const id = rows[0]?.id ?? '';

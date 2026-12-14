@@ -74,7 +74,12 @@ export interface CtiOptions {
   pool: Pool;
   audit: AuditStore;
   /** PBX connection admin (T-219): needs the KEK to seal AMI accounts; off without it. */
-  connections?: { kek: Kek; testTimeoutMs?: number };
+  connections?: {
+    kek: Kek;
+    testTimeoutMs?: number;
+    /** Plugin drivers' adapter address (T-551); tests pass a stub. */
+    pluginAdapterUrl?: (pluginId: string) => string;
+  };
   /** Recording links (T-218): need the KEK; without an object store they answer 503. */
   recordings?: Pick<RecordingDeps, 'kek' | 'store'>;
 }

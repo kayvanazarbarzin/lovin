@@ -22,6 +22,12 @@ export {
   type AdapterTarget,
 } from './plugin-adapter.ts';
 export {
+  probeAdapter,
+  type AdapterKind,
+  type AdapterProbe,
+  type ProbeCheck,
+} from './plugin-probe.ts';
+export {
   EVENT_ID_HEADER,
   EVENTS_PATH,
   eventSignatureHeaders,

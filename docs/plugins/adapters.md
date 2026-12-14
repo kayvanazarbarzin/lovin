@@ -16,10 +16,30 @@ Declare any subset. Lavin calls only what is declared. Requests for anything els
 A driver is off until:
 
 - the plugin is enabled for the tenant,
-- a channel account or a PBX connection names it as its driver (`chnl.account.plugin_id`, `call.pbx_connection.plugin_id`),
-- for a channel, each capability is also verified on the account.
+- an admin creates a channel account or a PBX connection with your plugin as its driver, and
+- its connection test passes.
 
-The admin API and screens do not yet create or test such accounts and connections; until they do, an operator sets them up in the database.
+## Set up (admin)
+
+An admin with `channels.account.configure` or `cti.connection.configure` sets the driver up through the API (T-551); the admin screens on `/admin/channels` and `/admin/cti` follow in T-552:
+
+- `GET /channels/plugin-drivers` and `GET /cti/plugin-drivers` list the plugins the admin may pick: enabled for the tenant, with that adapter in the signed manifest.
+- **Channel account:** `POST /channels/accounts` with `provider: "plugin"`, `plugin_id` and `credentials: {signing_secret, webhook_secret}`.
+  - The signing secret signs Lavin's calls to you. The webhook secret checks your inbound posts.
+  - The admin enters both and gives you the same values.
+  - The account answers with `webhook_path`, `/api/v1/channels/plugin/webhook/<alias>`; its last segment is the alias you post to.
+- **PBX connection:** `POST /cti/connections` with `driver: "plugin"`, `plugin_id`, `name`, `events_secret` and, for call control, `control_secret`.
+  - An edit (`PUT /cti/connections/{id}`) also carries `driver: "plugin"`. Any setting it leaves out (time zone, contexts, secrets) keeps the active one.
+- Each secret is 32–256 printable ASCII characters without spaces. Lavin never shows a secret again.
+- Refused with 422:
+  - `PLUGIN_NOT_FOUND` — the plugin is not installed.
+  - `PLUGIN_NOT_ENABLED` — the plugin is not enabled for the tenant.
+  - `PLUGIN_ADAPTER_MISSING` — the manifest does not declare that adapter.
+- **Test:** `POST /channels/accounts/{id}/test` or `POST /cti/connections/{id}/test` calls your `GET /health`, then `GET /capabilities`, signed with the new version's signing or events secret.
+  - Pass: the version becomes active, with the capabilities that both your manifest declares and your answer offers.
+  - The PBX test signs with the events secret only. Lavin first uses the control secret when it places or ends a call, so a wrong control secret shows up there, not in the test.
+  - Fail: the version stays pending, and the admin can test again once you are up. The checks are `plugin.health` and `plugin.capabilities`, each with a fixed detail: `unreachable`, `refused` (401/403, e.g. a different secret), `failed` (another error status), `invalid` (not the contract's JSON), `down` (`up: false`), or `missing:<names>`.
+- **New versions:** the signing, events and control secrets change through a new version, which takes effect only after its test passes. The channel webhook secret is not versioned: a new value applies at once, because Lavin cannot test your posts to it. The old value is refused from then on, and the audit log records the change as a secret rotation.
 
 When the plugin is disabled, Lavin stops sending, health checks and event reads for the account at once. Its webhooks then answer 404.
 
@@ -73,7 +93,7 @@ The body is empty for a GET.
 
 ## Network
 
-Lavin's gateways reach your proxy on the internal Docker network `lavin-plugin-adapters`. Your container is never on that network. Your proxy lets you reach only these:
+Lavin's gateways and API (for connection tests) reach your proxy on the internal Docker network `lavin-plugin-adapters`. Your container is never on that network. Your proxy lets you reach only these:
 
 - Lavin's API,
 - the token endpoints,

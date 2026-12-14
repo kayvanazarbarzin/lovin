@@ -2,9 +2,13 @@
 // tenant setting `cti.connection_test_mode` says: by default a cti-gateway runs it (the API queues
 // the request and waits for the stored result), with 'api' the API logs in to AMI itself. The result
 // is applied under the connection lock; a version that stopped being pending meanwhile → 409.
+// T-551: a plugin connection is always tested here, by its adapter's `/health` and `/capabilities`
+// signed with the version's events secret (the API joins `lavin-plugin-adapters` like the
+// gateways); the result keeps the verified capabilities (declared ∩ offered).
 import { setTimeout as sleep } from 'node:timers/promises';
-import { testConnectionVersion, type ConnectionTestResult } from '@lavin/cti-gateway';
-import { readConnectionTestMode, type ConnectionTestMode } from '@lavin/settings';
+import { testConnectionVersion } from '@lavin/cti-gateway';
+import { adapterBaseUrl, probeAdapter } from '@lavin/http';
+import { readConnectionTestMode, readSecret, type ConnectionTestMode } from '@lavin/settings';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { transaction } from '../../db.ts';
@@ -18,12 +22,16 @@ import {
   pendingVersion,
   requestTest,
   type PendingVersion,
+  type TestResult,
 } from './connection-versions.ts';
-import { CONFIGURE, findConnection } from './connections.ts';
+import { adapterPlugin } from '../plugin-drivers/index.ts';
+import { CONFIGURE, findConnection, type ConnectionRow } from './connections.ts';
 
 const POLL_MS = 250;
 
-type Outcome = ConnectionTestResult | 'timeout' | 'replaced';
+type Outcome = TestResult | 'timeout' | 'replaced';
+/** A failed plugin test keeps its version pending (T-551). */
+type TestState = 'active' | 'failed' | 'pending';
 
 /** The gateway's stored result, unless the wait runs out or the version is replaced. */
 async function gatewayResult(
@@ -42,6 +50,22 @@ async function gatewayResult(
   return 'timeout';
 }
 
+/** A plugin connection's test; the result also carries what it verified. */
+async function runPluginTest(
+  options: ConnectionOptions,
+  input: { connection: ConnectionRow; pending: PendingVersion; declared: string[] },
+): Promise<TestResult> {
+  const { connection, pending, declared } = input;
+  const address = { tenantId: connection.tenant_id, name: pending.events_secret };
+  const secret = await readSecret(options.pool, options.kek, address);
+  if (!secret) throw new Error('PBX connection events secret missing');
+  const baseUrl = (options.pluginAdapterUrl ?? adapterBaseUrl)(connection.plugin_id ?? '');
+  const target = { baseUrl, account: connection.id, secret };
+  const probe = await probeAdapter(target, { kind: 'pbx', declared });
+  const { ok, latency_ms, checks, verified } = probe;
+  return { ok, latency_ms, checks, capabilities: verified };
+}
+
 function runTest(
   options: ConnectionOptions,
   input: { connectionId: string; pending: PendingVersion; mode: ConnectionTestMode },
@@ -52,6 +76,13 @@ function runTest(
     : gatewayResult(options, connectionId, pending.version);
 }
 
+/** The plugin driving the connection, or why it cannot (a 422 code); undefined for AMI. */
+function connectionPlugin(options: ConnectionOptions, connection: ConnectionRow) {
+  const pluginId = connection.plugin_id;
+  if (!pluginId) return undefined;
+  return adapterPlugin(options.pool, { tenantId: connection.tenant_id, pluginId, kind: 'pbx' });
+}
+
 type TestRequest = FastifyRequest<{ Params: { id: string } }>;
 
 function applyResult(
@@ -59,7 +90,7 @@ function applyResult(
   input: {
     http: { request: TestRequest; reply: FastifyReply };
     actor: Actor;
-    test: { version: number; mode: ConnectionTestMode; result: ConnectionTestResult };
+    test: { version: number; mode: ConnectionTestMode; result: TestResult };
   },
 ) {
   const { request, reply } = input.http;
@@ -71,7 +102,7 @@ function applyResult(
     if (!(await applyTest(tx, { actor, connection: locked, version }, result)))
       return sendProblem(request, reply, { status: 409, code: 'VERSION_CHANGED' });
     const updated = await findConnection(tx, { access: actor.access, id: locked.id });
-    const state = result.ok ? ('active' as const) : ('failed' as const);
+    const state: TestState = result.ok ? 'active' : locked.plugin_id ? 'pending' : 'failed';
     const { ok, latency_ms, checks } = result;
     return { ok, latency_ms, checks, version, state, mode, connection: toView(updated ?? locked) };
   });
@@ -95,11 +126,17 @@ export function connectionTestRoute(options: ConnectionOptions): FastifyPluginAs
           actor && (await findConnection(options.pool, { access: actor.access, id }));
         if (!actor || !connection)
           return sendDenied(options.audit, request, reply, { status: 404, action: CONFIGURE });
+        const plugin = await connectionPlugin(options, connection);
+        if (typeof plugin === 'string')
+          return sendProblem(request, reply, { status: 422, code: plugin });
         const pending = await pendingVersion(options.pool, id);
         if (!pending)
           return sendProblem(request, reply, { status: 409, code: 'NO_PENDING_VERSION' });
-        const mode = await readConnectionTestMode(options.pool, connection.tenant_id);
-        const result = await runTest(options, { connectionId: id, pending, mode });
+        const tenantId = connection.tenant_id;
+        const mode = plugin ? 'api' : await readConnectionTestMode(options.pool, tenantId);
+        const result = plugin
+          ? await runPluginTest(options, { connection, pending, declared: plugin.capabilities })
+          : await runTest(options, { connectionId: id, pending, mode });
         if (result === 'timeout')
           return sendProblem(request, reply, { status: 504, code: 'TEST_TIMEOUT' });
         if (result === 'replaced')

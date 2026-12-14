@@ -42,7 +42,9 @@ async function activate(tx: ClientBase, account: AccountRow, version: number) {
   );
 }
 
-/** Applies a test result to a version that must still be pending; false when it no longer is. */
+/** Applies a test result to a version that must still be pending; false when it no longer is.
+ * A failed plugin test leaves the version pending (T-551): the plugin may just not be up yet, and
+ * the admin can test again without entering both secrets once more. */
 export async function applyTest(
   tx: ClientBase,
   context: { actor: Actor; account: AccountRow; version: number },
@@ -54,7 +56,13 @@ export async function applyTest(
     `UPDATE chnl.account_version SET state = $3, capabilities = $4, test_result = $5,
        tested_at = now()
       WHERE account_id = $1 AND version = $2 AND state = 'pending'`,
-    [account.id, version, result.ok ? 'pending' : 'failed', capabilities, stored],
+    [
+      account.id,
+      version,
+      result.ok || account.plugin_id ? 'pending' : 'failed',
+      capabilities,
+      stored,
+    ],
   );
   if (rowCount !== 1) return false;
   if (result.ok) await activate(tx, account, version);

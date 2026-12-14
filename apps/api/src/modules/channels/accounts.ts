@@ -26,10 +26,12 @@ export interface AccountRow {
   config_version: number;
   credential_fingerprint: string | null;
   pending_version: number | null;
+  /** Set exactly for `provider = 'plugin'` (T-548). */
+  plugin_id: string | null;
 }
 
 const COLUMNS = `a.id, a.tenant_id, a.provider, a.alias, a.display_name, a.mode, a.status, a.health,
-  a.capabilities, a.config_version, c.fingerprint AS credential_fingerprint,
+  a.capabilities, a.config_version, a.plugin_id, c.fingerprint AS credential_fingerprint,
   (SELECT max(v.version) FROM chnl.account_version v
     WHERE v.account_id = a.id AND v.state = 'pending') AS pending_version`;
 const FROM = 'chnl.account a LEFT JOIN conf.secret_ref c ON c.id = a.credential_ref';
@@ -126,6 +128,25 @@ export interface NewAccount extends VersionInput {
   provider: AccountRow['provider'];
   credential: string;
   business_unit_id?: string | undefined;
+  plugin_id?: string | undefined;
+  /** The plugin's webhook secret (T-551); other providers get a generated one. */
+  webhook_secret?: string | undefined;
+}
+
+/** Seals the account's inbound secret; a new value replaces the stored one at once (T-551: Lavin
+ * cannot test the plugin → Lavin direction, so this secret has no versions). */
+export async function storeInboundSecret(
+  tx: ClientBase,
+  kek: Kek,
+  input: { tenantId: string; accountId: string; secret: string },
+) {
+  const name = `chnl.account.${input.accountId}.inbound`;
+  await storeSecret(tx, kek, { tenantId: input.tenantId, name }, input.secret);
+  await tx.query(
+    `UPDATE chnl.account SET webhook_secret_ref =
+       (SELECT id FROM conf.secret_ref WHERE tenant_id = $1 AND name = $2) WHERE id = $3`,
+    [input.tenantId, name, input.accountId],
+  );
 }
 
 /** Disabled account + its inbound secret (webhook token / unsubscribe key) + pending version 1. */
@@ -138,8 +159,8 @@ export async function createAccount(
   const tenantId = actor.access.tenantId;
   const { rows } = await tx.query<{ id: string }>(
     `INSERT INTO chnl.account (tenant_id, provider, alias, display_name, mode, status,
-       business_unit_id, config_version)
-     VALUES ($1, $2, $3, $4, $5, 'disabled', $6, 0) RETURNING id`,
+       business_unit_id, config_version, plugin_id)
+     VALUES ($1, $2, $3, $4, $5, 'disabled', $6, 0, $7) RETURNING id`,
     [
       tenantId,
       input.provider,
@@ -147,16 +168,12 @@ export async function createAccount(
       input.display_name,
       input.mode,
       input.business_unit_id ?? null,
+      input.plugin_id ?? null,
     ],
   );
   const id = rows[0]?.id ?? '';
-  const name = `chnl.account.${id}.inbound`;
-  await storeSecret(tx, kek, { tenantId, name }, randomBytes(32).toString('base64url'));
-  await tx.query(
-    `UPDATE chnl.account SET webhook_secret_ref =
-       (SELECT id FROM conf.secret_ref WHERE tenant_id = $1 AND name = $2) WHERE id = $3`,
-    [tenantId, name, id],
-  );
+  const secret = input.webhook_secret ?? randomBytes(32).toString('base64url');
+  await storeInboundSecret(tx, kek, { tenantId, accountId: id, secret });
   const account = await findAccount(tx, { access: actor.access, id, permission: CONFIGURE });
   if (!account) throw new Error('created channel account not readable');
   await addVersion(tx, { actor, kek, account }, input);

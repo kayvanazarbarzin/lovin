@@ -1736,6 +1736,15 @@ paths:
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelAccount' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: 'provider plugin (T-551): PLUGIN_NOT_FOUND | PLUGIN_NOT_ENABLED (برای این سازمان روشن نیست) | PLUGIN_ADAPTER_MISSING (manifest آداپتور کانال ندارد)' }
+
+  /channels/plugin-drivers:
+    get:
+      tags: [channels]
+      summary: 'افزونه‌هایی که مدیر می‌تواند درایور حساب کانال کند (T-551): نصب‌شده، برای این سازمان روشن، با آداپتور کانال در manifest امضاشده'
+      x-permission: channels.account.configure
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AdapterPlugin' } } } } }
 
   /channels/accounts/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -1747,20 +1756,20 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelAccount' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: CREDENTIALS_MISMATCH }
+        '422': { description: 'CREDENTIALS_MISMATCH | MODE_NOT_SUPPORTED (حساب افزونه فقط webhook) | PLUGIN_NOT_ENABLED | PLUGIN_ADAPTER_MISSING' }
 
   /channels/accounts/{id}/test:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
       tags: [channels]
-      summary: تست اتصال نسخه pending تنظیمات؛ در شکست نسخه فعال قبلی دست نمی‌خورد (AT-14)
+      summary: 'تست اتصال نسخه pending تنظیمات؛ در شکست نسخه فعال قبلی دست نمی‌خورد (AT-14). حساب افزونه (T-551): /health سپس /capabilities آداپتور با امضای رمز امضای نسخه؛ قابلیت‌های تأییدشده = اعلام‌شده در manifest ∩ پاسخ؛ شکست، نسخه را pending نگه می‌دارد. check ها: plugin.health و plugin.capabilities با detail یکی از unreachable | refused | failed | invalid | down | missing:<نام‌ها>'
       x-permission: channels.account.configure
       requestBody: { content: { application/json: { schema: { type: object, properties: { test_recipient: { type: string, description: شناسهٔ چت یا نشانی ایمیل برای یک پیام و فایل آزمون (تأیید text/media) }, test_channel: { type: string, description: کانالی که بات باید ادمین آن باشد (تأیید channel_post، AT-04) } } } } } }
       responses:
         '200': { description: نتیجه تست + capability matrix به‌روز, content: { application/json: { schema: { $ref: '#/components/schemas/ConnectionTestResult' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: NO_PENDING_VERSION | VERSION_CHANGED }
-        '422': { description: UNSUPPORTED_CAPABILITY }
+        '422': { description: 'UNSUPPORTED_CAPABILITY | PLUGIN_NOT_ENABLED | PLUGIN_ADAPTER_MISSING' }
 
   /channels/accounts/{id}/rollback:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -2002,6 +2011,15 @@ paths:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnection' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: NAME_TAKEN }
+        '422': { description: 'driver plugin (T-551): PLUGIN_NOT_FOUND | PLUGIN_NOT_ENABLED | PLUGIN_ADAPTER_MISSING (manifest آداپتور PBX ندارد)' }
+
+  /cti/plugin-drivers:
+    get:
+      tags: [cti]
+      summary: 'افزونه‌هایی که مدیر می‌تواند درایور اتصال PBX کند (T-551): نصب‌شده، برای این سازمان روشن، با آداپتور PBX در manifest امضاشده'
+      x-permission: cti.connection.configure
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AdapterPlugin' } } } } }
 
   /cti/connections/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -2011,23 +2029,24 @@ paths:
       x-permission: cti.connection.configure
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnectionUpdate' } } }
+        content: { application/json: { schema: { oneOf: [ { $ref: '#/components/schemas/PbxConnectionUpdate' }, { $ref: '#/components/schemas/PbxPluginConnectionUpdate' } ] } } }
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnection' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: NAME_TAKEN }
-        '422': { description: EVENTS_ACCOUNT_REQUIRED }
+        '422': { description: 'EVENTS_ACCOUNT_REQUIRED | DRIVER_MISMATCH (بدنهٔ درایور دیگر) | PLUGIN_NOT_ENABLED | PLUGIN_ADAPTER_MISSING' }
 
   /cti/connections/{id}/test:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
       tags: [cti]
-      summary: آزمون نسخهٔ pending — در cti-gateway (پیش‌فرض) یا در خود API اگر تنظیم `cti.connection_test_mode` = api؛ موفق → فعال، ناموفق → نسخهٔ قبلی می‌ماند
+      summary: 'آزمون نسخهٔ pending — در cti-gateway (پیش‌فرض) یا در خود API اگر تنظیم `cti.connection_test_mode` = api؛ موفق → فعال، ناموفق → نسخهٔ قبلی می‌ماند. اتصال افزونه (T-551) همیشه در API آزموده می‌شود (mode = api): /health سپس /capabilities با رمز رویدادها؛ شکست نسخه را pending نگه می‌دارد'
       x-permission: cti.connection.configure
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PbxConnectionTestResult' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: NO_PENDING_VERSION یا VERSION_CHANGED }
+        '422': { description: 'PLUGIN_NOT_ENABLED | PLUGIN_ADAPTER_MISSING' }
         '504': { description: TEST_TIMEOUT (هیچ gateway پاسخ نداد) }
 
   /cti/connections/{id}/enable:
@@ -7622,6 +7641,8 @@ components:
         version: { type: integer, description: نسخهٔ فعال (0 = هنوز فعال نشده) }
         pending_version: { type: [integer, 'null'] }
         webhook_url: { type: string, format: uri }
+        plugin_id: { type: string, description: 'فقط حساب افزونه (T-551)' }
+        webhook_path: { type: string, description: 'فقط حساب افزونه: مسیری که افزونه پیام‌های ورودی را به آن می‌فرستد؛ بخش آخر آن alias حساب است' }
         credential_fingerprint: { type: [string, 'null'] }
         capabilities:
           type: object
@@ -7698,9 +7719,10 @@ components:
       type: object
       required: [provider, display_name, credentials]
       properties:
-        provider: { type: string, enum: [bale, telegram, email] }
+        provider: { type: string, enum: [bale, telegram, email, plugin] }
+        plugin_id: { type: string, description: 'لازم برای provider plugin (T-551)' }
         display_name: { type: string }
-        mode: { type: string, enum: [webhook, polling] }
+        mode: { type: string, enum: [webhook, polling], description: 'plugin فقط webhook' }
         business_unit_id: { type: string, format: uuid }
         credentials:
           type: object
@@ -7711,14 +7733,17 @@ components:
             {type: password} (default; every server needs its password) or {type: oauth2, tenant,
             client_id, client_secret} for Exchange Online (client credentials, XOAUTH2). The
             connection test of an email account reports one check per step: oauth2.token,
-            smtp.dns|connect|tls|auth, imap|pop3.dns|connect|tls|auth|mailbox.
+            smtp.dns|connect|tls|auth, imap|pop3.dns|connect|tls|auth|mailbox. plugin (T-551):
+            {signing_secret, webhook_secret}, each 32–256 printable ASCII characters without spaces;
+            the signing secret signs Lavin's calls to the plugin, the webhook secret checks the
+            plugin's inbound posts. Both are also set in the plugin; neither is ever returned.
     ChannelAccountUpdate:
       type: object
       required: [display_name]
       properties:
         display_name: { type: string }
         mode: { type: string, enum: [webhook, polling] }
-        credentials: { type: object, writeOnly: true, description: نبود = اعتبارنامهٔ نسخهٔ قبلی }
+        credentials: { type: object, writeOnly: true, description: 'نبود = اعتبارنامهٔ نسخهٔ قبلی. حساب افزونه: {signing_secret?, webhook_secret?} (دست‌کم یکی)؛ رمز وب‌هوک نسخه ندارد و فوراً جایگزین می‌شود' }
     AmiAccount:
       type: object
       description: فقط-نوشتنی؛ در conf.secret_ref مهر می‌شود
@@ -7730,6 +7755,7 @@ components:
       type: object
       required: [host, port]
       properties:
+        driver: { type: string, const: asterisk_ami, description: 'اختیاری؛ بدنه‌ای با driver=plugin هرگز اتصال AMI ساخته نمی‌شود' }
         name: { type: string, maxLength: 120 }
         host: { type: string }
         port: { type: integer, minimum: 1, maximum: 65535 }
@@ -7740,12 +7766,42 @@ components:
         events_account: { $ref: '#/components/schemas/AmiAccount' }
         control_account: { allOf: [ { $ref: '#/components/schemas/AmiAccount' } ], nullable: true }
     PbxConnectionCreate:
-      allOf:
-        - $ref: '#/components/schemas/PbxConnectionUpdate'
-        - type: object
-          required: [name, events_account]
-          properties:
-            business_unit_id: { type: string, format: uuid }
+      oneOf:
+        - allOf:
+            - $ref: '#/components/schemas/PbxConnectionUpdate'
+            - type: object
+              required: [name, events_account]
+              properties:
+                business_unit_id: { type: string, format: uuid }
+        - allOf:
+            - $ref: '#/components/schemas/PbxPluginConnectionUpdate'
+            - type: object
+              required: [plugin_id, name, events_secret]
+              properties:
+                plugin_id: { type: string }
+                business_unit_id: { type: string, format: uuid }
+    PbxPluginConnectionUpdate:
+      type: object
+      description: 'اتصال با درایور افزونه (T-551). host/port از شناسهٔ افزونه ساخته می‌شود (پروکسی آن). در ساخت، پیش‌فرض‌ها اعمال می‌شوند؛ در ویرایش، هر تنظیم یا رمزی که نیاید مقدار پیکربندی فعال را نگه می‌دارد. رمزها ۳۲ تا ۲۵۶ نویسهٔ ASCII چاپی بدون فاصله و فقط-نوشتنی‌اند؛ control_secret: null حذف می‌کند. آزمون فقط با events_secret امضا می‌شود'
+      required: [driver]
+      additionalProperties: false
+      properties:
+        driver: { type: string, const: plugin }
+        name: { type: string, maxLength: 120 }
+        timezone: { type: string, default: Asia/Tehran }
+        inbound_contexts: { type: array, items: { type: string } }
+        outbound_context: { type: string, default: from-internal }
+        events_secret: { type: string, writeOnly: true }
+        control_secret: { type: [string, 'null'], writeOnly: true }
+    AdapterPlugin:
+      type: object
+      required: [id, name, version, publisher, capabilities]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: string }
+        publisher: { type: string }
+        capabilities: { type: array, items: { type: string }, description: 'قابلیت‌های اعلام‌شده در manifest برای این نوع آداپتور (فقط نام‌های قرارداد)' }
     Broadcast:
       type: object
       required: [id, account_id, provider, status, contact_count, segment_version_id, version, recipients]
@@ -7783,6 +7839,8 @@ components:
         inbound_contexts: { type: array, items: { type: string } }
         outbound_context: { type: string }
         has_control_account: { type: boolean }
+        plugin_id: { type: string, nullable: true, description: 'افزونهٔ درایور (T-551)؛ null برای AMI' }
+        capabilities: { type: array, items: { type: string }, description: 'فقط اتصال افزونه: قابلیت‌هایی که آزمون نسخهٔ فعال تأیید کرد' }
         business_unit_id: { type: string, format: uuid, nullable: true }
         version: { type: integer, description: نسخهٔ فعال؛ ۰ = هنوز آزموده نشده }
         pending_version: { type: integer, nullable: true }
@@ -7791,9 +7849,9 @@ components:
       properties:
         ok: { type: boolean }
         latency_ms: { type: integer }
-        checks: { type: array, items: { type: object, properties: { name: { type: string, enum: [events_login, control_login] }, ok: { type: boolean }, detail: { type: string } } } }
+        checks: { type: array, items: { type: object, properties: { name: { type: string, enum: [events_login, control_login, plugin.health, plugin.capabilities] }, ok: { type: boolean }, detail: { type: string } } } }
         version: { type: integer }
-        state: { type: string, enum: [active, failed] }
+        state: { type: string, enum: [active, failed, pending], description: 'pending when a plugin test fails: the version stays testable (T-551).' }
         mode: { type: string, enum: [gateway, api] }
         connection: { $ref: '#/components/schemas/PbxConnection' }
     AgentExtensions:
@@ -7816,7 +7874,7 @@ components:
         latency_ms: { type: integer }
         checks: { type: array, items: { type: object, properties: { name: { type: string }, ok: { type: boolean }, detail: { type: string } } } }
         version: { type: integer }
-        state: { type: string, enum: [active, failed] }
+        state: { type: string, enum: [active, failed, pending], description: 'pending when a plugin test fails: the version stays testable (T-551).' }
         account: { $ref: '#/components/schemas/ChannelAccount' }
     Call:
       type: object

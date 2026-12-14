@@ -7,6 +7,12 @@ import type { ClientBase } from 'pg';
 import { recordChange, type Actor } from './connection-changes.ts';
 import type { ConnectionRow } from './connections.ts';
 
+/** A stored test result: the gateway's AMI logins, or a plugin's checks with what it verified. */
+export interface TestResult extends Omit<ConnectionTestResult, 'checks'> {
+  checks: { name: string; ok: boolean; detail?: string }[];
+  capabilities?: string[];
+}
+
 export interface PendingVersion {
   version: number;
   tenant_id: string;
@@ -15,7 +21,7 @@ export interface PendingVersion {
   tls: boolean;
   events_secret: string;
   control_secret: string | null;
-  test_result: ConnectionTestResult | null;
+  test_result: TestResult | null;
 }
 
 export async function pendingVersion(db: Queryable, connectionId: string) {
@@ -63,18 +69,26 @@ async function activate(tx: ClientBase, connection: ConnectionRow, version: numb
   );
 }
 
-/** Applies a test result to a version that must still be pending; false when it no longer is. */
+/** Applies a test result to a version that must still be pending; false when it no longer is.
+ * A failed plugin test leaves the version pending (T-551), so it can be tested again. */
 export async function applyTest(
   tx: ClientBase,
   context: { actor: Actor; connection: ConnectionRow; version: number },
-  result: ConnectionTestResult,
+  result: TestResult,
 ): Promise<boolean> {
   const { actor, connection, version } = context;
   const { rowCount } = await tx.query(
     `UPDATE call.pbx_connection_version SET state = $3, test_result = $4,
-       tested_at = coalesce(tested_at, now())
+       tested_at = CASE WHEN $5 THEN now() ELSE coalesce(tested_at, now()) END
       WHERE connection_id = $1 AND version = $2 AND state = 'pending'`,
-    [connection.id, version, result.ok ? 'pending' : 'failed', result],
+    [
+      connection.id,
+      version,
+      result.ok || connection.plugin_id ? 'pending' : 'failed',
+      result,
+      // A plugin version may be tested again after a failure; keep the latest attempt's time.
+      connection.plugin_id !== null,
+    ],
   );
   if (rowCount !== 1) return false;
   if (result.ok) await activate(tx, connection, version);

@@ -1,13 +1,13 @@
 // /admin/plugins* bodies and answers (T-545, ADR-012 §4): installed plugins, this tenant's switch,
 // the request waiting for a second admin, and the scopes a binding may use.
 import { z } from 'zod';
+import { pluginId } from '../plugin-drivers/index.ts';
 
-const PLUGIN_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*(\.[a-z][a-z0-9]*(-[a-z0-9]+)*){1,3}$/;
 const PERMISSION = /^[a-z_]+\.[a-z_]+\.[a-z_]+$/;
 const SCOPE = z.enum(['tenant', 'business_unit', 'team']);
 const instant = z.string();
 
-export const pluginParams = z.object({ pluginId: z.string().max(100).regex(PLUGIN_ID) });
+export const pluginParams = z.object({ pluginId });
 export const requestParams = z.object({ id: z.uuid() });
 
 export const enableInput = z

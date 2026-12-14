@@ -16,6 +16,8 @@ export interface ConnectionOptions {
   kek: Kek;
   /** How long a gateway-mode test is awaited before 504; default 25 s. */
   testTimeoutMs?: number;
+  /** Base URL of a plugin's adapter routes; default its proxy on `lavin-plugin-adapters`. */
+  pluginAdapterUrl?: (pluginId: string) => string;
 }
 
 export function toView(row: ConnectionRow): z.infer<typeof connectionView> {
@@ -31,6 +33,8 @@ export function toView(row: ConnectionRow): z.infer<typeof connectionView> {
     inbound_contexts: row.inbound_contexts,
     outbound_context: row.outbound_context,
     has_control_account: row.has_control_account,
+    plugin_id: row.plugin_id,
+    ...(row.plugin_id ? { capabilities: row.capabilities ?? [] } : {}),
     business_unit_id: row.business_unit_id,
     version: row.config_version,
     pending_version: row.pending_version,

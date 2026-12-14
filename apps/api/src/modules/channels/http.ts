@@ -1,12 +1,15 @@
 // Shared request helpers of the channel account routes.
 import type { Access } from '@lavin/authz';
 import type { BotProvider } from '@lavin/channel-gateway';
+import { PLUGIN_WEBHOOK_PATH } from '@lavin/http';
 import { readIntegrationEndpoints, type Kek } from '@lavin/settings';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import type { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
+import { sendProblem } from '../../problem.ts';
 import type { AuditStore } from '../audit/index.ts';
+import { adapterPlugin } from '../plugin-drivers/index.ts';
 import { CONFIGURE, findAccount, type AccountRow } from './accounts.ts';
 import type { Actor } from './changes.ts';
 import type * as schema from './schema.ts';
@@ -24,6 +27,9 @@ export interface ChannelOptions {
    * `webhook_url` unless `ops.public_base_url` is active (T-350). */
   publicUrl?: string;
   connection?: ConnectionOptions;
+  /** Base URL of a plugin's adapter routes; default its proxy on `lavin-plugin-adapters` (tests
+   * pass a stub). The address comes from the plugin id, never from an admin. */
+  pluginAdapterUrl?: (pluginId: string) => string;
 }
 
 /** Base of webhook URLs: the active `ops.public_base_url`, else `.env`. */
@@ -48,6 +54,12 @@ export function toView(
     ...(webhook
       ? {
           webhook_url: `${publicUrl.replace(/\/$/, '')}/api/v1/channels/${account.provider}/webhook/${account.alias}`,
+        }
+      : {}),
+    ...(account.plugin_id
+      ? {
+          plugin_id: account.plugin_id,
+          webhook_path: `${PLUGIN_WEBHOOK_PATH}/${account.alias}`,
         }
       : {}),
     credential_fingerprint: account.credential_fingerprint,
@@ -80,4 +92,16 @@ export async function lockedAccount(
   const account = await findAccount(tx, { access, id, permission: CONFIGURE, lock: true });
   if (!account) await sendDenied(options.audit, request, reply, { status: 404, action: CONFIGURE });
   return account;
+}
+
+/** The plugin as this tenant's channel driver, or a sent 422 (unknown, not enabled, no adapter). */
+export async function channelPlugin(
+  options: ChannelOptions,
+  context: { request: FastifyRequest; reply: FastifyReply; tenantId: string; pluginId: string },
+) {
+  const { request, reply, tenantId, pluginId } = context;
+  const plugin = await adapterPlugin(options.pool, { tenantId, pluginId, kind: 'channel' });
+  if (typeof plugin !== 'string') return plugin;
+  await sendProblem(request, reply, { status: 422, code: plugin });
+  return null;
 }
