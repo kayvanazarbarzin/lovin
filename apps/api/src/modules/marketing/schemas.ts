@@ -1,6 +1,6 @@
 // Zod request/response shapes of the marketing API (T-320). Text is Persian-normalized at the
 // edge; instants are ISO-8601 with offset and stored as UTC; money is a decimal string.
-import { botSendSchema } from '@lavin/channel-gateway';
+import { botChatId } from '@lavin/channel-gateway';
 import { normalizePersian } from '@lavin/i18n';
 import { z } from 'zod';
 import type { CampaignRow } from './campaigns.ts';
@@ -88,7 +88,7 @@ const touchpointFields = {
   content_draft_id: z.guid().nullable(),
   segment_version_id: z.guid().nullable(),
   // a channel post's target, as in the channel gateway's send request
-  chat_id: botSendSchema.shape.chat_id.nullable(),
+  chat_id: botChatId.nullable(),
   scheduled_at: instant.nullable(),
   utm,
 };

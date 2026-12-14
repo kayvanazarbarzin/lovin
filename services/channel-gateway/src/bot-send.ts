@@ -24,6 +24,8 @@ import { admitSend, type ChannelThrottle, type Permit } from './throttle.ts';
 export type SendProvider = BotProvider | 'rubika' | 'plugin';
 
 const BOT_CHAT = /^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31}|[A-Za-z][A-Za-z0-9]{7,63})$/;
+/** A Bale/Telegram/Rubika chat id or public `@channel` name, for callers that store a target. */
+export const botChatId = z.string().regex(BOT_CHAT);
 
 export const botSendSchema = z
   .object({

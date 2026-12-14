@@ -8,8 +8,8 @@ export {
 } from './bot-api.ts';
 export {
   BotAccountError,
+  botChatId,
   botSendHandler,
-  botSendSchema,
   loadBotAccount,
   sendBot,
   type BotAccount,

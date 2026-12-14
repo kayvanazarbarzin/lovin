@@ -1,7 +1,7 @@
 // HTTP shapes of publications (T-324). The chat id follows the channel gateway's send request (a
 // Bot API chat id, a public `@channel` name or a Rubika id); evidence is an https link and/or a
 // file attached to the manual publish card.
-import { botSendSchema } from '@lavin/channel-gateway';
+import { botChatId } from '@lavin/channel-gateway';
 import { z } from 'zod';
 import type { PublicationRow } from './publications.ts';
 
@@ -19,7 +19,7 @@ const STATUSES = [
 
 export const publicationCreate = z.strictObject({
   account_id: z.guid(),
-  chat_id: botSendSchema.shape.chat_id,
+  chat_id: botChatId,
   render_id: z.guid().optional(),
   publish_at: publishAtInput.optional(),
 });
