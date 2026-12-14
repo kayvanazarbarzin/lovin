@@ -50,7 +50,8 @@
     ".next-e2e-publish/types/**/*.ts",
     ".next-e2e-meet/types/**/*.ts",
     ".next-e2e-plugins/types/**/*.ts",
-    ".next-e2e-plugin-slots/types/**/*.ts"
+    ".next-e2e-plugin-slots/types/**/*.ts",
+    ".next-e2e-support-cases/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

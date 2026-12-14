@@ -7,7 +7,7 @@ export {
   leadScoringConsumer,
   refreshSalesAnalytics,
 } from './modules/crm/index.ts';
-export { slaDueHandler } from './modules/support/index.ts';
+export { slaDueHandler, supportRoutes } from './modules/support/index.ts';
 export { KnowledgeGateError, runKnowledgeGate, type KnowledgeGateDeps } from './knowledge-gate.ts';
 export {
   ProductionEvalError,

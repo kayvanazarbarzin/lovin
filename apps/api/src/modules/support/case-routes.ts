@@ -1,5 +1,6 @@
-// GET /cases/{id}, POST /cases/{id}/assign, POST /cases/{id}/close (T-120). Out of scope is 404 +
-// audit (PRD §14: operator A never sees operator B's case by changing the id); stale is 412.
+// GET /cases (T-550), GET /cases/{id}, POST /cases/{id}/assign, POST /cases/{id}/close (T-120).
+// The list holds only cases in the caller's scope. Out of scope is 404 + audit (PRD §14: operator A
+// never sees operator B's case by changing the id); stale is 412.
 import type { Access } from '@lavin/authz';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -7,9 +8,10 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
+import { decodeCursor } from '../../time-cursor.ts';
 import type { AuditStore } from '../audit/index.ts';
 import { assignCase, closeCase, type Actor, type CaseOutcome } from './case-service.ts';
-import { caseView, findCase, toCaseView } from './cases.ts';
+import { CASE_STATUSES, caseView, findCase, listCases, toCaseView } from './cases.ts';
 
 const params = z.strictObject({ id: z.guid() });
 const assignBody = z.strictObject({ assignee_id: z.guid(), expected_version: z.int().positive() });
@@ -54,6 +56,28 @@ function send(options: Options, context: Context, outcome: CaseOutcome) {
         detail: outcome.reason,
       });
   }
+}
+
+function listRoute(options: Options): FastifyPluginAsyncZod {
+  return async (app) => {
+    const config = { permission: 'support.case.view' as const };
+    const querystring = z.object({
+      status: z.enum(CASE_STATUSES).optional(),
+      cursor: z.string().max(200).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+    });
+    const page = z.object({ items: z.array(caseView), next_cursor: z.string().nullable() });
+    const schema = { tags, querystring, response: { 200: page } };
+    app.get('/cases', { config, schema }, async (request, reply) => {
+      if (!request.access) throw new Error('permission guard did not run');
+      const { status, limit } = request.query;
+      const cursor = decodeCursor(request.query.cursor);
+      if (request.query.cursor && !cursor)
+        return sendProblem(request, reply, { status: 400, code: 'VALIDATION_FAILED' });
+      const found = await listCases(options.pool, request.access, { status, cursor, limit });
+      return { items: found.items, next_cursor: found.next };
+    });
+  };
 }
 
 function viewRoute(options: Options): FastifyPluginAsyncZod {
@@ -113,6 +137,7 @@ function closeRoute(options: Options): FastifyPluginAsyncZod {
 
 export function caseRoutes(options: Options): FastifyPluginAsyncZod {
   return async (app) => {
+    await app.register(listRoute(options));
     await app.register(viewRoute(options));
     await app.register(assignRoute(options));
     await app.register(closeRoute(options));

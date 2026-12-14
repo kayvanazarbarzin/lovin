@@ -1,0 +1,42 @@
+// One support case (T-550): its fields, SLA due and references, closing it with a resolution for a
+// user with `support.case.close`, and the plugins' `case.panel` slot. Outside the caller's scope the
+// API answers 404 and the page shows "forbidden" — and no plugin frame, which the slot API refuses
+// too (T-547).
+import type { Translate } from '@lavin/i18n';
+import { notFound } from 'next/navigation';
+import { CaseClose } from '../../../../../features/support/CaseClose.tsx';
+import { CaseFields, CaseHeader } from '../../../../../features/support/CaseDetail.tsx';
+import { loadCase } from '../../../../../features/support/case-load.ts';
+import { PluginSlot } from '../../../../../features/plugins/PluginSlot.tsx';
+import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
+import { UUID } from '../../../../../lib/api-call.ts';
+import { getLocale, getT } from '../../../../../lib/locale.ts';
+import { loadMe } from '../../../../../lib/me.ts';
+import { allows } from '../../../../../lib/navigation.ts';
+import { requireSession } from '../../../../../lib/session.ts';
+
+export const dynamic = 'force-dynamic';
+
+function assigneeLabel(assigneeId: string | null, meId: string | undefined, t: Translate) {
+  if (!assigneeId) return t('support.case.unassigned');
+  return assigneeId === meId ? t('support.case.assigneeMe') : t('support.case.assigneeOther');
+}
+
+export default async function CasePage(props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params;
+  if (!UUID.test(id)) notFound();
+  const [t, locale] = await Promise.all([getT(), getLocale()]);
+  const session = await requireSession(`/support/cases/${id}`);
+  const [item, me] = await Promise.all([loadCase(session, id), loadMe()]);
+  if (!item) return <Forbidden title="support.cases.title" />;
+  const assignee = assigneeLabel(item.assignee_id, me?.id, t);
+  const canClose = item.status !== 'closed' && allows(me?.permissions ?? {}, 'support.case.close');
+  return (
+    <main className="flex max-w-5xl flex-col gap-6 p-6">
+      <CaseHeader item={item} t={t} locale={locale} />
+      <CaseFields item={item} assignee={assignee} t={t} locale={locale} />
+      {canClose ? <CaseClose item={item} /> : null}
+      <PluginSlot slot="case.panel" record={{ type: 'case', id }} />
+    </main>
+  );
+}

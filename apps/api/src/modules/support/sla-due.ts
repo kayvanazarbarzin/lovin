@@ -3,7 +3,8 @@
 // Calendar: the case's SLA policy calendar, else the tenant's first calendar by name, else the
 // default (Saturday–Wednesday 08:00–17:00); time zone from the calendar, else the tenant (T-348).
 // The clock starts when the case was opened, so a late or retried job still gives the same due
-// instant.
+// instant. For a case the instant is also kept on it (`care.ticket.sla_due_at`, T-550), so the case
+// page shows it; a retry writes the same value again.
 import type { ClientBase, Pool } from 'pg';
 import { businessDueAt, DEFAULT_CALENDAR, type WorkCalendar } from './sla.ts';
 
@@ -69,6 +70,12 @@ export function slaDueHandler(input: { db: Pool; tenantId: string }) {
         ? related
         : null;
     const { calendar, openedAt } = await calendarOf(input.db, input.tenantId, caseId);
-    return { slaDueAt: businessDueAt(openedAt ?? new Date(), duration, calendar).toISOString() };
+    const due = businessDueAt(openedAt ?? new Date(), duration, calendar);
+    if (caseId)
+      await input.db.query(
+        'UPDATE care.ticket SET sla_due_at = $3 WHERE id = $1 AND tenant_id = $2',
+        [caseId, input.tenantId, due],
+      );
+    return { slaDueAt: due.toISOString() };
   };
 }

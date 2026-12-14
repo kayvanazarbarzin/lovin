@@ -5,6 +5,7 @@
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { ClientBase, Pool } from 'pg';
 import { z } from 'zod';
+import { cursorAt, encodeCursor, type TimeCursor } from '../../time-cursor.ts';
 
 export const CASE_STATUSES = [
   'new',
@@ -30,15 +31,19 @@ export const caseView = z.object({
   consent_id: z.guid().nullable(),
   recording_id: z.guid().nullable(),
   resolution: z.string().nullable(),
+  /** Set by the `sla.due` job (T-550); none for cases opened before it. */
+  sla_due_at: z.iso.datetime().nullable(),
   version: z.int(),
   created_at: z.iso.datetime(),
   closed_at: z.iso.datetime().nullable(),
 });
 export type CaseView = z.infer<typeof caseView>;
 
-type CaseRow = Omit<CaseView, 'number' | 'version' | 'created_at' | 'closed_at'> & {
+type Instant = 'sla_due_at' | 'created_at' | 'closed_at';
+type CaseRow = Omit<CaseView, 'number' | 'version' | Instant> & {
   number: string;
   version: string;
+  sla_due_at: Date | null;
   created_at: Date;
   closed_at: Date | null;
   process_instance_id: string | null;
@@ -47,7 +52,16 @@ type CaseRow = Omit<CaseView, 'number' | 'version' | 'created_at' | 'closed_at'>
 export type CasePermission = 'support.case.view' | 'support.case.assign' | 'support.case.close';
 
 const COLUMNS = `id, number, title, status, severity, source, source_ref, crm_contact_id, team_id,
-  assignee_id, consent_id, recording_id, resolution, version, created_at, closed_at, process_instance_id`;
+  assignee_id, consent_id, recording_id, resolution, sla_due_at, version, created_at, closed_at,
+  process_instance_id`;
+
+const SCOPE_COLUMNS = {
+  tenant: 'tenant_id',
+  businessUnit: 'business_unit_id',
+  team: 'team_id',
+  assignee: 'assignee_id',
+  owner: 'assignee_id',
+};
 
 /** The case if it is in the caller's scope for `permission`; `lock` takes a row lock. */
 export async function findCase(
@@ -56,13 +70,7 @@ export async function findCase(
   input: { id: string; permission: CasePermission; lock?: boolean },
 ) {
   const scope = scopeFilter(access, input.permission, {
-    columns: {
-      tenant: 'tenant_id',
-      businessUnit: 'business_unit_id',
-      team: 'team_id',
-      assignee: 'assignee_id',
-      owner: 'assignee_id',
-    },
+    columns: SCOPE_COLUMNS,
     firstParameter: 2,
   });
   const { rows } = await db.query<CaseRow>(
@@ -78,9 +86,40 @@ export function toCaseView(row: CaseRow): CaseView {
     ...rest,
     number: Number(row.number),
     version: Number(row.version),
+    sla_due_at: row.sla_due_at?.toISOString() ?? null,
     created_at: row.created_at.toISOString(),
     closed_at: row.closed_at?.toISOString() ?? null,
   };
+}
+
+/** Cases the caller may view, newest first; `next` when there may be more (T-550). */
+export async function listCases(
+  db: Pool,
+  access: Access,
+  input: { status?: CaseView['status'] | undefined; cursor: TimeCursor | null; limit: number },
+) {
+  const scope = scopeFilter(access, 'support.case.view', {
+    columns: SCOPE_COLUMNS,
+    firstParameter: 5,
+  });
+  const { rows } = await db.query<CaseRow & { cursor_at: string }>(
+    `SELECT ${COLUMNS}, ${cursorAt('created_at')} FROM care.ticket
+      WHERE ($1::text IS NULL OR status = $1)
+        AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
+        AND ${scope.text}
+      ORDER BY created_at DESC, id DESC LIMIT $4`,
+    [
+      input.status ?? null,
+      input.cursor?.at ?? null,
+      input.cursor?.id ?? null,
+      input.limit + 1,
+      ...scope.values,
+    ],
+  );
+  const page = rows.slice(0, input.limit);
+  const last = page.at(-1);
+  const items = page.map(({ cursor_at: _cursor, ...row }) => toCaseView(row));
+  return { items, next: rows.length > input.limit && last ? encodeCursor(last) : null };
 }
 
 export type ReferenceRefusal =

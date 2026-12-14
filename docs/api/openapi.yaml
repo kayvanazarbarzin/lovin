@@ -1516,6 +1516,21 @@ paths:
         '409': { $ref: '#/components/responses/TransitionRejected' }
 
   /cases:
+    get:
+      tags: [support]
+      summary: فهرست Caseهای داخل scope کاربر (T-550)
+      description: >-
+        support.case.view با scope همان GET /cases/{id}؛ مرتب‌سازی از جدید به قدیم؛ صفحهٔ بعد با
+        cursor = next_cursor پاسخ قبلی (cursor نامعتبر → 400).
+      x-permission: support.case.view
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [new, assigned, investigating, awaiting_supervisor, responded, closed, reopened] } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items, next_cursor], properties: { items: { type: array, items: { $ref: '#/components/schemas/Case' } }, next_cursor: { type: [string, 'null'] } } } } } }
+        '400': { description: VALIDATION_FAILED (cursor نامعتبر), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [support]
       summary: ثبت Case/شکایت (CTI-006، E2E-02) — شروع BPM-COMPLAINT-01
@@ -1548,7 +1563,7 @@ paths:
       summary: خواندن Case در scope کاربر؛ خارج از scope → 404 + ممیزی (T-120)
       x-permission: support.case.view
       responses:
-        '200': { description: 'OK؛ ETag = version' }
+        '200': { description: 'OK؛ ETag = version', content: { application/json: { schema: { $ref: '#/components/schemas/Case' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
 
   /cases/{id}/assign:
@@ -8438,6 +8453,27 @@ components:
           start: { type: number, minimum: 0, maximum: 14400 }
           end: { type: number, minimum: 0, maximum: 14400 }
           text: { type: string, minLength: 1, maxLength: 1000 }
+    Case:
+      type: object
+      required: [id, number, title, status, source, version, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer }
+        title: { type: string }
+        status: { type: string, enum: [new, assigned, investigating, awaiting_supervisor, responded, closed, reopened] }
+        severity: { type: [string, 'null'] }
+        source: { type: string }
+        source_ref: { type: [string, 'null'] }
+        crm_contact_id: { type: [string, 'null'] }
+        team_id: { type: [string, 'null'], format: uuid }
+        assignee_id: { type: [string, 'null'], format: uuid }
+        consent_id: { type: [string, 'null'], format: uuid }
+        recording_id: { type: [string, 'null'], format: uuid }
+        resolution: { type: [string, 'null'] }
+        sla_due_at: { type: [string, 'null'], format: date-time, description: 'مهلت SLA که کار sla.due حساب می‌کند (T-550)؛ برای Caseهای قدیمی‌تر null' }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        closed_at: { type: [string, 'null'], format: date-time }
     CallTranscriptSummary:
       type: object
       required: [id, recording_id, call_id, status, error, current_version, version, model_version, reviewed_by, reviewed_at, created_at, updated_at, call]
