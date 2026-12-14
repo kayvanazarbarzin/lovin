@@ -1,12 +1,20 @@
-// Channel accounts admin (T-341, AT-14): Bale/Telegram/email accounts with versioned edits that
-// become active only after a passing connection test, and rollback. Credentials are write-only.
-import type { ChannelAccount } from '../../../../features/channels/account-model.ts';
+// Channel accounts admin (T-341, AT-14): Bale/Telegram/email/plugin accounts with versioned edits
+// that become active only after a passing connection test, and rollback. Credentials are
+// write-only. T-552: the plugins that may drive an account come from the API.
+import type { AdapterPlugin, ChannelAccount } from '../../../../features/channels/account-model.ts';
 import { AccountsAdmin } from '../../../../features/channels/AccountsAdmin.tsx';
+import type { Session } from '../../../../lib/auth/store.ts';
 import { loadMe } from '../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
 import { getT } from '../../../../lib/locale.ts';
 
 export const dynamic = 'force-dynamic';
+
+/** Plugins enabled for the tenant with a channel adapter; none when the API refuses. */
+async function pluginDrivers(session: Session): Promise<AdapterPlugin[]> {
+  const response = await apiFetch(session, '/channels/plugin-drivers');
+  return response.ok ? ((await response.json()) as AdapterPlugin[]) : [];
+}
 
 export default async function ChannelsAdminPage() {
   const t = await getT();
@@ -15,7 +23,8 @@ export default async function ChannelsAdminPage() {
   if (!response.ok) {
     const key = response.status === 403 ? 'common.forbidden' : 'common.error';
     return (
-      <main className="p-6">
+      <main className="flex flex-col gap-2 p-6">
+        <h1 className="text-xl font-semibold">{t('channels.admin.title')}</h1>
         <p role="alert" className="text-danger-600">
           {t(key)}
         </p>
@@ -24,13 +33,14 @@ export default async function ChannelsAdminPage() {
   }
   const accounts = (await response.json()) as ChannelAccount[];
   const canConfigure = Boolean(me?.permissions['channels.account.configure']);
+  const plugins = canConfigure ? await pluginDrivers(session) : [];
   return (
     <main className="flex max-w-7xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{t('channels.admin.title')}</h1>
         <p className="text-sm text-muted">{t('channels.admin.intro')}</p>
       </header>
-      <AccountsAdmin accounts={accounts} canConfigure={canConfigure} />
+      <AccountsAdmin accounts={accounts} canConfigure={canConfigure} plugins={plugins} />
     </main>
   );
 }

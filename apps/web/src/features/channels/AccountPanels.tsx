@@ -1,7 +1,8 @@
 'use client';
 // Test and rollback panels of one channel account (T-341). The test runs the pending version with
 // an optional recipient (verifies `text`) and bot channel (verifies `channel_post`) and shows each
-// check; a pass activates the version. Rollback re-activates an earlier tested version.
+// check; a pass activates the version. Rollback re-activates an earlier tested version. A plugin
+// account's test (T-552) takes no target: it checks the plugin's health and capabilities.
 import { Button, Input } from '@lavin/ui';
 import { useState, useTransition } from 'react';
 import { rollbackAccount, testAccount } from '../../app/(app)/admin/channels/actions.ts';
@@ -46,11 +47,31 @@ function Checks({ checks }: { checks: TestCheck[] }) {
   );
 }
 
+/** The optional test target: a chat id or address, and a bot channel; none for a plugin. */
+function TestTarget({ provider }: { provider: ChannelAccount['provider'] }) {
+  const t = useT();
+  if (provider === 'plugin')
+    return <p className="text-sm text-muted">{t('channels.admin.test.pluginIntro')}</p>;
+  const bot = provider !== 'email';
+  return (
+    <>
+      <p className="text-sm text-muted">{t('channels.admin.test.intro')}</p>
+      <Input
+        name="test_recipient"
+        dir="ltr"
+        label={t(bot ? 'channels.admin.test.chat' : 'channels.admin.test.address')}
+      />
+      {bot ? (
+        <Input name="test_channel" dir="ltr" label={t('channels.admin.test.channel')} />
+      ) : null}
+    </>
+  );
+}
+
 export function TestPanel({ account, onDone }: PanelProps) {
   const t = useT();
   const [checks, setChecks] = useState<TestCheck[]>([]);
   const [pending, startTransition] = useTransition();
-  const bot = account.provider !== 'email';
   return (
     <form
       aria-label={t('channels.admin.test.title', { name: account.display_name })}
@@ -65,15 +86,7 @@ export function TestPanel({ account, onDone }: PanelProps) {
         });
       }}
     >
-      <p className="text-sm text-muted">{t('channels.admin.test.intro')}</p>
-      <Input
-        name="test_recipient"
-        dir="ltr"
-        label={t(bot ? 'channels.admin.test.chat' : 'channels.admin.test.address')}
-      />
-      {bot ? (
-        <Input name="test_channel" dir="ltr" label={t('channels.admin.test.channel')} />
-      ) : null}
+      <TestTarget provider={account.provider} />
       <div>
         <Button type="submit" disabled={pending}>
           {t('channels.admin.test.run')}

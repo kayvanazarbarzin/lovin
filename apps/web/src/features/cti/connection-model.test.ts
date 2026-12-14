@@ -42,7 +42,7 @@ describe('PBX connection form', () => {
     const kept = connectionBody(form({ name: 'A', host: 'h', port: '1', events_username: 'u' }));
     expect(kept).not.toHaveProperty('events_account');
     expect(kept).not.toHaveProperty('control_account');
-    expect(kept.tls).toBe(false);
+    expect(kept).toHaveProperty('tls', false);
     const removed = connectionBody(form({ name: 'A', host: 'h', port: '1', remove_control: 'on' }));
     expect(removed).toHaveProperty('control_account', null);
   });
@@ -72,6 +72,58 @@ describe('PBX connection form', () => {
     expect(message).toContain('۲');
     expect(ctiOutcomeMessage({ ok: false, code: 'WHATEVER' }, t)).toBe(
       ctiOutcomeMessage({ ok: false, code: 'ERROR' }, t),
+    );
+  });
+});
+
+describe('plugin PBX connections (T-552)', () => {
+  const EVENTS = 'e'.repeat(32);
+
+  it('creates with the plugin, the events secret and no address', () => {
+    const body = connectionBody(
+      form({
+        driver: 'plugin',
+        plugin_id: 'acme.pbx',
+        name: 'ابری',
+        inbound_contexts: 'from-trunk',
+        events_secret: EVENTS,
+      }),
+    );
+    expect(body).toEqual({
+      driver: 'plugin',
+      plugin_id: 'acme.pbx',
+      name: 'ابری',
+      timezone: 'Asia/Tehran',
+      inbound_contexts: ['from-trunk'],
+      outbound_context: 'from-internal',
+      events_secret: EVENTS,
+    });
+  });
+
+  it('an edit keeps empty secrets and can remove the control secret', () => {
+    const kept = connectionBody(form({ driver: 'plugin', name: 'ابری' }));
+    expect(kept).not.toHaveProperty('events_secret');
+    expect(kept).not.toHaveProperty('control_secret');
+    expect(kept).not.toHaveProperty('plugin_id');
+    const removed = connectionBody(form({ driver: 'plugin', name: 'ابری', remove_control: 'on' }));
+    expect(removed).toHaveProperty('control_secret', null);
+  });
+
+  it('translates a failed plugin check and says the version stays pending', () => {
+    const message = ctiOutcomeMessage(
+      {
+        ok: false,
+        code: 'TEST_PENDING',
+        detail: 'refused',
+        check: 'plugin.health',
+        values: { version: 1 },
+      },
+      t,
+    );
+    expect(message).toContain('در انتظار ماند');
+    expect(message).toContain('امضای درخواست را نپذیرفت');
+    expect(ctiOutcomeMessage({ ok: false, code: 'DRIVER_MISMATCH' }, t)).toBe(
+      'نوع اتصال را در ویرایش نمی‌توان تغییر داد.',
     );
   });
 });

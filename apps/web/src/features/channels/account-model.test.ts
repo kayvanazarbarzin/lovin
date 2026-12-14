@@ -1,9 +1,11 @@
 import { translator } from '@lavin/i18n';
 import { describe, expect, it } from 'vitest';
 import {
+  accountOutcomeMessage,
   checkDetail,
   checkLabel,
   createBody,
+  pluginAlias,
   testBody,
   updateBody,
   verifiedCapabilities,
@@ -155,5 +157,62 @@ describe('channel account model', () => {
       },
     } as unknown as ChannelAccount;
     expect(verifiedCapabilities(account)).toEqual(['media', 'text']);
+  });
+});
+
+describe('plugin channel accounts (T-552)', () => {
+  const t = translator('fa');
+  const SIGNING = 's'.repeat(32);
+  const WEBHOOK = 'w'.repeat(32);
+
+  it('creates with the picked plugin and both secrets, always by webhook', () => {
+    const data = form({
+      provider: 'plugin',
+      plugin_id: 'acme.sms',
+      display_name: 'پیامک',
+      mode: 'polling',
+      signing_secret: SIGNING,
+      webhook_secret: WEBHOOK,
+    });
+    expect(createBody(data)).toEqual({
+      provider: 'plugin',
+      plugin_id: 'acme.sms',
+      display_name: 'پیامک',
+      mode: 'webhook',
+      credentials: { signing_secret: SIGNING, webhook_secret: WEBHOOK },
+    });
+  });
+
+  it('an edit sends only the secrets typed, and no mode', () => {
+    const webhookOnly = form({ display_name: 'پیامک', webhook_secret: WEBHOOK });
+    expect(updateBody(webhookOnly, 'plugin')).toEqual({
+      display_name: 'پیامک',
+      credentials: { webhook_secret: WEBHOOK },
+    });
+    expect(updateBody(form({ display_name: 'پیامک' }), 'plugin')).toEqual({
+      display_name: 'پیامک',
+    });
+  });
+
+  it('names the plugin checks and explains their failures in Persian', () => {
+    const health = { name: 'plugin.health', ok: false, detail: 'unreachable' };
+    expect(checkLabel(health, t)).toBe('در دسترس بودن افزونه');
+    expect(checkDetail(health, t)).toContain('افزونه در دسترس نیست');
+    const capabilities = { name: 'plugin.capabilities', ok: false, detail: 'missing:text,media' };
+    expect(checkDetail(capabilities, t)).toContain('text, media');
+    expect(checkDetail({ name: 'plugin.health', ok: false, detail: 'other' }, t)).toBe('other');
+  });
+
+  it('says a failed plugin test keeps the version pending, and maps plugin refusals', () => {
+    const pending = { ok: false as const, code: 'TEST_PENDING', values: { version: 2 } };
+    expect(accountOutcomeMessage(pending, t)).toContain('در انتظار ماند');
+    const refused = { ok: false as const, code: 'PLUGIN_NOT_ENABLED' };
+    expect(accountOutcomeMessage(refused, t)).toBe('این افزونه برای سازمان فعال نیست.');
+  });
+
+  it('reads the alias from the webhook path', () => {
+    const account = { webhook_path: '/api/v1/channels/plugin/webhook/abc_DEF-1' } as ChannelAccount;
+    expect(pluginAlias(account)).toBe('abc_DEF-1');
+    expect(pluginAlias({} as ChannelAccount)).toBeNull();
   });
 });

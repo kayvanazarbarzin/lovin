@@ -1,7 +1,9 @@
 'use client';
 // Add/edit form of a channel account (T-341). Saving creates a pending version that becomes active
 // only after a passing test; tokens and passwords typed here are sent once, then the inputs are
-// cleared — the API never returns them.
+// cleared — the API never returns them. T-552: a plugin account picks one of the plugins enabled
+// with a channel adapter and takes the two secrets the admin also sets in the plugin.
+import type { MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRef, useState, useTransition } from 'react';
 import { saveAccount } from '../../app/(app)/admin/channels/actions.ts';
@@ -10,16 +12,50 @@ import {
   accountOutcomeMessage,
   CREATABLE,
   type AccountOutcome,
+  type AdapterPlugin,
   type ChannelAccount,
   type Provider,
 } from './account-model.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { MAIL_SECRETS, MailCredentials } from './MailCredentials.tsx';
 
-const SECRETS = ['token', ...MAIL_SECRETS];
+const SECRETS = ['token', 'signing_secret', 'webhook_secret', ...MAIL_SECRETS];
+
+/** Write-only on edit: an empty field keeps the stored secret. */
+function PluginSecrets({ creating }: { creating: boolean }) {
+  const t = useT();
+  const secret = (name: string, label: MessageKey, keep: MessageKey) => (
+    <Input
+      name={name}
+      type="password"
+      autoComplete="new-password"
+      dir="ltr"
+      minLength={32}
+      maxLength={256}
+      label={t(label)}
+      hint={t(creating ? 'channels.admin.form.pluginSecretHint' : keep)}
+      required={creating}
+    />
+  );
+  return (
+    <fieldset className="grid gap-3 sm:grid-cols-2">
+      {secret(
+        'signing_secret',
+        'channels.admin.form.signingSecret',
+        'channels.admin.form.keepHint',
+      )}
+      {secret(
+        'webhook_secret',
+        'channels.admin.form.webhookSecret',
+        'channels.admin.form.webhookKeepHint',
+      )}
+    </fieldset>
+  );
+}
 
 function Credentials({ provider, creating }: { provider: Provider; creating: boolean }) {
   const t = useT();
+  if (provider === 'plugin') return <PluginSecrets creating={creating} />;
   if (provider !== 'email')
     return (
       <Input
@@ -54,13 +90,34 @@ function ModeField({ initial }: { initial: 'webhook' | 'polling' }) {
   );
 }
 
+function PluginPicker({ plugins }: { plugins: AdapterPlugin[] }) {
+  const t = useT();
+  const [plugin, setPlugin] = useState(plugins[0]?.id ?? '');
+  if (plugins.length === 0)
+    return <p className="text-sm text-danger-600">{t('channels.admin.form.noPlugins')}</p>;
+  return (
+    <SelectField
+      name="plugin_id"
+      label={t('channels.admin.form.plugin')}
+      value={plugin}
+      dir="ltr"
+      options={plugins.map((item) => ({ value: item.id, label: `${item.name} (${item.id})` }))}
+      onChange={setPlugin}
+    />
+  );
+}
+
 function General(props: {
   account?: ChannelAccount | undefined;
   provider: Provider;
+  plugins: AdapterPlugin[];
   pick: (p: Provider) => void;
 }) {
   const t = useT();
   const { account, provider } = props;
+  const picking = !account && provider === 'plugin';
+  // Email always polls; a plugin account always receives by webhook.
+  const fixedMode = provider === 'email' || provider === 'plugin';
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
       {account ? null : (
@@ -72,18 +129,24 @@ function General(props: {
         />
       )}
       <input type="hidden" name="provider" value={provider} />
+      {picking ? <PluginPicker plugins={props.plugins} /> : null}
       <Input
         name="display_name"
         label={t('channels.admin.form.name')}
         defaultValue={account?.display_name}
         required
       />
-      {provider === 'email' ? null : <ModeField initial={account?.mode ?? 'webhook'} />}
+      {fixedMode ? null : <ModeField initial={account?.mode ?? 'webhook'} />}
     </fieldset>
   );
 }
 
-export function AccountForm({ account }: { account?: ChannelAccount | undefined }) {
+interface AccountFormProps {
+  account?: ChannelAccount | undefined;
+  plugins: AdapterPlugin[];
+}
+
+export function AccountForm({ account, plugins }: AccountFormProps) {
   const t = useT();
   const [provider, setProvider] = useState<Provider>(account?.provider ?? 'bale');
   const [outcome, setOutcome] = useState<AccountOutcome>();
@@ -107,7 +170,7 @@ export function AccountForm({ account }: { account?: ChannelAccount | undefined 
         submit(new FormData(event.currentTarget));
       }}
     >
-      <General account={account} provider={provider} pick={setProvider} />
+      <General account={account} provider={provider} plugins={plugins} pick={setProvider} />
       <Credentials provider={provider} creating={!account} />
       <div>
         <Button type="submit" disabled={pending}>

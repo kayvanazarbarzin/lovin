@@ -1,5 +1,7 @@
 // PBX admin panel (T-219, CTI-001): connections with live status, versioned edits that become
 // active only after a passing connection test (AT-14), enable/disable and extension mapping.
+// T-552: the plugins that may drive a connection come from the API.
+import type { AdapterPlugin } from '../../../../features/channels/account-model.ts';
 import { ConnectionsAdmin } from '../../../../features/cti/ConnectionsAdmin.tsx';
 import type { Connection } from '../../../../features/cti/connection-model.ts';
 import type { Session } from '../../../../lib/auth/store.ts';
@@ -17,6 +19,12 @@ async function testMode(session: Session): Promise<'gateway' | 'api' | null> {
   return settings.find((item) => item.key === MODE_KEY)?.value === 'api' ? 'api' : 'gateway';
 }
 
+/** Plugins enabled for the tenant with a PBX adapter; none when the API refuses. */
+async function pluginDrivers(session: Session): Promise<AdapterPlugin[]> {
+  const response = await apiFetch(session, '/cti/plugin-drivers');
+  return response.ok ? ((await response.json()) as AdapterPlugin[]) : [];
+}
+
 export default async function CtiAdminPage() {
   const t = await getT();
   const session = await requireSession('/admin/cti');
@@ -24,14 +32,16 @@ export default async function CtiAdminPage() {
   if (!response.ok) {
     const key = response.status === 403 ? 'common.forbidden' : 'common.error';
     return (
-      <main className="p-6">
+      <main className="flex flex-col gap-2 p-6">
+        <h1 className="text-xl font-semibold">{t('cti.admin.title')}</h1>
         <p role="alert" className="text-danger-600">
           {t(key)}
         </p>
       </main>
     );
   }
-  const [connections, mode] = [(await response.json()) as Connection[], await testMode(session)];
+  const connections = (await response.json()) as Connection[];
+  const [mode, plugins] = await Promise.all([testMode(session), pluginDrivers(session)]);
   return (
     <main className="flex max-w-6xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
@@ -46,7 +56,7 @@ export default async function CtiAdminPage() {
           </p>
         ) : null}
       </header>
-      <ConnectionsAdmin connections={connections} />
+      <ConnectionsAdmin connections={connections} plugins={plugins} />
     </main>
   );
 }

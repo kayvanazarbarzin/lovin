@@ -13,7 +13,7 @@ import {
 import { callApi, post, UUID } from '../../../../lib/api-call.ts';
 
 const invalid = { ok: false, code: 'VALIDATION_FAILED' } as const;
-const PROVIDERS = new Set(['bale', 'rubika', 'telegram', 'email', 'webchat']);
+const PROVIDERS = new Set(['bale', 'rubika', 'telegram', 'email', 'webchat', 'plugin']);
 type Saved = { version: number; pending_version: number | null };
 
 /** Create (no id) or a new pending version of `id`; it becomes active only after a passing test. */
@@ -36,17 +36,25 @@ export async function saveAccount(
   return { ok: true, message: 'channels.admin.done.saved', values: { version } };
 }
 
-type TestResult = { ok: boolean; latency_ms: number; version: number; checks: TestCheck[] };
+type TestResult = {
+  ok: boolean;
+  latency_ms: number;
+  version: number;
+  /** `pending` when a plugin test fails: the version stays testable. */
+  state: 'active' | 'failed' | 'pending';
+  checks: TestCheck[];
+};
 
 export async function testAccount(id: string, form: FormData): Promise<AccountOutcome> {
   if (!UUID.test(id)) return invalid;
   const outcome = await callApi<TestResult>(`/channels/accounts/${id}/test`, post(testBody(form)));
   if (!outcome.ok) return outcome;
   revalidatePath('/admin/channels');
-  const { ok, latency_ms: latency, version, checks } = outcome.value;
+  const { ok, latency_ms: latency, version, state, checks } = outcome.value;
   if (ok)
     return { ok, message: 'channels.admin.done.testPassed', values: { version, latency }, checks };
-  return { ok, code: 'TEST_FAILED', values: { version }, checks };
+  const code = state === 'pending' ? 'TEST_PENDING' : 'TEST_FAILED';
+  return { ok, code, values: { version }, checks };
 }
 
 export async function rollbackAccount(id: string, version: number): Promise<AccountOutcome> {

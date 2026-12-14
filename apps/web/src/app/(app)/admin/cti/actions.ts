@@ -57,9 +57,12 @@ export async function testConnection(id: string): Promise<CtiOutcome> {
       message: 'cti.done.testPassed',
       values: { version, latency: Number(result.body['latency_ms']) },
     };
-  const checks = (result.body['checks'] ?? []) as { ok: boolean; detail?: string }[];
-  const detail = checks.find((check) => !check.ok)?.detail ?? '';
-  return { ok: false, code: 'TEST_FAILED', detail, values: { version } };
+  const checks = (result.body['checks'] ?? []) as { name: string; ok: boolean; detail?: string }[];
+  const failed = checks.find((check) => !check.ok);
+  // A failed plugin test keeps the version pending (T-552), so it can run again.
+  const code = result.body['state'] === 'pending' ? 'TEST_PENDING' : 'TEST_FAILED';
+  const check = failed ? { check: failed.name } : {};
+  return { ok: false, code, detail: failed?.detail ?? '', ...check, values: { version } };
 }
 
 export async function switchConnection(id: string, enable: boolean): Promise<CtiOutcome> {

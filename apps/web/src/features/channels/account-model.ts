@@ -1,10 +1,20 @@
 // Channel accounts admin model (T-341, T-202 API): API shapes, form → request body and outcome text.
 // Tokens and passwords typed into the form go straight to the API; they are never echoed back,
-// kept here or shown — the list only ever has the credential fingerprint.
+// kept here or shown — the list only ever has the credential fingerprint. T-552: plugin accounts
+// (a plugin's channel adapter as the driver, two secrets shared with the plugin).
 import type { MessageKey, Translate } from '@lavin/i18n';
 
 export type Provider = 'bale' | 'rubika' | 'telegram' | 'email' | 'webchat' | 'plugin';
-export const CREATABLE: readonly Provider[] = ['bale', 'telegram', 'email'];
+export const CREATABLE: readonly Provider[] = ['bale', 'telegram', 'email', 'plugin'];
+
+/** A plugin enabled for the tenant whose manifest declares the adapter (`GET …/plugin-drivers`). */
+export interface AdapterPlugin {
+  id: string;
+  name: string;
+  version: string;
+  publisher: string;
+  capabilities: string[];
+}
 
 export interface ChannelAccount {
   id: string;
@@ -16,6 +26,9 @@ export interface ChannelAccount {
   version: number;
   pending_version: number | null;
   webhook_url?: string;
+  /** Plugin accounts: the driver and the path the plugin posts inbound messages to. */
+  plugin_id?: string;
+  webhook_path?: string;
   credential_fingerprint: string | null;
   capabilities: Record<string, { supported?: boolean; verified_at?: string | null }>;
 }
@@ -91,9 +104,20 @@ function mailCredentials(form: FormData) {
   };
 }
 
-/** Bot token or the mail settings; `undefined` when an edit leaves the credential empty. */
+/** A plugin's two secrets; on an edit either may be left empty to keep it. */
+function pluginCredentials(form: FormData) {
+  const secrets = {
+    signing_secret: String(form.get('signing_secret') ?? ''),
+    webhook_secret: String(form.get('webhook_secret') ?? ''),
+  };
+  const typed = Object.entries(secrets).filter(([, value]) => value);
+  return typed.length > 0 ? Object.fromEntries(typed) : undefined;
+}
+
+/** Bot token, mail settings or plugin secrets; `undefined` when an edit leaves them empty. */
 export function credentialsOf(form: FormData, provider: Provider) {
   if (provider === 'email') return mailCredentials(form);
+  if (provider === 'plugin') return pluginCredentials(form);
   const token = text(form, 'token');
   return token ? { token } : undefined;
 }
@@ -107,22 +131,38 @@ const SCOPES: Record<string, string> = {
 };
 const TLS_DETAILS = new Set(['implicit', 'starttls', 'none']);
 
+const PLUGIN_CHECKS = new Set(['plugin.health', 'plugin.capabilities']);
+const PLUGIN_DETAILS = new Set(['unreachable', 'refused', 'failed', 'invalid', 'down']);
+
+/** A plugin check's fixed detail word (or `missing:a,b`) as a sentence. */
+export function pluginDetail(detail: string, t: Translate): string {
+  if (detail.startsWith('missing:'))
+    return t('plugins.check.missing', { capabilities: detail.slice(8).split(',').join(', ') });
+  return PLUGIN_DETAILS.has(detail) ? t(`plugins.check.${detail}` as MessageKey) : detail;
+}
+
 /** `IMAP · Sign-in` for an email step check (`imap.auth`); other checks keep their name. */
 export function checkLabel(check: TestCheck, t: Translate): string {
+  if (PLUGIN_CHECKS.has(check.name)) return t(`channels.admin.check.${check.name}` as MessageKey);
   const [scope = '', name = ''] = check.name.split('.');
   if (!SCOPES[scope] || !STEPS.has(name)) return check.name;
   return `${SCOPES[scope]} · ${t(`channels.admin.step.${name}` as MessageKey)}`;
 }
 
-/** The TLS step's mode in words; any other detail as the server gave it. */
+/** The TLS step's mode or a plugin check's failure in words; any other detail as given. */
 export function checkDetail(check: TestCheck, t: Translate): string | undefined {
+  if (check.detail && PLUGIN_CHECKS.has(check.name)) return pluginDetail(check.detail, t);
   if (check.detail && check.name.endsWith('.tls') && TLS_DETAILS.has(check.detail))
     return t(`channels.admin.tls.${check.detail}` as MessageKey);
   return check.detail;
 }
 
-const modeOf = (form: FormData, provider: Provider) =>
-  provider === 'email' ? 'polling' : text(form, 'mode') === 'polling' ? 'polling' : 'webhook';
+/** Email always polls and a plugin account always receives by webhook; bots pick. */
+function modeOf(form: FormData, provider: Provider) {
+  if (provider === 'email') return 'polling';
+  if (provider === 'plugin') return 'webhook';
+  return text(form, 'mode') === 'polling' ? 'polling' : 'webhook';
+}
 
 /** POST body; null when a field the API needs is missing. */
 export function createBody(form: FormData) {
@@ -130,8 +170,10 @@ export function createBody(form: FormData) {
   if (!CREATABLE.includes(provider)) return null;
   const credentials = credentialsOf(form, provider);
   if (!credentials) return null;
+  const plugin = provider === 'plugin' ? { plugin_id: text(form, 'plugin_id') } : {};
   return {
     provider,
+    ...plugin,
     display_name: text(form, 'display_name'),
     mode: modeOf(form, provider),
     credentials,
@@ -143,7 +185,7 @@ export function updateBody(form: FormData, provider: Provider) {
   const credentials = credentialsOf(form, provider);
   return {
     display_name: text(form, 'display_name'),
-    ...(provider === 'email' ? {} : { mode: modeOf(form, provider) }),
+    ...(provider === 'email' || provider === 'plugin' ? {} : { mode: modeOf(form, provider) }),
     ...(credentials ? { credentials } : {}),
   };
 }
@@ -157,6 +199,10 @@ export function testBody(form: FormData) {
     ...(channel ? { test_channel: channel } : {}),
   };
 }
+
+/** The alias a plugin developer needs: the last segment of the webhook path (base64url). */
+export const pluginAlias = (account: ChannelAccount) =>
+  account.webhook_path?.split('/').at(-1) ?? null;
 
 /** Capabilities the last passing test verified, by name. */
 export const verifiedCapabilities = (account: ChannelAccount) =>
@@ -172,12 +218,17 @@ const PROBLEMS = new Set([
   'VERSION_CHANGED',
   'VERSION_NOT_RESTORABLE',
   'UNSUPPORTED_CAPABILITY',
+  'PLUGIN_NOT_FOUND',
+  'PLUGIN_NOT_ENABLED',
+  'PLUGIN_ADAPTER_MISSING',
+  'MODE_NOT_SUPPORTED',
 ]);
 
 export function accountOutcomeMessage(outcome: AccountOutcome, t: Translate): string {
   if (outcome.ok) return t(outcome.message, outcome.values);
   if (outcome.code === 'AUTHZ_DENIED') return t('common.forbidden');
   if (outcome.code === 'TEST_FAILED') return t('channels.admin.done.testFailed', outcome.values);
+  if (outcome.code === 'TEST_PENDING') return t('channels.admin.done.testPending', outcome.values);
   if (!PROBLEMS.has(outcome.code)) return t('common.error');
   return t(`channels.admin.problem.${outcome.code}` as MessageKey);
 }

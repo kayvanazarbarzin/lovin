@@ -1,11 +1,13 @@
 'use client';
 // PBX connections list with live status (refreshed every 5 s), per-row test/enable/disable, and
-// the add/edit form or the extension mapping of the chosen row.
+// the add/edit form or the extension mapping of the chosen row. T-552: a plugin connection shows
+// its plugin instead of an address, and the capabilities its last passed test verified.
 import { formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi, Button, Table, type Column } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { switchConnection, testConnection } from '../../app/(app)/admin/cti/actions.ts';
+import type { AdapterPlugin } from '../channels/account-model.ts';
 import { ConnectionForm } from './ConnectionForm.tsx';
 import { ctiOutcomeMessage, type Connection, type CtiOutcome } from './connection-model.ts';
 import { ExtensionsEditor } from './ExtensionsEditor.tsx';
@@ -51,13 +53,24 @@ function Actions({ connection, actions }: { connection: Connection; actions: Row
   );
 }
 
+function Endpoint({ connection }: { connection: Connection }) {
+  const t = useT();
+  if (!connection.plugin_id)
+    return <Bidi dir="ltr">{`${connection.host}:${connection.port}`}</Bidi>;
+  return (
+    <>
+      {t('cti.driver.plugin')} · <Bidi dir="ltr">{connection.plugin_id}</Bidi>
+    </>
+  );
+}
+
 function columns(actions: RowActions, t: Translate, locale: Locale): Column<Connection>[] {
   return [
     { key: 'name', header: t('cti.admin.column.name'), cell: (row) => row.name },
     {
       key: 'endpoint',
       header: t('cti.admin.column.endpoint'),
-      cell: (row) => <Bidi dir="ltr">{`${row.host}:${row.port}`}</Bidi>,
+      cell: (row) => <Endpoint connection={row} />,
     },
     {
       key: 'status',
@@ -76,6 +89,11 @@ function columns(actions: RowActions, t: Translate, locale: Locale): Column<Conn
       cell: (row) => (row.pending_version ? formatNumber(row.pending_version, locale) : '—'),
     },
     {
+      key: 'capabilities',
+      header: t('cti.admin.column.capabilities'),
+      cell: (row) => <Bidi dir="ltr">{row.capabilities?.join(', ') || '—'}</Bidi>,
+    },
+    {
       key: 'actions',
       header: t('cti.admin.column.actions'),
       cell: (row) => <Actions connection={row} actions={actions} />,
@@ -83,16 +101,27 @@ function columns(actions: RowActions, t: Translate, locale: Locale): Column<Conn
   ];
 }
 
-function PanelView({ panel, connections }: { panel: Panel; connections: Connection[] }) {
+interface PanelViewProps {
+  panel: Panel;
+  connections: Connection[];
+  plugins: AdapterPlugin[];
+}
+
+function PanelView({ panel, connections, plugins }: PanelViewProps) {
   if (!panel) return null;
-  if (panel.kind === 'new') return <ConnectionForm />;
+  if (panel.kind === 'new') return <ConnectionForm plugins={plugins} />;
   const connection = connections.find((item) => item.id === panel.id);
   if (!connection) return null;
   if (panel.kind === 'extensions') return <ExtensionsEditor connectionId={connection.id} />;
-  return <ConnectionForm key={connection.id} connection={connection} />;
+  return <ConnectionForm key={connection.id} connection={connection} plugins={plugins} />;
 }
 
-export function ConnectionsAdmin({ connections }: { connections: Connection[] }) {
+interface ConnectionsAdminProps {
+  connections: Connection[];
+  plugins: AdapterPlugin[];
+}
+
+export function ConnectionsAdmin({ connections, plugins }: ConnectionsAdminProps) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
@@ -125,7 +154,7 @@ export function ConnectionsAdmin({ connections }: { connections: Connection[] })
         columns={columns(actions, t, locale)}
         locale={locale}
       />
-      <PanelView panel={panel} connections={connections} />
+      <PanelView panel={panel} connections={connections} plugins={plugins} />
     </div>
   );
 }

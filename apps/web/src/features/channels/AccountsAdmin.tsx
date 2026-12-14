@@ -2,6 +2,7 @@
 // Channel accounts list (T-341): provider, name, mode, status, health, active/pending version,
 // verified capabilities, webhook URL and credential fingerprint; for holders of
 // `channels.account.configure` the add/edit form, test and rollback panels. The API decides.
+// T-552: a plugin account shows its plugin, inbound webhook path and alias for the plugin developer.
 import { formatNumber, type Locale, type MessageKey, type Translate } from '@lavin/i18n';
 import { Bidi, Button, Table, type Column } from '@lavin/ui';
 import { useState, type ReactNode } from 'react';
@@ -9,8 +10,10 @@ import { AccountForm } from './AccountForm.tsx';
 import { RollbackPanel, TestPanel } from './AccountPanels.tsx';
 import {
   accountOutcomeMessage,
+  pluginAlias,
   verifiedCapabilities,
   type AccountOutcome,
+  type AdapterPlugin,
   type ChannelAccount,
 } from './account-model.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
@@ -44,10 +47,36 @@ function Actions({ account, open }: { account: ChannelAccount; open: (panel: Pan
 
 const ltr = (text: string | undefined | null) => <Bidi dir="ltr">{text || '—'}</Bidi>;
 
+function Provider({ account }: { account: ChannelAccount }) {
+  const t = useT();
+  const name = t(`channels.provider.${account.provider}`);
+  if (!account.plugin_id) return name;
+  return (
+    <>
+      {name} · <Bidi dir="ltr">{account.plugin_id}</Bidi>
+    </>
+  );
+}
+
+/** Bot webhook URL, or a plugin account's inbound path and the alias in it. */
+function Webhook({ account }: { account: ChannelAccount }) {
+  const t = useT();
+  const alias = pluginAlias(account);
+  if (!alias) return ltr(account.webhook_url);
+  return (
+    <div className="flex flex-col gap-1">
+      {ltr(account.webhook_path)}
+      <span data-testid="channel-alias">
+        {t('channels.admin.alias')} <Bidi dir="ltr">{alias}</Bidi>
+      </span>
+    </div>
+  );
+}
+
 function cells(t: Translate, locale: Locale): [string, (row: ChannelAccount) => ReactNode][] {
   const version = (value: number | null) => (value ? formatNumber(value, locale) : '—');
   return [
-    ['provider', (row) => t(`channels.provider.${row.provider}`)],
+    ['provider', (row) => <Provider account={row} />],
     ['name', (row) => <bdi>{row.display_name}</bdi>],
     ['mode', (row) => t(`channels.mode.${row.mode}`)],
     [
@@ -63,7 +92,7 @@ function cells(t: Translate, locale: Locale): [string, (row: ChannelAccount) => 
     ['version', (row) => version(row.version)],
     ['pending', (row) => version(row.pending_version)],
     ['capabilities', (row) => ltr(verifiedCapabilities(row).join(', '))],
-    ['webhook', (row) => ltr(row.webhook_url)],
+    ['webhook', (row) => <Webhook account={row} />],
     ['fingerprint', (row) => ltr(row.credential_fingerprint)],
   ];
 }
@@ -86,22 +115,29 @@ function columns(
 interface PanelViewProps {
   panel: Panel;
   accounts: ChannelAccount[];
+  plugins: AdapterPlugin[];
   onDone: (outcome: AccountOutcome) => void;
 }
 
-function PanelView({ panel, accounts, onDone }: PanelViewProps) {
+function PanelView({ panel, accounts, plugins, onDone }: PanelViewProps) {
   if (!panel) return null;
-  if (panel.kind === 'new') return <AccountForm />;
+  if (panel.kind === 'new') return <AccountForm plugins={plugins} />;
   const account = accounts.find((item) => item.id === panel.id);
   if (!account) return null;
   if (panel.kind === 'test')
     return <TestPanel key={account.id} account={account} onDone={onDone} />;
   if (panel.kind === 'rollback')
     return <RollbackPanel key={account.id} account={account} onDone={onDone} />;
-  return <AccountForm key={account.id} account={account} />;
+  return <AccountForm key={account.id} account={account} plugins={plugins} />;
 }
 
-export function AccountsAdmin(props: { accounts: ChannelAccount[]; canConfigure: boolean }) {
+interface AccountsAdminProps {
+  accounts: ChannelAccount[];
+  canConfigure: boolean;
+  plugins: AdapterPlugin[];
+}
+
+export function AccountsAdmin(props: AccountsAdminProps) {
   const t = useT();
   const locale = useLocale();
   const [panel, setPanel] = useState<Panel>(null);
@@ -131,7 +167,12 @@ export function AccountsAdmin(props: { accounts: ChannelAccount[]; canConfigure:
           locale={locale}
         />
       )}
-      <PanelView panel={panel} accounts={props.accounts} onDone={setOutcome} />
+      <PanelView
+        panel={panel}
+        accounts={props.accounts}
+        plugins={props.plugins}
+        onDone={setOutcome}
+      />
     </div>
   );
 }

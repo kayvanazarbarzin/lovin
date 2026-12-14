@@ -21,7 +21,7 @@ A driver is off until:
 
 ## Set up (admin)
 
-An admin with `channels.account.configure` or `cti.connection.configure` sets the driver up through the API (T-551); the admin screens on `/admin/channels` and `/admin/cti` follow in T-552:
+An admin with `channels.account.configure` or `cti.connection.configure` sets the driver up on `/admin/channels` or `/admin/cti` (T-552: provider or driver «افزونه», the plugin picked from the list, write-only secret fields, the webhook path and alias shown, the test result in Persian), or through the API (T-551):
 
 - `GET /channels/plugin-drivers` and `GET /cti/plugin-drivers` list the plugins the admin may pick: enabled for the tenant, with that adapter in the signed manifest.
 - **Channel account:** `POST /channels/accounts` with `provider: "plugin"`, `plugin_id` and `credentials: {signing_secret, webhook_secret}`.

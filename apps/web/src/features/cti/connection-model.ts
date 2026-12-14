@@ -1,6 +1,8 @@
 // PBX admin panel model (T-219): API shapes, form → request body, and action outcome messages.
 // Secrets typed into the form go straight to the API; they are never echoed back or kept here.
+// T-552: a plugin connection (driver `plugin`) takes an events and an optional control secret.
 import type { MessageKey, Translate } from '@lavin/i18n';
+import { pluginDetail } from '../channels/account-model.ts';
 
 export type ConnectionStatus = 'connected' | 'disconnected' | 'disabled' | 'error';
 
@@ -8,6 +10,11 @@ export interface Connection {
   id: string;
   name: string;
   status: ConnectionStatus;
+  /** `asterisk_ami` or `plugin`. */
+  driver: string;
+  plugin_id: string | null;
+  /** Of a plugin connection: what its last passed test verified. */
+  capabilities?: string[];
   host: string;
   port: number;
   tls: boolean;
@@ -21,7 +28,14 @@ export interface Connection {
 
 export type CtiOutcome =
   | { ok: true; message: MessageKey; values?: Record<string, string | number> }
-  | { ok: false; code: string; detail?: string; values?: Record<string, string | number> };
+  | {
+      ok: false;
+      code: string;
+      detail?: string;
+      /** The failed check's name, so a plugin check's detail word can be translated. */
+      check?: string;
+      values?: Record<string, string | number>;
+    };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
 
@@ -31,8 +45,36 @@ function account(form: FormData, prefix: 'events' | 'control') {
   return username && secret ? { username, secret } : undefined;
 }
 
+const contexts = (form: FormData) => ({
+  timezone: text(form, 'timezone') || 'Asia/Tehran',
+  inbound_contexts: text(form, 'inbound_contexts')
+    .split(/[,،\s]+/)
+    .filter(Boolean),
+  outbound_context: text(form, 'outbound_context') || 'from-internal',
+});
+
+/** A plugin connection; the plugin is picked only on create, empty secrets keep the active ones. */
+function pluginBody(form: FormData) {
+  const plugin = text(form, 'plugin_id');
+  const events = String(form.get('events_secret') ?? '');
+  const control = String(form.get('control_secret') ?? '');
+  return {
+    driver: 'plugin',
+    ...(plugin ? { plugin_id: plugin } : {}),
+    name: text(form, 'name'),
+    ...contexts(form),
+    ...(events ? { events_secret: events } : {}),
+    ...(form.get('remove_control') === 'on'
+      ? { control_secret: null }
+      : control
+        ? { control_secret: control }
+        : {}),
+  };
+}
+
 /** Request body for POST (create) or PUT (new version); empty account fields keep the active one. */
 export function connectionBody(form: FormData) {
+  if (text(form, 'driver') === 'plugin') return pluginBody(form);
   const events = account(form, 'events');
   const control = account(form, 'control');
   return {
@@ -40,11 +82,7 @@ export function connectionBody(form: FormData) {
     host: text(form, 'host'),
     port: Number(text(form, 'port')),
     tls: form.get('tls') === 'on',
-    timezone: text(form, 'timezone') || 'Asia/Tehran',
-    inbound_contexts: text(form, 'inbound_contexts')
-      .split(/[,،\s]+/)
-      .filter(Boolean),
-    outbound_context: text(form, 'outbound_context') || 'from-internal',
+    ...contexts(form),
     ...(events ? { events_account: events } : {}),
     ...(form.get('remove_control') === 'on'
       ? { control_account: null }
@@ -77,13 +115,21 @@ const PROBLEMS = new Set([
   'EVENTS_ACCOUNT_REQUIRED',
   'UNKNOWN_USER',
   'VALIDATION_FAILED',
+  'PLUGIN_NOT_FOUND',
+  'PLUGIN_NOT_ENABLED',
+  'PLUGIN_ADAPTER_MISSING',
+  'DRIVER_MISMATCH',
 ]);
 
 export function ctiOutcomeMessage(outcome: CtiOutcome, t: Translate): string {
   if (outcome.ok) return t(outcome.message, outcome.values);
   if (outcome.code === 'AUTHZ_DENIED') return t('common.forbidden');
-  if (outcome.code === 'TEST_FAILED')
-    return t('cti.done.testFailed', { detail: outcome.detail ?? '', ...outcome.values });
+  if (outcome.code === 'TEST_FAILED' || outcome.code === 'TEST_PENDING') {
+    const raw = outcome.detail ?? '';
+    const detail = outcome.check?.startsWith('plugin.') ? pluginDetail(raw, t) : raw;
+    const key = outcome.code === 'TEST_PENDING' ? 'cti.done.testPending' : 'cti.done.testFailed';
+    return t(key, { detail, ...outcome.values });
+  }
   if (!PROBLEMS.has(outcome.code)) return t('common.error');
   return t(`cti.problem.${outcome.code}` as MessageKey, { detail: outcome.detail ?? '' });
 }

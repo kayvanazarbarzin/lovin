@@ -1,11 +1,27 @@
 'use client';
 // Add/edit form of a PBX connection (T-219). Saving creates a pending version; the secrets typed
-// here are sent once and the inputs are cleared, the API never returns them.
+// here are sent once and the inputs are cleared, the API never returns them. T-552: the driver is
+// Asterisk AMI or a plugin enabled with a PBX adapter (picked on create; its address comes from
+// the plugin), with an events and an optional control secret shared with the plugin.
 import { Button, Input } from '@lavin/ui';
 import { useRef, useState, useTransition } from 'react';
 import { saveConnection } from '../../app/(app)/admin/cti/actions.ts';
+import type { AdapterPlugin } from '../channels/account-model.ts';
+import { SelectField } from '../shell/SelectField.tsx';
 import { ctiOutcomeMessage, type Connection, type CtiOutcome } from './connection-model.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
+
+type Driver = 'ami' | 'plugin';
+
+function RemoveControl() {
+  const t = useT();
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" name="remove_control" />
+      {t('cti.form.removeControl')}
+    </label>
+  );
+}
 
 function Accounts({ creating, hasControl }: { creating: boolean; hasControl: boolean }) {
   const t = useT();
@@ -27,21 +43,59 @@ function Accounts({ creating, hasControl }: { creating: boolean; hasControl: boo
         autoComplete="new-password"
         label={t('cti.form.controlSecret')}
       />
-      {hasControl ? (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="remove_control" />
-          {t('cti.form.removeControl')}
-        </label>
-      ) : null}
+      {hasControl ? <RemoveControl /> : null}
     </fieldset>
   );
 }
 
-function Endpoint({ connection }: { connection?: Connection | undefined }) {
+/** A plugin's secrets: 32–256 printable characters, the same values as set in the plugin. */
+function PluginSecrets({ creating, hasControl }: { creating: boolean; hasControl: boolean }) {
   const t = useT();
+  const secret = { type: 'password', autoComplete: 'new-password', dir: 'ltr' } as const;
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
-      <Input name="name" label={t('cti.form.name')} defaultValue={connection?.name} required />
+      <p className="text-sm text-muted sm:col-span-2">{t('cti.form.pluginSecretHint')}</p>
+      <Input
+        {...secret}
+        name="events_secret"
+        minLength={32}
+        maxLength={256}
+        label={t('cti.form.pluginEventsSecret')}
+        required={creating}
+      />
+      <Input
+        {...secret}
+        name="control_secret"
+        minLength={32}
+        maxLength={256}
+        label={t('cti.form.pluginControlSecret')}
+      />
+      {hasControl ? <RemoveControl /> : null}
+    </fieldset>
+  );
+}
+
+function PluginPicker({ plugins }: { plugins: AdapterPlugin[] }) {
+  const t = useT();
+  const [plugin, setPlugin] = useState(plugins[0]?.id ?? '');
+  if (plugins.length === 0)
+    return <p className="text-sm text-danger-600">{t('cti.form.noPlugins')}</p>;
+  return (
+    <SelectField
+      name="plugin_id"
+      label={t('cti.form.plugin')}
+      value={plugin}
+      dir="ltr"
+      options={plugins.map((item) => ({ value: item.id, label: `${item.name} (${item.id})` }))}
+      onChange={setPlugin}
+    />
+  );
+}
+
+function AmiAddress({ connection }: { connection?: Connection | undefined }) {
+  const t = useT();
+  return (
+    <>
       <Input name="host" label={t('cti.form.host')} defaultValue={connection?.host} required />
       <Input
         name="port"
@@ -52,6 +106,18 @@ function Endpoint({ connection }: { connection?: Connection | undefined }) {
         defaultValue={connection?.port ?? 5038}
         required
       />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="tls" defaultChecked={connection?.tls ?? true} />
+        {t('cti.form.tls')}
+      </label>
+    </>
+  );
+}
+
+function Contexts({ connection }: { connection?: Connection | undefined }) {
+  const t = useT();
+  return (
+    <>
       <Input
         name="timezone"
         label={t('cti.form.timezone')}
@@ -67,19 +133,56 @@ function Endpoint({ connection }: { connection?: Connection | undefined }) {
         label={t('cti.form.outboundContext')}
         defaultValue={connection?.outbound_context ?? 'from-internal'}
       />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="tls" defaultChecked={connection?.tls ?? true} />
-        {t('cti.form.tls')}
-      </label>
+    </>
+  );
+}
+
+interface EndpointProps {
+  connection?: Connection | undefined;
+  driver: Driver;
+  plugins: AdapterPlugin[];
+  pick: (driver: Driver) => void;
+}
+
+function Endpoint({ connection, driver, plugins, pick }: EndpointProps) {
+  const t = useT();
+  const options = (['ami', 'plugin'] as const).map((value) => ({
+    value,
+    label: t(`cti.driver.${value}`),
+  }));
+  return (
+    <fieldset className="grid gap-3 sm:grid-cols-2">
+      {connection ? (
+        <input type="hidden" name="driver" value={driver} />
+      ) : (
+        <SelectField
+          name="driver"
+          label={t('cti.form.driver')}
+          value={driver}
+          options={options}
+          onChange={(value) => pick(value === 'plugin' ? 'plugin' : 'ami')}
+        />
+      )}
+      <Input name="name" label={t('cti.form.name')} defaultValue={connection?.name} required />
+      {driver === 'ami' ? <AmiAddress connection={connection} /> : null}
+      {driver === 'plugin' && !connection ? <PluginPicker plugins={plugins} /> : null}
+      <Contexts connection={connection} />
     </fieldset>
   );
 }
 
-export function ConnectionForm({ connection }: { connection?: Connection | undefined }) {
+interface ConnectionFormProps {
+  connection?: Connection | undefined;
+  plugins: AdapterPlugin[];
+}
+
+export function ConnectionForm({ connection, plugins }: ConnectionFormProps) {
   const t = useT();
+  const [driver, setDriver] = useState<Driver>(connection?.driver === 'plugin' ? 'plugin' : 'ami');
   const [outcome, setOutcome] = useState<CtiOutcome>();
   const [pending, startTransition] = useTransition();
   const form = useRef<HTMLFormElement>(null);
+  const secrets = { creating: !connection, hasControl: connection?.has_control_account ?? false };
   return (
     <form
       ref={form}
@@ -98,8 +201,8 @@ export function ConnectionForm({ connection }: { connection?: Connection | undef
         });
       }}
     >
-      <Endpoint connection={connection} />
-      <Accounts creating={!connection} hasControl={connection?.has_control_account ?? false} />
+      <Endpoint connection={connection} driver={driver} plugins={plugins} pick={setDriver} />
+      {driver === 'plugin' ? <PluginSecrets {...secrets} /> : <Accounts {...secrets} />}
       <div>
         <Button type="submit" disabled={pending}>
           {t('cti.form.save')}
