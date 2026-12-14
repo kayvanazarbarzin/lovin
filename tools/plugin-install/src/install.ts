@@ -174,7 +174,9 @@ export async function installPlugin(options: InstallOptions) {
       const egress = manifest.egress;
       const ui = done.ui !== null;
       const { adapters } = manifest;
-      const squid = renderSquidConf({ pluginId: manifest.id, egress, ui, adapters, ...context });
+      const events = manifest.events.length > 0;
+      const pluginId = manifest.id;
+      const squid = renderSquidConf({ pluginId, egress, ui, adapters, events, ...context });
       await writeAtomic(join(done.folder, 'squid.conf'), squid);
       const override = renderOverride(await installedPlugins(tx), context);
       await writeAtomic(join(options.pluginsDir, OVERRIDE_FILE), override);

@@ -18,6 +18,8 @@ import { callFollowUp, callSurvey, SURVEY_ANSWERED } from './modules/cti/index.t
 import { CONVERSATION_UPDATED, identityResolver, inboxRouter } from './modules/inbox/index.ts';
 import { NOTIFICATION_REQUESTED, notificationFanout } from './modules/notify/index.ts';
 import { taskProjector } from './modules/tasks/index.ts';
+import { PLUGIN_EVENTS_CONSUMER, pluginEventIntake } from './modules/plugins/index.ts';
+import { PLUGIN_EVENT_TYPES } from '@lavin/contracts';
 
 export interface ConsumerDefinition {
   /** Durable consumer name and evnt.inbox dedupe key. */
@@ -103,6 +105,12 @@ export function backgroundConsumers(
       handler: brandguardOnReview(ai?.gateway ?? null),
     },
     ...INBOX_CONSUMERS,
+    // T-546: events for subscribed plugins, delivered by the worker's plugin-events job
+    {
+      consumer: PLUGIN_EVENTS_CONSUMER,
+      eventTypes: [...PLUGIN_EVENT_TYPES],
+      handler: pluginEventIntake(),
+    },
     {
       consumer: 'support-csat-reply',
       eventTypes: ['message.received.v1'],

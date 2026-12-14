@@ -9,6 +9,7 @@
     "test:integration": "vitest run integration --testTimeout=180000 --hookTimeout=300000"
   },
   "dependencies": {
+    "@lavin/contracts": "workspace:*",
     "@lavin/http": "workspace:*",
     "@lavin/license-gate": "workspace:*",
     "pg": "^8.23.1",

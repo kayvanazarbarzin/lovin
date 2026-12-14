@@ -7,6 +7,7 @@ import type {
   ExportJobDeps,
   IngestDeps,
   MediaRunDeps,
+  PluginEventDeliveryDeps,
   RenderJobDeps,
   RetentionDeps,
   ScanDeps,
@@ -52,6 +53,8 @@ export interface Resources {
   callTranscription: CallTranscriptionDeps | null;
   /** Meeting recordings from Jibri and their retention (T-543). */
   meetingRecordings: MeetingRecordingJobs;
+  /** Event deliveries to plugins (T-546). */
+  pluginEvents: PluginEventDeliveryDeps;
   /** CSV exports of the dashboard (T-331); null without object storage. */
   reportExport: ExportJobDeps | null;
   /** AI first responder in channel conversations (T-309); null without the AI gateway. */

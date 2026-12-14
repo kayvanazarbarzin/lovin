@@ -32,6 +32,7 @@ import type { ExternalWorker } from './external-jobs.ts';
 import { leadHandlers } from './handlers.ts';
 import { startJobs } from './jobs.ts';
 import { meetingRecordingJobs } from './meeting-recordings.ts';
+import { pluginEventDeps } from './plugin-events.ts';
 import { alertsHandler } from './alert-mail.ts';
 import { startOpsMetrics } from './ops-metrics.ts';
 import { renderCoverOverlay } from './content-cover.ts';
@@ -164,6 +165,7 @@ async function optionalJobs(
     ...aiJobs(config, lavin, files),
     callTranscription: await callTranscriber(config, lavin, files),
     meetingRecordings: await meetingRecordingJobs(config, lavin, files),
+    pluginEvents: await pluginEventDeps(config, lavin),
     directorySync: config.keycloakAdmin
       ? { pool: lavin, directory: adminDirectory(config.keycloakAdmin), tenantId: config.tenantId }
       : null,

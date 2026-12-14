@@ -111,7 +111,13 @@ export {
   syncDirectoryWhenDue,
   type DirectorySyncDeps,
 } from './modules/iam/index.ts';
-export { contextKeys, pluginClientId, pluginRoutes } from './modules/plugins/index.ts';
+export {
+  contextKeys,
+  deliverPluginEvent,
+  pluginClientId,
+  pluginRoutes,
+  type PluginEventDeliveryDeps,
+} from './modules/plugins/index.ts';
 export {
   localeRoutes,
   loginAuthorizer,

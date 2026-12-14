@@ -1,6 +1,8 @@
 // `lavin-plugin.json` (ADR-012 §3): what a plugin is, what it may ask for and where it may connect.
 // The publisher signs these exact bytes; the image and the SBOM are bound to the signature by
-// their digests. Permissions of the iam and admin modules are never granted to a plugin.
+// their digests. Permissions of the iam and admin modules are never granted to a plugin. Events come
+// from Lavin's catalogue (T-546), and each needs its view permission among the plugin's own.
+import { PLUGIN_EVENT_TYPES, PLUGIN_EVENTS } from '@lavin/contracts';
 import { ADAPTER_CAPABILITIES } from '@lavin/http';
 import { z } from 'zod';
 
@@ -57,11 +59,7 @@ export const manifestSchema = z
     image: z.strictObject({ digest: z.string().regex(DIGEST) }),
     sbom: z.strictObject({ sha256: z.string().regex(/^[0-9a-f]{64}$/) }),
     permissions: z.array(z.string().regex(PERMISSION)).max(50).refine(unique).default([]),
-    events: z
-      .array(z.string().regex(/^[a-z_]+(\.[a-z_]+)*\.v\d+$/))
-      .max(100)
-      .refine(unique)
-      .default([]),
+    events: z.array(z.enum(PLUGIN_EVENT_TYPES)).refine(unique).default([]),
     slots: z.array(z.enum(SLOTS)).refine(unique).default([]),
     egress: z.array(z.string().regex(HOSTNAME)).max(20).refine(unique).default([]),
     adapters,
@@ -75,9 +73,20 @@ export const manifestSchema = z
     (manifest) =>
       manifest.permissions.every((key) => !FORBIDDEN_MODULES.some((name) => key.startsWith(name))),
     { message: 'iam and admin permissions are never granted to a plugin', path: ['permissions'] },
+  )
+  .refine(
+    (manifest) =>
+      manifest.events.every((type) =>
+        manifest.permissions.includes(PLUGIN_EVENTS[type].permission),
+      ),
+    { message: 'each event needs its view permission', path: ['events'] },
   );
 
 export type PluginManifest = z.infer<typeof manifestSchema>;
 
 export const hasAdapters = (manifest: PluginManifest) =>
   Boolean(manifest.adapters.channel ?? manifest.adapters.pbx);
+
+/** Lavin calls the plugin on its adapter port: adapter routes and/or event deliveries (T-546). */
+export const takesCalls = (manifest: PluginManifest) =>
+  hasAdapters(manifest) || manifest.events.length > 0;

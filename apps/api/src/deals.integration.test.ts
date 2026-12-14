@@ -6,6 +6,7 @@ import { PIPELINES_KEY, type Pipeline } from '@lavin/settings';
 import { createPerson, disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, expect, it } from 'vitest';
 import { startCrmApi, type Json } from './test-support/crm.ts';
+import { catalogueCheck } from './test-support/plugins.ts';
 
 disableRyukOnWindows();
 const api = await startCrmApi();
@@ -135,6 +136,11 @@ it('SALE-005 emits deal.stage_changed.v1 with increasing aggregate_version', asy
     ['deal.stage_changed.v1', versions[2]],
     ['deal.won.v1', versions[2]],
   ]);
+  for (const type of ['deal.stage_changed.v1', 'deal.won.v1'] as const) {
+    const contract = await catalogueCheck(pool, tenant, type); // T-546
+    expect(contract.checked).toBeGreaterThan(0);
+    expect(contract.refused).toEqual([]);
+  }
   const closed = await move(won.body, {
     target_stage_id: 'lost',
     expected_version: won.body['version'],

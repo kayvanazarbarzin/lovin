@@ -45,6 +45,7 @@ import { callAnalysis } from './call-analysis.ts';
 import { callTranscription } from './call-transcription.ts';
 import { mediaJobs } from './media-jobs.ts';
 import { meetingRecordings } from './meeting-recordings.ts';
+import { pluginEvents } from './plugin-events.ts';
 import { forecastSnapshots } from './forecast-snapshot.ts';
 import { knowledgeGate } from './knowledge-gate.ts';
 import { productionEval } from './production-eval.ts';
@@ -243,6 +244,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     mediaJobs(resources.mediaJobs, health),
     callTranscription(resources.callTranscription, health),
     ...meetingRecordings(resources.meetingRecordings, health),
+    pluginEvents(resources.pluginEvents, health),
     // the first responder's deps: the database and the AI gateway are all it needs
     callAnalysis(resources.aiResponder, health),
     reportExports(resources.reportExport, health),

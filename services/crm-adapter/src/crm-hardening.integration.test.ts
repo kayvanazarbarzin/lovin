@@ -4,6 +4,7 @@
 // exactly one `crm.lead.changed.v1` per change in the projection transaction.
 import { randomUUID } from 'node:crypto';
 import type { Access } from '@lavin/authz';
+import { PLUGIN_EVENTS } from '@lavin/contracts';
 import {
   disableRyukOnWindows,
   MIGRATIONS_DIR,
@@ -52,6 +53,22 @@ beforeAll(async () => {
   ({ admin, client } = await serviceAccount(stack));
   crm = cortezaCrm(client, { namespace: 'lavin_crm', lock: advisoryLock(pool) });
 }, 900_000);
+
+/** T-546: the projector's events fit the published plugin catalogue, as the bus carries them. */
+async function expectCatalogueEvents(tenantId: string) {
+  const { rows } = await pool.query<{ event_id: string; occurred_at: Date }>(
+    `SELECT id AS event_id, event_type, tenant_id, aggregate_type, aggregate_id,
+            aggregate_version::int, occurred_at, payload
+       FROM evnt.outbox WHERE tenant_id = $1 AND event_type = 'crm.lead.changed.v1'`,
+    [tenantId],
+  );
+  const schema = PLUGIN_EVENTS['crm.lead.changed.v1'].schema;
+  const refused = rows.filter(
+    (row) => !schema.safeParse({ ...row, occurred_at: row.occurred_at.toISOString() }).success,
+  );
+  expect(rows.length).toBeGreaterThan(0);
+  expect(refused.map((row) => row.event_id)).toEqual([]);
+}
 
 afterAll(async () => {
   await pool?.end();
@@ -152,6 +169,7 @@ describe('T-103: Corteza adapter hardening', () => {
       [tenant, records.map((record) => record.id)],
     );
     const byRecord = new Map(rows.map((row) => [row.record_id, row]));
+    await expectCatalogueEvents(tenant); // T-546
     records.forEach((record, index) => {
       const expected =
         index < 10 ? ['created', 'updated'] : index < 15 ? ['created', 'deleted'] : ['created'];

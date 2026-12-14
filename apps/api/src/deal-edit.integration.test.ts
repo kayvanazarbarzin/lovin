@@ -6,6 +6,7 @@ import { PIPELINES_KEY, type Pipeline } from '@lavin/settings';
 import { createPerson, disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 import { startCrmApi, type Json } from './test-support/crm.ts';
+import { catalogueCheck } from './test-support/plugins.ts';
 
 disableRyukOnWindows();
 const api = await startCrmApi();
@@ -54,6 +55,9 @@ describe('T-541 deal API', () => {
       pipeline_key: 'b2b',
     });
     const contact = await call(people.managerA, 'POST /contacts', { name: 'علی رضایی' });
+    const contract = await catalogueCheck(pool, tenant, 'contact.created.v1'); // T-546
+    expect(contract.checked).toBeGreaterThan(0);
+    expect(contract.refused).toEqual([]);
     const edited = await patch(people.managerA, created.body, {
       title: 'قرارداد سالانه',
       amount: 2500,

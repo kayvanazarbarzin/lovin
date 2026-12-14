@@ -21,4 +21,13 @@ export {
   type AdapterRoute,
   type AdapterTarget,
 } from './plugin-adapter.ts';
+export {
+  EVENT_ID_HEADER,
+  EVENTS_PATH,
+  eventSignatureHeaders,
+  KEY_ID_HEADER,
+  postEvent,
+  verifyEventSignature,
+  type EventSigningKey,
+} from './plugin-events.ts';
 export { serviceToken } from './service-token.ts';

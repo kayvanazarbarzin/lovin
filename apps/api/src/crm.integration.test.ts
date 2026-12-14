@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 import { startCrmApi, type Json } from './test-support/crm.ts';
+import { catalogueCheck } from './test-support/plugins.ts';
 
 disableRyukOnWindows();
 const api = await startCrmApi();
@@ -40,6 +41,9 @@ describe('T-104 /leads on Corteza', () => {
       [tenant, created.body['id']],
     );
     expect(events.rows[0]?.payload).toMatchObject({ team_id: teamA, source: 'form' });
+    const contract = await catalogueCheck(pool, tenant, 'lead.created.v1'); // T-546
+    expect(contract.checked).toBeGreaterThan(0);
+    expect(contract.refused).toEqual([]);
     expect(
       (await call(people.outsider, 'POST /leads', { full_name: 'x', source: 'api' })).status,
     ).toBe(403);

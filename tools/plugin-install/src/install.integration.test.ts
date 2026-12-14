@@ -184,6 +184,7 @@ describe('installPlugin', () => {
     const slots = {
       slots: ['lead.panel', 'nav.entry'],
       adapters: { channel: { capabilities: ['text', 'webhook'] }, pbx: { capabilities: [] } },
+      events: ['lead.created.v1'], // T-546: the same port also forwards /events/v1
     };
     const bundle = await writeBundle({ publisher, image: savedAlpine, manifest: slots });
     temporary.push(bundle.dir);
@@ -238,6 +239,9 @@ describe('installPlugin', () => {
 
     await run('docker', ['build', '--quiet', '-t', 'lavin-plugin-proxy:test', PROXY_DIR]);
     const conf = join(pluginsDir, 'acme.lead-sync', 'squid.conf');
+    expect(await readFile(conf, 'utf8')).toContain(
+      'acl adapter_path urlpath_regex ^/adapter/v1/ ^/events/v1$',
+    );
     const sandbox = [
       '--read-only',
       '--cap-drop',

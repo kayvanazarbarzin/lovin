@@ -5803,8 +5803,8 @@ paths:
   /plugins/context-keys:
     get:
       tags: [plugins]
-      summary: کلیدهای عمومی (JWKS) توکن زمینهٔ پلاگین این سازمان (T-547)
-      description: هر توکن معتبر، از جمله توکن خود پلاگین. کلید ES256 هر سازمان در اولین استفاده ساخته و رمزشده در conf.secret_ref نگه داشته می‌شود.
+      summary: کلیدهای عمومی (JWKS) پلاگین‌های این سازمان — توکن زمینه (T-547) و امضای رویدادها (T-546)
+      description: هر توکن معتبر، از جمله توکن خود پلاگین. دو کلید ES256 دارد، یکی برای توکن زمینه و یکی برای امضای رویدادهای تحویلی به پلاگین (سرآیند X-Lavin-Key-Id؛ docs/plugins/events.md). هر کلید در اولین استفاده ساخته و رمزشده در conf.secret_ref نگه داشته می‌شود.
       x-permission: authenticated
       responses:
         '200': { description: JWKS, content: { application/json: { schema: { $ref: '#/components/schemas/Jwks' } } } }

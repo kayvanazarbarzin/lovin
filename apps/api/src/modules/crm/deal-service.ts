@@ -80,7 +80,6 @@ function recordMove(
   request: FastifyRequest,
   moved: { id: string; deal: CrmRecord; from: string; pipeline: Pipeline },
 ) {
-  const access = request.access as Access;
   const { deal, from, pipeline } = moved;
   const to = String(deal.fields['stage']);
   const stage = pipeline.stages.find((item) => item.id === to);
@@ -91,10 +90,13 @@ function recordMove(
     probability: stage?.probability ?? null,
     pipeline_key: pipeline.key,
     pipeline_version: deal.fields['pipeline_version'],
+    // T-546: who may see the deal at this moment, for the plugin event scope check
+    team_id: deal.teamId,
+    owner_id: deal.ownerUserId,
   };
   const event = (event_type: string) =>
     createEvent({
-      tenant_id: access.tenantId,
+      tenant_id: (request.access as Access).tenantId,
       event_type,
       schema_version: 1,
       aggregate_type: 'deal',

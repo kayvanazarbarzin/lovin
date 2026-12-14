@@ -2,6 +2,7 @@
 // delivery of a plugin event to its consumer as packages/events runs it, inside one transaction
 // (the handler takes the tenant's advisory transaction lock).
 import { randomUUID, type KeyObject } from 'node:crypto';
+import { PLUGIN_EVENTS, type PluginEventType } from '@lavin/contracts';
 import type { EventEnvelope, EventHandler } from '@lavin/events';
 import { SignJWT } from 'jose';
 import type pg from 'pg';
@@ -59,4 +60,20 @@ export async function deliverLatest(pool: pg.Pool, handler: EventHandler, eventT
   } finally {
     client.release();
   }
+}
+
+/** T-546 contract check: the tenant's outbox events of a catalogue type, as the bus carries them
+ * (ISO time), and the ids of those the published schema refuses. */
+export async function catalogueCheck(pool: pg.Pool, tenantId: string, eventType: PluginEventType) {
+  const { rows } = await pool.query<EventEnvelope>(
+    `SELECT id AS event_id, event_type, tenant_id, aggregate_type, aggregate_id,
+            aggregate_version::int, occurred_at, actor, payload
+       FROM evnt.outbox WHERE tenant_id = $1 AND event_type = $2`,
+    [tenantId, eventType],
+  );
+  const refused = rows.filter((row) => {
+    const envelope = { ...row, occurred_at: new Date(row.occurred_at).toISOString() };
+    return !PLUGIN_EVENTS[eventType].schema.safeParse(envelope).success;
+  });
+  return { checked: rows.length, refused: refused.map((row) => row.event_id) };
 }

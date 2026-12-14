@@ -16,8 +16,10 @@ offline and every licence must pass the allowlist.
    plugin code (no runtime `npm install`, no dynamic import, no plugin JS on Lavin's origin).
 2. **Four extension points, all through existing guards:**
    - *Events out:* a curated public catalogue of `*.v1` events (versioned JSON Schemas in
-     `packages/contracts`) delivered as HMAC-signed webhooks by a worker consumer: outbound SSRF guard,
-     retry with backoff, dead letters, dedupe by `event_id`. No direct NATS access.
+     `packages/contracts`) delivered as signed webhooks by a worker consumer: retry with backoff, dead
+     letters, dedupe by `event_id`. No direct NATS access. (T-546, owner 2026-12-14: signed with the
+     tenant's own ES256 key from the JWKS, no shared secret; sent only to the plugin's own proxy, an
+     address derived from its id, so there is no entered URL to guard against SSRF.)
    - *API in:* the public REST API (`docs/api/openapi.yaml`) with one Keycloak service client per
      installed plugin (`principal_type: plugin`, which the API takes as a service principal and every
      other service refuses; T-545). Its role binding holds only the permissions the

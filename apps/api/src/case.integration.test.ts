@@ -25,6 +25,7 @@ import { buildApp } from './app.ts';
 import { createTokenVerifier } from './auth.ts';
 import { createAuditStore } from './modules/audit/index.ts';
 import { finishComplaint, startComplaint, supportRoutes } from './modules/support/index.ts';
+import { catalogueCheck } from './test-support/plugins.ts';
 import { eventPump, seedOrganization, startEngine } from './test-support/slice.ts';
 
 disableRyukOnWindows();
@@ -244,5 +245,13 @@ describe('T-120: case lifecycle', () => {
       [id],
     );
     expect(started.rows[0]?.n).toBe(0);
+  });
+
+  it('writes case.assigned and case.closed as the plugin event catalogue states (T-546)', async () => {
+    for (const type of ['case.assigned.v1', 'case.closed.v1'] as const) {
+      const contract = await catalogueCheck(pool, tenant, type);
+      expect(contract.checked).toBeGreaterThan(0);
+      expect(contract.refused).toEqual([]);
+    }
   });
 });
