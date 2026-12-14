@@ -133,7 +133,7 @@ test.beforeAll(async () => {
     ctiRoutes({ pool, audit, connections: { kek, pluginAdapterUrl } }),
   ]);
   await seed(realm.secrets.tenantId);
-  web = await startWeb({ port, base, realm, cache: valkey, apiUrl: api.url, name: 'plugins' });
+  web = await startWeb({ port, base, realm, cache: valkey, apiUrl: api.url, name: 'plugin-admin' });
 });
 
 test.afterAll(async () => {
