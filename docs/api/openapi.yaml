@@ -1736,7 +1736,7 @@ paths:
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelAccount' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { description: 'provider plugin (T-551): PLUGIN_NOT_FOUND | PLUGIN_NOT_ENABLED (برای این سازمان روشن نیست) | PLUGIN_ADAPTER_MISSING (manifest آداپتور کانال ندارد)' }
+        '422': { description: 'provider plugin (T-551): PLUGIN_NOT_FOUND | PLUGIN_NOT_ENABLED (برای این سازمان روشن نیست) | PLUGIN_ADAPTER_MISSING (manifest آداپتور کانال ندارد)؛ provider sms_http (T-531): URL_NOT_ALLOWED (نشانی غیر https یا به نشانی خصوصی)' }
 
   /channels/plugin-drivers:
     get:
@@ -1756,7 +1756,7 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelAccount' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'CREDENTIALS_MISMATCH | MODE_NOT_SUPPORTED (حساب افزونه فقط webhook، حساب کاوه‌نگار فقط polling) | PLUGIN_NOT_ENABLED | PLUGIN_ADAPTER_MISSING' }
+        '422': { description: 'CREDENTIALS_MISMATCH | MODE_NOT_SUPPORTED (حساب افزونه فقط webhook، حساب کاوه‌نگار فقط polling، پنل پیامک فقط حالتِ inbound.mode تعریفش) | URL_NOT_ALLOWED (پنل پیامک: نشانی غیر https یا به نشانی خصوصی) | PLUGIN_NOT_ENABLED | PLUGIN_ADAPTER_MISSING' }
 
   /channels/accounts/{id}/test:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -1818,15 +1818,26 @@ paths:
 
   /channels/{provider}/webhook/{accountAlias}:
     parameters:
-      - { name: provider, in: path, required: true, schema: { type: string, enum: [bale, rubika, telegram] } }
+      - { name: provider, in: path, required: true, schema: { type: string, enum: [bale, rubika, telegram, sms_http] } }
       - { name: accountAlias, in: path, required: true, schema: { type: string, minLength: 32 } }
+    get:
+      tags: [channels]
+      summary: 'فقط sms_http (T-531): پیامک ورودی پنل در query (فیلدهای inbound.fields تعریف)؛ نام مستعار ۴۳ نویسه خودِ رمز است و پیش از خواندن ورودی بررسی می‌شود'
+      security: []
+      x-permission: public
+      x-auth: secret alias
+      responses:
+        '200': { description: 'OK (متن ساده؛ حتی برای duplicate یا فرستندهٔ نامعتبر)' }
+        '404': { description: alias ناشناخته، غیرفعال یا حساب polling }
+        '429': { description: 'Rate limited (۶۰۰ در دقیقه برای هر IP)' }
     post:
       tags: [channels]
       summary: Webhook ورودی — secret path/header، schema، ذخیره dedupe و ack سریع (AT-03)
       security: []
       x-permission: public
       x-auth: secret alias + provider secret header (در صورت پشتیبانی)
-      requestBody: { required: true, content: { application/json: { schema: { type: object } } } }
+      description: 'sms_http (T-531): بدنه JSON یا form تا ۱۶ KiB، پاسخ متن ساده OK؛ alias ناشناخته → 404'
+      requestBody: { required: true, content: { application/json: { schema: { type: object } }, application/x-www-form-urlencoded: { schema: { type: object } } } }
       responses:
         '200': { description: Accepted (حتی برای duplicate) }
         '401': { description: secret نامعتبر — بدون جزئیات }
@@ -1874,7 +1885,7 @@ paths:
         - { name: assignee, in: query, schema: { type: string }, description: 'me | none | شناسهٔ کاربر' }
         - { name: team_id, in: query, schema: { type: string, format: uuid } }
         - { name: tag, in: query, schema: { type: string, maxLength: 50 } }
-        - { name: provider, in: query, schema: { type: string, enum: [bale, telegram, rubika, email, webchat, plugin, kavenegar] } }
+        - { name: provider, in: query, schema: { type: string, enum: [bale, telegram, rubika, email, webchat, plugin, kavenegar, sms_http] } }
         - { name: breached, in: query, schema: { type: boolean } }
         - { $ref: '#/components/parameters/Cursor' }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
@@ -7632,8 +7643,8 @@ components:
         id: { type: string, format: uuid }
         provider:
           type: string
-          enum: [bale, rubika, telegram, email, webchat, plugin, kavenegar]
-          description: '`plugin` = حساب با درایور افزونه (T-548، docs/api/plugin-adapter.yaml)؛ `kavenegar` = خط پیامک کاوه‌نگار (T-531)'
+          enum: [bale, rubika, telegram, email, webchat, plugin, kavenegar, sms_http]
+          description: '`plugin` = حساب با درایور افزونه (T-548، docs/api/plugin-adapter.yaml)؛ `kavenegar` = خط پیامک کاوه‌نگار (T-531)؛ `sms_http` = پنل پیامکی که مدیر سیستم تعریف می‌کند (T-531)'
         display_name: { type: string }
         mode: { type: string, enum: [webhook, polling] }
         status: { type: string, enum: [active, disabled, degraded] }
@@ -7719,10 +7730,10 @@ components:
       type: object
       required: [provider, display_name, credentials]
       properties:
-        provider: { type: string, enum: [bale, telegram, email, plugin, kavenegar] }
+        provider: { type: string, enum: [bale, telegram, email, plugin, kavenegar, sms_http] }
         plugin_id: { type: string, description: 'لازم برای provider plugin (T-551)' }
         display_name: { type: string }
-        mode: { type: string, enum: [webhook, polling], description: 'plugin فقط webhook؛ email و kavenegar فقط polling' }
+        mode: { type: string, enum: [webhook, polling], description: 'plugin فقط webhook؛ email و kavenegar فقط polling؛ sms_http نمی‌گیرد (credentials.inbound.mode)' }
         business_unit_id: { type: string, format: uuid }
         credentials:
           type: object
@@ -7742,13 +7753,25 @@ components:
             line's inbox; the connection test reports connect (account/info), inbox (one page of the
             read inbox, verifies polling) and, with test_recipient (a mobile number), text (one
             test SMS).
+            sms_http (T-531): the whole panel definition {preset?, secrets {api_key?, username?,
+            password?}, line, recipient_format national|e164|international, send (request +
+            message_id path), health (request), inbound {mode webhook, fields} | {mode polling,
+            request, items path, fields}}; a request is {method GET|POST, url, headers?, body?
+            {format form|json, fields}, ok? {path, equals}}. Placeholders {api_key} {username}
+            {password} {line} {to} {text} {ref} {cursor} (and {name:number} as a whole JSON leaf);
+            every secret a request uses must be given. URLs must be https to a public address
+            (else 422 URL_NOT_ALLOWED) and their host cannot hold a placeholder; the account's mode
+            is inbound.mode. Ready definitions: @lavin/settings SMS_PRESETS (SMS.ir,
+            Melipayamak/FaraPayamak, Ghasedak, Faraz SMS/Iran Payamak, IPPanel). The connection test
+            reports connect (health), inbox (polling: one read, nothing stored) and, with
+            test_recipient, text (one test SMS).
     ChannelAccountUpdate:
       type: object
       required: [display_name]
       properties:
         display_name: { type: string }
         mode: { type: string, enum: [webhook, polling] }
-        credentials: { type: object, writeOnly: true, description: 'نبود = اعتبارنامهٔ نسخهٔ قبلی. حساب افزونه: {signing_secret?, webhook_secret?} (دست‌کم یکی)؛ رمز وب‌هوک نسخه ندارد و فوراً جایگزین می‌شود. حساب کاوه‌نگار: {api_key, line_number} هر دو با هم؛ mode=webhook → 422 MODE_NOT_SUPPORTED' }
+        credentials: { type: object, writeOnly: true, description: 'نبود = اعتبارنامهٔ نسخهٔ قبلی. حساب افزونه: {signing_secret?, webhook_secret?} (دست‌کم یکی)؛ رمز وب‌هوک نسخه ندارد و فوراً جایگزین می‌شود. حساب کاوه‌نگار: {api_key, line_number} هر دو با هم؛ mode=webhook → 422 MODE_NOT_SUPPORTED. پنل پیامک (sms_http): همیشه کل تعریف با رمزهایش (نگه‌داشتن رمز ندارد)؛ mode همان inbound.mode' }
     AmiAccount:
       type: object
       description: فقط-نوشتنی؛ در conf.secret_ref مهر می‌شود

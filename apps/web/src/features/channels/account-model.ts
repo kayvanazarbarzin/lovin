@@ -2,19 +2,29 @@
 // Tokens and passwords typed into the form go straight to the API; they are never echoed back,
 // kept here or shown — the list only ever has the credential fingerprint. T-552: plugin accounts
 // (a plugin's channel adapter as the driver, two secrets shared with the plugin). T-531: Kavenegar
-// SMS lines (API key + sending line, always polling).
+// SMS lines (API key + sending line, always polling) and admin-defined SMS panels (`sms_http`).
 import type { MessageKey, Translate } from '@lavin/i18n';
+import { smsPanelCredentials } from './sms-panel-model.ts';
 
 export type Provider =
-  'bale' | 'rubika' | 'telegram' | 'email' | 'webchat' | 'plugin' | 'kavenegar';
-export const CREATABLE: readonly Provider[] = ['bale', 'telegram', 'email', 'plugin', 'kavenegar'];
-/** Providers whose receive mode is fixed: email and SMS poll, a plugin account gets webhooks. */
-const FIXED_MODE: Partial<Record<Provider, 'webhook' | 'polling'>> = {
+  'bale' | 'rubika' | 'telegram' | 'email' | 'webchat' | 'plugin' | 'kavenegar' | 'sms_http';
+export const CREATABLE: readonly Provider[] = [
+  'bale',
+  'telegram',
+  'email',
+  'plugin',
+  'kavenegar',
+  'sms_http',
+];
+/** Providers whose receive mode is not picked in the form: email and Kavenegar poll, a plugin
+ * account gets webhooks, and an SMS panel's definition says which (the API reads it there). */
+const FIXED_MODE: Partial<Record<Provider, 'webhook' | 'polling' | null>> = {
   email: 'polling',
   kavenegar: 'polling',
   plugin: 'webhook',
+  sms_http: null,
 };
-export const fixedMode = (provider: Provider) => FIXED_MODE[provider];
+export const fixedMode = (provider: Provider) => provider in FIXED_MODE;
 
 /** A plugin enabled for the tenant whose manifest declares the adapter (`GET …/plugin-drivers`). */
 export interface AdapterPlugin {
@@ -129,12 +139,13 @@ function smsCredentials(form: FormData) {
   return apiKey ? { api_key: apiKey, line_number: text(form, 'line_number') } : undefined;
 }
 
-/** Bot token, mail settings, plugin secrets or an SMS key and line; `undefined` when an edit
- * leaves them empty. */
+/** Bot token, mail settings, plugin secrets, an SMS key and line or an SMS panel's definition;
+ * `undefined` when an edit leaves them empty, null when they cannot be sent. */
 export function credentialsOf(form: FormData, provider: Provider) {
   if (provider === 'email') return mailCredentials(form);
   if (provider === 'plugin') return pluginCredentials(form);
   if (provider === 'kavenegar') return smsCredentials(form);
+  if (provider === 'sms_http') return smsPanelCredentials(form);
   const token = text(form, 'token');
   return token ? { token } : undefined;
 }
@@ -174,9 +185,12 @@ export function checkDetail(check: TestCheck, t: Translate): string | undefined 
   return check.detail;
 }
 
-/** Email and SMS always poll and a plugin account always receives by webhook; bots pick. */
+/** Email and Kavenegar always poll and a plugin account always receives by webhook; bots pick;
+ * an SMS panel sends none (its definition decides). */
 function modeOf(form: FormData, provider: Provider) {
-  return fixedMode(provider) ?? (text(form, 'mode') === 'polling' ? 'polling' : 'webhook');
+  if (provider === 'sms_http') return {};
+  const mode = FIXED_MODE[provider] ?? (text(form, 'mode') === 'polling' ? 'polling' : 'webhook');
+  return { mode };
 }
 
 /** POST body; null when a field the API needs is missing. */
@@ -190,17 +204,19 @@ export function createBody(form: FormData) {
     provider,
     ...plugin,
     display_name: text(form, 'display_name'),
-    mode: modeOf(form, provider),
+    ...modeOf(form, provider),
     credentials,
   };
 }
 
-/** PUT body (a new pending version); an empty credential keeps the latest one. */
+/** PUT body (a new pending version); an empty credential keeps the latest one; null when the
+ * credentials typed cannot be sent. */
 export function updateBody(form: FormData, provider: Provider) {
   const credentials = credentialsOf(form, provider);
+  if (credentials === null) return null;
   return {
     display_name: text(form, 'display_name'),
-    ...(fixedMode(provider) ? {} : { mode: modeOf(form, provider) }),
+    ...(fixedMode(provider) ? {} : modeOf(form, provider)),
     ...(credentials ? { credentials } : {}),
   };
 }
@@ -237,6 +253,7 @@ const PROBLEMS = new Set([
   'PLUGIN_NOT_ENABLED',
   'PLUGIN_ADAPTER_MISSING',
   'MODE_NOT_SUPPORTED',
+  'URL_NOT_ALLOWED',
 ]);
 
 export function accountOutcomeMessage(outcome: AccountOutcome, t: Translate): string {

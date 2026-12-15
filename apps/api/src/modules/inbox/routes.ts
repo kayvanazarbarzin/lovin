@@ -27,7 +27,7 @@ const listQuery = z.object({
   team_id: z.guid().optional(),
   tag: z.string().min(1).max(50).optional(),
   provider: z
-    .enum(['bale', 'telegram', 'rubika', 'email', 'webchat', 'plugin', 'kavenegar'])
+    .enum(['bale', 'telegram', 'rubika', 'email', 'webchat', 'plugin', 'kavenegar', 'sms_http'])
     .optional(),
   breached: z
     .enum(['true', 'false'])

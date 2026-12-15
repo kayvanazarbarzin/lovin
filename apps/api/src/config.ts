@@ -84,6 +84,7 @@ function channels(e: z.infer<typeof envSchema>) {
         ...(e.TELEGRAM_API_URL ? { telegram: e.TELEGRAM_API_URL } : {}),
         ...(e.KAVENEGAR_API_URL ? { kavenegar: e.KAVENEGAR_API_URL } : {}),
       },
+      internalHosts: commaList(e.LAVIN_INTERNAL_HOSTS),
     },
   };
 }

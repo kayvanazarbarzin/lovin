@@ -119,13 +119,13 @@ async function channelSenders(
   files: Files,
 ) {
   if (!config.channels) return null;
-  const { kekFile, publicUrl, baseUrls, imapPollMs } = config.channels;
+  const { kekFile, publicUrl, baseUrls, imapPollMs, internalHosts } = config.channels;
   const kek = await loadKek(kekFile);
   const store = files?.store ?? null;
   const throttle = valkey ? { throttle: channelThrottle({ valkey }) } : {};
   return {
     email: { pool: lavin, kek, publicUrl, ...throttle },
-    bot: { pool: lavin, kek, baseUrls, ...throttle, ...(store ? { store } : {}) },
+    bot: { pool: lavin, kek, baseUrls, internalHosts, ...throttle, ...(store ? { store } : {}) },
     media: store ? { pool: lavin, kek, baseUrls, store, clamd: files?.clamd ?? null } : null,
     imapPollMs,
   };

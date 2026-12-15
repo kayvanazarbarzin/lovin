@@ -13,7 +13,16 @@ import {
 import { callApi, post, UUID } from '../../../../lib/api-call.ts';
 
 const invalid = { ok: false, code: 'VALIDATION_FAILED' } as const;
-const PROVIDERS = new Set(['bale', 'rubika', 'telegram', 'email', 'webchat', 'plugin']);
+const PROVIDERS = new Set([
+  'bale',
+  'rubika',
+  'telegram',
+  'email',
+  'webchat',
+  'plugin',
+  'kavenegar',
+  'sms_http',
+]);
 type Saved = { version: number; pending_version: number | null };
 
 /** Create (no id) or a new pending version of `id`; it becomes active only after a passing test. */

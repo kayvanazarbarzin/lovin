@@ -34,6 +34,7 @@ import {
   type ChannelOptions,
 } from './http.ts';
 import * as schema from './schema.ts';
+import { isSmsDefinition, smsUpdateRefusal, smsUrlRefusal } from './sms-panel.ts';
 import { testRoute } from './test-route.ts';
 import { rollback } from './versions.ts';
 
@@ -65,6 +66,15 @@ async function newAccount(
   context: { request: CreateRequest; reply: FastifyReply; tenantId: string },
 ): Promise<NewAccount | null> {
   const body = context.request.body;
+  if (body.provider === 'sms_http') {
+    const refusal = await smsUrlRefusal(options, body.credentials);
+    if (refusal) {
+      await sendProblem(context.request, context.reply, { status: 422, code: refusal });
+      return null;
+    }
+    const { credentials, ...rest } = body;
+    return { ...rest, mode: credentials.inbound.mode, credential: credentialText(credentials) };
+  }
   if (body.provider !== 'plugin') {
     const { credentials, ...rest } = body;
     return { ...rest, credential: credentialText(credentials) };
@@ -107,18 +117,26 @@ type Credentials = NonNullable<UpdateBody['credentials']>;
 function credentialKind(credentials: Credentials) {
   if ('token' in credentials) return 'bot';
   if ('from' in credentials) return 'email';
+  if (isSmsDefinition(credentials)) return 'sms_http';
   return 'api_key' in credentials ? 'kavenegar' : 'plugin';
 }
+const OWN_KIND = new Set(['email', 'plugin', 'kavenegar', 'sms_http']);
 const providerKind = (provider: AccountRow['provider']) =>
-  provider === 'email' || provider === 'plugin' || provider === 'kavenegar' ? provider : 'bot';
+  OWN_KIND.has(provider) ? provider : 'bot';
 
 type Transaction = Parameters<typeof addVersion>[0];
 
 /** Why the body cannot make a new version of this account (422 code), or null. */
-async function updateRefusal(tx: Transaction, account: AccountRow, body: UpdateBody) {
+async function updateRefusal(
+  tx: Transaction,
+  input: { options: ChannelOptions; account: AccountRow; body: UpdateBody },
+) {
+  const { options, account, body } = input;
   if (body.credentials && credentialKind(body.credentials) !== providerKind(account.provider))
     return 'CREDENTIALS_MISMATCH';
   if (account.provider === 'kavenegar' && body.mode === 'webhook') return 'MODE_NOT_SUPPORTED';
+  if (account.provider === 'sms_http')
+    return smsUpdateRefusal(options, { mode: account.mode, body });
   if (!account.plugin_id) return null;
   if (body.mode === 'polling') return 'MODE_NOT_SUPPORTED';
   const plugin = await adapterPlugin(tx, {
@@ -135,7 +153,7 @@ function secretsOf(credentials: Credentials | undefined): {
   webhook?: string;
 } {
   if (!credentials) return {};
-  if ('token' in credentials || 'from' in credentials || 'api_key' in credentials)
+  if (!('signing_secret' in credentials || 'webhook_secret' in credentials))
     return { credential: credentialText(credentials) };
   const { signing_secret: credential, webhook_secret: webhook } = credentials;
   return { ...(credential ? { credential } : {}), ...(webhook ? { webhook } : {}) };
@@ -168,6 +186,10 @@ async function replaceWebhookSecret(
   });
 }
 
+/** An SMS panel definition sets the mode it receives by. */
+const smsMode = (body: UpdateBody) =>
+  body.credentials && isSmsDefinition(body.credentials) ? body.credentials.inbound.mode : undefined;
+
 /** The new version, and a plugin's new webhook secret. */
 async function updateAccount(
   tx: Transaction,
@@ -180,7 +202,7 @@ async function updateAccount(
   if (webhook) await replaceWebhookSecret(tx, context, { account, secret: webhook });
   const version = {
     display_name: body.display_name,
-    mode: body.mode ?? account.mode,
+    mode: smsMode(body) ?? body.mode ?? account.mode,
     ...(credential ? { credential } : {}),
   };
   await addVersion(tx, { actor, kek: options.kek, account }, version);
@@ -202,7 +224,7 @@ function updateRoute(options: ChannelOptions): FastifyPluginAsyncZod {
       return transaction(options.pool, async (tx) => {
         const account = await lockedAccount(options, { tx, request, reply });
         if (!account) return reply;
-        const refusal = await updateRefusal(tx, account, request.body);
+        const refusal = await updateRefusal(tx, { options, account, body: request.body });
         if (refusal) return sendProblem(request, reply, { status: 422, code: refusal });
         await updateAccount(tx, { options, actor }, { account, body: request.body });
         const updated = await findAccount(tx, { ...actor, id: account.id, permission: CONFIGURE });

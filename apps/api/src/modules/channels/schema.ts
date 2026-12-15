@@ -1,9 +1,12 @@
 // Edge validation for /channels/accounts (T-202). Credentials are accepted in requests only and
 // never appear in a response schema. T-551: a plugin account takes two secrets the admin also sets
 // in the plugin: the signing secret (Lavin → plugin) and the webhook secret (plugin → Lavin).
-// T-531: a Kavenegar SMS account takes its API key and sending line; it always polls.
+// T-531: a Kavenegar SMS account takes its API key and sending line; it always polls. An
+// admin-defined SMS panel (`sms_http`) takes its whole definition (templates + secrets, re-entered
+// on every change); its mode follows the definition's inbound mode.
 import { emailSettingsSchema, kavenegarCredentialsSchema } from '@lavin/channel-gateway';
 import { normalizePersian } from '@lavin/i18n';
+import { smsHttpSchema } from '@lavin/settings';
 import { z } from 'zod';
 import { pluginId, pluginSecret } from '../plugin-drivers/index.ts';
 
@@ -53,6 +56,12 @@ export const createBody = z.discriminatedUnion('provider', [
     business_unit_id: z.guid().optional(),
     credentials: kavenegarCredentialsSchema,
   }),
+  z.strictObject({
+    provider: z.literal('sms_http'),
+    display_name: displayName,
+    business_unit_id: z.guid().optional(),
+    credentials: smsHttpSchema,
+  }),
 ]);
 
 export const updateBody = z.strictObject({
@@ -65,6 +74,7 @@ export const updateBody = z.strictObject({
       pluginCredentialsUpdate,
       emailSettingsSchema,
       kavenegarCredentialsSchema,
+      smsHttpSchema,
     ])
     .optional(),
 });
@@ -87,8 +97,18 @@ export const idParams = z.object({ id: z.guid() });
 
 export const accountView = z.object({
   id: z.guid(),
-  /** `plugin` (T-548): an account driven by a plugin adapter; `kavenegar` (T-531): an SMS line. */
-  provider: z.enum(['bale', 'rubika', 'telegram', 'email', 'webchat', 'plugin', 'kavenegar']),
+  /** `plugin` (T-548): an account driven by a plugin adapter; `kavenegar` and `sms_http` (T-531):
+   * an SMS line at Kavenegar or at a panel the admin defined. */
+  provider: z.enum([
+    'bale',
+    'rubika',
+    'telegram',
+    'email',
+    'webchat',
+    'plugin',
+    'kavenegar',
+    'sms_http',
+  ]),
   display_name: z.string(),
   mode,
   status: z.enum(['active', 'disabled', 'degraded']),

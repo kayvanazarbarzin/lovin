@@ -2,7 +2,8 @@
 // through its connector and returns the capability matrix it earned. A capability is verified only by
 // a check that exercised it: for a bot the login (`connect`) verifies the inbound path (webhook/
 // polling); for email the inbound server's `<imap|pop3>.mailbox` step does, after a report of every
-// protocol step (`email/probe.ts`, T-354); for Kavenegar SMS (T-531) reading the line's inbox does;
+// protocol step (`email/probe.ts`, T-354); for Kavenegar SMS (T-531) reading the line's inbox does,
+// for an admin-defined SMS panel one read of its inbox (polling) or its health request (webhook);
 // `text` needs a real test message to `recipient`.
 // Everything else the driver offers stays `supported` but unverified, i.e. off. Results never carry
 // the credential.
@@ -17,8 +18,11 @@ import { probeEmail } from './email/probe.ts';
 import { parseKavenegarCredentials } from './kavenegar/account.ts';
 import { kavenegarApi } from './kavenegar/api.ts';
 import { kavenegarConnector } from './kavenegar/connector.ts';
+import { parseSmsHttpDefinition } from './sms-http/account.ts';
+import { smsHttpConnector } from './sms-http/connector.ts';
+import { readInbox } from './sms-http/poll.ts';
 
-export const TESTABLE_PROVIDERS = ['bale', 'telegram', 'email', 'kavenegar'] as const;
+export const TESTABLE_PROVIDERS = ['bale', 'telegram', 'email', 'kavenegar', 'sms_http'] as const;
 export type TestableProvider = (typeof TESTABLE_PROVIDERS)[number];
 
 export interface ConnectionTest {
@@ -37,6 +41,8 @@ export interface ConnectionTest {
   sender?: MailSender;
   /** OAuth2 token service of email accounts; tests point it at a stub. */
   token?: TokenOptions;
+  /** `host:port` entries an admin-defined SMS panel may reach on http or private addresses. */
+  internalHosts?: readonly string[] | undefined;
 }
 
 export interface ConnectionCheck {
@@ -169,10 +175,26 @@ async function testKavenegar(test: ConnectionTest, started: number): Promise<Con
   return finish(connector, checks, started, 'inbox');
 }
 
+async function testSmsHttp(test: ConnectionTest, started: number): Promise<ConnectionTestResult> {
+  const definition = parseSmsHttpDefinition(test.credential);
+  if (!definition) return invalidSettings();
+  const options = { definition, internalHosts: test.internalHosts };
+  const connector = smsHttpConnector(options);
+  const connect = await attempt('connect', () => connector.connect());
+  const checks = [connect];
+  const polled = definition.inbound.mode === 'polling';
+  if (connect.ok && polled)
+    checks.push(await attempt('inbox', () => readInbox(definition, { ...options, cursor: null })));
+  if (connect.ok && test.recipient)
+    checks.push(...(await recipientChecks(connector, normalizeIranPhone(test.recipient))));
+  return finish(connector, checks, started, polled ? 'inbox' : 'connect');
+}
+
 export async function testConnection(test: ConnectionTest): Promise<ConnectionTestResult> {
   const started = Date.now();
   if (test.provider === 'email') return testEmail(test, started);
   if (test.provider === 'kavenegar') return testKavenegar(test, started);
+  if (test.provider === 'sms_http') return testSmsHttp(test, started);
   const connector = botConnector({
     provider: test.provider,
     token: test.credential,

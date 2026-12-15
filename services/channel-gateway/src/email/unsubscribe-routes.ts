@@ -47,12 +47,8 @@ function page(reply: FastifyReply, body: string) {
 
 export function registerUnsubscribe(app: FastifyInstance, deps: { pool: Pool; kek: Kek }) {
   const allow = minuteLimiter(LIMIT_PER_MINUTE);
-  // Form and one-click bodies carry nothing we need; the signed token is in the URL.
-  app.addContentTypeParser(
-    'application/x-www-form-urlencoded',
-    { parseAs: 'string' },
-    (_r, _b, done) => done(null, null),
-  );
+  // Form and one-click bodies carry nothing we need (the server keeps them as raw text, unread);
+  // the signed token is in the URL.
   const resolve = async (alias: string, query: unknown) => {
     const parsed = querySchema.safeParse(query);
     if (!parsed.success) return null;

@@ -157,6 +157,9 @@ importers:
       '@lavin/observability':
         specifier: workspace:*
         version: link:../../packages/observability
+      '@lavin/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
       '@lavin/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -215,9 +218,6 @@ importers:
       '@lavin/files':
         specifier: workspace:*
         version: link:../../packages/files
-      '@lavin/settings':
-        specifier: workspace:*
-        version: link:../../packages/settings
       '@lavin/test-kit':
         specifier: workspace:*
         version: link:../../packages/test-kit

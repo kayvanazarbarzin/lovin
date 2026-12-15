@@ -53,7 +53,7 @@ function TestTarget({ provider }: { provider: ChannelAccount['provider'] }) {
   const t = useT();
   if (provider === 'plugin')
     return <p className="text-sm text-muted">{t('channels.admin.test.pluginIntro')}</p>;
-  const bot = provider !== 'email' && provider !== 'kavenegar';
+  const bot = !['email', 'kavenegar', 'sms_http'].includes(provider);
   const label = bot
     ? 'channels.admin.test.chat'
     : provider === 'email'

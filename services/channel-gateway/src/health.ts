@@ -26,6 +26,8 @@ export interface HealthDeps extends PluginAccountDeps {
   /** Bot API base URL per provider; default the public API. */
   baseUrls?: Partial<Record<SendProvider, string>>;
   sender?: MailSender;
+  /** `host:port` entries an admin-defined SMS panel may reach on http or private addresses. */
+  internalHosts?: readonly string[] | undefined;
 }
 
 interface AccountRow {
@@ -121,7 +123,7 @@ export async function checkChannelHealth(deps: HealthDeps): Promise<number> {
   const { rows } = await deps.pool.query<AccountRow>(
     `SELECT a.id, a.tenant_id, a.provider, a.health FROM chnl.account a
       WHERE a.status = 'active'
-        AND (a.provider IN ('bale', 'telegram', 'rubika', 'email', 'kavenegar')
+        AND (a.provider IN ('bale', 'telegram', 'rubika', 'email', 'kavenegar', 'sms_http')
           OR a.provider = 'plugin' AND EXISTS (
             SELECT 1 FROM conf.plugin_tenant pt JOIN conf.plugin p ON p.id = pt.plugin_id
              WHERE pt.plugin_id = a.plugin_id AND pt.tenant_id = a.tenant_id AND pt.enabled

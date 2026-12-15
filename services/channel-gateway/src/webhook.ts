@@ -2,15 +2,17 @@
 // provider, (2) secret header checked in constant time BEFORE the body is parsed (AGENTS §8),
 // (3) schema validation, (4) idempotent store, (5) fast 200. Unknown alias → 404, bad secret → 401;
 // neither response says which part was wrong. Rubika has no secret header: see rubika/webhook.ts;
-// plugins sign the raw body: see plugin/webhook.ts (T-548).
+// plugins sign the raw body: see plugin/webhook.ts (T-548); admin-defined SMS panels sign nothing and
+// may call by GET or with a form body: see sms-http/webhook.ts (T-531).
 import { readSecret, type Kek } from '@lavin/settings';
-import Fastify from 'fastify';
+import Fastify, { type FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { registerUnsubscribe } from './email/unsubscribe-routes.ts';
 import { botInbound } from './bot-connector.ts';
 import { receiveUpdate, type ChannelAccount, type Update } from './inbound.ts';
 import { pluginWebhook } from './plugin/webhook.ts';
 import { rubikaWebhook } from './rubika/webhook.ts';
+import { registerSmsHttp, smsHttpRoute } from './sms-http/webhook.ts';
 import { registerWebchat } from './webchat/routes.ts';
 
 interface AccountRow {
@@ -29,12 +31,19 @@ async function findAccount(pool: Pool, provider: string, alias: string) {
   return rows[0];
 }
 
+/** JSON and form bodies stay raw text: each route checks its secret before it parses anything
+ * (preValidation would run after parsing). */
+function keepRawBodies(app: FastifyInstance) {
+  for (const type of ['application/json', 'application/x-www-form-urlencoded'])
+    app.addContentTypeParser(type, { parseAs: 'string' }, (_request, body, done) => {
+      done(null, body);
+    });
+}
+
 export function webhookServer(deps: { pool: Pool; kek: Kek }) {
   const app = Fastify({ logger: false, bodyLimit: 256 * 1024 });
-  // Parse JSON only after the secret check (preValidation runs after parsing, so keep the raw text).
-  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_request, body, done) => {
-    done(null, body);
-  });
+  keepRawBodies(app);
+  registerSmsHttp(app, deps);
   app.post<{ Params: { provider: string; alias: string }; Body: string }>(
     '/api/v1/channels/:provider/webhook/:alias',
     async (request, reply) => {
@@ -43,6 +52,7 @@ export function webhookServer(deps: { pool: Pool; kek: Kek }) {
         return rubikaWebhook(deps.pool, { alias, ip: request.ip, body: request.body }, reply);
       if (provider === 'plugin')
         return pluginWebhook(deps, { alias, headers: request.headers, body: request.body }, reply);
+      if (provider === 'sms_http') return smsHttpRoute(deps, request, reply);
       if (provider !== 'bale' && provider !== 'telegram') return reply.code(404).send();
       const row = await findAccount(deps.pool, provider, alias);
       if (!row) return reply.code(404).send();

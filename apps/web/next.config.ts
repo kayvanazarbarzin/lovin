@@ -28,7 +28,7 @@ const config: NextConfig = {
   // openid-client checks it with instanceof, so a page-layer copy must equal the route-layer copy.
   serverExternalPackages: ['openid-client', 'jose', 'ioredis', '@opentelemetry/sdk-node'],
   // Workspace packages ship TypeScript sources.
-  transpilePackages: ['@lavin/ui', '@lavin/i18n'],
+  transpilePackages: ['@lavin/ui', '@lavin/i18n', '@lavin/settings'],
   // Linting runs repo-wide (`pnpm lint`), not inside the Next build.
   eslint: { ignoreDuringBuilds: true },
 };

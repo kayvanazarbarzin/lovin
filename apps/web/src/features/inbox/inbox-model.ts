@@ -57,6 +57,7 @@ export const PROVIDERS = [
   'webchat',
   'plugin',
   'kavenegar',
+  'sms_http',
 ] as const;
 export const ASSIGNEE_FILTERS = ['me', 'none'] as const;
 export const HANDLED_BY: readonly HandledBy[] = ['human', 'ai', 'closed'];

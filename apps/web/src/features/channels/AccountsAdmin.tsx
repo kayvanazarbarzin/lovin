@@ -17,6 +17,7 @@ import {
   type ChannelAccount,
 } from './account-model.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
+import type { SmsPresetChoice } from './sms-panel-model.ts';
 
 type Panel = { kind: 'new' } | { kind: 'edit' | 'test' | 'rollback'; id: string } | null;
 
@@ -116,25 +117,29 @@ interface PanelViewProps {
   panel: Panel;
   accounts: ChannelAccount[];
   plugins: AdapterPlugin[];
+  smsPresets: SmsPresetChoice[];
   onDone: (outcome: AccountOutcome) => void;
 }
 
-function PanelView({ panel, accounts, plugins, onDone }: PanelViewProps) {
+function PanelView({ panel, accounts, plugins, smsPresets, onDone }: PanelViewProps) {
   if (!panel) return null;
-  if (panel.kind === 'new') return <AccountForm plugins={plugins} />;
+  if (panel.kind === 'new') return <AccountForm plugins={plugins} smsPresets={smsPresets} />;
   const account = accounts.find((item) => item.id === panel.id);
   if (!account) return null;
   if (panel.kind === 'test')
     return <TestPanel key={account.id} account={account} onDone={onDone} />;
   if (panel.kind === 'rollback')
     return <RollbackPanel key={account.id} account={account} onDone={onDone} />;
-  return <AccountForm key={account.id} account={account} plugins={plugins} />;
+  return (
+    <AccountForm key={account.id} account={account} plugins={plugins} smsPresets={smsPresets} />
+  );
 }
 
 interface AccountsAdminProps {
   accounts: ChannelAccount[];
   canConfigure: boolean;
   plugins: AdapterPlugin[];
+  smsPresets: SmsPresetChoice[];
 }
 
 export function AccountsAdmin(props: AccountsAdminProps) {
@@ -171,6 +176,7 @@ export function AccountsAdmin(props: AccountsAdminProps) {
         panel={panel}
         accounts={props.accounts}
         plugins={props.plugins}
+        smsPresets={props.smsPresets}
         onDone={setOutcome}
       />
     </div>

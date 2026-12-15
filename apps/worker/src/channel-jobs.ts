@@ -1,6 +1,6 @@
 // The worker's channel loops: account health checks (T-201), the stuck-send marker and inbound
-// media downloads (T-204), Rubika polling (T-205), IMAP mailboxes (T-206) and Kavenegar SMS inboxes
-// (T-531).
+// media downloads (T-204), Rubika polling (T-205), IMAP mailboxes (T-206) and the SMS inboxes of
+// Kavenegar and admin-defined panels (T-531).
 import {
   checkChannelHealth,
   fetchInboundMedia,
@@ -8,6 +8,7 @@ import {
   pollKavenegar,
   pollMailboxes,
   pollRubika,
+  pollSmsHttp,
   type BotSendDeps,
   type MediaDeps,
 } from '@lavin/channel-gateway';
@@ -17,9 +18,9 @@ import { startLoop } from './loop.ts';
 
 const CHANNEL_HEALTH_MS = 60_000;
 const CHANNEL_MEDIA_MS = 5_000;
-/** Kavenegar answers each inbox read with up to 200 SMS and publishes no rate: one read per line
+/** SMS panels answer each inbox read with a page of SMS and publish no rate: one read per line
  * every 10 s, at once again while a read brought something new. */
-const KAVENEGAR_POLL_MS = 10_000;
+const SMS_POLL_MS = 10_000;
 const MEDIA_BATCH = 20;
 
 interface Channels {
@@ -42,7 +43,7 @@ export function channelHealth(channels: Channels | null, health: Health): Runnin
 }
 
 /** Inbound pollers: Rubika accounts in polling mode (T-205), IMAP of email accounts (T-206),
- * Kavenegar lines (T-531). */
+ * SMS lines (T-531). */
 function inboundPollers(channels: Channels, health: Health): Running[] {
   const rubika = startLoop({
     step: async () => (await pollRubika(channels.bot)) > 0,
@@ -59,10 +60,15 @@ function inboundPollers(channels: Channels, health: Health): Running[] {
   });
   const kavenegar = startLoop({
     step: async () => (await pollKavenegar(channels.bot)) > 0,
-    idleMs: KAVENEGAR_POLL_MS,
+    idleMs: SMS_POLL_MS,
     report: health.reporter('channel-kavenegar-poll'),
   });
-  return [rubika, imap, kavenegar];
+  const smsPanels = startLoop({
+    step: async () => (await pollSmsHttp(channels.bot)) > 0,
+    idleMs: SMS_POLL_MS,
+    report: health.reporter('channel-sms-poll'),
+  });
+  return [rubika, imap, kavenegar, smsPanels];
 }
 
 /** T-204: inbound media downloads and the stuck-send marker (never a second automatic send). */

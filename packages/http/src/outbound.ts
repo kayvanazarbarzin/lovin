@@ -27,6 +27,11 @@ const IPV6: [string, number][] = [
 for (const [network, prefix] of IPV4) blocked.addSubnet(network, prefix, 'ipv4');
 for (const [network, prefix] of IPV6) blocked.addSubnet(network, prefix, 'ipv6');
 
+/** Whether an address lies in a private, loopback, link-local or otherwise non-public range. */
+export function isPrivateAddress(address: string, family: number): boolean {
+  return blocked.check(address, family === 6 ? 'ipv6' : 'ipv4');
+}
+
 export type OutboundCheck =
   { ok: true } | { ok: false; reason: 'url_scheme' | 'host_unresolvable' | 'private_address' };
 
@@ -54,9 +59,7 @@ export async function checkOutboundUrl(
   if (allowed.has(hostPort(url))) return { ok: true };
   const resolved = await addresses(url.hostname.replace(/^\[|\]$/g, ''));
   if (!resolved.length) return { ok: false, reason: 'host_unresolvable' };
-  const inside = resolved.some(({ address, family }) =>
-    blocked.check(address, family === 6 ? 'ipv6' : 'ipv4'),
-  );
+  const inside = resolved.some(({ address, family }) => isPrivateAddress(address, family));
   return inside ? { ok: false, reason: 'private_address' } : { ok: true };
 }
 

@@ -16,7 +16,8 @@ export const CONFIGURE = 'channels.account.configure';
 export interface AccountRow {
   id: string;
   tenant_id: string;
-  provider: 'bale' | 'rubika' | 'telegram' | 'email' | 'webchat' | 'plugin' | 'kavenegar';
+  provider:
+    'bale' | 'rubika' | 'telegram' | 'email' | 'webchat' | 'plugin' | 'kavenegar' | 'sms_http';
   alias: string;
   display_name: string;
   mode: 'webhook' | 'polling';

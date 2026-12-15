@@ -26,11 +26,13 @@ export interface ChannelIdentity {
   value: string;
 }
 
+const SMS_PROVIDERS = new Set(['kavenegar', 'sms_http']);
+
 /** The identity a conversation's customer has on its channel; webchat visitors have none. */
 export function channelIdentity(provider: string, externalChatId: string): ChannelIdentity | null {
   if (BOT_PROVIDERS.has(provider)) return { type: provider, value: externalChatId };
   if (provider === 'email') return { type: 'email', value: externalChatId.toLowerCase() };
-  if (provider === 'kavenegar') return { type: 'phone', value: externalChatId };
+  if (SMS_PROVIDERS.has(provider)) return { type: 'phone', value: externalChatId };
   return null;
 }
 

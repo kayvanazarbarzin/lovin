@@ -57,6 +57,9 @@ const envSchema = z.object({
   RUBIKA_API_URL: z.url().optional(),
   // Kavenegar SMS (T-531): only tests and development point it at a stand-in.
   KAVENEGAR_API_URL: z.url().optional(),
+  // Hosts (host or host:port, comma separated) an admin-defined SMS panel (T-531) may reach over
+  // http or at a private address; empty in production.
+  LAVIN_INTERNAL_HOSTS: z.string().default(''),
   // Valkey for the per-account send rate limit and per-channel circuit breaker (T-212), shared by
   // every worker process; without a password channel sends run unthrottled.
   VALKEY_HOST: z.string().default('127.0.0.1'),
@@ -138,6 +141,9 @@ function channels(e: z.infer<typeof envSchema>) {
     kekFile: e.LAVIN_KEK_FILE,
     publicUrl: e.CHANNEL_PUBLIC_URL,
     imapPollMs: e.CHANNEL_IMAP_POLL_MS,
+    internalHosts: e.LAVIN_INTERNAL_HOSTS.split(',')
+      .map((host) => host.trim())
+      .filter(Boolean),
     valkey: e.VALKEY_PASSWORD
       ? { host: e.VALKEY_HOST, port: e.VALKEY_PORT, password: e.VALKEY_PASSWORD }
       : null,

@@ -3,7 +3,7 @@
 // only after a passing test; tokens and passwords typed here are sent once, then the inputs are
 // cleared — the API never returns them. T-552: a plugin account picks one of the plugins enabled
 // with a channel adapter and takes the two secrets the admin also sets in the plugin. T-531: a
-// Kavenegar SMS account takes its API key and sending line.
+// Kavenegar SMS account takes its API key and sending line; an SMS panel account its definition.
 import type { MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRef, useState, useTransition } from 'react';
@@ -20,8 +20,16 @@ import {
 } from './account-model.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { MAIL_SECRETS, MailCredentials } from './MailCredentials.tsx';
+import { SMS_SECRET_FIELDS, type SmsPresetChoice } from './sms-panel-model.ts';
+import { SmsPanelCredentials } from './SmsPanelCredentials.tsx';
 
-const SECRETS = ['token', 'signing_secret', 'webhook_secret', 'api_key', ...MAIL_SECRETS];
+const SECRETS = [
+  'token',
+  'signing_secret',
+  'webhook_secret',
+  ...SMS_SECRET_FIELDS,
+  ...MAIL_SECRETS,
+];
 
 /** Write-only on edit: an empty field keeps the stored secret. */
 function PluginSecrets({ creating }: { creating: boolean }) {
@@ -82,10 +90,18 @@ function SmsCredentials({ creating }: { creating: boolean }) {
   );
 }
 
-function Credentials({ provider, creating }: { provider: Provider; creating: boolean }) {
+interface CredentialsProps {
+  provider: Provider;
+  creating: boolean;
+  smsPresets: SmsPresetChoice[];
+}
+
+function Credentials({ provider, creating, smsPresets }: CredentialsProps) {
   const t = useT();
   if (provider === 'plugin') return <PluginSecrets creating={creating} />;
   if (provider === 'kavenegar') return <SmsCredentials creating={creating} />;
+  if (provider === 'sms_http')
+    return <SmsPanelCredentials creating={creating} presets={smsPresets} />;
   if (provider !== 'email')
     return (
       <Input
@@ -172,9 +188,10 @@ function General(props: {
 interface AccountFormProps {
   account?: ChannelAccount | undefined;
   plugins: AdapterPlugin[];
+  smsPresets: SmsPresetChoice[];
 }
 
-export function AccountForm({ account, plugins }: AccountFormProps) {
+export function AccountForm({ account, plugins, smsPresets }: AccountFormProps) {
   const t = useT();
   const [provider, setProvider] = useState<Provider>(account?.provider ?? 'bale');
   const [outcome, setOutcome] = useState<AccountOutcome>();
@@ -199,7 +216,7 @@ export function AccountForm({ account, plugins }: AccountFormProps) {
       }}
     >
       <General account={account} provider={provider} plugins={plugins} pick={setProvider} />
-      <Credentials provider={provider} creating={!account} />
+      <Credentials provider={provider} creating={!account} smsPresets={smsPresets} />
       <div>
         <Button type="submit" disabled={pending}>
           {t('channels.admin.form.save')}

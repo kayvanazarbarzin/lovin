@@ -114,11 +114,13 @@ function channelConsumers(channels: Resources['channels']): ConsumerDefinition[]
       eventTypes: [SEND_REQUESTED_EVENT],
       handler: webchatSendHandler(channels.bot),
     },
-    ...(['bale', 'telegram', 'rubika', 'plugin', 'kavenegar'] as const).map((provider) => ({
-      consumer: `channel-${provider}`,
-      eventTypes: [SEND_REQUESTED_EVENT],
-      handler: botSendHandler(channels.bot, provider),
-    })),
+    ...(['bale', 'telegram', 'rubika', 'plugin', 'kavenegar', 'sms_http'] as const).map(
+      (provider) => ({
+        consumer: `channel-${provider}`,
+        eventTypes: [SEND_REQUESTED_EVENT],
+        handler: botSendHandler(channels.bot, provider),
+      }),
+    ),
   ];
 }
 

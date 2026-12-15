@@ -95,6 +95,16 @@ export {
 export { KAVENEGAR_API_BASE, kavenegarApi, KavenegarApiError } from './kavenegar/api.ts';
 export { kavenegarConnector, localIdOf } from './kavenegar/connector.ts';
 export { pollKavenegar } from './kavenegar/poll.ts';
+export {
+  loadSmsHttpAccount,
+  parseSmsHttpDefinition,
+  type SmsHttpAccount,
+  type SmsHttpDeps,
+} from './sms-http/account.ts';
+export { smsHttpConnector, smsMessage } from './sms-http/connector.ts';
+export { pollSmsHttp, readInbox } from './sms-http/poll.ts';
+export { panelRequest, SmsPanelError } from './sms-http/request.ts';
+export { recipientFor, renderRequest, textAt, unixSeconds, valueAt } from './sms-http/template.ts';
 export { rubikaConnector } from './rubika/connector.ts';
 export { REPLAY_WINDOW_S } from './rubika/inbound.ts';
 export { pollRubika } from './rubika/poll.ts';

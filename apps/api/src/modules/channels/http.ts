@@ -18,6 +18,9 @@ export interface ConnectionOptions {
   /** Bot API base URL per provider from `.env`; `channels.bot_api_urls` wins (T-350). Kavenegar
    * (T-531): only tests and development set one. */
   baseUrls?: Partial<Record<BotProvider | 'kavenegar', string>>;
+  /** `host:port` entries an admin-defined SMS panel may use on http or private addresses
+   * (LAVIN_INTERNAL_HOSTS, set by the operator). */
+  internalHosts?: readonly string[];
 }
 
 export interface ChannelOptions {
