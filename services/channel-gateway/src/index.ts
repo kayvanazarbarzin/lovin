@@ -87,6 +87,14 @@ export {
 export { fetchInboundMedia, type MediaDeps } from './media.ts';
 export { listStuckSends, markStuckSends, STUCK_AFTER_MS, type StuckSend } from './stuck.ts';
 export { rubikaApi, RubikaApiError, RUBIKA_API_BASE, type RubikaUpdate } from './rubika/api.ts';
+export {
+  kavenegarCredentialsSchema,
+  loadKavenegarAccount,
+  parseKavenegarCredentials,
+} from './kavenegar/account.ts';
+export { KAVENEGAR_API_BASE, kavenegarApi, KavenegarApiError } from './kavenegar/api.ts';
+export { kavenegarConnector, localIdOf } from './kavenegar/connector.ts';
+export { pollKavenegar } from './kavenegar/poll.ts';
 export { rubikaConnector } from './rubika/connector.ts';
 export { REPLAY_WINDOW_S } from './rubika/inbound.ts';
 export { pollRubika } from './rubika/poll.ts';

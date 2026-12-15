@@ -15,8 +15,9 @@ import type { Actor } from './changes.ts';
 import type * as schema from './schema.ts';
 
 export interface ConnectionOptions {
-  /** Bot API base URL per provider from `.env`; `channels.bot_api_urls` wins (T-350). */
-  baseUrls?: Partial<Record<BotProvider, string>>;
+  /** Bot API base URL per provider from `.env`; `channels.bot_api_urls` wins (T-350). Kavenegar
+   * (T-531): only tests and development set one. */
+  baseUrls?: Partial<Record<BotProvider | 'kavenegar', string>>;
 }
 
 export interface ChannelOptions {

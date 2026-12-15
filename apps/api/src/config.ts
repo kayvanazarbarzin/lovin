@@ -39,6 +39,8 @@ const envSchema = z.object({
   CHANNEL_PUBLIC_URL: z.url().optional(),
   BALE_API_URL: z.url().optional(),
   TELEGRAM_API_URL: z.url().optional(),
+  // Kavenegar SMS (T-531): only tests and development point it at a stand-in.
+  KAVENEGAR_API_URL: z.url().optional(),
   // AI gateway (T-306): /ai/* and /knowledge/search call it as client lavin-api-service.
   AI_GATEWAY_URL: z.url().optional(),
   API_SERVICE_CLIENT_ID: z.string().min(1).default('lavin-api-service'),
@@ -80,6 +82,7 @@ function channels(e: z.infer<typeof envSchema>) {
       baseUrls: {
         ...(e.BALE_API_URL ? { bale: e.BALE_API_URL } : {}),
         ...(e.TELEGRAM_API_URL ? { telegram: e.TELEGRAM_API_URL } : {}),
+        ...(e.KAVENEGAR_API_URL ? { kavenegar: e.KAVENEGAR_API_URL } : {}),
       },
     },
   };

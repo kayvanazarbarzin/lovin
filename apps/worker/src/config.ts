@@ -55,6 +55,8 @@ const envSchema = z.object({
   BALE_API_URL: z.url().optional(),
   TELEGRAM_API_URL: z.url().optional(),
   RUBIKA_API_URL: z.url().optional(),
+  // Kavenegar SMS (T-531): only tests and development point it at a stand-in.
+  KAVENEGAR_API_URL: z.url().optional(),
   // Valkey for the per-account send rate limit and per-channel circuit breaker (T-212), shared by
   // every worker process; without a password channel sends run unthrottled.
   VALKEY_HOST: z.string().default('127.0.0.1'),
@@ -143,6 +145,7 @@ function channels(e: z.infer<typeof envSchema>) {
       ...(e.BALE_API_URL ? { bale: e.BALE_API_URL } : {}),
       ...(e.TELEGRAM_API_URL ? { telegram: e.TELEGRAM_API_URL } : {}),
       ...(e.RUBIKA_API_URL ? { rubika: e.RUBIKA_API_URL } : {}),
+      ...(e.KAVENEGAR_API_URL ? { kavenegar: e.KAVENEGAR_API_URL } : {}),
     },
   };
 }

@@ -3,11 +3,19 @@
 // tenant sets one limit per provider and it applies to each account of that provider. Defaults
 // stay below the documented Telegram limit (30 msg/s per bot); Bale, Rubika and SMTP publish no
 // limit, so they get conservative values an admin can raise. `plugin` (T-548) applies to each account
-// driven by a plugin adapter.
+// driven by a plugin adapter; `kavenegar` (T-531) to each SMS line (Kavenegar publishes no rate, only
+// IP blocks for too many calls).
 import { z } from 'zod';
 
 export const CHANNEL_RATE_LIMITS_KEY = 'channels.rate_limits';
-export const RATE_LIMITED_PROVIDERS = ['telegram', 'bale', 'rubika', 'email', 'plugin'] as const;
+export const RATE_LIMITED_PROVIDERS = [
+  'telegram',
+  'bale',
+  'rubika',
+  'email',
+  'plugin',
+  'kavenegar',
+] as const;
 export type RateLimitedProvider = (typeof RATE_LIMITED_PROVIDERS)[number];
 
 const limitSchema = z.strictObject({
@@ -24,6 +32,7 @@ export const channelRateLimitsSchema = z.strictObject({
   rubika: limitSchema.optional(),
   email: limitSchema.optional(),
   plugin: limitSchema.optional(),
+  kavenegar: limitSchema.optional(),
 });
 
 export const DEFAULT_RATE_LIMITS: Record<RateLimitedProvider, RateLimit> = {
@@ -32,4 +41,5 @@ export const DEFAULT_RATE_LIMITS: Record<RateLimitedProvider, RateLimit> = {
   rubika: { per_second: 5, burst: 5 },
   email: { per_second: 5, burst: 10 },
   plugin: { per_second: 5, burst: 5 },
+  kavenegar: { per_second: 5, burst: 5 },
 };

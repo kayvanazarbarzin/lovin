@@ -2,7 +2,8 @@
 // Add/edit form of a channel account (T-341). Saving creates a pending version that becomes active
 // only after a passing test; tokens and passwords typed here are sent once, then the inputs are
 // cleared — the API never returns them. T-552: a plugin account picks one of the plugins enabled
-// with a channel adapter and takes the two secrets the admin also sets in the plugin.
+// with a channel adapter and takes the two secrets the admin also sets in the plugin. T-531: a
+// Kavenegar SMS account takes its API key and sending line.
 import type { MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRef, useState, useTransition } from 'react';
@@ -11,6 +12,7 @@ import { SelectField } from '../shell/SelectField.tsx';
 import {
   accountOutcomeMessage,
   CREATABLE,
+  fixedMode,
   type AccountOutcome,
   type AdapterPlugin,
   type ChannelAccount,
@@ -19,7 +21,7 @@ import {
 import { useT } from '../shell/LocaleProvider.tsx';
 import { MAIL_SECRETS, MailCredentials } from './MailCredentials.tsx';
 
-const SECRETS = ['token', 'signing_secret', 'webhook_secret', ...MAIL_SECRETS];
+const SECRETS = ['token', 'signing_secret', 'webhook_secret', 'api_key', ...MAIL_SECRETS];
 
 /** Write-only on edit: an empty field keeps the stored secret. */
 function PluginSecrets({ creating }: { creating: boolean }) {
@@ -53,9 +55,37 @@ function PluginSecrets({ creating }: { creating: boolean }) {
   );
 }
 
+/** Write-only key; on edit both stay as stored when the key is left empty. */
+function SmsCredentials({ creating }: { creating: boolean }) {
+  const t = useT();
+  const hint = creating ? 'channels.admin.form.apiKeyHint' : 'channels.admin.form.smsKeepHint';
+  return (
+    <fieldset className="grid gap-3 sm:grid-cols-2">
+      <Input
+        name="api_key"
+        type="password"
+        autoComplete="new-password"
+        dir="ltr"
+        label={t('channels.admin.form.apiKey')}
+        hint={t(hint)}
+        required={creating}
+      />
+      <Input
+        name="line_number"
+        dir="ltr"
+        inputMode="numeric"
+        pattern="\+?[0-9]{4,20}"
+        label={t('channels.admin.form.lineNumber')}
+        required={creating}
+      />
+    </fieldset>
+  );
+}
+
 function Credentials({ provider, creating }: { provider: Provider; creating: boolean }) {
   const t = useT();
   if (provider === 'plugin') return <PluginSecrets creating={creating} />;
+  if (provider === 'kavenegar') return <SmsCredentials creating={creating} />;
   if (provider !== 'email')
     return (
       <Input
@@ -116,8 +146,6 @@ function General(props: {
   const t = useT();
   const { account, provider } = props;
   const picking = !account && provider === 'plugin';
-  // Email always polls; a plugin account always receives by webhook.
-  const fixedMode = provider === 'email' || provider === 'plugin';
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
       {account ? null : (
@@ -136,7 +164,7 @@ function General(props: {
         defaultValue={account?.display_name}
         required
       />
-      {fixedMode ? null : <ModeField initial={account?.mode ?? 'webhook'} />}
+      {fixedMode(provider) ? null : <ModeField initial={account?.mode ?? 'webhook'} />}
     </fieldset>
   );
 }

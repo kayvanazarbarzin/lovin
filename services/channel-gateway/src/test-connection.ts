@@ -2,9 +2,11 @@
 // through its connector and returns the capability matrix it earned. A capability is verified only by
 // a check that exercised it: for a bot the login (`connect`) verifies the inbound path (webhook/
 // polling); for email the inbound server's `<imap|pop3>.mailbox` step does, after a report of every
-// protocol step (`email/probe.ts`, T-354); `text` needs a real test message to `recipient`.
+// protocol step (`email/probe.ts`, T-354); for Kavenegar SMS (T-531) reading the line's inbox does;
+// `text` needs a real test message to `recipient`.
 // Everything else the driver offers stays `supported` but unverified, i.e. off. Results never carry
 // the credential.
+import { normalizeIranPhone } from '@lavin/i18n';
 import type { Dispatcher } from 'undici';
 import { botConnector, channelPostCheck } from './bot-connector.ts';
 import type { CapabilityMatrix, ChannelConnector } from './connector.ts';
@@ -12,13 +14,16 @@ import { emailSettingsSchema, type EmailSettings } from './email/account.ts';
 import { emailConnector, type MailSender } from './email/connector.ts';
 import type { TokenOptions } from './email/oauth2.ts';
 import { probeEmail } from './email/probe.ts';
+import { parseKavenegarCredentials } from './kavenegar/account.ts';
+import { kavenegarApi } from './kavenegar/api.ts';
+import { kavenegarConnector } from './kavenegar/connector.ts';
 
-export const TESTABLE_PROVIDERS = ['bale', 'telegram', 'email'] as const;
+export const TESTABLE_PROVIDERS = ['bale', 'telegram', 'email', 'kavenegar'] as const;
 export type TestableProvider = (typeof TESTABLE_PROVIDERS)[number];
 
 export interface ConnectionTest {
   provider: TestableProvider;
-  /** The raw secret: Bale bot token, or the email settings JSON. */
+  /** The raw secret: Bale bot token, or the email or Kavenegar settings JSON. */
   credential: string;
   /** Chat id or address that receives one test message (and one test file where the driver
    * sends media); without it `text`/`media` stay unverified. */
@@ -100,7 +105,8 @@ async function recipientChecks(connector: ChannelConnector, recipient: string) {
 }
 
 async function channelCheck(test: ConnectionTest, channel: string): Promise<ConnectionCheck> {
-  if (test.provider === 'email') return { name: 'channel_post', ok: false, detail: 'not a bot' };
+  if (test.provider !== 'bale' && test.provider !== 'telegram')
+    return { name: 'channel_post', ok: false, detail: 'not a bot' };
   const result = await channelPostCheck({
     provider: test.provider,
     token: test.credential,
@@ -131,10 +137,7 @@ function finish(
 
 async function testEmail(test: ConnectionTest, started: number): Promise<ConnectionTestResult> {
   const settings = emailSettingsSchema.safeParse(parseJson(test.credential));
-  if (!settings.success) {
-    const checks = [{ name: 'settings', ok: false, detail: 'credential format invalid' }];
-    return { ok: false, latency_ms: 0, checks, capabilities: {} };
-  }
+  if (!settings.success) return invalidSettings();
   const { steps, inbound } = await probeEmail(settings.data, test.token);
   const connector = emailConnector(unsavedAccount(settings.data), test.sender);
   const checks: ConnectionCheck[] = [...steps];
@@ -144,9 +147,32 @@ async function testEmail(test: ConnectionTest, started: number): Promise<Connect
   return finish(connector, checks, started, `${inbound}.mailbox`);
 }
 
+const invalidSettings = (): ConnectionTestResult => ({
+  ok: false,
+  latency_ms: 0,
+  checks: [{ name: 'settings', ok: false, detail: 'credential format invalid' }],
+  capabilities: {},
+});
+
+/** `connect` = the key opens the account; `inbox` = one page of the line's read inbox (it changes
+ * nothing), which verifies polling; a test SMS to `recipient` verifies `text`. */
+async function testKavenegar(test: ConnectionTest, started: number): Promise<ConnectionTestResult> {
+  const credentials = parseKavenegarCredentials(test.credential);
+  if (!credentials) return invalidSettings();
+  const api = kavenegarApi({ apiKey: credentials.api_key, baseUrl: test.baseUrl });
+  const connector = kavenegarConnector({ credentials, baseUrl: test.baseUrl });
+  const connect = await attempt('connect', () => api.info());
+  const checks = [connect];
+  if (connect.ok) checks.push(await attempt('inbox', () => api.read(credentials.line_number, 1)));
+  if (connect.ok && test.recipient)
+    checks.push(...(await recipientChecks(connector, normalizeIranPhone(test.recipient))));
+  return finish(connector, checks, started, 'inbox');
+}
+
 export async function testConnection(test: ConnectionTest): Promise<ConnectionTestResult> {
   const started = Date.now();
   if (test.provider === 'email') return testEmail(test, started);
+  if (test.provider === 'kavenegar') return testKavenegar(test, started);
   const connector = botConnector({
     provider: test.provider,
     token: test.credential,

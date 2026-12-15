@@ -1,7 +1,8 @@
 // Identity resolution (T-207, ADR-005 §Channel 8): consumer of `message.received.v1`, run by apps/worker.
-// The channel identity of a conversation (bot chat id, or the email address) is linked to one CRM
-// contact only on an exact match: an active `cust.identity` row, or the contact's email / the phone
-// the customer shared about themselves (E.164 or its national form) matching exactly one contact.
+// The channel identity of a conversation (bot chat id, the email address, or for SMS the sender's
+// number, T-531) is linked to one CRM contact only on an exact match: an active `cust.identity` row,
+// or the contact's email / the phone the customer shared about themselves or sent the SMS from
+// (E.164 or its national form) matching exactly one contact.
 // Several matches are only suggestions for an agent; contacts are never merged here.
 import { writeOutbox, type EventEnvelope, type EventHandler } from '@lavin/events';
 import { nationalIranPhone, normalizeIranPhone } from '@lavin/i18n';
@@ -29,6 +30,7 @@ export interface ChannelIdentity {
 export function channelIdentity(provider: string, externalChatId: string): ChannelIdentity | null {
   if (BOT_PROVIDERS.has(provider)) return { type: provider, value: externalChatId };
   if (provider === 'email') return { type: 'email', value: externalChatId.toLowerCase() };
+  if (provider === 'kavenegar') return { type: 'phone', value: externalChatId };
   return null;
 }
 
@@ -54,12 +56,16 @@ async function existingLinks(tx: ClientBase, tenantId: string, identity: Channel
   return rows;
 }
 
+const phoneForms = (phones: string[]) => [
+  ...new Set(phones.flatMap((phone) => [phone, nationalIranPhone(phone)])),
+];
+
 /** Phone forms the customer shared about themselves (not forwarded contact cards). */
 function sharedPhones(context: MessageContext): string[] {
   const phones = context.attachments
     .filter((item) => item.kind === 'contact' && item.own && typeof item.phone === 'string')
     .map((item) => normalizeIranPhone(item.phone ?? ''));
-  return [...new Set(phones.flatMap((phone) => [phone, nationalIranPhone(phone)]))];
+  return phoneForms(phones);
 }
 
 async function matchingContacts(
@@ -153,7 +159,7 @@ async function resolveContacts(tx: ClientBase, tenantId: string, context: Messag
   const links = await existingLinks(tx, tenantId, identity);
   if (links.length === 1) return { identity, identityId: links[0]?.id ?? null, contacts: [] };
   const emails = identity.type === 'email' ? [identity.value] : [];
-  const phones = sharedPhones(context);
+  const phones = identity.type === 'phone' ? phoneForms([identity.value]) : sharedPhones(context);
   if (!emails.length && !phones.length) return null;
   return {
     identity,

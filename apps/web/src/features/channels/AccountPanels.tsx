@@ -47,20 +47,22 @@ function Checks({ checks }: { checks: TestCheck[] }) {
   );
 }
 
-/** The optional test target: a chat id or address, and a bot channel; none for a plugin. */
+/** The optional test target: a chat id, address or (SMS) mobile number, and a bot channel; none
+ * for a plugin. */
 function TestTarget({ provider }: { provider: ChannelAccount['provider'] }) {
   const t = useT();
   if (provider === 'plugin')
     return <p className="text-sm text-muted">{t('channels.admin.test.pluginIntro')}</p>;
-  const bot = provider !== 'email';
+  const bot = provider !== 'email' && provider !== 'kavenegar';
+  const label = bot
+    ? 'channels.admin.test.chat'
+    : provider === 'email'
+      ? 'channels.admin.test.address'
+      : 'channels.admin.test.phone';
   return (
     <>
       <p className="text-sm text-muted">{t('channels.admin.test.intro')}</p>
-      <Input
-        name="test_recipient"
-        dir="ltr"
-        label={t(bot ? 'channels.admin.test.chat' : 'channels.admin.test.address')}
-      />
+      <Input name="test_recipient" dir="ltr" label={t(label)} />
       {bot ? (
         <Input name="test_channel" dir="ltr" label={t('channels.admin.test.channel')} />
       ) : null}

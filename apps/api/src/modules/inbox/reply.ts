@@ -18,7 +18,10 @@ export const replyBody = z.strictObject({
 type Reply = z.infer<typeof replyBody>;
 
 // `plugin` (T-548): the plugin's own recipient id, sent through its adapter by the gateway.
-const CHAT_PROVIDERS = new Set(['bale', 'telegram', 'rubika', 'webchat', 'plugin']);
+// `kavenegar` (T-531): the customer's number, sent as an SMS from the account's line; a short code
+// or a named sender cannot receive one.
+const CHAT_PROVIDERS = new Set(['bale', 'telegram', 'rubika', 'webchat', 'plugin', 'kavenegar']);
+const SMS_NUMBER = /^\+\d{8,15}$/;
 
 function replySubject(subject: string | null) {
   if (!subject) return t('inbox.reply.subject');
@@ -39,8 +42,10 @@ function sendPayload(conversation: InboxConversation, input: Reply & { subject: 
       subject: input.subject,
       purpose: 'service',
     };
+  const chatId = conversation.external_chat_id;
+  if (conversation.provider === 'kavenegar' && !SMS_NUMBER.test(chatId)) return null;
   if (CHAT_PROVIDERS.has(conversation.provider))
-    return { ...common, channel: conversation.provider, chat_id: conversation.external_chat_id };
+    return { ...common, channel: conversation.provider, chat_id: chatId };
   return null;
 }
 

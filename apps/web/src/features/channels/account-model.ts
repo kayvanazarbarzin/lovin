@@ -1,11 +1,20 @@
 // Channel accounts admin model (T-341, T-202 API): API shapes, form → request body and outcome text.
 // Tokens and passwords typed into the form go straight to the API; they are never echoed back,
 // kept here or shown — the list only ever has the credential fingerprint. T-552: plugin accounts
-// (a plugin's channel adapter as the driver, two secrets shared with the plugin).
+// (a plugin's channel adapter as the driver, two secrets shared with the plugin). T-531: Kavenegar
+// SMS lines (API key + sending line, always polling).
 import type { MessageKey, Translate } from '@lavin/i18n';
 
-export type Provider = 'bale' | 'rubika' | 'telegram' | 'email' | 'webchat' | 'plugin';
-export const CREATABLE: readonly Provider[] = ['bale', 'telegram', 'email', 'plugin'];
+export type Provider =
+  'bale' | 'rubika' | 'telegram' | 'email' | 'webchat' | 'plugin' | 'kavenegar';
+export const CREATABLE: readonly Provider[] = ['bale', 'telegram', 'email', 'plugin', 'kavenegar'];
+/** Providers whose receive mode is fixed: email and SMS poll, a plugin account gets webhooks. */
+const FIXED_MODE: Partial<Record<Provider, 'webhook' | 'polling'>> = {
+  email: 'polling',
+  kavenegar: 'polling',
+  plugin: 'webhook',
+};
+export const fixedMode = (provider: Provider) => FIXED_MODE[provider];
 
 /** A plugin enabled for the tenant whose manifest declares the adapter (`GET …/plugin-drivers`). */
 export interface AdapterPlugin {
@@ -114,10 +123,18 @@ function pluginCredentials(form: FormData) {
   return typed.length > 0 ? Object.fromEntries(typed) : undefined;
 }
 
-/** Bot token, mail settings or plugin secrets; `undefined` when an edit leaves them empty. */
+/** Kavenegar's key and line go together; an empty key keeps both. */
+function smsCredentials(form: FormData) {
+  const apiKey = String(form.get('api_key') ?? '').trim();
+  return apiKey ? { api_key: apiKey, line_number: text(form, 'line_number') } : undefined;
+}
+
+/** Bot token, mail settings, plugin secrets or an SMS key and line; `undefined` when an edit
+ * leaves them empty. */
 export function credentialsOf(form: FormData, provider: Provider) {
   if (provider === 'email') return mailCredentials(form);
   if (provider === 'plugin') return pluginCredentials(form);
+  if (provider === 'kavenegar') return smsCredentials(form);
   const token = text(form, 'token');
   return token ? { token } : undefined;
 }
@@ -157,11 +174,9 @@ export function checkDetail(check: TestCheck, t: Translate): string | undefined 
   return check.detail;
 }
 
-/** Email always polls and a plugin account always receives by webhook; bots pick. */
+/** Email and SMS always poll and a plugin account always receives by webhook; bots pick. */
 function modeOf(form: FormData, provider: Provider) {
-  if (provider === 'email') return 'polling';
-  if (provider === 'plugin') return 'webhook';
-  return text(form, 'mode') === 'polling' ? 'polling' : 'webhook';
+  return fixedMode(provider) ?? (text(form, 'mode') === 'polling' ? 'polling' : 'webhook');
 }
 
 /** POST body; null when a field the API needs is missing. */
@@ -185,7 +200,7 @@ export function updateBody(form: FormData, provider: Provider) {
   const credentials = credentialsOf(form, provider);
   return {
     display_name: text(form, 'display_name'),
-    ...(provider === 'email' || provider === 'plugin' ? {} : { mode: modeOf(form, provider) }),
+    ...(fixedMode(provider) ? {} : { mode: modeOf(form, provider) }),
     ...(credentials ? { credentials } : {}),
   };
 }

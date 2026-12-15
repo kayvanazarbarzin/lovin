@@ -1,7 +1,8 @@
 // Edge validation for /channels/accounts (T-202). Credentials are accepted in requests only and
 // never appear in a response schema. T-551: a plugin account takes two secrets the admin also sets
 // in the plugin: the signing secret (Lavin → plugin) and the webhook secret (plugin → Lavin).
-import { emailSettingsSchema } from '@lavin/channel-gateway';
+// T-531: a Kavenegar SMS account takes its API key and sending line; it always polls.
+import { emailSettingsSchema, kavenegarCredentialsSchema } from '@lavin/channel-gateway';
 import { normalizePersian } from '@lavin/i18n';
 import { z } from 'zod';
 import { pluginId, pluginSecret } from '../plugin-drivers/index.ts';
@@ -45,18 +46,33 @@ export const createBody = z.discriminatedUnion('provider', [
     business_unit_id: z.guid().optional(),
     credentials: pluginCredentials,
   }),
+  z.strictObject({
+    provider: z.literal('kavenegar'),
+    display_name: displayName,
+    mode: z.literal('polling').default('polling'),
+    business_unit_id: z.guid().optional(),
+    credentials: kavenegarCredentialsSchema,
+  }),
 ]);
 
 export const updateBody = z.strictObject({
   display_name: displayName,
   mode: mode.optional(),
   /** Omitted = keep the latest version's credential. */
-  credentials: z.union([botCredentials, pluginCredentialsUpdate, emailSettingsSchema]).optional(),
+  credentials: z
+    .union([
+      botCredentials,
+      pluginCredentialsUpdate,
+      emailSettingsSchema,
+      kavenegarCredentialsSchema,
+    ])
+    .optional(),
 });
 
 export const testBody = z
   .strictObject({
-    /** Bale chat id or email address that receives one test message (verifies `text`). */
+    /** Bale chat id, email address or (Kavenegar) mobile number that receives one test message
+     * (verifies `text`). */
     test_recipient: z.string().trim().min(1).max(320).optional(),
     /** Bot channel (`@name` or id) the bot must administer; verifies `channel_post` (AT-04). */
     test_channel: z
@@ -71,8 +87,8 @@ export const idParams = z.object({ id: z.guid() });
 
 export const accountView = z.object({
   id: z.guid(),
-  /** `plugin` (T-548): an account driven by a plugin adapter. */
-  provider: z.enum(['bale', 'rubika', 'telegram', 'email', 'webchat', 'plugin']),
+  /** `plugin` (T-548): an account driven by a plugin adapter; `kavenegar` (T-531): an SMS line. */
+  provider: z.enum(['bale', 'rubika', 'telegram', 'email', 'webchat', 'plugin', 'kavenegar']),
   display_name: z.string(),
   mode,
   status: z.enum(['active', 'disabled', 'degraded']),

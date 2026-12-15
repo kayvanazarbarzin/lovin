@@ -49,7 +49,15 @@ export interface InboxEvent {
   conversation: Conversation;
 }
 
-export const PROVIDERS = ['bale', 'telegram', 'rubika', 'email', 'webchat', 'plugin'] as const;
+export const PROVIDERS = [
+  'bale',
+  'telegram',
+  'rubika',
+  'email',
+  'webchat',
+  'plugin',
+  'kavenegar',
+] as const;
 export const ASSIGNEE_FILTERS = ['me', 'none'] as const;
 export const HANDLED_BY: readonly HandledBy[] = ['human', 'ai', 'closed'];
 

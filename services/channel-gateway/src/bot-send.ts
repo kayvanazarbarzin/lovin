@@ -1,5 +1,5 @@
-// Outbound bot messages for Bale, Telegram, Rubika and plugin adapters (ADR-005 §Channel 4, T-548):
-// only from `message.send.requested.v1` with `channel: 'bale' | 'telegram' | 'rubika' | 'plugin'`. Same idempotency as email
+// Outbound bot messages for Bale, Telegram, Rubika, plugin adapters (ADR-005 §Channel 4, T-548) and
+// Kavenegar SMS (T-531): only from `message.send.requested.v1` with that `channel`. Same idempotency as email
 // (claim.ts): a duplicate request never reaches the provider twice; a failed attempt is recorded
 // and thrown, so the consumer retries it with backoff without holding up other channels. The bot
 // token is the account's `credential_ref` secret; calls go through the tenant's proxy when the
@@ -13,6 +13,7 @@ import { z } from 'zod';
 import type { BotProvider } from './bot-api.ts';
 import { botConnector, type BotConnectorOptions } from './bot-connector.ts';
 import { claimOutbound, receipt } from './claim.ts';
+import { loadKavenegarAccount } from './kavenegar/account.ts';
 import { capabilityRefusal, type CapabilityMatrix, type ChannelConnector } from './connector.ts';
 import { loadPluginAccount, type PluginAccountDeps } from './plugin/account.ts';
 import { PLUGIN_ID_TEXT } from './plugin/connector.ts';
@@ -20,19 +21,25 @@ import { proxyDispatcher } from './proxy.ts';
 import { rubikaConnector } from './rubika/connector.ts';
 import { admitSend, type ChannelThrottle, type Permit } from './throttle.ts';
 
-/** Providers that send through this module (Rubika and plugins have their own API, same contract). */
-export type SendProvider = BotProvider | 'rubika' | 'plugin';
+/** Providers that send through this module (Rubika, plugins and Kavenegar have their own API, same
+ * contract). */
+export type SendProvider = BotProvider | 'rubika' | 'plugin' | 'kavenegar';
 
 const BOT_CHAT = /^(-?\d{1,20}|@[A-Za-z][A-Za-z0-9_]{3,31}|[A-Za-z][A-Za-z0-9]{7,63})$/;
 /** A Bale/Telegram/Rubika chat id or public `@channel` name, for callers that store a target. */
 export const botChatId = z.string().regex(BOT_CHAT);
+/** A Kavenegar conversation's chat id: the customer's number in E.164. */
+const PHONE_CHAT = /^\+\d{8,15}$/;
+const chatPattern = (channel: SendProvider) =>
+  channel === 'plugin' ? PLUGIN_ID_TEXT : channel === 'kavenegar' ? PHONE_CHAT : BOT_CHAT;
 
 export const botSendSchema = z
   .object({
-    channel: z.enum(['bale', 'telegram', 'rubika', 'plugin']),
+    channel: z.enum(['bale', 'telegram', 'rubika', 'plugin', 'kavenegar']),
     account_id: z.uuid(),
     /** Chat id (Bot API: number; Rubika: letters and digits), or for `target: 'channel'` also a
-     * public `@channel` name; for a plugin, its recipient id (docs/api/plugin-adapter.yaml). */
+     * public `@channel` name; for a plugin, its recipient id (docs/api/plugin-adapter.yaml); for
+     * Kavenegar, the number in E.164. */
     chat_id: z.string().max(200),
     /** `channel` = a post in a channel (AT-04): needs the verified `channel_post` capability. */
     target: z.enum(['chat', 'channel']).default('chat'),
@@ -48,7 +55,7 @@ export const botSendSchema = z
     /** Caller-chosen idempotency key. */
     client_msg_id: z.uuid(),
   })
-  .refine((send) => (send.channel === 'plugin' ? PLUGIN_ID_TEXT : BOT_CHAT).test(send.chat_id), {
+  .refine((send) => chatPattern(send.channel).test(send.chat_id), {
     message: 'invalid chat id',
     path: ['chat_id'],
   });
@@ -90,12 +97,31 @@ async function loadPluginBotAccount(deps: BotSendDeps, accountId: string): Promi
   return { tenantId, provider: 'plugin', capabilities, connector, options, pluginId };
 }
 
+/** A Kavenegar SMS account (T-531); its API key never lands where Bot API URLs are built. */
+async function loadKavenegarBotAccount(deps: BotSendDeps, accountId: string): Promise<BotAccount> {
+  const baseUrl = deps.baseUrls?.kavenegar;
+  const account = await loadKavenegarAccount(
+    { pool: deps.pool, kek: deps.kek, baseUrl },
+    accountId,
+  );
+  if (!account) throw new BotAccountError('kavenegar account not found, not active or invalid');
+  const { tenantId, capabilities, connector } = account;
+  return {
+    tenantId,
+    provider: 'kavenegar',
+    capabilities,
+    connector,
+    options: { token: '', baseUrl },
+  };
+}
+
 /** The active account of `provider`, with its connector (token + tenant proxy). */
 export async function loadBotAccount(
   deps: BotSendDeps,
   input: { accountId: string; provider: SendProvider },
 ): Promise<BotAccount> {
   if (input.provider === 'plugin') return loadPluginBotAccount(deps, input.accountId);
+  if (input.provider === 'kavenegar') return loadKavenegarBotAccount(deps, input.accountId);
   const { rows } = await deps.pool.query<{
     tenant_id: string;
     name: string;

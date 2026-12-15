@@ -104,10 +104,13 @@ function createRoute(options: ChannelOptions): FastifyPluginAsyncZod {
 
 type UpdateBody = z.infer<typeof schema.updateBody>;
 type Credentials = NonNullable<UpdateBody['credentials']>;
-const credentialKind = (credentials: Credentials) =>
-  'token' in credentials ? 'bot' : 'from' in credentials ? 'email' : 'plugin';
+function credentialKind(credentials: Credentials) {
+  if ('token' in credentials) return 'bot';
+  if ('from' in credentials) return 'email';
+  return 'api_key' in credentials ? 'kavenegar' : 'plugin';
+}
 const providerKind = (provider: AccountRow['provider']) =>
-  provider === 'email' || provider === 'plugin' ? provider : 'bot';
+  provider === 'email' || provider === 'plugin' || provider === 'kavenegar' ? provider : 'bot';
 
 type Transaction = Parameters<typeof addVersion>[0];
 
@@ -115,6 +118,7 @@ type Transaction = Parameters<typeof addVersion>[0];
 async function updateRefusal(tx: Transaction, account: AccountRow, body: UpdateBody) {
   if (body.credentials && credentialKind(body.credentials) !== providerKind(account.provider))
     return 'CREDENTIALS_MISMATCH';
+  if (account.provider === 'kavenegar' && body.mode === 'webhook') return 'MODE_NOT_SUPPORTED';
   if (!account.plugin_id) return null;
   if (body.mode === 'polling') return 'MODE_NOT_SUPPORTED';
   const plugin = await adapterPlugin(tx, {
@@ -131,7 +135,7 @@ function secretsOf(credentials: Credentials | undefined): {
   webhook?: string;
 } {
   if (!credentials) return {};
-  if ('token' in credentials || 'from' in credentials)
+  if ('token' in credentials || 'from' in credentials || 'api_key' in credentials)
     return { credential: credentialText(credentials) };
   const { signing_secret: credential, webhook_secret: webhook } = credentials;
   return { ...(credential ? { credential } : {}), ...(webhook ? { webhook } : {}) };

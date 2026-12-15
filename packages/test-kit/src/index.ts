@@ -24,6 +24,7 @@ export {
 export { SEAWEED_COMMAND, SEAWEED_IMAGE, startSeaweed, type StartedSeaweed } from './seaweed.ts';
 export { startValkey, VALKEY_IMAGE, type StartedValkey } from './valkey.ts';
 export { ASTERISK_TEST_IMAGE, startTestPbx, type StartedTestPbx } from './asterisk.ts';
+export { startKavenegar, type KavenegarStandIn, type StandInSms } from './kavenegar.ts';
 export {
   startObservability,
   type ObservabilityOptions,

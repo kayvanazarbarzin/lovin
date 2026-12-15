@@ -142,6 +142,20 @@ describe('channel account model', () => {
     });
   });
 
+  it('builds an SMS (Kavenegar) body with the key and line, always polling (T-531)', () => {
+    const sms = { provider: 'kavenegar', display_name: ' پیامک ', mode: 'webhook' };
+    expect(createBody(form({ ...sms, api_key: ' k-1 ', line_number: ' 2000660110 ' }))).toEqual({
+      provider: 'kavenegar',
+      display_name: 'پیامک',
+      mode: 'polling',
+      credentials: { api_key: 'k-1', line_number: '2000660110' },
+    });
+    expect(createBody(form({ ...sms, line_number: '2000660110' }))).toBeNull();
+    expect(updateBody(form({ display_name: 'پیامک', line_number: '3000' }), 'kavenegar')).toEqual({
+      display_name: 'پیامک',
+    });
+  });
+
   it('sends only the test targets that were typed', () => {
     expect(testBody(form({ test_recipient: ' 42 ', test_channel: '' }))).toEqual({
       test_recipient: '42',

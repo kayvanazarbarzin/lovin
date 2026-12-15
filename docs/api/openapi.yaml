@@ -1756,7 +1756,7 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ChannelAccount' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
-        '422': { description: 'CREDENTIALS_MISMATCH | MODE_NOT_SUPPORTED (حساب افزونه فقط webhook) | PLUGIN_NOT_ENABLED | PLUGIN_ADAPTER_MISSING' }
+        '422': { description: 'CREDENTIALS_MISMATCH | MODE_NOT_SUPPORTED (حساب افزونه فقط webhook، حساب کاوه‌نگار فقط polling) | PLUGIN_NOT_ENABLED | PLUGIN_ADAPTER_MISSING' }
 
   /channels/accounts/{id}/test:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -1764,7 +1764,7 @@ paths:
       tags: [channels]
       summary: 'تست اتصال نسخه pending تنظیمات؛ در شکست نسخه فعال قبلی دست نمی‌خورد (AT-14). حساب افزونه (T-551): /health سپس /capabilities آداپتور با امضای رمز امضای نسخه؛ قابلیت‌های تأییدشده = اعلام‌شده در manifest ∩ پاسخ؛ شکست، نسخه را pending نگه می‌دارد. check ها: plugin.health و plugin.capabilities با detail یکی از unreachable | refused | failed | invalid | down | missing:<نام‌ها>'
       x-permission: channels.account.configure
-      requestBody: { content: { application/json: { schema: { type: object, properties: { test_recipient: { type: string, description: شناسهٔ چت یا نشانی ایمیل برای یک پیام و فایل آزمون (تأیید text/media) }, test_channel: { type: string, description: کانالی که بات باید ادمین آن باشد (تأیید channel_post، AT-04) } } } } } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { test_recipient: { type: string, description: شناسهٔ چت، نشانی ایمیل یا شمارهٔ همراه (کاوه‌نگار) برای یک پیام و فایل آزمون (تأیید text/media) }, test_channel: { type: string, description: کانالی که بات باید ادمین آن باشد (تأیید channel_post، AT-04) } } } } } }
       responses:
         '200': { description: نتیجه تست + capability matrix به‌روز, content: { application/json: { schema: { $ref: '#/components/schemas/ConnectionTestResult' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1874,7 +1874,7 @@ paths:
         - { name: assignee, in: query, schema: { type: string }, description: 'me | none | شناسهٔ کاربر' }
         - { name: team_id, in: query, schema: { type: string, format: uuid } }
         - { name: tag, in: query, schema: { type: string, maxLength: 50 } }
-        - { name: provider, in: query, schema: { type: string, enum: [bale, telegram, rubika, email, webchat, plugin] } }
+        - { name: provider, in: query, schema: { type: string, enum: [bale, telegram, rubika, email, webchat, plugin, kavenegar] } }
         - { name: breached, in: query, schema: { type: boolean } }
         - { $ref: '#/components/parameters/Cursor' }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
@@ -1910,7 +1910,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: CONVERSATION_CLOSED | CONVERSATION_MERGED }
         '412': { description: VERSION_MISMATCH }
-        '422': { description: UNSUPPORTED_CHANNEL }
+        '422': { description: 'UNSUPPORTED_CHANNEL (also an SMS conversation whose sender is a short code or a named sender, not a mobile number)' }
   /inbox/conversations/{id}/notes:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     post:
@@ -7632,8 +7632,8 @@ components:
         id: { type: string, format: uuid }
         provider:
           type: string
-          enum: [bale, rubika, telegram, email, webchat, plugin]
-          description: '`plugin` = حساب با درایور افزونه (T-548، docs/api/plugin-adapter.yaml)'
+          enum: [bale, rubika, telegram, email, webchat, plugin, kavenegar]
+          description: '`plugin` = حساب با درایور افزونه (T-548، docs/api/plugin-adapter.yaml)؛ `kavenegar` = خط پیامک کاوه‌نگار (T-531)'
         display_name: { type: string }
         mode: { type: string, enum: [webhook, polling] }
         status: { type: string, enum: [active, disabled, degraded] }
@@ -7719,10 +7719,10 @@ components:
       type: object
       required: [provider, display_name, credentials]
       properties:
-        provider: { type: string, enum: [bale, telegram, email, plugin] }
+        provider: { type: string, enum: [bale, telegram, email, plugin, kavenegar] }
         plugin_id: { type: string, description: 'لازم برای provider plugin (T-551)' }
         display_name: { type: string }
-        mode: { type: string, enum: [webhook, polling], description: 'plugin فقط webhook' }
+        mode: { type: string, enum: [webhook, polling], description: 'plugin فقط webhook؛ email و kavenegar فقط polling' }
         business_unit_id: { type: string, format: uuid }
         credentials:
           type: object
@@ -7737,13 +7737,18 @@ components:
             {signing_secret, webhook_secret}, each 32–256 printable ASCII characters without spaces;
             the signing secret signs Lavin's calls to the plugin, the webhook secret checks the
             plugin's inbound posts. Both are also set in the plugin; neither is ever returned.
+            kavenegar (T-531): {api_key, line_number} — api_key 20–200 letters, digits or '-',
+            line_number the sending line (digits, optional '+'). Inbound SMS is polled from the
+            line's inbox; the connection test reports connect (account/info), inbox (one page of the
+            read inbox, verifies polling) and, with test_recipient (a mobile number), text (one
+            test SMS).
     ChannelAccountUpdate:
       type: object
       required: [display_name]
       properties:
         display_name: { type: string }
         mode: { type: string, enum: [webhook, polling] }
-        credentials: { type: object, writeOnly: true, description: 'نبود = اعتبارنامهٔ نسخهٔ قبلی. حساب افزونه: {signing_secret?, webhook_secret?} (دست‌کم یکی)؛ رمز وب‌هوک نسخه ندارد و فوراً جایگزین می‌شود' }
+        credentials: { type: object, writeOnly: true, description: 'نبود = اعتبارنامهٔ نسخهٔ قبلی. حساب افزونه: {signing_secret?, webhook_secret?} (دست‌کم یکی)؛ رمز وب‌هوک نسخه ندارد و فوراً جایگزین می‌شود. حساب کاوه‌نگار: {api_key, line_number} هر دو با هم؛ mode=webhook → 422 MODE_NOT_SUPPORTED' }
     AmiAccount:
       type: object
       description: فقط-نوشتنی؛ در conf.secret_ref مهر می‌شود

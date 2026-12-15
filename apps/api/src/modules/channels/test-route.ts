@@ -3,6 +3,7 @@
 // lock. A version that stopped being pending meanwhile → 409, nothing changes. T-551: a plugin
 // account is tested by its adapter's `/health` and `/capabilities`, signed with the version's
 // signing secret; the verified capabilities are those the manifest declares and the plugin offers.
+// T-531: a Kavenegar account is tested at Kavenegar itself (fixed host, no tenant proxy).
 import {
   proxyDispatcher,
   TESTABLE_PROVIDERS,
@@ -55,6 +56,11 @@ async function runTest(
   if (!credential) throw new Error('channel account credential missing');
   if (provider === 'email')
     return testConnection({ provider, credential, ...(recipient ? { recipient } : {}) });
+  if (provider === 'kavenegar') {
+    const baseUrl = options.connection?.baseUrls?.kavenegar;
+    const extra = { ...(recipient ? { recipient } : {}), ...(baseUrl ? { baseUrl } : {}) };
+    return testConnection({ provider, credential, ...extra });
+  }
   const active = (await readIntegrationEndpoints(options.pool)).botApiUrls[provider];
   const baseUrl = active ?? options.connection?.baseUrls?.[provider];
   const dispatcher = await proxyDispatcher(options, account.tenant_id, provider);
