@@ -325,6 +325,33 @@ importers:
         specifier: ^12.2.2
         version: 12.2.2(bare-buffer@3.7.3)
 
+  examples/plugin-sample:
+    devDependencies:
+      '@lavin/api':
+        specifier: workspace:*
+        version: link:../../apps/api
+      '@lavin/db-migrate':
+        specifier: workspace:*
+        version: link:../../tools/db-migrate
+      '@lavin/http':
+        specifier: workspace:*
+        version: link:../../packages/http
+      '@lavin/plugin-install':
+        specifier: workspace:*
+        version: link:../../tools/plugin-install
+      '@lavin/settings':
+        specifier: workspace:*
+        version: link:../../packages/settings
+      '@lavin/test-kit':
+        specifier: workspace:*
+        version: link:../../packages/test-kit
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+
   packages/authz:
     dependencies:
       '@lavin/events':

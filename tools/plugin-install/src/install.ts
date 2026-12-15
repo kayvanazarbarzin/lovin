@@ -105,12 +105,14 @@ async function record(
 }
 
 async function installedPlugins(tx: PoolClient): Promise<InstalledPlugin[]> {
-  const { rows } = await tx.query<{ manifest: unknown; ui_port: number | null }>(
-    'SELECT manifest, ui_port FROM conf.plugin ORDER BY id',
-  );
+  const { rows } = await tx.query<{
+    manifest: unknown;
+    ui_port: number | null;
+    ui_origin: string | null;
+  }>('SELECT manifest, ui_port, ui_origin FROM conf.plugin ORDER BY id');
   return rows.map((row) => {
     const manifest = manifestSchema.parse(row.manifest);
-    return { manifest, image: imageTag(manifest), uiPort: row.ui_port };
+    return { manifest, image: imageTag(manifest), uiPort: row.ui_port, uiOrigin: row.ui_origin };
   });
 }
 

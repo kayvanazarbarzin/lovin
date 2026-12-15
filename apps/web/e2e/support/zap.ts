@@ -20,10 +20,19 @@ export interface ZapReport {
   site: { '@name': string; alerts: Alert[] }[];
 }
 
-/** `-I`: warnings do not fail the script; the test judges the report itself. */
-export async function runZap(work: string, name: string, command: string[]): Promise<ZapReport> {
+/**
+ * `-I`: warnings do not fail the script; the test judges the report itself. `environment` passes
+ * ZAP's own variables, e.g. `ZAP_AUTH_HEADER_VALUE` for an authenticated scan (T-549).
+ */
+export async function runZap(
+  work: string,
+  name: string,
+  command: string[],
+  environment: Record<string, string> = {},
+): Promise<ZapReport> {
   const container = await new GenericContainer(ZAP_IMAGE)
     .withCommand([...command, '-I', '-J', `${name}.json`, '-r', `${name}.html`])
+    .withEnvironment(environment)
     .withBindMounts([{ source: work, target: '/zap/wrk', mode: 'rw' }])
     .withExtraHosts([{ host: 'host.docker.internal', ipAddress: 'host-gateway' }])
     .withWaitStrategy(Wait.forOneShotStartup())
@@ -35,6 +44,7 @@ export async function runZap(work: string, name: string, command: string[]): Pro
 
 export function summarize(reports: Record<string, ZapReport>) {
   const high: string[] = [];
+  const medium: string[] = [];
   const lines = ['# ZAP baseline — ' + new Date().toISOString(), ''];
   for (const [name, report] of Object.entries(reports)) {
     lines.push(
@@ -51,9 +61,10 @@ export function summarize(reports: Record<string, ZapReport>) {
       const where = example ? `${example.method} ${example.uri}` : '';
       lines.push(`| ${risk} | ${alert.name} (${alert.pluginid}) | ${alert.count} | ${where} |`);
       if (alert.riskcode === '3') high.push(`${name}: ${alert.name} (${alert.pluginid})`);
+      if (alert.riskcode === '2') medium.push(`${name}: ${alert.name} (${alert.pluginid})`);
     }
     if (alerts.length === 0) lines.push('| – | no alert | 0 | |');
     lines.push('');
   }
-  return { high, markdown: lines.join('\n') };
+  return { high, medium, markdown: lines.join('\n') };
 }

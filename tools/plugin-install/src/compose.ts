@@ -1,16 +1,17 @@
 // The compose override for every installed plugin (ADR-012 §5), written as JSON (valid YAML) to
 // `infra/compose/plugins/docker-compose.plugins.json`, profile `plugins`. Each plugin gets its own
-// internal network shared only with its Squid proxy: no route to postgres, valkey, nats, seaweedfs
-// or Jitsi. The proxies sit on their own `plugin-egress` bridge, not on the stack's networks, and
+// internal network shared only with its Squid proxy: no route to postgres, valkey, nats, seaweedfs,
+// Jitsi or the Docker host (T-549, sandbox tests in examples/plugin-sample). The proxies sit on their own `plugin-egress` bridge, not on the stack's networks, and
 // reach Lavin through the host's published ports (`host.docker.internal`); squid.ts lets a plugin
 // reach Lavin's API and token endpoint and the manifest's egress hosts, nothing else. The plugin
 // runs non-root on a read-only root fs without capabilities, swap or writable volumes. A plugin
 // with UI slots (T-547) serves its pages on PLUGIN_UI_PORT; its proxy forwards them from
 // UI_PROXY_PORT, published on the host's loopback only, where the operator's TLS reverse proxy
-// sends the plugin's own hostname (its `--ui-origin`). A plugin with adapters (T-548) serves the
-// adapter contract on PLUGIN_ADAPTER_PORT; its proxy forwards it from ADAPTER_PROXY_PORT on the
-// internal `plugin-adapters` network, which only the proxies and Lavin's gateways join, so the
-// gateways never share a network with plugin code.
+// sends the plugin's own hostname (its `--ui-origin`); it learns that origin and Lavin's web origin
+// from LAVIN_UI_ORIGIN and LAVIN_WEB_ORIGIN (T-549), for its CSP and postMessage target. A plugin
+// with adapters (T-548) serves the adapter contract on PLUGIN_ADAPTER_PORT; its proxy forwards it
+// from ADAPTER_PROXY_PORT on the internal `plugin-adapters` network, which only the proxies and
+// Lavin's gateways join, so the gateways never share a network with plugin code.
 import { PLUGIN_ADAPTER_PORT, PLUGIN_WEBHOOK_PATH } from '@lavin/http';
 import { takesCalls, type PluginManifest } from './manifest.ts';
 import { refuse } from './refusal.ts';
@@ -21,6 +22,8 @@ export interface InstalledPlugin {
   image: string;
   /** Host port (127.0.0.1) of the plugin's pages; null without UI slots. */
   uiPort: number | null;
+  /** The plugin's own origin for its pages (`--ui-origin`); null without UI slots. */
+  uiOrigin?: string | null;
 }
 
 export interface ComposeContext {
@@ -30,6 +33,8 @@ export interface ComposeContext {
   issuer: string;
   /** Lavin's channel ingress (`CHANNEL_PUBLIC_URL`) as a plugin reaches it; for channel adapters. */
   channelUrl?: string | undefined;
+  /** Lavin's web origin, which frames the plugin's pages (from `LAVIN_WEB_URL`). */
+  webOrigin?: string | undefined;
 }
 
 export const PROXY_PORT = 3128;
@@ -54,6 +59,14 @@ export function requireChannelUrl(manifest: PluginManifest, context: ComposeCont
     refuse('CHANNEL_URL_REQUIRED', `${manifest.id} declares a channel adapter`);
 }
 
+function uiEnvironment(plugin: InstalledPlugin, context: ComposeContext) {
+  return {
+    LAVIN_UI_PORT: String(PLUGIN_UI_PORT),
+    ...(plugin.uiOrigin ? { LAVIN_UI_ORIGIN: plugin.uiOrigin } : {}),
+    ...(context.webOrigin ? { LAVIN_WEB_ORIGIN: context.webOrigin } : {}),
+  };
+}
+
 function pluginEnvironment(plugin: InstalledPlugin, context: ComposeContext) {
   const { manifest } = plugin;
   const proxy = `http://plugin-${slug(manifest.id)}-proxy:${PROXY_PORT}`;
@@ -69,7 +82,7 @@ function pluginEnvironment(plugin: InstalledPlugin, context: ComposeContext) {
     http_proxy: proxy,
     https_proxy: proxy,
     NO_PROXY: '',
-    ...(plugin.uiPort ? { LAVIN_UI_PORT: String(PLUGIN_UI_PORT) } : {}),
+    ...(plugin.uiPort ? uiEnvironment(plugin, context) : {}),
     ...(takesCalls(manifest) ? { LAVIN_ADAPTER_PORT: String(PLUGIN_ADAPTER_PORT) } : {}),
     ...(channel ? { LAVIN_CHANNEL_WEBHOOK_URL: webhookBase(channel) } : {}),
   };
@@ -95,7 +108,6 @@ function pluginService(plugin: InstalledPlugin, context: ComposeContext) {
     networks: [`plugin-${name}`],
     environment: pluginEnvironment(plugin, context),
     secrets: [{ source: `plugin-${name}-key`, target: 'client_key' }],
-    depends_on: [`plugin-${name}-proxy`],
   };
 }
 
@@ -118,11 +130,24 @@ function proxyService(plugin: InstalledPlugin) {
     cpus: 0.25,
     // Not on `edge` (Keycloak, Jitsi by name): out to the host and the internet, as squid.conf allows.
     networks: [`plugin-${name}`, EGRESS_NETWORK, ...adapters],
+    // Squid resolves its peer (the plugin) only at start and then hourly, so it starts after the
+    // plugin and restarts with it when compose recreates it (T-549); a plain restart keeps the IP.
+    depends_on: { [`plugin-${name}`]: { condition: 'service_started', restart: true } },
     extra_hosts: ['host.docker.internal:host-gateway'],
     volumes: [`./plugins/${pluginId}/squid.conf:/etc/squid/squid.conf:ro`],
     ...(uiPort ? { ports: [`127.0.0.1:${uiPort}:${UI_PROXY_PORT}`] } : {}),
   };
 }
+
+// Internal: no route out. Isolated gateway (Docker 28+): the bridge has no address on the host
+// either, so the plugin cannot reach what listens on the Docker host's own interfaces (T-549).
+const PLUGIN_NETWORK = {
+  internal: true,
+  driver_opts: {
+    'com.docker.network.bridge.gateway_mode_ipv4': 'isolated',
+    'com.docker.network.bridge.gateway_mode_ipv6': 'isolated',
+  },
+};
 
 export function renderOverride(plugins: readonly InstalledPlugin[], context: ComposeContext) {
   const services: Record<string, unknown> = {};
@@ -133,7 +158,7 @@ export function renderOverride(plugins: readonly InstalledPlugin[], context: Com
     const name = slug(id);
     services[`plugin-${name}`] = pluginService(plugin, context);
     services[`plugin-${name}-proxy`] = proxyService(plugin);
-    networks[`plugin-${name}`] = { internal: true };
+    networks[`plugin-${name}`] = PLUGIN_NETWORK;
     secrets[`plugin-${name}-key`] = { file: `./plugins/${id}/client-key.pem` };
   }
   if (plugins.some((plugin) => takesCalls(plugin.manifest)))

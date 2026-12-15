@@ -1,0 +1,4 @@
+# Build output and signing keys from the README steps; never commit a private key.
+bundle/
+cosign.key
+cosign.pub

@@ -1,0 +1,50 @@
+{{/* SPDX-License-Identifier: MIT-0 — the sample plugin's slot pages (T-549). */}}
+{{define "head"}}<!doctype html>
+<html lang="{{.Lang}}" dir="{{.Dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>افزونه‌ی نمونه</title>
+<link rel="stylesheet" href="/assets/slot.css">
+</head>
+<body>{{end}}
+
+{{define "shell"}}{{template "head" .}}
+<p id="status" role="status" data-slot="{{.Slot}}" data-lavin-origin="{{.WebOrigin}}">در حال گرفتن زمینه از لاوین…</p>
+<script src="/assets/slot.js"></script>
+</body>
+</html>{{end}}
+
+{{define "case.panel"}}{{template "head" .}}
+<h2>افزونه‌ی نمونه</h2>
+{{with .Case}}<p>پرونده‌ی <bdi>{{.Number}}</bdi>: <bdi>{{.Title}}</bdi> (<bdi>{{.Status}}</bdi>)</p>
+{{else}}<p>این افزونه به این پرونده دسترسی ندارد.</p>{{end}}
+<h3>رویدادهای رسیده</h3>
+{{if .Events}}<ul>{{range .Events}}<li><bdi dir="ltr">{{.EventType}}</bdi> <bdi dir="ltr">{{.OccurredAt}}</bdi></li>{{end}}</ul>
+{{else}}<p>هنوز رویدادی از این پرونده نرسیده.</p>{{end}}
+</body>
+</html>{{end}}
+
+{{define "settings.section"}}{{template "head" .}}
+<h2>حساب‌های کانال افزونه‌ی نمونه</h2>
+{{if .Accounts}}<table>
+<thead><tr><th scope="col">حساب</th><th scope="col">پیام‌های فرستاده</th></tr></thead>
+<tbody>{{range .Accounts}}<tr><td dir="ltr">{{.ID}}</td><td>{{.Sent}}</td></tr>{{end}}</tbody>
+</table>
+{{else}}<p>هنوز حسابی ثبت نشده.</p>{{end}}
+<form method="post" action="/slots/settings.section/accounts">
+<input type="hidden" name="session" value="{{.Session}}">
+<p><label for="account">شناسه‌ی حساب کانال در لاوین</label>
+<input id="account" name="account" dir="ltr" required></p>
+<p><label for="secret">رمز امضای همان حساب</label>
+<input id="secret" name="signing_secret" type="password" required minlength="16" maxlength="200" autocomplete="off"></p>
+<button type="submit">ذخیره</button>
+</form>
+{{with .Notice}}<p role="status">{{.}}</p>{{end}}
+</body>
+</html>{{end}}
+
+{{define "refused"}}{{template "head" .}}
+<p role="alert">لاوین این صفحه را تأیید نکرد. صفحه را دوباره باز کنید.</p>
+</body>
+</html>{{end}}

@@ -171,9 +171,10 @@ export function renderSquidConf(input: SquidInput) {
     ...ui.access,
     ...adapter.access,
     ...lavin.access,
-    'http_access deny to_private',
+    // Port checks first: they need no DNS lookup, so a wrong port is refused at once (T-549).
     'http_access deny CONNECT !ssl_port',
     'http_access deny !web_ports',
+    'http_access deny to_private',
     ...(egress ? ['http_access allow egress_hosts'] : []),
     'http_access deny all',
     'cache deny all',
@@ -181,6 +182,9 @@ export function renderSquidConf(input: SquidInput) {
     'forwarded_for delete',
     'pid_filename none',
     'coredump_dir /tmp',
+    // The image's entrypoint writes it: /etc/hosts without IPv6 lines (T-549, Dockerfile).
+    'hosts_file /tmp/hosts',
+    'pinger_enable off',
     'access_log stdio:/dev/stdout',
     'cache_log stdio:/dev/stderr',
     'visible_hostname lavin-plugin-proxy',

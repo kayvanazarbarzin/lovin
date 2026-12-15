@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "lavin.sample",
+  "version": "0.1.0",
+  "name": "افزونه‌ی نمونه",
+  "publisher": "lavin",
+  "license": "MIT-0",
+  "permissions": ["support.case.view"],
+  "events": ["case.created.v1", "case.assigned.v1", "case.closed.v1"],
+  "slots": ["case.panel", "settings.section"],
+  "egress": [],
+  "adapters": { "channel": { "capabilities": ["text"] } },
+  "resources": { "cpus": 0.25, "memory_mb": 64 }
+}

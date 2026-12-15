@@ -9,8 +9,11 @@ import { promisify } from 'node:util';
 import type { VerifiedImage } from './image.ts';
 
 const run = promisify(execFile);
-/** Before 26.0 the embedded DNS of `internal` networks forwarded lookups out (CVE-2024-29018). */
-export const MIN_DOCKER_ENGINE = 26;
+/**
+ * Before 26.0 the embedded DNS of `internal` networks forwarded lookups out (CVE-2024-29018);
+ * 28.0 has the isolated gateway mode that keeps the Docker host off a plugin's network (T-549).
+ */
+export const MIN_DOCKER_ENGINE = 28;
 
 export async function requireDockerEngine() {
   const { stdout } = await run('docker', ['version', '--format', '{{.Server.Version}}']);

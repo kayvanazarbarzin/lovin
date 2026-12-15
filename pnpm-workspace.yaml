@@ -3,6 +3,7 @@ packages:
   - services/*
   - packages/*
   - tools/*
+  - examples/*
 
 # Supply-chain guards (Semgrep OWASP A08): skip versions published < 7 days ago,
 # refuse trust downgrades, and block transitive deps from git/tarball URLs.

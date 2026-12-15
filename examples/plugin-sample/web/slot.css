@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: MIT-0 — the sample's slot pages. Logical properties only, so one
+   stylesheet serves rtl and ltr. A real plugin bundles docs/plugins/lavin-tokens.css. */
+body {
+  margin: 0;
+  padding-block: 0.5rem;
+  padding-inline: 0.75rem;
+  font-family: Vazirmatn, Tahoma, sans-serif;
+  font-size: 0.875rem;
+  color: #1f2937;
+}
+
+h2,
+h3 {
+  margin-block: 0.5rem;
+  font-size: 1rem;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding-block: 0.25rem;
+  padding-inline: 0.5rem;
+  text-align: start;
+  border-block-end: 1px solid #e5e7eb;
+}
+
+label {
+  display: block;
+  margin-block-end: 0.25rem;
+}
+
+input {
+  inline-size: 100%;
+  max-inline-size: 24rem;
+}
+
+button {
+  margin-block-start: 0.5rem;
+}

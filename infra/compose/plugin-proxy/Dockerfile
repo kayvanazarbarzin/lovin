@@ -8,4 +8,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/* /etc/squid/conf.d
 USER proxy
 EXPOSE 3128
-ENTRYPOINT ["squid", "-N", "-f", "/etc/squid/squid.conf"]
+# Squid keeps only the last /etc/hosts line of a name, and Docker writes host-gateway's IPv6 line
+# after its IPv4 one: host.docker.internal would be IPv6 only, which the plugin networks lack
+# (ERR_CONNECT_FAIL on Docker Desktop and IPv6 hosts; T-549). squid.conf reads an IPv4-only copy.
+ENTRYPOINT ["/bin/sh", "-c", "grep -v ':' /etc/hosts > /tmp/hosts && exec squid -N -f /etc/squid/squid.conf \"$@\"", "squid"]

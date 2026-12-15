@@ -10,7 +10,7 @@ Declare the slots in `lavin-plugin.json` as `"slots": [...]`. There are five fix
 |---|---|---|
 | `lead.panel` | On a lead page | Anyone who may see that lead |
 | `deal.panel` | On a deal page | Anyone who may see that deal |
-| `case.panel` | On a support case page | Anyone who may see that case (the case page is not built yet) |
+| `case.panel` | On a support case page | Anyone who may see that case |
 | `settings.section` | On `/admin/plugins` | Holders of `iam.role.manage` for the whole tenant |
 | `nav.entry` | A side-menu link to `/plugins/<id>` | Holders of at least one permission approved for the plugin |
 
@@ -19,6 +19,7 @@ Lavin decides who sees a slot, on the server. Your page still has to check the c
 ## Serving the pages
 
 - Serve each declared slot at `GET /slots/<slot>` on port `8080` of your container. `LAVIN_UI_PORT` is set when the plugin has slots.
+- `LAVIN_UI_ORIGIN` is that origin and `LAVIN_WEB_ORIGIN` is Lavin's web origin (from `LAVIN_WEB_URL` in Lavin's `.env`; T-549). Put them in your page's CSP (`script-src`, `form-action`, `frame-ancestors`), and post the ready message to `LAVIN_WEB_ORIGIN`. A sandboxed frame has an opaque origin, so `'self'` in a CSP may not match your own files there.
 - The operator runs the install with `--ui-origin https://<host>`. That host is yours alone, never Lavin's host. Lavin frames `<ui origin>/slots/<slot>`.
 
 ## The frame

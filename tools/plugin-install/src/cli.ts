@@ -32,6 +32,8 @@ const env = z
     // Lavin's channel ingress for a channel adapter's webhook posts (T-548).
     PLUGIN_CHANNEL_URL: z.url().optional(),
     CHANNEL_PUBLIC_URL: z.url().optional(),
+    // Lavin's web app, which frames a plugin's pages (T-549: the plugin's CSP frame-ancestors).
+    LAVIN_WEB_URL: z.url().optional(),
   })
   .parse(process.env);
 
@@ -50,7 +52,13 @@ const policy = JSON.parse(
 ) as PluginLicensePolicy;
 const webUrl = z.url({ protocol: /^https?$/ });
 const context = z
-  .object({ tenantId: z.guid(), issuer: webUrl, apiUrl: webUrl, channelUrl: webUrl.optional() })
+  .object({
+    tenantId: z.guid(),
+    issuer: webUrl,
+    apiUrl: webUrl,
+    channelUrl: webUrl.optional(),
+    webOrigin: webUrl.optional(),
+  })
   .parse({
     tenantId: env.LAVIN_TENANT_ID,
     issuer:
@@ -59,6 +67,7 @@ const context = z
       `http://localhost:${env.KEYCLOAK_PORT}/realms/lavin`,
     apiUrl: env.PLUGIN_LAVIN_API_URL ?? `http://host.docker.internal:${env.API_PORT}`,
     channelUrl: env.PLUGIN_CHANNEL_URL ?? env.CHANNEL_PUBLIC_URL,
+    webOrigin: env.LAVIN_WEB_URL ? new URL(env.LAVIN_WEB_URL).origin : undefined,
   });
 
 try {

@@ -1,7 +1,7 @@
 // The sandbox the override and squid.conf describe (ADR-012 §5): own internal network, non-root,
 // read-only, no capabilities, limits, egress only through the proxy to Lavin and manifest hosts.
 import { describe, expect, it } from 'vitest';
-import { clientId, renderOverride, slug } from './compose.ts';
+import { clientId, renderOverride, slug, type ComposeContext } from './compose.ts';
 import { manifestSchema } from './manifest.ts';
 import { renderSquidConf } from './squid.ts';
 import { uiOrigin } from './ui.ts';
@@ -48,7 +48,13 @@ describe('renderOverride', () => {
       cpus: 1,
       networks: ['plugin-acme--lead-sync'],
     });
-    expect(override.networks['plugin-acme--lead-sync']).toEqual({ internal: true });
+    expect(override.networks['plugin-acme--lead-sync']).toEqual({
+      internal: true,
+      driver_opts: {
+        'com.docker.network.bridge.gateway_mode_ipv4': 'isolated',
+        'com.docker.network.bridge.gateway_mode_ipv6': 'isolated',
+      },
+    });
     expect(plugin.environment.HTTPS_PROXY).toBe('http://plugin-acme--lead-sync-proxy:3128');
     expect(plugin.environment.LAVIN_CLIENT_ID).toBe(clientId(manifest.id, context.tenantId));
     expect(JSON.stringify(plugin.environment)).not.toMatch(/PASSWORD|SECRET|KEK/);
@@ -65,6 +71,22 @@ describe('renderOverride', () => {
     expect(withUi.services['plugin-acme--lead-sync'].ports).toBeUndefined();
   });
 
+  it("tells a plugin with pages its own origin and Lavin's web origin (T-549)", () => {
+    const plugin = { manifest, image: 'lavin-plugin/x:1', uiPort: 9101 };
+    const origins = { uiOrigin: 'https://acme.plugins.example.ir' };
+    const web = { ...context, webOrigin: 'https://lavin.example.ir' };
+    const environment = (plugins: Parameters<typeof renderOverride>[0], at: ComposeContext = web) =>
+      JSON.parse(renderOverride(plugins, at)).services['plugin-acme--lead-sync'].environment;
+    expect(environment([{ ...plugin, ...origins }])).toMatchObject({
+      LAVIN_UI_ORIGIN: 'https://acme.plugins.example.ir',
+      LAVIN_WEB_ORIGIN: 'https://lavin.example.ir',
+    });
+    const withoutPages = environment([{ ...plugin, uiPort: null, ...origins }]);
+    expect(withoutPages.LAVIN_UI_ORIGIN).toBeUndefined();
+    expect(withoutPages.LAVIN_WEB_ORIGIN).toBeUndefined();
+    expect(environment([plugin], context).LAVIN_WEB_ORIGIN).toBeUndefined();
+  });
+
   it('gives only the proxy a way out, on its own bridge rather than the stack networks', () => {
     expect(proxy.networks).toEqual(['plugin-acme--lead-sync', 'plugin-egress']);
     expect(override.networks['plugin-egress']).toEqual({});
@@ -73,6 +95,13 @@ describe('renderOverride', () => {
       for (const network of service.networks)
         expect(['data', 'app', 'meet', 'phone', 'edge']).not.toContain(network);
     expect(Object.keys(override.services).some((name) => DATA_SERVICES.includes(name))).toBe(false);
+  });
+
+  it('starts the proxy after its plugin, so Squid can resolve its peer (T-549)', () => {
+    expect(proxy.depends_on).toEqual({
+      'plugin-acme--lead-sync': { condition: 'service_started', restart: true },
+    });
+    expect(plugin.depends_on).toBeUndefined();
   });
 
   it('maps ids one-to-one to compose names', () => {
@@ -101,9 +130,9 @@ describe('renderSquidConf', () => {
     expect(access).toEqual([
       'http_access allow !CONNECT lavin_0 lavin_0_port',
       'http_access allow !CONNECT lavin_1 lavin_1_port lavin_1_path',
-      'http_access deny to_private',
       'http_access deny CONNECT !ssl_port',
       'http_access deny !web_ports',
+      'http_access deny to_private',
       'http_access allow egress_hosts',
       'http_access deny all',
     ]);
@@ -124,9 +153,9 @@ describe('renderSquidConf', () => {
     expect(closed.split('\n').filter((line) => line.startsWith('http_access'))).toEqual([
       'http_access allow CONNECT lavin_0 lavin_0_port',
       'http_access allow CONNECT lavin_1 lavin_1_port',
-      'http_access deny to_private',
       'http_access deny CONNECT !ssl_port',
       'http_access deny !web_ports',
+      'http_access deny to_private',
       'http_access deny all',
     ]);
   });
