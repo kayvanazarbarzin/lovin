@@ -71,10 +71,10 @@ import {
 } from './modules/translations/index.ts';
 import { aiRoutes, liveGateway, RELEASE_CARD, releaseHook } from './modules/ai/index.ts';
 import { gatewayEmbedder, knowledgeRoutes } from './modules/knowledge/index.ts';
-import { crmRoutes } from './modules/crm/index.ts';
-import { erpRoutes, quotaRoutes, salesRoutes } from './modules/sales/index.ts';
+import { crmModules } from './crm-modules.ts';
+import { erpRoutes, quotaRoutes } from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
-import { jitsiMinter, meetingRecordingRoutes, meetingRoutes } from './modules/meetings/index.ts';
+import { meetingRecordingRoutes } from './modules/meetings/index.ts';
 import { notifyRoutes } from './modules/notify/index.ts';
 import { supportRoutes } from './modules/support/index.ts';
 import { tasksRoutes } from './modules/tasks/index.ts';
@@ -238,18 +238,8 @@ const app = await buildApp({
       audit,
       assist: aiGateway ? { pool, gateway: aiGateway, embed: gatewayEmbedder(aiGateway) } : null,
     }),
-    ...(crm ? [crmRoutes({ pool, audit, crm }), salesRoutes({ pool, audit, crm, kek })] : []),
+    ...(crm ? crmModules({ pool, audit, crm, kek, jitsi: config.jitsi }) : []),
     erpRoutes({ pool, audit, ...connectors }),
-    ...(crm && config.jitsi
-      ? [
-          meetingRoutes({
-            pool,
-            audit,
-            crm,
-            minter: jitsiMinter({ pool, kek, config: config.jitsi }),
-          }),
-        ]
-      : []),
     // T-543: recordings need no CRM or Jitsi here (the worker stores them from Jibri's folder).
     meetingRecordingRoutes({ pool, audit, kek, store: files?.store ?? null }),
   ],
