@@ -26,6 +26,10 @@ export const FEATURE_FLAG_DEFINITIONS: readonly SettingDefinition[] = [
     'feature.sales.erp',
     'اتصال فقط‌خواندنی به ERP (راهکاران): مشتریان، کالا و قیمت، وضعیت فاکتور',
   ),
+  featureFlag(
+    'feature.sales.erp_write',
+    'ارسال پیش‌فاکتور و مشتری تازه به ERP پس از تأیید مدیر فروش',
+  ),
   featureFlag('feature.marketing.ads', 'هزینهٔ تبلیغات، CAC، CPL و ROAS'),
   featureFlag('feature.marketing.attribution', 'مدل‌های انتساب درآمد به کمپین و کانال'),
   featureFlag('feature.marketing.experiments', 'آزمایش A/B عنوان، دکمه و متن'),

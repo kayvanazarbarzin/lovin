@@ -62,6 +62,49 @@ describe('erpHttpSchema', () => {
     expect(issues({ ...valid, auth: header })).toContain('unknown placeholder {session}');
   });
 
+  it('accepts writes on the same origin with {lines} and a line template (T-553)', () => {
+    const write = {
+      customer: {
+        request: {
+          method: 'POST',
+          url: `${base}/persons`,
+          body: { format: 'json', fields: { Name: '{name}', Mobile: '{phone}' } },
+        },
+        id: 'Result.Id',
+      },
+      proforma: {
+        request: {
+          method: 'POST',
+          url: `${base}/proformas`,
+          body: { format: 'json', fields: { Customer: '{customer_id}', Items: '{lines}' } },
+        },
+        id: 'Result.Id',
+        number: 'Result.Number',
+        line: { format: 'json', fields: { Product: '{product_id}', Qty: '{quantity:number}' } },
+      },
+    };
+    expect(erpHttpSchema.safeParse({ ...valid, write }).success).toBe(true);
+    const issues = (input: object) =>
+      erpHttpSchema.safeParse(input).error?.issues.map((issue) => issue.message) ?? [];
+    const proforma = write.proforma;
+    const noLines = {
+      ...proforma,
+      request: { ...proforma.request, body: { format: 'json', fields: {} } },
+    };
+    expect(issues({ ...valid, write: { proforma: noLines } })).toContain('no {lines}');
+    const badLine = { ...proforma, line: { format: 'json', fields: { Who: '{customer_id}' } } };
+    expect(issues({ ...valid, write: { proforma: badLine } })).toContain(
+      'unknown placeholder {customer_id}',
+    );
+    const elsewhere = {
+      ...proforma,
+      request: { ...proforma.request, url: 'https://evil.example/p' },
+    };
+    expect(issues({ ...valid, write: { proforma: elsewhere } })).toContain(
+      'requests use more than one origin',
+    );
+  });
+
   it('parses stored text, null when broken', () => {
     expect(parseErpHttpDefinition(JSON.stringify(valid))?.customer?.paging?.size).toBe(50);
     expect(parseErpHttpDefinition('{')).toBeNull();

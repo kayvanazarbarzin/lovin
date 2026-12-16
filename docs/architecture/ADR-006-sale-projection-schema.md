@@ -69,6 +69,14 @@ Group saves write `crm.customer_group.changed.v1`, membership changes
     the line once added; VAT is the tenant setting `sales.vat` applied on read. The deal's Corteza
     `amount` follows the net total through the `sale.deal_lines.changed.v1` consumer, and a manual
     amount edit is refused while the deal has lines.
+14. **Amendment (T-553, owner 2026-12-16):** `sale.erp_write` (one request to send a won deal to
+    the ERP: the payload fixed when asked — contact, lines, totals — the deal's team, unit and owner
+    as the approver's scope, the requester and the decider (never the same person), the state
+    pending → approved/rejected → sending → sent/failed, the ERP's customer and proforma ids and a
+    short failure code) and `sale.erp_customer_link` (a CRM contact → the ERP customer Lavin created
+    for it) (migration 0110) belong to the sales module. A deal has at most one request that is open
+    or sent (unique index `erp_write_once`), so it reaches the ERP once; a failed or rejected request
+    stays and a new one needs a new approval. Only the worker sends, never the API process.
 
 ## Alternatives considered
 

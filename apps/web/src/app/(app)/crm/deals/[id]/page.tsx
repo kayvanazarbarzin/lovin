@@ -1,7 +1,7 @@
 // One deal (T-541): its fields with the stage named from the pinned pipeline version, the lost
 // reason, links to the contact and account, the contact's 360 timeline, and the edit form with
-// `crm.deal.edit`, its quotes and contracts (T-542) and its product lines (T-554). Outside the caller's scope the API answers
-// 404 and the page shows "forbidden".
+// `crm.deal.edit`, its quotes and contracts (T-542), its product lines (T-554) and its sends to the
+// ERP (T-553). Outside the caller's scope the API answers 404 and the page shows "forbidden".
 import type { Translate } from '@lavin/i18n';
 import { notFound } from 'next/navigation';
 import { DealDocuments } from '../../../../../features/crm/DealDocuments.tsx';
@@ -19,6 +19,9 @@ import type { Deal } from '../../../../../features/crm/deal-model.ts';
 import { loadRecord, loadTimeline, recordOptions } from '../../../../../features/crm/load.ts';
 import { Timeline } from '../../../../../features/crm/RecordDetail.tsx';
 import { PluginSlot } from '../../../../../features/plugins/PluginSlot.tsx';
+import { DealErpSection } from '../../../../../features/sales/DealErpSection.tsx';
+import { loadDealErpWrites } from '../../../../../features/sales/erp-write-load.ts';
+import type { ErpWrite } from '../../../../../features/sales/erp-write-model.ts';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import type { Session } from '../../../../../lib/auth/store.ts';
 import { UUID } from '../../../../../lib/api-call.ts';
@@ -65,20 +68,29 @@ function loadParts(session: Session, deal: Deal, view: View) {
     view.editable ? editOptions(session, deal) : null,
     loadDealDocuments(session, deal.id),
     loadDealLines(session, deal.id),
+    loadDealErpWrites(session, deal.id),
   ]);
 }
 
-/** The product lines (T-554) and, with `crm.deal.edit`, the edit form; lines fix the amount. */
+/** The product lines (T-554), the sends to the ERP (T-553) and, with `crm.deal.edit`, the edit
+ * form; lines fix the amount. */
 function DealEditing(props: {
   deal: Deal;
-  lines: DealLines | null;
-  options: Awaited<ReturnType<typeof editOptions>> | null;
   editable: boolean;
+  parts: {
+    lines: DealLines | null;
+    erpWrites: ErpWrite[] | null;
+    options: Awaited<ReturnType<typeof editOptions>> | null;
+  };
 }) {
-  const { deal, lines, options } = props;
+  const { deal } = props;
+  const { lines, options, erpWrites } = props.parts;
   return (
     <>
       {lines ? <DealLinesSection view={lines} editable={props.editable} /> : null}
+      {erpWrites ? (
+        <DealErpSection dealId={deal.id} writes={erpWrites} editable={props.editable} />
+      ) : null}
       {options ? (
         <DealForm
           deal={deal}
@@ -101,7 +113,7 @@ export default async function DealPage(props: { params: Promise<{ id: string }> 
   if (!deal) return <Forbidden title="crm.deals.title" />;
   const permissions = me?.permissions ?? {};
   const editable = allows(permissions, 'crm.deal.edit');
-  const [context, timeline, options, documents, lines] = await loadParts(session, deal, {
+  const [context, timeline, options, documents, lines, erpWrites] = await loadParts(session, deal, {
     ...(me ? { meId: me.id } : {}),
     t,
     editable,
@@ -117,7 +129,7 @@ export default async function DealPage(props: { params: Promise<{ id: string }> 
         t={t}
         locale={locale}
       />
-      <DealEditing deal={deal} lines={lines} options={options} editable={editable} />
+      <DealEditing deal={deal} editable={editable} parts={{ lines, erpWrites, options }} />
       {timeline ? (
         <Timeline
           items={timeline.items}

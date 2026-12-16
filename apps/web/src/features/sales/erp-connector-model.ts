@@ -61,6 +61,43 @@ export const SAMPLE_DEFINITION = {
     items: 'Envelope.Body.GetInvoicesResult.Invoice',
     fields: { id: 'ID', number: 'Number', customer_id: 'CustomerID', status: 'State' },
   },
+  // T-553: sent once per won deal after a sales manager's approval.
+  write: {
+    customer: {
+      request: {
+        method: 'POST',
+        url: 'https://erp.example.com/Services/Customers',
+        body: { format: 'json', fields: { Name: '{name}', Mobile: '{phone}', Email: '{email}' } },
+      },
+      id: 'Result.ID',
+    },
+    proforma: {
+      request: {
+        method: 'POST',
+        url: 'https://erp.example.com/Services/Proformas',
+        body: {
+          format: 'json',
+          fields: {
+            CustomerID: '{customer_id}',
+            Reference: '{reference}',
+            Date: '{date}',
+            Items: '{lines}',
+          },
+        },
+      },
+      id: 'Result.ID',
+      number: 'Result.Number',
+      line: {
+        format: 'json',
+        fields: {
+          ProductID: '{product_id}',
+          Quantity: '{quantity:number}',
+          UnitPrice: '{unit_price:number}',
+          Discount: '{discount_percent:number}',
+        },
+      },
+    },
+  },
 };
 
 /** The stored definition (without the names of its secrets), or the sample. */

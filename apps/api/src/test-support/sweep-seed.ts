@@ -179,6 +179,15 @@ async function seedCrm(add: Add, victim: Victim): Promise<Ids> {
     report: 'leads',
     query: {},
   });
+  // T-553: a request to send the victim's deal to the ERP.
+  ids['erpWrite'] = await add('sale.erp_write', {
+    deal_id: ids['deal'],
+    team_id: victim.team,
+    business_unit_id: victim.unit,
+    owner_user_id: victim.owner,
+    payload: {},
+    requested_by: victim.owner,
+  });
   return ids;
 }
 

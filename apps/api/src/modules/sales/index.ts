@@ -8,3 +8,5 @@ export { erpRoutes, type ErpRouteOptions } from './erp-routes.ts';
 export { dealLineRoutes, type DealLineRouteOptions } from './deal-line-routes.ts';
 export { dealAmountConsumer, dealAmountLocked } from './deal-amount.ts';
 export { syncErpConnectors, type ErpSyncDeps } from './erp-sync.ts';
+export { erpWriteRoutes, type ErpWriteRouteOptions } from './erp-write-routes.ts';
+export { sendErpWrites, type ErpWriteDeps } from './erp-write-send.ts';

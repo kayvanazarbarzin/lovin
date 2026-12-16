@@ -3,43 +3,28 @@
 // public addresses only, no redirects, 4 MiB per answer). Each outbound call reports to `onCall`
 // once, after it (the caller writes the audit row); any failure throws, so the caller keeps the
 // data it had. Errors carry only the step and a short code — never a URL, body or secret.
-import {
-  checkedAnswer,
-  parseJson,
-  templateCall,
-  TemplateCallError,
-  textAt,
-  valueAt,
-  type TemplateRequest,
-  type Values,
-} from '@lavin/http';
+import { checkedAnswer, templateCall, textAt, valueAt } from '@lavin/http';
 import {
   ERP_ENTITIES,
   type ErpEntity,
   type ErpEntityDefinition,
   type ErpHttpDefinition,
 } from '@lavin/settings';
-import { parseXml } from './xml.ts';
+import {
+  callOptions,
+  ErpCallError,
+  logged,
+  parserOf,
+  sessionFor,
+  withHeader,
+  type ErpCallOptions,
+  type Session,
+} from './session.ts';
 
-const MAX_ANSWER = 4 * 1024 * 1024;
 const MAX_PAGES = 500;
 const MAX_TEXT = 500;
 
-export class ErpReadError extends Error {}
-
-export interface ErpCall {
-  step: ErpEntity | 'login';
-  page: number;
-  ok: boolean;
-  items: number;
-  /** A short code such as `customer failed: 401`; null on success. */
-  detail: string | null;
-}
-
-export interface ErpReadOptions {
-  internalHosts?: readonly string[] | undefined;
-  timeoutMs?: number | undefined;
-  onCall: (call: ErpCall) => Promise<void>;
+export interface ErpReadOptions extends ErpCallOptions {
   /** Only the first page of each entity (the admin's connection test). */
   firstPageOnly?: boolean | undefined;
 }
@@ -49,89 +34,6 @@ export interface ErpRow {
   fields: Record<string, string>;
 }
 export type ErpSnapshot = Partial<Record<ErpEntity, ErpRow[]>>;
-
-interface Session {
-  values: Values;
-  header: { name: string; value: string } | null;
-}
-
-/** The secrets that are set, as template values. */
-function secretValues(definition: ErpHttpDefinition): Values {
-  return Object.fromEntries(
-    Object.entries(definition.secrets).filter((entry): entry is [string, string] => !!entry[1]),
-  );
-}
-
-const parserOf = (answer: 'json' | 'xml') => (answer === 'xml' ? parseXml : parseJson);
-
-const detailOf = (error: unknown, step: string) =>
-  error instanceof TemplateCallError || error instanceof ErpReadError
-    ? error.message
-    : `${step} failed`;
-
-async function logged<T extends unknown[]>(
-  options: ErpReadOptions,
-  where: { step: ErpCall['step']; page: number },
-  run: () => Promise<T>,
-): Promise<T> {
-  try {
-    const result = await run();
-    await options.onCall({ ...where, ok: true, items: result.length, detail: null });
-    return result;
-  } catch (error) {
-    const detail = detailOf(error, where.step);
-    await options.onCall({ ...where, ok: false, items: 0, detail });
-    throw new ErpReadError(detail);
-  }
-}
-
-const callOptions = (options: ErpReadOptions) => ({
-  internalHosts: options.internalHosts,
-  timeoutMs: options.timeoutMs,
-  maxAnswerBytes: MAX_ANSWER,
-});
-
-async function loginSession(definition: ErpHttpDefinition, options: ErpReadOptions) {
-  const auth = definition.auth;
-  if (auth.mode !== 'login') throw new Error('not a login');
-  const values = secretValues(definition);
-  let session: string | null = null;
-  await logged(options, { step: 'login', page: 1 }, async () => {
-    const answer = await templateCall(
-      'login',
-      { request: auth.request, values },
-      callOptions(options),
-    );
-    const parsed = checkedAnswer('login', { request: auth.request, answer }, parserOf(auth.answer));
-    session =
-      auth.session.from === 'cookie'
-        ? answer.cookies.join('; ')
-        : textAt(parsed, auth.session.path);
-    if (!session) throw new ErpReadError('login failed: no session');
-    return [];
-  });
-  return { values: { ...values, session: session ?? '' }, header: auth.header };
-}
-
-async function sessionFor(
-  definition: ErpHttpDefinition,
-  options: ErpReadOptions,
-): Promise<Session> {
-  const auth = definition.auth;
-  const values = secretValues(definition);
-  if (auth.mode === 'login') return loginSession(definition, options);
-  if (auth.mode === 'header') return { values, header: auth.header };
-  if (auth.mode === 'none') return { values, header: null };
-  const pair = `${definition.secrets.username ?? ''}:${definition.secrets.password ?? ''}`;
-  const basic = `Basic ${Buffer.from(pair, 'utf8').toString('base64')}`;
-  return { values, header: { name: 'Authorization', value: basic } };
-}
-
-function withHeader(request: TemplateRequest, header: Session['header']): TemplateRequest {
-  return header
-    ? { ...request, headers: { ...request.headers, [header.name]: header.value } }
-    : request;
-}
 
 async function readPage(
   input: { entity: ErpEntity; definition: ErpEntityDefinition; session: Session; page: number },
@@ -155,12 +57,12 @@ async function readPage(
   // XML has no lists: one item is an element, none is a missing or empty one.
   if (definition.answer === 'xml' && parsed !== null)
     return found === undefined || found === '' ? [] : [found];
-  throw new ErpReadError(`${entity} failed: no items`);
+  throw new ErpCallError(`${entity} failed: no items`);
 }
 
 function rowOf(entity: ErpEntity, item: unknown, fields: Record<string, string | undefined>) {
   const id = textAt(item, fields['id'] ?? '');
-  if (!id) throw new ErpReadError(`${entity} failed: item without id`);
+  if (!id) throw new ErpCallError(`${entity} failed: item without id`);
   const values: Record<string, string> = {};
   for (const [name, path] of Object.entries(fields)) {
     const value = name === 'id' || !path ? null : textAt(item, path);
@@ -185,7 +87,7 @@ async function readEntity(
       return found;
     });
     if (!size || options.firstPageOnly || items.length < size) break;
-    if (page >= MAX_PAGES) throw new ErpReadError(`${input.entity} failed: too many pages`);
+    if (page >= MAX_PAGES) throw new ErpCallError(`${input.entity} failed: too many pages`);
   }
   return [...rows.values()];
 }

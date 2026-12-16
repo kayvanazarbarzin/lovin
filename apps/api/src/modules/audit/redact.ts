@@ -39,6 +39,9 @@ const STATUSES = new Set([
   'cancelled',
   'budget_exceeded',
   'completed',
+  // ERP writes (sale.erp_write, T-553): pending → approved → sending → sent | failed
+  'sending',
+  'sent',
   // AI change releases (aiml.prompt_release, T-407)
   'evaluating',
   'awaiting_approval',
@@ -74,6 +77,8 @@ const IDENTIFIER_FIELDS = new Set([
   'calibration_run_id',
   // call transcription (T-522): the AI trace holding the model version and audio length
   'trace_id',
+  // ERP writes (T-553): the deal a request sends
+  'deal_id',
 ]);
 const IDENTIFIER = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 // Admin-defined codes such as pipeline keys and stage ids (lowercase ASCII, cannot hold a name,

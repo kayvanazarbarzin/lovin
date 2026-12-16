@@ -11,6 +11,7 @@ import { checkOutboundUrl, hostPort, isPrivateAddress } from './outbound.ts';
 import {
   renderRequest,
   textAt,
+  type Lists,
   type RenderedRequest,
   type TemplateRequest,
   type Values,
@@ -109,12 +110,12 @@ async function send(label: string, rendered: RenderedRequest, options: TemplateC
 /** Renders and sends one request; the answer is not checked. */
 export async function templateCall(
   label: string,
-  input: { request: TemplateRequest; values: Values },
+  input: { request: TemplateRequest; values: Values; lists?: Lists | undefined },
   options: TemplateCallOptions = {},
 ): Promise<TemplateAnswer> {
   let rendered: RenderedRequest;
   try {
-    rendered = renderRequest(input.request, input.values);
+    rendered = renderRequest(input.request, input.values, input.lists);
   } catch {
     throw new TemplateCallError(`${label} failed: template`);
   }

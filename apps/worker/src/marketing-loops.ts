@@ -6,10 +6,12 @@
 // enrolments every minute (at once again while a full batch was due); trigger events enrol.
 // Ad platform connectors (T-508): every 15 minutes the due ones are pulled (each at most every
 // 6 hours, failures back off); it needs the KEK, so it runs only with the channel senders' deps.
-// The ERP sync (T-509, sales) shares that wiring: it also needs the KEK and the internal hosts.
+// The ERP sync (T-509, sales) shares that wiring: it also needs the KEK and the internal hosts, as
+// does the ERP write sender (T-553), which sends approved requests every 30 seconds.
 import {
   pullAdConnectors,
   type AdPullDeps,
+  sendErpWrites,
   syncErpConnectors,
   type ErpSyncDeps,
   NURTURE_TRIGGERS,
@@ -40,6 +42,16 @@ export function erpSync(deps: ErpSyncDeps | null, health: Health): Running | nul
     },
     idleMs: 60_000,
     report: health.reporter('erp-sync'),
+  });
+}
+
+/** The ERP write sender (T-553): approved requests, each sent once (a full batch: again at once). */
+export function erpWriteSender(deps: ErpSyncDeps | null, health: Health): Running | null {
+  if (!deps) return null;
+  return startLoop({
+    step: async () => (await sendErpWrites(deps)) === 10,
+    idleMs: 30_000,
+    report: health.reporter('erp-write'),
   });
 }
 

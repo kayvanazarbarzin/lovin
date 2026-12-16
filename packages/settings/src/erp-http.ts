@@ -5,7 +5,9 @@
 // request repeats with `{page}` (from 1), `{offset}` (from 0) and `{page_size}` until a short page.
 // Auth: none, Basic, a fixed header, or a login request whose session (a cookie, or a value of its
 // answer) goes in one header of every request as `{session}`. Every URL shares one fixed origin.
-// The whole definition, secrets included, is one `conf.secret_ref` (never returned).
+// The whole definition, secrets included, is one `conf.secret_ref` (never returned). T-553 adds
+// optional `write` requests on the same origin and auth: create a customer, then a proforma whose
+// body holds `{lines}` — each deal line rendered from the `line` template.
 import { z } from 'zod';
 import {
   answerPathSchema as path,
@@ -80,12 +82,62 @@ function entitySchema<T extends z.ZodRawShape>(fields: T) {
   });
 }
 
+/** T-553: values a write may use (besides the secrets and `{session}`). */
+export const ERP_WRITE_VALUES = {
+  customer: ['name', 'phone', 'email', 'reference'],
+  proforma: [
+    'customer_id',
+    'reference',
+    'title',
+    'currency',
+    'net_total',
+    'vat',
+    'gross_total',
+    'date',
+    'lines',
+  ],
+  line: [
+    'line_no',
+    'product_id',
+    'product_code',
+    'quantity',
+    'unit',
+    'unit_price',
+    'discount_percent',
+    'net',
+  ],
+} as const;
+
+const writeStep = z.strictObject({
+  request: erpRequestSchema,
+  answer,
+  /** Path of the new record's id in the answer; `number` when people see another value. */
+  id: path,
+  number: path.optional(),
+});
+/** One deal line, rendered once per line in place of `{lines}`. */
+const lineTemplate = z.union([
+  z.strictObject({
+    format: z.literal('json'),
+    fields: z
+      .record(z.string().max(64), z.json())
+      .refine((fields) => JSON.stringify(fields).length <= 4000, 'line template too large'),
+  }),
+  z.strictObject({ format: z.literal('xml'), text: z.string().max(4000) }),
+]);
+const writeSchema = z.strictObject({
+  customer: writeStep.optional(),
+  proforma: writeStep.extend({ line: lineTemplate }),
+});
+
 export const erpHttpTemplateSchema = z.strictObject({
   auth: authSchema,
   customer: entitySchema(FIELDS.customer).optional(),
   product: entitySchema(FIELDS.product).optional(),
   invoice: entitySchema(FIELDS.invoice).optional(),
+  write: writeSchema.optional(),
 });
+export type ErpWriteDefinition = z.infer<typeof writeSchema>;
 export type ErpHttpTemplate = z.infer<typeof erpHttpTemplateSchema>;
 export type ErpEntityDefinition = NonNullable<ErpHttpTemplate[ErpEntity]>;
 
@@ -100,15 +152,17 @@ export const erpHttpSecretsSchema = z.strictObject({
   password: secret.optional(),
 });
 
+interface RequestEntry {
+  at: string;
+  request: { url: string; headers?: Record<string, string> | undefined; body?: unknown };
+  allowed: string[];
+}
+
 /** Every request of the definition, with the placeholders it may use besides the secrets. */
-function requestsOf(definition: ErpHttpTemplate) {
+function requestsOf(definition: ErpHttpTemplate): RequestEntry[] {
   const auth = definition.auth;
   const session = auth.mode === 'login' ? ['session'] : [];
-  const list: {
-    at: string;
-    request: { url: string; headers?: Record<string, string> | undefined; body?: unknown };
-    allowed: string[];
-  }[] = [];
+  const list: RequestEntry[] = [];
   if (auth.mode === 'login') list.push({ at: 'auth.request', request: auth.request, allowed: [] });
   if (auth.mode === 'header' || auth.mode === 'login') {
     const headers = { [auth.header.name]: auth.header.value };
@@ -119,7 +173,30 @@ function requestsOf(definition: ErpHttpTemplate) {
     if (item)
       list.push({ at: entity, request: item.request, allowed: [...PAGE_VALUES, ...session] });
   }
-  return list;
+  return [...list, ...writeRequestsOf(definition.write, session)];
+}
+
+function writeRequestsOf(write: ErpWriteDefinition | undefined, session: string[]): RequestEntry[] {
+  if (!write) return [];
+  const { customer, proforma } = write;
+  const values = ERP_WRITE_VALUES;
+  return [
+    ...(customer
+      ? [
+          {
+            at: 'write.customer',
+            request: customer.request,
+            allowed: [...values.customer, ...session],
+          },
+        ]
+      : []),
+    { at: 'write.proforma', request: proforma.request, allowed: [...values.proforma, ...session] },
+    {
+      at: 'write.proforma.line',
+      request: { url: '', body: proforma.line },
+      allowed: [...values.line],
+    },
+  ];
 }
 
 type Definition = ErpHttpTemplate & { secrets: z.infer<typeof erpHttpSecretsSchema> };
@@ -162,6 +239,9 @@ export const erpHttpSchema = erpHttpTemplateSchema
         path: ['auth'],
         message: 'requests use more than one origin',
       });
+    const proforma = definition.write?.proforma.request;
+    if (proforma && !placeholdersOf(proforma).has('lines'))
+      context.addIssue({ code: 'custom', path: ['write', 'proforma'], message: 'no {lines}' });
     checkPlaceholders(definition, context);
   });
 export type ErpHttpDefinition = z.infer<typeof erpHttpSchema>;

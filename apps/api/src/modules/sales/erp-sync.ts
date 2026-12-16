@@ -6,7 +6,7 @@
 // stored records, marks the connector down with a short code and waits 5 minutes × 2^(failures −
 // 1), at most a day. Flag off or connector disabled → no outbound call at all.
 import { randomUUID } from 'node:crypto';
-import { ErpReadError, readErp, type ErpCall } from '@lavin/erp';
+import { ErpCallError, readErp, type ErpCall } from '@lavin/erp';
 import { ERP_ENTITIES, isFeatureEnabled, type Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
 import { transaction } from '../../db.ts';
@@ -35,16 +35,17 @@ export const erpRetryDelayMs = (failures: number) =>
   Math.min(FIRST_RETRY_MS * 2 ** Math.max(0, failures - 1), MAX_RETRY_MS);
 
 const failureCode = (error: unknown) =>
-  error instanceof ErpReadError ? error.message.slice(0, 200) : 'failed';
+  error instanceof ErpCallError ? error.message.slice(0, 200) : 'failed';
 
-/** An audit-safe code for a failed call: `http_500`, `unreachable`, `item_without_id` … */
-export function failureOf(call: ErpCall): string | null {
-  if (!call.detail) return null;
-  const code = (call.detail.split(' failed: ')[1] ?? 'failed')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_');
+/** An audit-safe code of a failure's detail (`customer failed: 500` → `http_500`). */
+export function shortCode(detail: string): string {
+  const code = (detail.split(' failed: ')[1] ?? 'failed').toLowerCase().replace(/[^a-z0-9]+/g, '_');
   return (/^\d/.test(code) ? `http_${code}` : code).slice(0, 40);
 }
+
+/** An audit-safe code for a failed call: `http_500`, `unreachable`, `item_without_id` … */
+export const failureOf = (call: ErpCall): string | null =>
+  call.detail ? shortCode(call.detail) : null;
 
 interface Caller {
   tenantId: string;

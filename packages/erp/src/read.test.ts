@@ -1,7 +1,8 @@
 import { erpHttpSchema } from '@lavin/settings';
 import { startSmsPanel, type SmsPanelStandIn } from '@lavin/test-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readErp, type ErpCall } from './read.ts';
+import { readErp } from './read.ts';
+import type { ErpCall } from './session.ts';
 
 let erp: SmsPanelStandIn;
 beforeAll(async () => {

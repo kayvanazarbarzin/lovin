@@ -48,7 +48,9 @@ export {
   TemplateError,
   textAt,
   valueAt,
+  type Lists,
   type RenderedRequest,
+  type TemplateList,
   type TemplateRequest,
   type Values,
 } from './template.ts';

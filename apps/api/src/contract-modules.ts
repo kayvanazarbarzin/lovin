@@ -27,6 +27,7 @@ import {
   dealAmountLocked,
   dealLineRoutes,
   erpRoutes,
+  erpWriteRoutes,
   quotaRoutes,
   salesRoutes,
 } from './modules/sales/index.ts';
@@ -92,6 +93,7 @@ export function contractModules({ pool, audit, kek, unreachableEngines }: Contra
     crmRoutes({ pool, audit, crm, amountLocked: dealAmountLocked(pool) }),
     salesRoutes({ pool, audit, crm, kek }),
     dealLineRoutes({ pool, audit, crm }),
+    erpWriteRoutes({ pool, audit, crm }),
     quotaRoutes({ pool, audit }),
     erpRoutes({ pool, audit, kek }),
     meetingRoutes({ pool, audit, crm, minter: { mint: async () => null } }),
