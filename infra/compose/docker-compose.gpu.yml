@@ -3,3 +3,14 @@
 services:
   ollama:
     gpus: all
+  # T-544: the STT runner on CUDA (owner accepted NVIDIA's licence for cuBLAS/cuDNN, 2026-12-16).
+  # Builds the image with NVIDIA's libraries; STT_COMPUTE_TYPE=int8_float16 halves GPU memory.
+  stt:
+    build:
+      args:
+        STT_ENGINE: gpu
+    image: lavin-stt-gpu:local
+    gpus: all
+    environment:
+      STT_DEVICE: cuda
+      STT_COMPUTE_TYPE: ${STT_COMPUTE_TYPE:-float16}

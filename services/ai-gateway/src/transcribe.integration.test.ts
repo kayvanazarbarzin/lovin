@@ -4,10 +4,12 @@
 // only). Fetch both once with `pnpm stt:fetch-model` and `pnpm stt:fetch-samples`; run with
 // `pnpm --filter @lavin/ai-gateway test:stt`. Checks the ADR-010 WER target (≤ 10 %, normalised as
 // in docs/poc/stt-fa.md), monotonic timestamps, the tenant budget in audio minutes, refused audio.
+// T-544 GPU benchmark (host with the NVIDIA container toolkit): `STT_ENGINE=gpu pnpm ... test:stt`;
+// the logged line carries the engine, so the CPU and GPU runs compare WER and real-time factor.
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { availableParallelism, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseMatrix, seedMatrix } from '@lavin/authz';
 import { CATALOG, syncDefinitions } from '@lavin/settings';
@@ -21,12 +23,13 @@ import {
 } from '@lavin/test-kit';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
-import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
+import type { StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
 import { serviceTokenVerifier } from './auth.ts';
 import { ollamaDriver } from './ollama-driver.ts';
 import { buildServer } from './server.ts';
+import { STT_COMPUTE_TYPE, STT_ENGINE, startSttRunner } from './test-support/stt-runner.ts';
 import { wordErrors } from './test-support/wer.ts';
 
 disableRyukOnWindows();
@@ -35,7 +38,6 @@ const MODEL_DIR = process.env['STT_MODEL_DIR'] ?? join(REPO, 'infra/compose/stt-
 const SAMPLES_DIR = process.env['STT_SAMPLES_DIR'] ?? join(REPO, 'infra/compose/stt-samples');
 const SAMPLE_COUNT = Number(process.env['STT_SAMPLE_COUNT'] ?? 100);
 const MODEL = 'faster-whisper-large-v3-turbo-persian-int8@a965a9c';
-const IMAGE = 'lavin-stt:test';
 for (const needed of [join(MODEL_DIR, 'model.bin'), join(SAMPLES_DIR, 'samples.tsv')]) {
   if (!existsSync(needed))
     throw new Error(`${needed} is missing: run pnpm stt:fetch-model and pnpm stt:fetch-samples`);
@@ -51,26 +53,6 @@ let app: FastifyInstance;
 let base: string;
 let jobsDir: string;
 
-async function startRunner() {
-  await GenericContainer.fromDockerfile(join(REPO, 'services/stt-service')).build(IMAGE, {
-    deleteOnExit: false,
-  });
-  return new GenericContainer(IMAGE)
-    .withNetworkMode('none')
-    .withUser('root')
-    .withEnvironment({
-      STT_MODEL_NAME: MODEL,
-      STT_THREADS: String(Math.min(8, availableParallelism())),
-    })
-    .withBindMounts([
-      { source: jobsDir, target: '/jobs' },
-      { source: MODEL_DIR, target: '/model', mode: 'ro' },
-    ])
-    .withWaitStrategy(Wait.forLogMessage('stt.ready'))
-    .withStartupTimeout(300_000)
-    .start();
-}
-
 async function migratedDatabase() {
   const started = await startLavinDatabase();
   const matrix = parseMatrix(
@@ -85,7 +67,10 @@ async function migratedDatabase() {
 
 beforeAll(async () => {
   jobsDir = mkdtempSync(join(tmpdir(), 'lavin-stt-'));
-  [database, runner] = await Promise.all([migratedDatabase(), startRunner()]);
+  [database, runner] = await Promise.all([
+    migratedDatabase(),
+    startSttRunner({ repo: REPO, jobsDir, modelDir: MODEL_DIR, model: MODEL }),
+  ]);
   pool = new pg.Pool({ ...database.app, max: 4 });
   for (const [slug, id] of Object.entries(tenants)) {
     await pool.query('INSERT INTO orgs.tenant (id, slug, name) VALUES ($1, $2, $3)', [
@@ -267,7 +252,14 @@ describe('Persian sample set', () => {
     const wer = totals.errors / totals.words;
     const rtf = totals.busyMs / totals.audioMs;
     console.info(
-      JSON.stringify({ samples: SAMPLE_COUNT, wer, rtf, audio_seconds: totals.audioMs / 1000 }),
+      JSON.stringify({
+        engine: STT_ENGINE,
+        compute_type: STT_COMPUTE_TYPE,
+        samples: SAMPLE_COUNT,
+        wer,
+        rtf,
+        audio_seconds: totals.audioMs / 1000,
+      }),
     );
     expect(wer).toBeLessThanOrEqual(0.1);
     expect(await usage(tenants.funded)).toEqual({

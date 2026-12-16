@@ -1,0 +1,11 @@
+# GPU image only (T-544, build arg STT_ENGINE=gpu): the CUDA 12 libraries CTranslate2 loads at run
+# time, as faster-whisper documents (cuBLAS for CUDA 12, cuDNN 9 for CUDA 12) plus NVRTC, which
+# cuBLAS 12.9 declares. NVIDIA proprietary licence, accepted by the owner on 2026-12-16
+# (docs/compliance/LICENSE-DECISION.md); the CPU image never installs these. Linux x86_64 wheels,
+# pinned by hash and installed with --no-deps like requirements.txt.
+nvidia-cublas-cu12==12.9.3.13 \
+    --hash=sha256:d7d51055f161b317c7105ddaae90e71eda059026074ffef93cf7cde2886bfe72
+nvidia-cuda-nvrtc-cu12==12.9.86 \
+    --hash=sha256:210cf05005a447e29214e9ce50851e83fc5f4358df8b453155d5e1918094dcb4
+nvidia-cudnn-cu12==9.29.0.40 \
+    --hash=sha256:d9b9184290e7f9997bcd7ccaef4e992f7f736e0717755bbd6002afac611e97aa

@@ -19,4 +19,10 @@ Software in this image:
   (BSD-3-Clause), truststore (MIT), typing_extensions (PSF-2.0), CPython (PSF-2.0).
   PyAV and FFmpeg are deliberately not installed.
 
+GPU image only (built with --build-arg STT_ENGINE=gpu, T-544; not in the default CPU image):
+  NVIDIA cuBLAS, NVRTC and cuDNN for CUDA 12 (nvidia-cublas-cu12, nvidia-cuda-nvrtc-cu12,
+  nvidia-cudnn-cu12), proprietary NVIDIA licence (NVIDIA Software License Agreement and CUDA
+  EULA, https://docs.nvidia.com/cuda/eula/ and https://docs.nvidia.com/deeplearning/cudnn/latest/reference/eula.html).
+  The licence terms ship inside each wheel's dist-info directory.
+
 Test data (not shipped): Google FLEURS (fa_ir), CC BY 4.0, https://huggingface.co/datasets/google/fleurs

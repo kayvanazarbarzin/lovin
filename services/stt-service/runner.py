@@ -25,6 +25,9 @@ JOBS = Path(os.environ.get('STT_JOBS_DIR', '/jobs'))
 MODEL_DIR = os.environ.get('STT_MODEL_DIR', '/model')
 MODEL_NAME = os.environ.get('STT_MODEL_NAME', 'stt-model')
 THREADS = int(os.environ.get('STT_THREADS', '4'))
+# T-544: the GPU image sets cuda/float16; the CPU image keeps cpu/int8.
+DEVICE = os.environ.get('STT_DEVICE', 'cpu')
+COMPUTE_TYPE = os.environ.get('STT_COMPUTE_TYPE', 'int8')
 POLL_SECONDS = 0.25
 
 
@@ -104,8 +107,8 @@ def run(model: WhisperModel, job: Path):
 
 
 def main():
-    model = WhisperModel(MODEL_DIR, device='cpu', compute_type='int8', cpu_threads=THREADS)
-    log('info', 'stt.ready', model=MODEL_NAME)
+    model = WhisperModel(MODEL_DIR, device=DEVICE, compute_type=COMPUTE_TYPE, cpu_threads=THREADS)
+    log('info', 'stt.ready', model=MODEL_NAME, device=DEVICE, compute_type=COMPUTE_TYPE)
     while True:
         for job in pending():
             if take(job):
