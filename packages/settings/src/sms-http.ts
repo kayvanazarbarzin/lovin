@@ -91,8 +91,12 @@ export const smsHttpTemplateSchema = z.strictObject({
 export type SmsHttpTemplate = z.infer<typeof smsHttpTemplateSchema>;
 
 /** Placeholder names used anywhere in a request template. */
-export function placeholdersOf(request: SmsRequest): Set<string> {
-  const text = JSON.stringify([request.url, request.headers ?? {}, request.body?.fields ?? {}]);
+export function placeholdersOf(request: {
+  url: string;
+  headers?: Record<string, string> | undefined;
+  body?: unknown;
+}): Set<string> {
+  const text = JSON.stringify([request.url, request.headers ?? {}, request.body ?? {}]);
   return new Set([...text.matchAll(PLACEHOLDER)].map((match) => match[1] ?? ''));
 }
 
@@ -143,3 +147,11 @@ export function smsHttpUrls(definition: SmsHttpTemplate): string[] {
   const { send, health, inbound } = definition;
   return [send.url, health.url, ...(inbound.mode === 'polling' ? [inbound.request.url] : [])];
 }
+
+/** Building blocks the other admin-defined HTTP connectors share (T-509). */
+export {
+  path as answerPathSchema,
+  headerName as headerNameSchema,
+  requestSchema as httpRequestSchema,
+  templateText as templateTextSchema,
+};

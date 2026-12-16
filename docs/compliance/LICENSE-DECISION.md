@@ -69,6 +69,7 @@
 | Asterisk / Issabel | GPL-2.0 | ✅ | فقط ارتباط شبکه‌ای (AMI/ARI)؛ بدون link |
 | ClamAV | GPL-2.0 | ✅ | سرویس جدا، بدون link |
 | nodemailer / imapflow / mailparser | MIT-0 / MIT / MIT | ✅ | درایور ایمیل (T-112، تأیید مالک 2026-11-28) |
+| @xmldom/xmldom | MIT | ✅ | خواندن پاسخ XML/SOAP اتصال ERP در `packages/erp` (T-509، تأیید مالک 2026-12-16) |
 | GreenMail (`greenmail/standalone`) | Apache-2.0 | ✅ | فقط تست و پروفایل `mail` |
 | pdfjs-dist / mammoth | Apache-2.0 / BSD-2-Clause | ✅ | استخراج متن PDF/DOCX برای دانش (T-304، تأیید مالک 2026-12-05)؛ بدون OCR |
 | FFmpeg (بیلد LGPL، بدون `--enable-gpl`/`nonfree`) | LGPL-2.1-or-later | ✅ | فقط اجرا به‌صورت برنامهٔ جدا در کانتینر `media-worker` با sandbox؛ بدون link (ADR-010، تأیید مالک 2026-12-11) |

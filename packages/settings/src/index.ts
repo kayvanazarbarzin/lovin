@@ -192,9 +192,7 @@ export {
   type RateLimitedProvider,
 } from './channel-rate-limits.ts';
 export { readChannelRateLimit } from './channel-rate-limits-read.ts';
-export * from './sms-http.ts';
-export * from './sms-presets.ts';
-export * from './ads-http.ts';
+export * from './http-templates.ts';
 export { CANNED_REPLIES_KEY, cannedRepliesSchema, type CannedReply } from './canned-replies.ts';
 export {
   CALL_FOLLOW_UP_DEFAULT,

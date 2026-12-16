@@ -101,6 +101,9 @@ const CODE_FIELDS = new Set([
   'verdict',
   // supervisor monitor (T-521): listen | whisper | barge
   'mode',
+  // ERP calls (T-509): login | customer | product | invoice, and a failure code (http_500 …)
+  'step',
+  'failure',
 ]);
 // AD group names, paths and DNs of group mappings (T-347): ASCII, no address or Persian name.
 const GROUP_REF = /^[A-Za-z0-9 ._,=/-]{1,512}$/;
@@ -123,6 +126,11 @@ const INTEGER_FIELDS = new Set([
   'redactions',
   // call analysis (T-523): which transcript version the labels were read from
   'transcript_version',
+  // ERP sync (T-509): page read, items in it, records written and marked deleted
+  'page',
+  'items',
+  'records_changed',
+  'records_deleted',
 ]);
 // `transcript_deleted` (T-522): whether recording retention removed a call transcript too.
 // `complaint` (T-523): whether the model read a call as a complaint (a label, not the text).

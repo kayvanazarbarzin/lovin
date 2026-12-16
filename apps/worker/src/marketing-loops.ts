@@ -6,9 +6,12 @@
 // enrolments every minute (at once again while a full batch was due); trigger events enrol.
 // Ad platform connectors (T-508): every 15 minutes the due ones are pulled (each at most every
 // 6 hours, failures back off); it needs the KEK, so it runs only with the channel senders' deps.
+// The ERP sync (T-509, sales) shares that wiring: it also needs the KEK and the internal hosts.
 import {
   pullAdConnectors,
   type AdPullDeps,
+  syncErpConnectors,
+  type ErpSyncDeps,
   NURTURE_TRIGGERS,
   nurtureEnrollConsumer,
   refreshAllAttribution,
@@ -25,6 +28,20 @@ import { startLoop } from './loop.ts';
 
 const IDLE_MS = 60 * 60_000;
 const AD_PULL_IDLE_MS = 15 * 60_000;
+
+/** The ERP sync (T-509): every minute the due connectors are read (each every `interval_minutes`,
+ * failures back off); it needs the KEK, like the ad pull. */
+export function erpSync(deps: ErpSyncDeps | null, health: Health): Running | null {
+  if (!deps) return null;
+  return startLoop({
+    step: async () => {
+      await syncErpConnectors(deps);
+      return false;
+    },
+    idleMs: 60_000,
+    report: health.reporter('erp-sync'),
+  });
+}
 
 export function adConnectorPull(deps: AdPullDeps | null, health: Health): Running | null {
   if (!deps) return null;

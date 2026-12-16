@@ -16,6 +16,8 @@ export interface PanelRequest {
 export interface PanelAnswer {
   status?: number;
   json?: unknown;
+  /** A raw body (XML answers, T-509); wins over `json`. */
+  text?: string;
   headers?: Record<string, string>;
 }
 
@@ -57,7 +59,7 @@ export async function startSmsPanel(): Promise<SmsPanelStandIn> {
         'content-type': 'application/json',
         ...answer.headers,
       });
-      response.end(answer.json === undefined ? '' : JSON.stringify(answer.json));
+      response.end(answer.text ?? (answer.json === undefined ? '' : JSON.stringify(answer.json)));
     });
   });
   server.listen(0, '127.0.0.1');

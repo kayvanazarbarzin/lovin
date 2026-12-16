@@ -40,7 +40,7 @@ import { contentMetrics } from './content-metrics.ts';
 import { contentPublishing } from './content-publish.ts';
 import { contentRenders } from './content-render.ts';
 import { directorySync } from './directory-sync.ts';
-import { adConnectorPull, marketingConsumers, marketingLoops } from './marketing-loops.ts';
+import { adConnectorPull, erpSync, marketingConsumers, marketingLoops } from './marketing-loops.ts';
 import { callAnalysis } from './call-analysis.ts';
 import { callTranscription } from './call-transcription.ts';
 import { mediaJobs } from './media-jobs.ts';
@@ -257,6 +257,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     forecastSnapshots(resources, health),
     ...marketingLoops(resources, health),
     adConnectorPull(resources.channels?.bot ?? null, health),
+    erpSync(resources.channels?.bot ?? null, health),
     channelHealth(resources.channels, health),
     inboxSla(resources, health),
     directorySync(resources.directorySync, health),

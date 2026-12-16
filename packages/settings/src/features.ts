@@ -22,6 +22,10 @@ export function featureFlag(key: FeatureKey, labelFa: string): SettingDefinition
 /** Every feature flag (T-501 onwards); the catalog lists them after the platform settings. */
 export const FEATURE_FLAG_DEFINITIONS: readonly SettingDefinition[] = [
   featureFlag('feature.sales.forecast', 'سهمیه‌ها، قلمروها و پیش‌بینی فروش'),
+  featureFlag(
+    'feature.sales.erp',
+    'اتصال فقط‌خواندنی به ERP (راهکاران): مشتریان، کالا و قیمت، وضعیت فاکتور',
+  ),
   featureFlag('feature.marketing.ads', 'هزینهٔ تبلیغات، CAC، CPL و ROAS'),
   featureFlag('feature.marketing.attribution', 'مدل‌های انتساب درآمد به کمپین و کانال'),
   featureFlag('feature.marketing.experiments', 'آزمایش A/B عنوان، دکمه و متن'),

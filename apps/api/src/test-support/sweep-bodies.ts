@@ -27,6 +27,18 @@ export const BODY_OVERRIDES: Record<string, Record<string, unknown>> = {
     contact_ids: ['1'],
     segment_version_id: undefined,
   },
+  'PUT /sales/erp-connector': {
+    enabled: false,
+    definition: {
+      auth: { mode: 'none' },
+      customer: {
+        request: { method: 'GET', url: 'https://erp.example.com/customers' },
+        items: 'items',
+        fields: { id: 'Id', name: 'Name' },
+      },
+    },
+    secrets: {},
+  },
   'PUT /marketing/ad-connectors/{id}': {
     enabled: false,
     definition: {

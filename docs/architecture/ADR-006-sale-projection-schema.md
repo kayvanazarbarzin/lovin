@@ -57,6 +57,11 @@ Group saves write `crm.customer_group.changed.v1`, membership changes
     deal projection (expected close day and forecast category are Corteza deal fields; the won day
     comes from the audit trail of accepted moves). `sale.report_export.report` also allows
     `forecast`, so the forecast exports as CSV through the existing export job.
+12. **Amendment (T-509, owner 2026-12-16):** `sale.erp_connector` (one row per tenant: on/off,
+    interval, health, back-off) and `sale.erp_record` (customers, products with prices and invoice
+    status read from the ERP, keyed by entity and the ERP's id; rows the ERP no longer returns are
+    marked deleted, never removed) (migration 0108) belong to the sales module. They are a
+    read-only copy: the ERP stays the system of record, and writes to it are a separate task.
 
 ## Alternatives considered
 

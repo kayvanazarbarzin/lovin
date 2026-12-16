@@ -389,6 +389,44 @@ paths:
                 properties: { items: { type: array, items: { $ref: '#/components/schemas/ForecastTrendPoint' } } }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /sales/erp-connector:
+    get:
+      tags: [sales]
+      summary: اتصال ERP (راهکاران) با وضعیت سلامت و تعداد رکوردهای خوانده‌شده (T-509) — تعریف بدون رمزها
+      x-permission: admin.integrations.manage
+      x-feature: feature.sales.erp
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ErpConnector' } } } }
+    put:
+      tags: [sales]
+      summary: تعریف اتصال فقط‌خواندنی ERP توسط مدیر سیستم (T-509) — مشتریان، کالا و قیمت، وضعیت فاکتور
+      description: >-
+        هر داده یک درخواست HTTP (JSON یا SOAP/XML) با مسیر فهرست (items) و مسیر هر فیلد؛ با paging درخواست با {page} (از ۱)،
+        {offset} (از ۰) و {page_size} تا صفحهٔ کوتاه تکرار می‌شود. ورود: none، basic، یک سرآیند ثابت، یا درخواست login که نشست
+        (کوکی یا مقداری از پاسخ) را با {session} در یک سرآیند هر درخواست می‌گذارد. همهٔ URLها یک مبدأ ثابت دارند؛ رمزها
+        ({api_key}، {username}، {password}) فقط‌نوشتنی‌اند و اگر نیایند و مبدأ همان باشد، رمزهای ذخیره‌شده می‌مانند. با enabled،
+        worker هر interval_minutes (پیش‌فرض ۱۵) همه را می‌خواند؛ ذخیره وضعیت همگام‌سازی را از نو می‌گذارد. فقط https به نشانی
+        عمومی (جز LAVIN_INTERNAL_HOSTS)، بدون redirect، پاسخ تا ۴ MiB؛ هر فراخوانی یک ردیف ممیزی.
+      x-permission: admin.integrations.manage
+      x-feature: feature.sales.erp
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/ErpConnectorPut' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ErpConnector' } } } }
+        '422': { description: 'INVALID_DEFINITION — جای‌خالی ناشناخته، رمز لازم تنظیم‌نشده، بیش از یک مبدأ یا هیچ داده (errors با مسیر)' }
+
+  /sales/erp-connector/test:
+    post:
+      tags: [sales]
+      summary: آزمون اتصال ERP (T-509) — ورود و صفحهٔ اول هر داده با تعریف ذخیره‌شده، بدون ذخیرهٔ رکورد؛ هر فراخوانی ممیزی می‌شود
+      x-permission: admin.integrations.manage
+      x-feature: feature.sales.erp
+      responses:
+        '200':
+          description: 'ok=true با تعداد ردیف صفحهٔ اول هر داده؛ ok=false با کد کوتاه (definition_missing، login failed: no session، customer failed: 401، invoice failed: no items، …)'
+          content: { application/json: { schema: { $ref: '#/components/schemas/ErpConnectorTest' } } }
+
   /public/sales/documents/{token}:
     parameters: [ { name: token, in: path, required: true, schema: { type: string, maxLength: 128 } } ]
     get:
@@ -9263,6 +9301,122 @@ components:
         to: { type: string, format: date }
         rows: { type: integer }
         unknown: { type: integer }
+        detail: { type: string }
+    ErpRequest:
+      type: object
+      description: شکل درخواست پنل پیامک (T-531) به‌علاوهٔ بدنهٔ XML برای SOAP
+      required: [method, url]
+      properties:
+        method: { type: string, enum: [GET, POST] }
+        url: { type: string, description: 'http(s) با مبدأ ثابت؛ جای‌خالی فقط در مسیر و query' }
+        headers: { type: object, additionalProperties: { type: string } }
+        body:
+          oneOf:
+            - type: object
+              required: [format, fields]
+              properties:
+                format: { type: string, enum: [form, json] }
+                fields: { type: object, additionalProperties: true }
+            - type: object
+              required: [format, text]
+              properties:
+                format: { type: string, enum: [xml] }
+                text: { type: string, maxLength: 8000, description: مقدارها XML-escape می‌شوند }
+        ok:
+          type: object
+          required: [path, equals]
+          properties:
+            path: { type: string }
+            equals: { type: string }
+    ErpEntityDefinition:
+      type: object
+      required: [request, items, fields]
+      properties:
+        request: { $ref: '#/components/schemas/ErpRequest' }
+        answer: { type: string, enum: [json, xml], default: json }
+        items: { type: string, description: 'مسیر فهرست در پاسخ؛ خالی = خود پاسخ' }
+        paging:
+          type: object
+          required: [size]
+          properties:
+            size: { type: integer, minimum: 1, maximum: 1000 }
+        fields:
+          type: object
+          description: 'مسیر هر فیلد در هر ردیف؛ id لازم؛ مشتری name، phone، code؛ کالا name، code، unit، price، currency؛ فاکتور status، number، customer_id، total، currency، date'
+          required: [id]
+          additionalProperties: { type: string }
+    ErpConnectorDefinition:
+      type: object
+      required: [auth]
+      properties:
+        auth:
+          type: object
+          required: [mode]
+          description: 'mode: none | basic | header (header: {name, value}) | login (request، answer، session: {from: cookie} یا {from: answer, path}، header با {session})'
+          properties:
+            mode: { type: string, enum: [none, basic, header, login] }
+          additionalProperties: true
+        customer: { $ref: '#/components/schemas/ErpEntityDefinition' }
+        product: { $ref: '#/components/schemas/ErpEntityDefinition' }
+        invoice: { $ref: '#/components/schemas/ErpEntityDefinition' }
+    ErpConnectorPut:
+      type: object
+      required: [enabled, definition]
+      properties:
+        enabled: { type: boolean }
+        interval_minutes: { type: integer, minimum: 5, maximum: 1440, default: 15 }
+        definition: { $ref: '#/components/schemas/ErpConnectorDefinition' }
+        secrets:
+          type: object
+          properties:
+            api_key: { type: string, writeOnly: true }
+            username: { type: string, writeOnly: true }
+            password: { type: string, writeOnly: true }
+    ErpConnector:
+      type: object
+      required: [connector, definition, records]
+      properties:
+        connector:
+          type: object
+          nullable: true
+          required: [enabled, interval_minutes, health, health_detail, checked_at, synced_at, failures, retry_at]
+          properties:
+            enabled: { type: boolean }
+            interval_minutes: { type: integer }
+            health: { type: string, enum: [unknown, up, down] }
+            health_detail: { type: string, nullable: true }
+            checked_at: { type: string, format: date-time, nullable: true }
+            synced_at: { type: string, format: date-time, nullable: true }
+            failures: { type: integer }
+            retry_at: { type: string, format: date-time, nullable: true }
+        definition:
+          nullable: true
+          allOf:
+            - { $ref: '#/components/schemas/ErpConnectorDefinition' }
+            - type: object
+              required: [secrets_set]
+              properties:
+                secrets_set: { type: array, items: { type: string, enum: [api_key, username, password] } }
+        records:
+          type: object
+          description: رکوردهای زنده (حذف‌نشده) هر داده
+          required: [customer, product, invoice]
+          properties:
+            customer: { type: integer }
+            product: { type: integer }
+            invoice: { type: integer }
+    ErpConnectorTest:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        items:
+          type: object
+          description: تعداد ردیف صفحهٔ اول هر دادهٔ تعریف‌شده
+          properties:
+            customer: { type: integer }
+            product: { type: integer }
+            invoice: { type: integer }
         detail: { type: string }
     AdSet:
       type: object

@@ -43,3 +43,21 @@ export {
   type EventSigningKey,
 } from './plugin-events.ts';
 export { serviceToken } from './service-token.ts';
+export {
+  renderRequest,
+  TemplateError,
+  textAt,
+  valueAt,
+  type RenderedRequest,
+  type TemplateRequest,
+  type Values,
+} from './template.ts';
+export {
+  checkedAnswer,
+  panelRequest,
+  parseJson,
+  templateCall,
+  TemplateCallError,
+  type TemplateAnswer,
+  type TemplateCallOptions,
+} from './template-call.ts';

@@ -18,9 +18,12 @@ export { sampleQuality, startQualityMetrics, type QualityMetricsDeps } from './q
 export { inboxRouter, inboxRoutes, markSlaBreaches } from './modules/inbox/index.ts';
 export {
   documentConsumer,
+  erpRoutes,
   quotaRoutes,
   salesRoutes,
+  syncErpConnectors,
   takeForecastSnapshots,
+  type ErpSyncDeps,
 } from './modules/sales/index.ts';
 export { createTokenVerifier, type Principal, type VerifyToken } from './auth.ts';
 export { databaseCheck, natsCheck, type ReadinessCheck } from './health.ts';

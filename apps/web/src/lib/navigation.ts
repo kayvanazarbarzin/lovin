@@ -99,6 +99,12 @@ export const NAVIGATION: readonly NavigationItem[] = [
     permission: 'admin.integrations.manage',
     scope: 'tenant',
   },
+  {
+    href: '/admin/erp',
+    label: 'nav.erpConnector',
+    permission: 'admin.integrations.manage',
+    scope: 'tenant',
+  },
   { href: '/admin/ai/prompts', label: 'nav.aiPrompts', permission: 'ai.prompt.view' },
   // Every role with run view also has suite view (matrix); runs are reached from their suite.
   { href: '/eval', label: 'nav.eval', permission: 'eval.suite.view' },
