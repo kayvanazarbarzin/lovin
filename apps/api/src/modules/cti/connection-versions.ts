@@ -19,6 +19,8 @@ export interface PendingVersion {
   host: string;
   port: number;
   tls: boolean;
+  /** The connection's driver, so a test speaks its protocol (T-530). */
+  driver: string;
   events_secret: string;
   control_secret: string | null;
   test_result: TestResult | null;
@@ -26,9 +28,10 @@ export interface PendingVersion {
 
 export async function pendingVersion(db: Queryable, connectionId: string) {
   const { rows } = await db.query<PendingVersion>(
-    `SELECT v.version, v.tenant_id, v.host, v.port, v.tls, v.test_result,
+    `SELECT v.version, v.tenant_id, v.host, v.port, v.tls, v.test_result, c.driver,
             e.name AS events_secret, k.name AS control_secret
        FROM call.pbx_connection_version v
+       JOIN call.pbx_connection c ON c.id = v.connection_id
        JOIN conf.secret_ref e ON e.id = v.events_cred_ref
        LEFT JOIN conf.secret_ref k ON k.id = v.control_cred_ref
       WHERE v.connection_id = $1 AND v.state = 'pending' ORDER BY v.version DESC LIMIT 1`,

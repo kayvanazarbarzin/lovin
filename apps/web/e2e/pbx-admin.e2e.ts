@@ -2,14 +2,23 @@
 // second PBX against the Asterisk test PBX, the connection test runs in a real cti-gateway runtime
 // and passes, and after enabling it the live status turns `connected`. A new version with a wrong
 // secret fails its test and the connection stays connected on the previous version (AT-14). The
-// AMI secret is never shown. Without the permission the page shows the forbidden message. axe.
+// AMI secret is never shown. T-530: a Grandstream UCM connection (against the UCM stand-in) takes
+// its own address fields, passes the gateway test and turns `connected` over the UCM API. Without
+// the permission the page shows the forbidden message. axe.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { ctiRoutes } from '@lavin/api';
 import { startCtiRuntime } from '@lavin/cti-gateway';
 import { CATALOG, kekFromBytes, syncDefinitions } from '@lavin/settings';
-import { disableRyukOnWindows, freePort, startTestPbx, type StartedTestPbx } from '@lavin/test-kit';
+import {
+  disableRyukOnWindows,
+  freePort,
+  startTestPbx,
+  startUcmStandIn,
+  type StartedTestPbx,
+  type UcmStandIn,
+} from '@lavin/test-kit';
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
@@ -20,6 +29,8 @@ disableRyukOnWindows();
 const kek = kekFromBytes(randomBytes(32));
 let realm: RealmStack;
 let pbx: StartedTestPbx;
+let ucm: UcmStandIn;
+const UCM_EVENTS = { username: 'lavinevents', secret: randomBytes(12).toString('base64url') };
 let pool: pg.Pool;
 let stopBackend: () => Promise<void>;
 let valkey: Awaited<ReturnType<typeof startValkey>>;
@@ -78,10 +89,11 @@ test.beforeAll(async () => {
   test.setTimeout(1_200_000);
   const port = await freePort();
   base = `http://localhost:${port}`;
-  [realm, valkey, pbx] = await Promise.all([
+  [realm, valkey, pbx, ucm] = await Promise.all([
     startRealmStack({ LAVIN_WEB_URL: base }),
     startValkey(),
     startTestPbx(),
+    startUcmStandIn({ [UCM_EVENTS.username]: UCM_EVENTS.secret }),
   ]);
   const apiUrl = await startBackend(realm.keycloakUrl);
   await seedTenant(realm.secrets.tenantId);
@@ -90,7 +102,13 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   stopWeb(web);
-  await Promise.all([stopBackend?.(), realm?.stop(), valkey?.container.stop(), pbx?.stop()]);
+  await Promise.all([
+    stopBackend?.(),
+    realm?.stop(),
+    valkey?.container.stop(),
+    pbx?.stop(),
+    ucm?.close(),
+  ]);
 });
 
 const row = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
@@ -159,6 +177,36 @@ test('a failing test keeps the previous version connected', async ({ page }) => 
     "SELECT config_version, status FROM call.pbx_connection WHERE name = 'PBX-2'",
   );
   expect(rows[0]).toEqual({ config_version: 1, status: 'connected' });
+});
+
+test('admin adds a Grandstream UCM: its own fields, the test passes, it connects', async ({
+  page,
+}) => {
+  await signIn(page, `${base}/admin/cti`, realm);
+  const add = page.getByRole('button', { name: 'افزودن PBX' });
+  const form = await openForm(page, add, 'افزودن PBX');
+  await form.getByLabel('نوع اتصال').selectOption('ucm');
+  await expect(form.getByLabel('درگاه API (پیش‌فرض ۸۰۸۹)')).toHaveValue('8089');
+  await expect(form.getByText(/Integrations › API Configuration/u)).toBeVisible();
+  await expect(form.getByLabel('contextهای ورودی (با ویرگول جدا کنید)')).toHaveCount(0);
+  await form.getByLabel('نام', { exact: true }).fill('UCM-1');
+  await form.getByLabel('نشانی UCM').fill('127.0.0.1');
+  await form.getByLabel('درگاه API (پیش‌فرض ۸۰۸۹)').fill(String(ucm.port()));
+  await form.getByLabel('اتصال رمزگذاری‌شده (TLS)').uncheck();
+  await form.getByLabel('نام کاربری حساب رویداد (فقط‌خواندنی)').fill(UCM_EVENTS.username);
+  await form.getByLabel('رمز حساب رویداد').fill(UCM_EVENTS.secret);
+  await form.getByRole('button', { name: 'ذخیرهٔ نسخهٔ جدید' }).click();
+  await expect(form.getByRole('status')).toHaveText(/نسخهٔ ۱ ذخیره شد/u);
+
+  await row(page, 'UCM-1').getByRole('button', { name: 'آزمون اتصال' }).click();
+  await expect(page.getByTestId('cti-outcome')).toHaveText(/آزمون موفق بود/u, { timeout: 30_000 });
+  await row(page, 'UCM-1').getByRole('button', { name: 'فعال‌سازی' }).click();
+  await expect(row(page, 'UCM-1').locator('[data-status]')).toHaveText('متصل', { timeout: 30_000 });
+  await expect(row(page, 'UCM-1')).toContainText('Grandstream UCM');
+  expect(ucm.subscribers()).toBe(1);
+  await expect(page.locator('body')).not.toContainText(UCM_EVENTS.secret);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
 });
 
 test('without the permission the page refuses', async ({ page }) => {

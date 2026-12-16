@@ -7835,7 +7835,7 @@ components:
       type: object
       required: [host, port]
       properties:
-        driver: { type: string, const: asterisk_ami, description: 'اختیاری؛ بدنه‌ای با driver=plugin هرگز اتصال AMI ساخته نمی‌شود' }
+        driver: { type: string, enum: [asterisk_ami, grandstream_ucm], description: 'اختیاری؛ نبود = asterisk_ami (ساخت) یا درایور خود اتصال (نسخهٔ تازه؛ درایور دیگر → 422 DRIVER_MISMATCH). grandstream_ucm: API خود UCM (HTTPS + WebSocket، درگاه 8089)؛ حساب‌ها کاربرهای API هستند. بدنه‌ای با driver=plugin هرگز اتصال حسابی ساخته نمی‌شود' }
         name: { type: string, maxLength: 120 }
         host: { type: string }
         port: { type: integer, minimum: 1, maximum: 65535 }

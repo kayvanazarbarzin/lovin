@@ -177,6 +177,8 @@ export interface NewConnection extends VersionInput {
   business_unit_id?: string | undefined;
   /** Set for a plugin driver (T-551); default AMI. */
   plugin_id?: string | undefined;
+  /** An account driver (T-530); default `asterisk_ami`. */
+  driver?: 'asterisk_ami' | 'grandstream_ucm' | undefined;
 }
 
 /** A disabled connection (no operational version yet) + pending version 1. */
@@ -200,7 +202,7 @@ export async function createConnection(
       input.inbound_contexts,
       input.outbound_context,
       input.business_unit_id ?? null,
-      input.plugin_id ? 'plugin' : 'asterisk_ami',
+      input.plugin_id ? 'plugin' : (input.driver ?? 'asterisk_ami'),
       input.plugin_id ?? null,
     ],
   );

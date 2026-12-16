@@ -2,16 +2,22 @@
 // Add/edit form of a PBX connection (T-219). Saving creates a pending version; the secrets typed
 // here are sent once and the inputs are cleared, the API never returns them. T-552: the driver is
 // Asterisk AMI or a plugin enabled with a PBX adapter (picked on create; its address comes from
-// the plugin), with an events and an optional control secret shared with the plugin.
+// the plugin), with an events and an optional control secret shared with the plugin. T-530: a
+// Grandstream UCM takes an address and two API users like AMI; it has no dialplan contexts.
 import { Button, Input } from '@lavin/ui';
 import { useRef, useState, useTransition } from 'react';
 import { saveConnection } from '../../app/(app)/admin/cti/actions.ts';
 import type { AdapterPlugin } from '../channels/account-model.ts';
 import { SelectField } from '../shell/SelectField.tsx';
-import { ctiOutcomeMessage, type Connection, type CtiOutcome } from './connection-model.ts';
+import {
+  ctiOutcomeMessage,
+  FORM_DRIVERS,
+  formDriver,
+  type Connection,
+  type CtiOutcome,
+  type FormDriver,
+} from './connection-model.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
-
-type Driver = 'ami' | 'plugin';
 
 function RemoveControl() {
   const t = useT();
@@ -92,18 +98,29 @@ function PluginPicker({ plugins }: { plugins: AdapterPlugin[] }) {
   );
 }
 
-function AmiAddress({ connection }: { connection?: Connection | undefined }) {
+interface AddressProps {
+  connection?: Connection | undefined;
+  ucm: boolean;
+}
+
+function AmiAddress({ connection, ucm }: AddressProps) {
   const t = useT();
   return (
     <>
-      <Input name="host" label={t('cti.form.host')} defaultValue={connection?.host} required />
+      {ucm ? <p className="text-sm text-muted sm:col-span-2">{t('cti.form.ucmHint')}</p> : null}
+      <Input
+        name="host"
+        label={t(ucm ? 'cti.form.ucmHost' : 'cti.form.host')}
+        defaultValue={connection?.host}
+        required
+      />
       <Input
         name="port"
         type="number"
         min={1}
         max={65535}
-        label={t('cti.form.port')}
-        defaultValue={connection?.port ?? 5038}
+        label={t(ucm ? 'cti.form.ucmPort' : 'cti.form.port')}
+        defaultValue={connection?.port ?? (ucm ? 8089 : 5038)}
         required
       />
       <label className="flex items-center gap-2 text-sm">
@@ -114,15 +131,19 @@ function AmiAddress({ connection }: { connection?: Connection | undefined }) {
   );
 }
 
-function Contexts({ connection }: { connection?: Connection | undefined }) {
+function Contexts({ connection, ucm }: AddressProps) {
   const t = useT();
+  const timezone = (
+    <Input
+      name="timezone"
+      label={t('cti.form.timezone')}
+      defaultValue={connection?.timezone ?? 'Asia/Tehran'}
+    />
+  );
+  if (ucm) return timezone;
   return (
     <>
-      <Input
-        name="timezone"
-        label={t('cti.form.timezone')}
-        defaultValue={connection?.timezone ?? 'Asia/Tehran'}
-      />
+      {timezone}
       <Input
         name="inbound_contexts"
         label={t('cti.form.inboundContexts')}
@@ -139,17 +160,15 @@ function Contexts({ connection }: { connection?: Connection | undefined }) {
 
 interface EndpointProps {
   connection?: Connection | undefined;
-  driver: Driver;
+  driver: FormDriver;
   plugins: AdapterPlugin[];
-  pick: (driver: Driver) => void;
+  pick: (driver: FormDriver) => void;
 }
 
 function Endpoint({ connection, driver, plugins, pick }: EndpointProps) {
   const t = useT();
-  const options = (['ami', 'plugin'] as const).map((value) => ({
-    value,
-    label: t(`cti.driver.${value}`),
-  }));
+  const options = FORM_DRIVERS.map((value) => ({ value, label: t(`cti.driver.${value}`) }));
+  const ucm = driver === 'ucm';
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
       {connection ? (
@@ -160,13 +179,13 @@ function Endpoint({ connection, driver, plugins, pick }: EndpointProps) {
           label={t('cti.form.driver')}
           value={driver}
           options={options}
-          onChange={(value) => pick(value === 'plugin' ? 'plugin' : 'ami')}
+          onChange={(value) => pick(FORM_DRIVERS.find((item) => item === value) ?? 'ami')}
         />
       )}
       <Input name="name" label={t('cti.form.name')} defaultValue={connection?.name} required />
-      {driver === 'ami' ? <AmiAddress connection={connection} /> : null}
+      {driver === 'plugin' ? null : <AmiAddress key={driver} connection={connection} ucm={ucm} />}
       {driver === 'plugin' && !connection ? <PluginPicker plugins={plugins} /> : null}
-      <Contexts connection={connection} />
+      <Contexts connection={connection} ucm={ucm} />
     </fieldset>
   );
 }
@@ -178,7 +197,7 @@ interface ConnectionFormProps {
 
 export function ConnectionForm({ connection, plugins }: ConnectionFormProps) {
   const t = useT();
-  const [driver, setDriver] = useState<Driver>(connection?.driver === 'plugin' ? 'plugin' : 'ami');
+  const [driver, setDriver] = useState(formDriver(connection?.driver));
   const [outcome, setOutcome] = useState<CtiOutcome>();
   const [pending, startTransition] = useTransition();
   const form = useRef<HTMLFormElement>(null);

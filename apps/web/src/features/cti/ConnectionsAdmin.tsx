@@ -55,8 +55,14 @@ function Actions({ connection, actions }: { connection: Connection; actions: Row
 
 function Endpoint({ connection }: { connection: Connection }) {
   const t = useT();
-  if (!connection.plugin_id)
-    return <Bidi dir="ltr">{`${connection.host}:${connection.port}`}</Bidi>;
+  const address = <Bidi dir="ltr">{`${connection.host}:${connection.port}`}</Bidi>;
+  if (connection.driver === 'grandstream_ucm')
+    return (
+      <>
+        {t('cti.driver.ucm')} · {address}
+      </>
+    );
+  if (!connection.plugin_id) return address;
   return (
     <>
       {t('cti.driver.plugin')} · <Bidi dir="ltr">{connection.plugin_id}</Bidi>

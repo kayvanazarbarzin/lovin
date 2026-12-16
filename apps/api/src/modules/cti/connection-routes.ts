@@ -6,6 +6,7 @@
 import { grantsOf, type Access } from '@lavin/authz';
 import type { Queryable } from '@lavin/events';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { z } from 'zod';
 import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
@@ -77,9 +78,13 @@ function readAndCreateRoutes(options: ConnectionOptions): FastifyPluginAsyncZod 
   };
 }
 
-/** 422 code when the body's driver is not the connection's, or its plugin cannot drive it. */
-async function updateRefusal(db: Queryable, connection: ConnectionRow, pluginBody: boolean) {
-  if (pluginBody !== (connection.plugin_id !== null)) return 'DRIVER_MISMATCH';
+type UpdateBody = z.infer<typeof schema.updateBody>;
+
+/** 422 code when the body's driver is not the connection's, or its plugin cannot drive it. An
+ * account body without a driver keeps the connection's. */
+async function updateRefusal(db: Queryable, connection: ConnectionRow, body: UpdateBody) {
+  if (isPlugin(body) !== (connection.plugin_id !== null)) return 'DRIVER_MISMATCH';
+  if (body.driver && body.driver !== connection.driver) return 'DRIVER_MISMATCH';
   return connection.plugin_id
     ? pluginRefusal(db, connection.tenant_id, connection.plugin_id)
     : null;
@@ -110,7 +115,7 @@ function updateRoute(options: ConnectionOptions): FastifyPluginAsyncZod {
       return transaction(options.pool, async (tx) => {
         const connection = await lockedConnection(options, { tx, request, reply });
         if (!connection) return reply;
-        const refusal = await updateRefusal(tx, connection, isPlugin(request.body));
+        const refusal = await updateRefusal(tx, connection, request.body);
         if (refusal) return sendProblem(request, reply, { status: 422, code: refusal });
         if (!(await rename(tx, connection, request.body.name)))
           return sendProblem(request, reply, { status: 409, code: 'NAME_TAKEN' });

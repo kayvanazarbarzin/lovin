@@ -1,6 +1,11 @@
 import { translator } from '@lavin/i18n';
 import { describe, expect, it } from 'vitest';
-import { connectionBody, ctiOutcomeMessage, parseExtensions } from './connection-model.ts';
+import {
+  connectionBody,
+  ctiOutcomeMessage,
+  formDriver,
+  parseExtensions,
+} from './connection-model.ts';
 
 const t = translator('fa');
 
@@ -73,6 +78,27 @@ describe('PBX connection form', () => {
     expect(ctiOutcomeMessage({ ok: false, code: 'WHATEVER' }, t)).toBe(
       ctiOutcomeMessage({ ok: false, code: 'ERROR' }, t),
     );
+  });
+});
+
+describe('Grandstream UCM connections (T-530)', () => {
+  it('sends the UCM driver with the AMI fields; an AMI form names no driver', () => {
+    const fields = { name: 'UCM', host: 'ucm.local', port: '8089', tls: 'on' };
+    const accounts = { events_username: 'lavinevents', events_secret: 's1' };
+    expect(connectionBody(form({ driver: 'ucm', ...fields, ...accounts }))).toMatchObject({
+      driver: 'grandstream_ucm',
+      host: 'ucm.local',
+      port: 8089,
+      events_account: { username: 'lavinevents', secret: 's1' },
+    });
+    expect(connectionBody(form({ driver: 'ami', ...fields }))).not.toHaveProperty('driver');
+  });
+
+  it('maps a stored driver to the form choice', () => {
+    expect(formDriver('grandstream_ucm')).toBe('ucm');
+    expect(formDriver('plugin')).toBe('plugin');
+    expect(formDriver('asterisk_ami')).toBe('ami');
+    expect(formDriver(undefined)).toBe('ami');
   });
 });
 

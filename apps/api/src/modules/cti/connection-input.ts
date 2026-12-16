@@ -36,9 +36,9 @@ export function newConnection(body: CreateBody): NewConnection {
     const control = control_secret ? { control: control_secret } : {};
     return { ...rest, ...pluginTarget(body.plugin_id), events: events_secret, ...control };
   }
-  const { driver: _driver, events_account, control_account, ...rest } = body;
+  const { driver, events_account, control_account, ...rest } = body;
   const control = control_account ? { control: amiText(control_account) } : {};
-  return { ...rest, events: amiText(events_account), ...control };
+  return { ...rest, ...(driver ? { driver } : {}), events: amiText(events_account), ...control };
 }
 
 /** A plugin update: omitted settings keep the active configuration's. */
@@ -57,7 +57,8 @@ function pluginVersion(body: PluginUpdate, connection: ConnectionRow & { plugin_
  * versioned). */
 export function versionInput(body: UpdateBody, connection: ConnectionRow): VersionInput {
   const pluginId = connection.plugin_id;
-  if (isPlugin(body) && pluginId) return pluginVersion(body, { ...connection, plugin_id: pluginId });
+  if (isPlugin(body) && pluginId)
+    return pluginVersion(body, { ...connection, plugin_id: pluginId });
   if (isPlugin(body)) throw new Error('plugin body for an AMI connection');
   const { driver: _driver, name: _name, events_account, control_account, ...rest } = body;
   const control = control_account === null ? null : control_account && amiText(control_account);

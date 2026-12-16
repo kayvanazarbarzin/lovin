@@ -1,7 +1,8 @@
 // Request/response shapes of the PBX connection admin API (T-219). AMI accounts are write-only:
 // the view only says whether a control account is set. T-551: `driver: 'plugin'` names a plugin
 // enabled for the tenant as the driver, with its events secret and an optional control secret
-// (both shared with the plugin, write-only); its address comes from the plugin id.
+// (both shared with the plugin, write-only); its address comes from the plugin id. T-530:
+// `driver: 'grandstream_ucm'` takes the same body as AMI; its accounts are UCM API users.
 import { z } from 'zod';
 import { pluginId, pluginSecret } from '../plugin-drivers/index.ts';
 
@@ -23,13 +24,14 @@ const config = z.object({
   outbound_context: context.default('from-internal'),
 });
 
-/** Optional on an AMI body, so a `plugin` body can never fall back to AMI in a union. */
-const amiDriver = z.literal('asterisk_ami').optional();
+/** Optional on an account body (AMI when absent), so a `plugin` body can never fall back to it in
+ * a union. */
+const accountDriver = z.enum(['asterisk_ami', 'grandstream_ucm']).optional();
 
 const name = z.string().trim().min(1).max(120);
 
 const amiCreate = config.extend({
-  driver: amiDriver,
+  driver: accountDriver,
   name,
   events_account: amiAccount,
   control_account: amiAccount.optional(),
@@ -52,7 +54,7 @@ export const createBody = z.union([pluginCreate, amiCreate]);
 
 /** A new pending version: omitted accounts keep the active ones; `control_account: null` removes it. */
 const amiUpdate = config.extend({
-  driver: amiDriver,
+  driver: accountDriver,
   name: name.optional(),
   events_account: amiAccount.optional(),
   control_account: amiAccount.nullable().optional(),

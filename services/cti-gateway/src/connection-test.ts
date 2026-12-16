@@ -1,9 +1,11 @@
 // PBX connection test (T-219, AT-14): log in with each AMI account of a connection version and
 // Ping. The events account is required; the control account is checked only when the version has
 // one. Results carry AMI error texts (no credential values) and the events round trip in ms.
+// A Grandstream UCM (T-530) is checked the same way on its HTTPS API: login, `ping`, logout.
 import { readSecret, type Kek } from '@lavin/settings';
 import type { Pool } from 'pg';
 import { amiOnce, type AmiEndpoint } from './ami-client.ts';
+import { ucmOnce } from './ucm-api.ts';
 
 export interface ConnectionCheck {
   name: 'events_login' | 'control_login';
@@ -22,6 +24,8 @@ export interface AmiTarget {
   host: string;
   port: number;
   tls: boolean;
+  /** `asterisk_ami` when absent. */
+  driver?: string | undefined;
 }
 
 /** AMI credentials are stored as JSON `{"username","secret"}` in conf.secret_ref. */
@@ -47,7 +51,8 @@ async function check(
   const started = performance.now();
   try {
     const endpoint = await amiEndpoint(store, input.target, input.secret);
-    await amiOnce(endpoint, { Action: 'Ping' }, 5_000);
+    if (input.target.driver === 'grandstream_ucm') await ucmOnce(endpoint, 'ping');
+    else await amiOnce(endpoint, { Action: 'Ping' }, 5_000);
     return { check: { name: input.name, ok: true }, ms: performance.now() - started };
   } catch (error) {
     const detail = (error instanceof Error ? error.message : 'failed').slice(0, 200);

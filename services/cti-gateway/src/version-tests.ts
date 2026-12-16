@@ -23,6 +23,7 @@ const CLAIM = `
               AND test_requested_at > now() - make_interval(secs => $1)
             ORDER BY test_requested_at LIMIT 1 FOR UPDATE SKIP LOCKED)
   RETURNING v.connection_id, v.version, v.tenant_id, v.host, v.port, v.tls,
+            (SELECT driver FROM call.pbx_connection WHERE id = v.connection_id) AS driver,
             (SELECT name FROM conf.secret_ref WHERE id = v.events_cred_ref) AS events_secret,
             (SELECT name FROM conf.secret_ref WHERE id = v.control_cred_ref) AS control_secret`;
 

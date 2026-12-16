@@ -3,6 +3,8 @@
 // stops it, and a changed endpoint or rotated credential restarts it — no process restart needed.
 // A `plugin` connection (T-548) runs the plugin's adapter as its driver while the plugin is enabled
 // for the tenant; enabling, disabling or reinstalling the plugin changes the row and restarts it.
+// A `grandstream_ucm` connection (T-530) uses the UCM's own API with the same two accounts; its
+// calls from an inbound trunk are inbound whatever the row's contexts say.
 import { setTimeout as sleep } from 'node:timers/promises';
 import { adapterBaseUrl } from '@lavin/http';
 import { readSecret, type Kek } from '@lavin/settings';
@@ -12,6 +14,8 @@ import { amiEndpoint } from './connection-test.ts';
 import { dialPending } from './dialer.ts';
 import { monitorPending } from './monitor.ts';
 import { declaredPbxCapabilities, pluginPbxDriver } from './plugin-driver.ts';
+import { UCM_INBOUND_CONTEXT } from './ucm-calls.ts';
+import { grandstreamUcmDriver } from './ucm-driver.ts';
 import { observeQueues, syncQueues } from './queues.ts';
 import { collectRecordings, type RecordingCopier } from './recordings.ts';
 import type { PbxDriver } from './driver.ts';
@@ -96,11 +100,15 @@ async function pluginDriver(options: CtiRuntimeOptions, row: ConnectionRow): Pro
   });
 }
 
-async function amiDriver(options: CtiRuntimeOptions, row: ConnectionRow): Promise<PbxDriver> {
-  if (row.driver !== 'asterisk_ami') throw new Error(`driver ${row.driver} is not available`);
+/** AMI and the UCM API both take a `{username, secret}` events and optional control account. */
+async function accountDriver(options: CtiRuntimeOptions, row: ConnectionRow): Promise<PbxDriver> {
+  const make = { asterisk_ami: asteriskAmiDriver, grandstream_ucm: grandstreamUcmDriver }[
+    row.driver
+  ];
+  if (!make) throw new Error(`driver ${row.driver} is not available`);
   const events = await endpoint(options, row, row.events_secret);
   if (!events) throw new Error('connection has no events credential');
-  return asteriskAmiDriver({
+  return make({
     events,
     control: await endpoint(options, row, row.control_secret),
     heartbeatMs: options.heartbeatMs,
@@ -111,8 +119,10 @@ async function amiDriver(options: CtiRuntimeOptions, row: ConnectionRow): Promis
 
 async function openWorker(options: CtiRuntimeOptions, row: ConnectionRow): Promise<PbxDriver> {
   const driver =
-    row.driver === 'plugin' ? await pluginDriver(options, row) : await amiDriver(options, row);
-  const connection = { id: row.id, tenantId: row.tenant_id, inboundContexts: row.inbound_contexts };
+    row.driver === 'plugin' ? await pluginDriver(options, row) : await accountDriver(options, row);
+  const inboundContexts =
+    row.driver === 'grandstream_ucm' ? [UCM_INBOUND_CONTEXT] : row.inbound_contexts;
+  const connection = { id: row.id, tenantId: row.tenant_id, inboundContexts };
   return startConnection(options.pool, connection, driver);
 }
 

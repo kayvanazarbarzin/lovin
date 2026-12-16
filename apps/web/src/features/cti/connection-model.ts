@@ -1,6 +1,7 @@
 // PBX admin panel model (T-219): API shapes, form → request body, and action outcome messages.
 // Secrets typed into the form go straight to the API; they are never echoed back or kept here.
 // T-552: a plugin connection (driver `plugin`) takes an events and an optional control secret.
+// T-530: a Grandstream UCM connection (driver `grandstream_ucm`) takes the AMI form's fields.
 import type { MessageKey, Translate } from '@lavin/i18n';
 import { pluginDetail } from '../channels/account-model.ts';
 
@@ -10,7 +11,7 @@ export interface Connection {
   id: string;
   name: string;
   status: ConnectionStatus;
-  /** `asterisk_ami` or `plugin`. */
+  /** `asterisk_ami`, `grandstream_ucm` or `plugin`. */
   driver: string;
   plugin_id: string | null;
   /** Of a plugin connection: what its last passed test verified. */
@@ -38,6 +39,15 @@ export type CtiOutcome =
     };
 
 const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
+
+/** The form's driver choices, in the order offered. */
+export const FORM_DRIVERS = ['ami', 'ucm', 'plugin'] as const;
+export type FormDriver = (typeof FORM_DRIVERS)[number];
+
+export function formDriver(driver: string | undefined): FormDriver {
+  if (driver === 'plugin') return 'plugin';
+  return driver === 'grandstream_ucm' ? 'ucm' : 'ami';
+}
 
 function account(form: FormData, prefix: 'events' | 'control') {
   const username = text(form, `${prefix}_username`);
@@ -78,6 +88,7 @@ export function connectionBody(form: FormData) {
   const events = account(form, 'events');
   const control = account(form, 'control');
   return {
+    ...(text(form, 'driver') === 'ucm' ? { driver: 'grandstream_ucm' } : {}),
     name: text(form, 'name'),
     host: text(form, 'host'),
     port: Number(text(form, 'port')),
