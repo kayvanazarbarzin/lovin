@@ -62,6 +62,13 @@ Group saves write `crm.customer_group.changed.v1`, membership changes
     status read from the ERP, keyed by entity and the ERP's id; rows the ERP no longer returns are
     marked deleted, never removed) (migration 0108) belong to the sales module. They are a
     read-only copy: the ERP stays the system of record, and writes to it are a separate task.
+13. **Amendment (T-554, owner 2026-12-16):** `sale.deal_line_set` (one row per deal: version for
+    If-Match, the one currency of its lines, the net total) and `sale.deal_line` (product from
+    `sale.erp_record`, name/code/unit and unit price copied when the product is added, quantity,
+    percentage discount) (migration 0109) belong to the sales module. A product's price is fixed on
+    the line once added; VAT is the tenant setting `sales.vat` applied on read. The deal's Corteza
+    `amount` follows the net total through the `sale.deal_lines.changed.v1` consumer, and a manual
+    amount edit is refused while the deal has lines.
 
 ## Alternatives considered
 

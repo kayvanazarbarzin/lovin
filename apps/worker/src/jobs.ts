@@ -4,6 +4,7 @@
 import {
   backgroundConsumers,
   customerGroupConsumer,
+  dealAmountConsumer,
   documentConsumer,
   ingestPendingDocuments,
   leadScoringConsumer,
@@ -140,6 +141,7 @@ function consumers(
   if (resources.crm)
     definitions.push(
       leadScoringConsumer(resources.tenantId, resources.crm.repository),
+      dealAmountConsumer(resources.tenantId, resources.crm.repository),
       customerGroupConsumer(resources.tenantId),
     );
   return Promise.all(

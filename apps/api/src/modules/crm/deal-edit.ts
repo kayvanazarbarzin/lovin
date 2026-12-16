@@ -3,7 +3,8 @@
 // inside the `crm.deal.edit` scope (else 404 + audit). The stage never changes here: only
 // POST /deals/{id}/transitions moves a deal. A linked contact or account must be one the editor
 // can see (else 422, without telling whether it exists). The Corteza projector publishes the
-// change; the audit row names the changed fields only.
+// change; the audit row names the changed fields only. While the deal has product lines (T-554)
+// its amount follows them, and an amount in the patch is refused (409 AMOUNT_FROM_LINES).
 import type { Access } from '@lavin/authz';
 import { CrmConflictError, recordIdOf, type CrmEntity } from '@lavin/crm-adapter';
 import { normalizePersian } from '@lavin/i18n';
@@ -51,48 +52,84 @@ function fieldsOf(input: DealPatch): Record<string, unknown> {
   return fields;
 }
 
+/** T-554: 'locked' while the patch sets an amount the deal's product lines own; 'absent' if unseen. */
+async function amountRefusal(
+  options: CrmOptions,
+  access: Access,
+  input: { id: string; recordId: string; patch: DealPatch },
+) {
+  if (input.patch.amount === undefined || !options.amountLocked) return null;
+  if (!(await options.amountLocked(access.tenantId, input.id.toLowerCase()))) return null;
+  return (await options.crm.get(access, 'deal', input.recordId)) ? 'locked' : 'absent';
+}
+
 const staleAsMarker = (error: unknown) => {
   if (error instanceof CrmConflictError) return 'stale' as const;
   throw error;
 };
 
+function auditEdit(
+  options: CrmOptions,
+  access: Access,
+  edit: { id: string; fields: string[]; version: number; correlationId: string },
+) {
+  return writeAudit(options.pool, {
+    tenant_id: access.tenantId,
+    actor_type: 'user',
+    actor_id: access.userId ?? '',
+    action: 'crm.deal.edit',
+    entity_type: 'deal',
+    entity_id: edit.id,
+    changes: { fields: edit.fields, version: edit.version },
+    outcome: 'success',
+    correlation_id: edit.correlationId,
+  });
+}
+
+const EDIT_CONFIG = { permission: 'crm.deal.edit' as const };
+const EDIT_SCHEMA = {
+  tags: ['crm'],
+  params: idParams,
+  headers: ifMatch,
+  body: dealPatch,
+  response: { 200: deal },
+};
+
 export function dealEditRoute(options: CrmOptions): FastifyPluginAsyncZod {
   return async (app) => {
-    const config = { permission: 'crm.deal.edit' as const };
-    const schema = {
-      tags: ['crm'],
-      params: idParams,
-      headers: ifMatch,
-      body: dealPatch,
-      response: { 200: deal },
-    };
-    app.patch('/deals/:id', { config, schema }, async (request, reply) => {
-      const access = request.access as Access;
-      const absent = () =>
-        sendDenied(options.audit, request, reply, { status: 404, action: 'crm.deal.edit' });
-      const recordId = recordIdOf(access.tenantId, 'deal', request.params.id);
-      if (!recordId) return absent();
-      const problem = await unknownLink(options, access, request.body);
-      if (problem) return sendProblem(request, reply, { status: 422, code: problem });
-      const revision = Number(request.headers['if-match'].replace(/\D/g, ''));
-      const record = await options.crm
-        .update(access, 'deal', recordId, { fields: fieldsOf(request.body), revision })
-        .catch(staleAsMarker);
-      if (record === 'stale')
-        return sendProblem(request, reply, { status: 412, code: 'VERSION_CONFLICT' });
-      if (!record) return absent();
-      await writeAudit(options.pool, {
-        tenant_id: access.tenantId,
-        actor_type: 'user',
-        actor_id: access.userId ?? '',
-        action: 'crm.deal.edit',
-        entity_type: 'deal',
-        entity_id: request.params.id,
-        changes: { fields: Object.keys(request.body), version: record.revision },
-        outcome: 'success',
-        correlation_id: request.id,
-      });
-      return reply.header('etag', `"${record.revision}"`).send(toDeal(access, record));
-    });
+    app.patch(
+      '/deals/:id',
+      { config: EDIT_CONFIG, schema: EDIT_SCHEMA },
+      async (request, reply) => {
+        const access = request.access as Access;
+        const absent = () =>
+          sendDenied(options.audit, request, reply, { status: 404, action: 'crm.deal.edit' });
+        const recordId = recordIdOf(access.tenantId, 'deal', request.params.id);
+        if (!recordId) return absent();
+        const refusal = await amountRefusal(options, access, {
+          id: request.params.id,
+          recordId,
+          patch: request.body,
+        });
+        if (refusal === 'absent') return absent();
+        if (refusal) return sendProblem(request, reply, { status: 409, code: 'AMOUNT_FROM_LINES' });
+        const problem = await unknownLink(options, access, request.body);
+        if (problem) return sendProblem(request, reply, { status: 422, code: problem });
+        const revision = Number(request.headers['if-match'].replace(/\D/g, ''));
+        const record = await options.crm
+          .update(access, 'deal', recordId, { fields: fieldsOf(request.body), revision })
+          .catch(staleAsMarker);
+        if (record === 'stale')
+          return sendProblem(request, reply, { status: 412, code: 'VERSION_CONFLICT' });
+        if (!record) return absent();
+        await auditEdit(options, access, {
+          id: request.params.id,
+          fields: Object.keys(request.body),
+          version: record.revision,
+          correlationId: request.id,
+        });
+        return reply.header('etag', `"${record.revision}"`).send(toDeal(access, record));
+      },
+    );
   };
 }

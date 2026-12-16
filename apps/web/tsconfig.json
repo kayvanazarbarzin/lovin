@@ -55,7 +55,8 @@
     ".next-e2e-pbx-admin/types/**/*.ts",
     ".next-e2e-plugin-admin/types/**/*.ts",
     ".next-e2e-ad-connectors/types/**/*.ts",
-    ".next-e2e-erp-connector/types/**/*.ts"
+    ".next-e2e-erp-connector/types/**/*.ts",
+    ".next-e2e-deal-lines/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

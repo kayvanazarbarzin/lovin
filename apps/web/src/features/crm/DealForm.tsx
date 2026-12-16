@@ -2,7 +2,8 @@
 // Create or edit a deal (T-541): title, amount, the linked contact / account and (T-504) the
 // expected close day and forecast category; a new deal also picks its pipeline and starts on its
 // first stage. Editing sends only changed fields with the
-// version the page holds; the stage changes only on the board.
+// version the page holds; the stage changes only on the board. With product lines (T-554) the
+// amount is their net total and only the lines change it.
 import { toLatinDigits, type MessageKey } from '@lavin/i18n';
 import { Button, Input, JalaliDatePicker } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
@@ -37,6 +38,8 @@ interface Props {
   pipelineKey?: string;
   contacts: Option[];
   accounts: Option[];
+  /** The deal has product lines (T-554): the amount follows them. */
+  amountLocked?: boolean;
 }
 
 function useSave(props: Props) {
@@ -119,6 +122,8 @@ function EntryFields(props: Props & FieldProps) {
         inputMode="decimal"
         dir="ltr"
         maxLength={24}
+        readOnly={props.amountLocked}
+        {...(props.amountLocked ? { hint: t('dealLines.amountFromLines') } : {})}
         onChange={(event) => props.change('amount', event.target.value)}
       />
       <SelectField

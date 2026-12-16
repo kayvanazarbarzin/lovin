@@ -23,7 +23,13 @@ import { settingsRoutes } from './modules/settings/index.ts';
 import { systemRoutes } from './modules/system/index.ts';
 import { createTranslationCache, translationRoutes } from './modules/translations/index.ts';
 import { crmRoutes } from './modules/crm/index.ts';
-import { erpRoutes, quotaRoutes, salesRoutes } from './modules/sales/index.ts';
+import {
+  dealAmountLocked,
+  dealLineRoutes,
+  erpRoutes,
+  quotaRoutes,
+  salesRoutes,
+} from './modules/sales/index.ts';
 import { ctiRoutes } from './modules/cti/index.ts';
 import { meetingRecordingRoutes, meetingRoutes } from './modules/meetings/index.ts';
 import { notifyRoutes } from './modules/notify/index.ts';
@@ -83,8 +89,9 @@ export function contractModules({ pool, audit, kek, unreachableEngines }: Contra
     aiRoutes({ pool, audit, activationGate: promptActivationGate, startEvalRun: startRun }),
     knowledgeRoutes({ pool, audit, files: engine }),
     evalRoutes({ pool, audit, assist: engine }),
-    crmRoutes({ pool, audit, crm }),
+    crmRoutes({ pool, audit, crm, amountLocked: dealAmountLocked(pool) }),
     salesRoutes({ pool, audit, crm, kek }),
+    dealLineRoutes({ pool, audit, crm }),
     quotaRoutes({ pool, audit }),
     erpRoutes({ pool, audit, kek }),
     meetingRoutes({ pool, audit, crm, minter: { mint: async () => null } }),

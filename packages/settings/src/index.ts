@@ -246,6 +246,8 @@ export {
   type BroadcastCap,
 } from './broadcast-cap.ts';
 export { readBroadcastCap } from './broadcast-cap-read.ts';
+export { SALES_VAT_KEY, salesVatSchema, type SalesVat } from './sales-vat.ts';
+export { readSalesVat } from './sales-vat-read.ts';
 export { ATTRIBUTION_DEFAULT, ATTRIBUTION_KEY, type AttributionSettings } from './marketing.ts';
 export { readAttributionSettings } from './attribution-read.ts';
 export { QUIET_HOURS_KEY, type QuietHours } from './marketing.ts';

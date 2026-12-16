@@ -1,6 +1,6 @@
 // One deal (T-541): its fields with the stage named from the pinned pipeline version, the lost
 // reason, links to the contact and account, the contact's 360 timeline, and the edit form with
-// `crm.deal.edit`, and its quotes and contracts (T-542). Outside the caller's scope the API answers
+// `crm.deal.edit`, its quotes and contracts (T-542) and its product lines (T-554). Outside the caller's scope the API answers
 // 404 and the page shows "forbidden".
 import type { Translate } from '@lavin/i18n';
 import { notFound } from 'next/navigation';
@@ -11,8 +11,10 @@ import {
   type DealContext,
 } from '../../../../../features/crm/DealDetail.tsx';
 import { DealForm } from '../../../../../features/crm/DealForm.tsx';
-import { loadDeal, loadDealBoard } from '../../../../../features/crm/deal-load.ts';
+import { DealLinesSection } from '../../../../../features/crm/DealLinesSection.tsx';
+import { loadDeal, loadDealBoard, loadDealLines } from '../../../../../features/crm/deal-load.ts';
 import { loadDealDocuments } from '../../../../../features/crm/document-load.ts';
+import type { DealLines } from '../../../../../features/crm/deal-lines-model.ts';
 import type { Deal } from '../../../../../features/crm/deal-model.ts';
 import { loadRecord, loadTimeline, recordOptions } from '../../../../../features/crm/load.ts';
 import { Timeline } from '../../../../../features/crm/RecordDetail.tsx';
@@ -54,6 +56,42 @@ function editOptions(session: Session, deal: Deal) {
   ]);
 }
 
+type View = { meId?: string; t: Translate; editable: boolean };
+
+function loadParts(session: Session, deal: Deal, view: View) {
+  return Promise.all([
+    loadContext(session, deal, view),
+    deal.contact_id ? loadTimeline(session, deal.contact_id) : null,
+    view.editable ? editOptions(session, deal) : null,
+    loadDealDocuments(session, deal.id),
+    loadDealLines(session, deal.id),
+  ]);
+}
+
+/** The product lines (T-554) and, with `crm.deal.edit`, the edit form; lines fix the amount. */
+function DealEditing(props: {
+  deal: Deal;
+  lines: DealLines | null;
+  options: Awaited<ReturnType<typeof editOptions>> | null;
+  editable: boolean;
+}) {
+  const { deal, lines, options } = props;
+  return (
+    <>
+      {lines ? <DealLinesSection view={lines} editable={props.editable} /> : null}
+      {options ? (
+        <DealForm
+          deal={deal}
+          pipelines={[]}
+          contacts={options[0]}
+          accounts={options[1]}
+          amountLocked={(lines?.lines.length ?? 0) > 0}
+        />
+      ) : null}
+    </>
+  );
+}
+
 export default async function DealPage(props: { params: Promise<{ id: string }> }) {
   const { id } = await props.params;
   if (!UUID.test(id)) notFound();
@@ -62,12 +100,12 @@ export default async function DealPage(props: { params: Promise<{ id: string }> 
   const [deal, me] = await Promise.all([loadDeal(session, id), loadMe()]);
   if (!deal) return <Forbidden title="crm.deals.title" />;
   const permissions = me?.permissions ?? {};
-  const [context, timeline, options, documents] = await Promise.all([
-    loadContext(session, deal, { ...(me ? { meId: me.id } : {}), t }),
-    deal.contact_id ? loadTimeline(session, deal.contact_id) : null,
-    allows(permissions, 'crm.deal.edit') ? editOptions(session, deal) : null,
-    loadDealDocuments(session, deal.id),
-  ]);
+  const editable = allows(permissions, 'crm.deal.edit');
+  const [context, timeline, options, documents, lines] = await loadParts(session, deal, {
+    ...(me ? { meId: me.id } : {}),
+    t,
+    editable,
+  });
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <DealHeader deal={deal} t={t} />
@@ -79,9 +117,7 @@ export default async function DealPage(props: { params: Promise<{ id: string }> 
         t={t}
         locale={locale}
       />
-      {options ? (
-        <DealForm deal={deal} pipelines={[]} contacts={options[0]} accounts={options[1]} />
-      ) : null}
+      <DealEditing deal={deal} lines={lines} options={options} editable={editable} />
       {timeline ? (
         <Timeline
           items={timeline.items}

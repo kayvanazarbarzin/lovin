@@ -17,6 +17,9 @@ export {
 export { sampleQuality, startQualityMetrics, type QualityMetricsDeps } from './quality-metrics.ts';
 export { inboxRouter, inboxRoutes, markSlaBreaches } from './modules/inbox/index.ts';
 export {
+  dealAmountConsumer,
+  dealAmountLocked,
+  dealLineRoutes,
   documentConsumer,
   erpRoutes,
   quotaRoutes,

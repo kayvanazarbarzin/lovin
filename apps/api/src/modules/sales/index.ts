@@ -5,4 +5,6 @@ export { takeForecastSnapshots } from './forecast-snapshot.ts';
 export { forecastExportRefusal, forecastSheet } from './forecast-sheet.ts';
 export { forecastQuery, type ForecastQuery } from './forecast-schema.ts';
 export { erpRoutes, type ErpRouteOptions } from './erp-routes.ts';
+export { dealLineRoutes, type DealLineRouteOptions } from './deal-line-routes.ts';
+export { dealAmountConsumer, dealAmountLocked } from './deal-amount.ts';
 export { syncErpConnectors, type ErpSyncDeps } from './erp-sync.ts';

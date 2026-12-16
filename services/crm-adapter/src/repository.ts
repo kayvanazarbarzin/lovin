@@ -213,17 +213,21 @@ async function update(
   });
 }
 
-/** Worker-only derived write. It shares the edit lock so it cannot overwrite a concurrent override. */
-async function rescoreLead(
+/**
+ * Worker-only derived write (a lead's score, a deal's amount from its lines, T-554). It shares the
+ * edit lock so it cannot overwrite a concurrent override; unchanged values are not written.
+ */
+async function derive(
   ctx: Context,
   tenantId: string,
-  id: string,
-  calculate: (fields: Record<string, unknown>) => number | undefined,
+  target: RecordTarget,
+  calculate: (fields: Record<string, unknown>) => Record<string, unknown> | null,
 ) {
-  await changeRecord(ctx, { entity: 'lead', id }, (record) => {
+  await changeRecord(ctx, target, (record) => {
     if (record.tenantId !== tenantId) return null;
-    const score = calculate(record.fields);
-    return score === undefined || record.fields['score'] === score ? null : { fields: { score } };
+    const fields = calculate(record.fields);
+    const changed = fields && Object.entries(fields).some(([k, v]) => record.fields[k] !== v);
+    return changed ? { fields } : null;
   });
 }
 
@@ -252,6 +256,9 @@ async function restore(ctx: Context, access: Access, entity: CrmEntity, id: stri
 
 export type CrmRepository = ReturnType<typeof cortezaCrm>;
 
+type Scorer = (fields: Record<string, unknown>) => unknown;
+const scoreChange = (score: unknown) => (score === undefined ? null : { score });
+
 /** `lock` serializes updates per record; use `advisoryLock(pool)` when several replicas run. */
 export function cortezaCrm(
   client: CortezaClient,
@@ -269,8 +276,10 @@ export function cortezaCrm(
     list: (access: Access, entity: CrmEntity, input: ListInput) => list(ctx, access, entity, input),
     remove: (access: Access, entity: CrmEntity, id: string) => remove(ctx, access, entity, id),
     restore: (access: Access, entity: CrmEntity, id: string) => restore(ctx, access, entity, id),
-    rescoreLead: (tenantId: string, id: string, calculate: Parameters<typeof rescoreLead>[3]) =>
-      rescoreLead(ctx, tenantId, id, calculate),
+    rescoreLead: (tenantId: string, id: string, score: Scorer) =>
+      derive(ctx, tenantId, { entity: 'lead', id }, (fields) => scoreChange(score(fields))),
+    setDealAmount: (tenantId: string, id: string, amount: number) =>
+      derive(ctx, tenantId, { entity: 'deal', id }, () => ({ amount })),
     create: (
       access: Access,
       entity: CrmEntity,

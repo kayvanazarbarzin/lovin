@@ -31,6 +31,7 @@ import {
 } from './call-recording.ts';
 import { CONNECTION_TEST_MODE_KEY, CONNECTION_TEST_MODES } from './call-connection-test.ts';
 import { BROADCAST_CAP_DEFAULT, BROADCAST_CAP_KEY } from './broadcast-cap.ts';
+import { SALES_VAT_DEFAULT, SALES_VAT_KEY } from './sales-vat.ts';
 import { CANNED_REPLIES_KEY } from './canned-replies.ts';
 import { CHANNEL_FORMATS_DEFAULT, CHANNEL_FORMATS_KEY } from './channel-formats.ts';
 import { CHANNEL_PROXY_KEY } from './channel-proxy.ts';
@@ -189,6 +190,16 @@ export const CATALOG: readonly SettingDefinition[] = [
     requiredPermission: 'admin.settings.change',
     defaultValue: BROADCAST_CAP_DEFAULT,
     labelFa: 'سقف دفعات ارسال انبوه به هر مخاطب',
+  },
+  {
+    key: SALES_VAT_KEY,
+    valueType: 'json',
+    scope: 'tenant',
+    sensitivity: 'sensitive',
+    requiresRestart: false,
+    requiredPermission: 'admin.settings.change',
+    defaultValue: SALES_VAT_DEFAULT,
+    labelFa: 'درصد مالیات بر ارزش افزودهٔ ردیف‌های فروش',
   },
   {
     key: CHANNEL_FORMATS_KEY,

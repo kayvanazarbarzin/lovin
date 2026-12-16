@@ -427,6 +427,23 @@ paths:
           description: 'ok=true با تعداد ردیف صفحهٔ اول هر داده؛ ok=false با کد کوتاه (definition_missing، login failed: no session، customer failed: 401، invoice failed: no items، …)'
           content: { application/json: { schema: { $ref: '#/components/schemas/ErpConnectorTest' } } }
 
+  /sales/erp-products:
+    get:
+      tags: [sales]
+      summary: کالاهای زندهٔ همگام‌شده از ERP برای انتخاب در ردیف معامله (T-554) — جست‌وجو در نام و کد، حداکثر ۲۰
+      x-permission: crm.deal.edit
+      x-feature: feature.sales.erp
+      parameters: [ { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } } ]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties: { items: { type: array, items: { $ref: '#/components/schemas/ErpProduct' } } }
+
   /public/sales/documents/{token}:
     parameters: [ { name: token, in: path, required: true, schema: { type: string, maxLength: 128 } } ]
     get:
@@ -879,6 +896,7 @@ paths:
       responses:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Deal' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: AMOUNT_FROM_LINES — معامله ردیف کالا دارد و مبلغش جمع ردیف‌هاست (T-554) }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { description: UNKNOWN_CONTACT یا UNKNOWN_ACCOUNT — پیوندی که ویرایشگر نمی‌بیند }
 
@@ -934,6 +952,34 @@ paths:
                 properties: { items: { type: array, items: { $ref: '#/components/schemas/SalesDocument' } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '403': { $ref: '#/components/responses/Forbidden' }
+
+  /deals/{id}/lines:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [sales]
+      summary: ردیف‌های کالای معامله با جمع خالص، مالیات بر ارزش افزوده و جمع کل (T-554)؛ ETag = نسخهٔ مجموعه (۰ پیش از اولین ذخیره)
+      x-permission: crm.deal.view
+      x-feature: feature.sales.erp
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DealLines' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [sales]
+      summary: جایگزینی ردیف‌های کالای معامله از کالاهای همگام‌شدهٔ ERP (T-554)
+      description: >-
+        قیمت و ارز هر کالا هنگام افزودن ردیف از ERP کپی می‌شود و ردیفِ ماندگار قیمتش را نگه می‌دارد؛ فروشنده تعداد (تا ۳ رقم
+        اعشار) و درصد تخفیف (۰ تا ۱۰۰) را تعیین می‌کند. همهٔ ردیف‌ها یک ارز دارند. worker جمع خالص (پس از تخفیف، بدون مالیات) را
+        مبلغ معامله می‌گذارد و تا ردیف هست ویرایش دستی مبلغ رد می‌شود. معامله باید در scope ویرایش باشد (وگرنه 404 + ممیزی).
+      x-permission: crm.deal.edit
+      x-feature: feature.sales.erp
+      x-events: [sale.deal_lines.changed.v1]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DealLinesPut' } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DealLines' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: 'UNKNOWN_PRODUCT (نبود یا حذف‌شده در ERP)، PRODUCT_WITHOUT_PRICE، CURRENCY_MISMATCH یا DUPLICATE_PRODUCT' }
 
   /deals/{id}/transitions:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -9418,6 +9464,58 @@ components:
             product: { type: integer }
             invoice: { type: integer }
         detail: { type: string }
+    ErpProduct:
+      type: object
+      required: [id, name, code, unit, price, currency]
+      properties:
+        id: { type: string, description: شناسهٔ کالا در ERP }
+        name: { type: string }
+        code: { type: [string, 'null'] }
+        unit: { type: [string, 'null'] }
+        price: { type: [number, 'null'], description: null یعنی قیمت در ERP خوانا نیست و کالا قابل افزودن نیست }
+        currency: { type: [string, 'null'] }
+    DealLinesPut:
+      type: object
+      additionalProperties: false
+      required: [lines]
+      properties:
+        lines:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            additionalProperties: false
+            required: [product_id, quantity]
+            properties:
+              product_id: { type: string, minLength: 1, maxLength: 500 }
+              quantity: { type: number, exclusiveMinimum: 0, maximum: 1000000000, description: تا ۳ رقم اعشار }
+              discount_percent: { type: number, minimum: 0, maximum: 100, default: 0, description: تا ۲ رقم اعشار }
+    DealLines:
+      type: object
+      required: [deal_id, version, currency, lines, net_total, vat_percent, vat, gross_total]
+      properties:
+        deal_id: { type: string, format: uuid }
+        version: { type: integer }
+        currency: { type: [string, 'null'] }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [line_no, product_id, name, code, unit, quantity, unit_price, discount_percent, net]
+            properties:
+              line_no: { type: integer }
+              product_id: { type: string }
+              name: { type: string }
+              code: { type: [string, 'null'] }
+              unit: { type: [string, 'null'] }
+              quantity: { type: number }
+              unit_price: { type: number, description: قیمت ERP هنگام افزودن ردیف }
+              discount_percent: { type: number }
+              net: { type: number, description: تعداد × قیمت × (۱ − تخفیف)، گرد به ۲ رقم }
+        net_total: { type: number, description: جمع خالص (مبلغ معامله) }
+        vat_percent: { type: number, description: از تنظیم sales.vat }
+        vat: { type: number }
+        gross_total: { type: number }
     AdSet:
       type: object
       required: [id, ad_account_id, campaign_id, touchpoint_id, external_id, name, created_at]

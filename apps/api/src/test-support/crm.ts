@@ -33,6 +33,7 @@ import { buildApp } from '../app.ts';
 import { createTokenVerifier } from '../auth.ts';
 import { createAuditStore } from '../modules/audit/index.ts';
 import { crmRoutes } from '../modules/crm/index.ts';
+import { dealAmountLocked } from '../modules/sales/index.ts';
 import { settingsRoutes } from '../modules/settings/index.ts';
 
 export type Json = Record<string, unknown>;
@@ -146,7 +147,7 @@ export async function startCrmApi(extraModules: ExtraModules = () => []) {
     issuer: issuer.issuer,
     features: { enabled: (tenantId, key) => isFeatureEnabled(pool, tenantId, key) },
     modules: [
-      crmRoutes({ pool, audit, crm: projection.crm }),
+      crmRoutes({ pool, audit, crm: projection.crm, amountLocked: dealAmountLocked(pool) }),
       settingsRoutes({ pool, audit, definitions: CATALOG, kek: kekFromBytes(randomBytes(32)) }),
       ...extraModules({ pool, audit, crm: projection.crm }),
     ],
