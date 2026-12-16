@@ -59,6 +59,7 @@ const RESOURCES: [prefix: string, params: Record<string, string>][] = [
   ['/marketing/seo/pages/{id}', { id: 'leadForm' }],
   ['/marketing/nurture-programs/{id}', { id: 'nurtureProgram' }],
   ['/marketing/ad-accounts/{id}', { id: 'adAccount' }],
+  ['/marketing/ad-connectors/{id}', { id: 'adAccount' }],
   ['/marketing/ad-sets/{id}', { id: 'adSet', day: 'day' }],
   ['/experiments/{id}', { id: 'experiment' }],
   ['/reports/dashboard/exports/{id}', { id: 'dashboardExport' }],

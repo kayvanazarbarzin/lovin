@@ -4269,6 +4269,58 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Validation' }
 
+  /marketing/ad-connectors:
+    get:
+      tags: [marketing]
+      summary: اتصال API پلتفرم تبلیغاتی هر حساب با وضعیت سلامت (T-508) — تعریف بدون رمزها، فقط نام رمزهای تنظیم‌شده
+      x-permission: admin.integrations.manage
+      x-feature: feature.marketing.ads
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/AdConnector' } }
+
+  /marketing/ad-connectors/{id}:
+    put:
+      tags: [marketing]
+      summary: تعریف اتصال API حساب تبلیغاتی توسط مدیر سیستم (T-508) — یک درخواست HTTP که ارقام روزانه را می‌خواند
+      description: >-
+        جای‌خالی‌ها فقط {from} و {to} (YYYY-MM-DD)، {from_jalali} و {to_jalali} (YYYY/MM/DD)، {account} (شناسهٔ حساب در پلتفرم) و
+        رمزهای {api_key}، {username}، {password}؛ مبدأ URL ثابت است. رمزها فقط‌نوشتنی‌اند و اگر نیایند همان رمزهای ذخیره‌شده می‌مانند.
+        ذخیره وضعیت خواندن را از نو می‌گذارد. با enabled، worker هر ۶ ساعت روزهای اخیر (lookback_days) را با برچسب api و منبع
+        api:<پلتفرم> می‌خواند؛ پیش‌فرض خاموش. فقط https به نشانی عمومی (جز LAVIN_INTERNAL_HOSTS)، بدون redirect، پاسخ تا ۶۴ KiB.
+      x-permission: admin.integrations.manage
+      x-feature: feature.marketing.ads
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/AdConnectorPut' } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/AdConnector' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: 'INVALID_DEFINITION — جای‌خالی ناشناخته یا رمز لازم که تنظیم نشده (errors با مسیر)' }
+
+  /marketing/ad-connectors/{id}/test:
+    post:
+      tags: [marketing]
+      summary: آزمون اتصال (T-508) — یک بار خواندن با تعریف ذخیره‌شده، بدون ذخیرهٔ هیچ رقمی؛ روشن یا خاموش
+      x-permission: admin.integrations.manage
+      x-feature: feature.marketing.ads
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 'ok=true با بازهٔ روزها، تعداد ردیف‌های مجموعه‌های شناخته و ناشناخته؛ ok=false با کد کوتاه (definition_missing، unreachable، address_not_allowed، 401، invalid_answer، currency_mismatch، …)'
+          content: { application/json: { schema: { $ref: '#/components/schemas/AdConnectorTest' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /reports/marketing/ads:
     get:
       tags: [marketing]
@@ -9122,6 +9174,96 @@ components:
         utm_source: { type: string, description: کانالی که هزینهٔ حساب زیر آن گزارش می‌شود }
         created_by: { type: string, format: uuid }
         created_at: { type: string, format: date-time }
+    AdConnectorRequest:
+      type: object
+      description: همان شکل درخواست پنل پیامک تعریف‌شده (T-531)
+      required: [method, url]
+      properties:
+        method: { type: string, enum: [GET, POST] }
+        url: { type: string, description: 'http(s) با مبدأ ثابت؛ جای‌خالی فقط در مسیر و query' }
+        headers: { type: object, additionalProperties: { type: string } }
+        body:
+          type: object
+          required: [format, fields]
+          properties:
+            format: { type: string, enum: [form, json] }
+            fields: { type: object, additionalProperties: true }
+        ok:
+          type: object
+          required: [path, equals]
+          properties:
+            path: { type: string }
+            equals: { type: string }
+    AdConnectorDefinition:
+      type: object
+      required: [request, items, fields]
+      properties:
+        request: { $ref: '#/components/schemas/AdConnectorRequest' }
+        items: { type: string, description: 'مسیر آرایهٔ ردیف‌ها در پاسخ؛ خالی = خود پاسخ' }
+        fields:
+          type: object
+          required: [ad_set_id, day, spend, impressions, clicks]
+          properties:
+            ad_set_id: { type: string }
+            day: { type: string, description: روز جلالی یا میلادی }
+            spend: { type: string }
+            impressions: { type: string }
+            clicks: { type: string }
+            currency: { type: string }
+        spend_unit: { type: string, enum: [unit, toman, micros], default: unit }
+        lookback_days: { type: integer, minimum: 1, maximum: 30, default: 3 }
+    AdConnectorPut:
+      type: object
+      required: [enabled, definition]
+      properties:
+        enabled: { type: boolean }
+        definition: { $ref: '#/components/schemas/AdConnectorDefinition' }
+        secrets:
+          type: object
+          properties:
+            api_key: { type: string, writeOnly: true }
+            username: { type: string, writeOnly: true }
+            password: { type: string, writeOnly: true }
+    AdConnector:
+      type: object
+      required: [id, platform, external_id, name, currency, connector, definition]
+      properties:
+        id: { type: string, format: uuid, description: شناسهٔ حساب تبلیغاتی }
+        platform: { type: string }
+        external_id: { type: string }
+        name: { type: string }
+        currency: { type: string }
+        connector:
+          type: object
+          nullable: true
+          required: [enabled, health, health_detail, checked_at, pulled_at, synced_through, failures, retry_at]
+          properties:
+            enabled: { type: boolean }
+            health: { type: string, enum: [unknown, up, down] }
+            health_detail: { type: string, nullable: true }
+            checked_at: { type: string, format: date-time, nullable: true }
+            pulled_at: { type: string, format: date-time, nullable: true }
+            synced_through: { type: string, format: date, nullable: true }
+            failures: { type: integer }
+            retry_at: { type: string, format: date-time, nullable: true }
+        definition:
+          nullable: true
+          allOf:
+            - { $ref: '#/components/schemas/AdConnectorDefinition' }
+            - type: object
+              required: [secrets_set]
+              properties:
+                secrets_set: { type: array, items: { type: string, enum: [api_key, username, password] } }
+    AdConnectorTest:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rows: { type: integer }
+        unknown: { type: integer }
+        detail: { type: string }
     AdSet:
       type: object
       required: [id, ad_account_id, campaign_id, touchpoint_id, external_id, name, created_at]

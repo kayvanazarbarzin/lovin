@@ -1,8 +1,9 @@
 // Marketing API (ADR-008 §2, T-320, T-322, T-321): workspaces, campaigns, their touchpoints and
 // segments, short links and lead forms, the public routes behind printed links and forms, and the
 // performance of published content (T-327), campaign costs and the ROI report (T-329), ad spend
-// sources and the ad report (T-505), attribution models (T-506), A/B experiments (T-510), the SEO audit (T-512), keywords and sitemap (T-513), nurture programs (T-514).
+// sources and the ad report (T-505), ad platform connectors (T-508), attribution models (T-506), A/B experiments (T-510), the SEO audit (T-512), keywords and sitemap (T-513), nurture programs (T-514).
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { adConnectorRoutes } from './ad-connector-routes.ts';
 import { adReportRoutes } from './ad-report-routes.ts';
 import { adRoutes } from './ad-routes.ts';
 import { attributionRoutes } from './attribution-routes.ts';
@@ -36,6 +37,7 @@ export function marketingRoutes(options: MarketingOptions): FastifyPluginAsyncZo
     await app.register(roiRoutes(options));
     await app.register(adRoutes(options));
     await app.register(adReportRoutes(options));
+    if (options.connectors) await app.register(adConnectorRoutes(options, options.connectors));
     await app.register(attributionRoutes(options));
     await app.register(experimentAdminRoutes(options));
     await app.register(seoRoutes(options));

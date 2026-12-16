@@ -77,7 +77,7 @@ export function contractModules({ pool, audit, kek, unreachableEngines }: Contra
     inboxRoutes({ pool, audit }),
     broadcastRoutes({ pool, audit, segments: segmentContacts }),
     contentRoutes({ pool, audit, files: engine, engine }),
-    marketingRoutes({ pool, audit, webUrl }),
+    marketingRoutes({ pool, audit, webUrl, connectors: { kek } }),
     analyticsRoutes({ pool, audit }),
     calendarRoutes({ pool, audit }),
     aiRoutes({ pool, audit, activationGate: promptActivationGate, startEvalRun: startRun }),

@@ -27,6 +27,21 @@ export const BODY_OVERRIDES: Record<string, Record<string, unknown>> = {
     contact_ids: ['1'],
     segment_version_id: undefined,
   },
+  'PUT /marketing/ad-connectors/{id}': {
+    enabled: false,
+    definition: {
+      request: { method: 'GET', url: 'https://ads.example.com/report?from={from}&to={to}' },
+      items: 'data',
+      fields: {
+        ad_set_id: 'id',
+        day: 'day',
+        spend: 'spend',
+        impressions: 'views',
+        clicks: 'clicks',
+      },
+    },
+    secrets: {},
+  },
   'POST /campaigns/{id}/experiments': {
     target: 'touchpoint_text',
     touchpoint_id: ID,

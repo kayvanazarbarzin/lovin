@@ -22,6 +22,7 @@ const PROBLEMS: Record<string, MessageKey> = {
   CURRENCY_MISMATCH: 'ads.problem.currency',
   UNKNOWN_TOUCHPOINT: 'marketing.problem.reference',
   INVALID_ROWS: 'ads.problem.rows',
+  INVALID_DEFINITION: 'ads.problem.definition',
   UNKNOWN_EXPERIMENT_SUBJECT: 'marketing.problem.reference',
   EXPERIMENT_NOT_DRAFT: 'experiment.problem.notDraft',
   EXPERIMENT_RUNNING: 'experiment.problem.running',

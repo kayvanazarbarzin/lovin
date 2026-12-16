@@ -12,7 +12,7 @@ import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import type { AdIssue } from './ad-csv.ts';
-import { importFigures, saveFigures } from './ad-metrics.ts';
+import { importFigures, saveFigures, writerOf } from './ad-metrics.ts';
 import {
   adAccountCreate,
   adAccountListView,
@@ -123,7 +123,7 @@ function figureRoute(app: App, options: MarketingOptions) {
       const label = body.estimated ? ('estimated' as const) : ('manual' as const);
       const figure = { ...body, adSetId: set.id, day: params.day, label };
       const changed = await transaction(options.pool, async (tx) => {
-        const count = await saveFigures(tx, actor, { figures: [figure], importId: null });
+        const count = await saveFigures(tx, writerOf(actor), { figures: [figure], importId: null });
         const changes = { day: params.day, spend: body.spend, label, source: body.source };
         if (count)
           await audit(tx, actor, { action: 'marketing.ad_metric.set', id: set.id, changes });

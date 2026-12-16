@@ -86,6 +86,9 @@ import { startTelemetry, stopTelemetry } from '@lavin/observability/sdk';
 const startedAt = new Date();
 const config = loadConfig(process.env);
 const kek = await loadKek(config.kekFile);
+// For admin-defined outbound connectors (settings tests, ad platforms): the KEK and the hosts an
+// admin-entered URL may reach on http or private addresses.
+const connectors = { kek, internalHosts: config.internalHosts };
 const pool = new pg.Pool({ ...config.database, max: 10, connectionTimeoutMillis: 2_000 });
 // The admin's `ops.telemetry_endpoint` (T-351) is read once: it applies on restart.
 startTelemetry('lavin-api', undefined, (await readOpsSettings(pool)).telemetryEndpoint);
@@ -150,9 +153,8 @@ const app = await buildApp({
     settingsRoutes({
       pool,
       audit,
-      kek,
+      ...connectors,
       definitions: CATALOG,
-      internalHosts: config.internalHosts,
       testActions: identity?.testActions ?? {},
     }),
     systemRoutes({
@@ -211,7 +213,7 @@ const app = await buildApp({
       ...(aiGateway ? { embed: gatewayEmbedder(aiGateway), gateway: aiGateway } : {}),
     }),
     marketingRoutes({
-      ...{ pool, audit, crm, webUrl: config.webUrl, tenantId: config.tenantId },
+      ...{ pool, audit, crm, webUrl: config.webUrl, tenantId: config.tenantId, connectors },
       ...(aiGateway ? { ai: { gateway: aiGateway, embed: gatewayEmbedder(aiGateway) } } : {}),
     }),
     analyticsRoutes({ pool, audit, files }),

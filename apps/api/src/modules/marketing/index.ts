@@ -21,3 +21,4 @@ export { SEO_EVENTS, seoAuditConsumer } from './seo.ts';
 export { NURTURE_TRIGGERS, nurtureEnrollConsumer } from './nurture.ts';
 export { runNurture } from './nurture-runner.ts';
 export { collectContentMetrics, type MetricsDeps } from './content-metrics.ts';
+export { pullAdConnectors, type AdPullDeps } from './ad-pull.ts';

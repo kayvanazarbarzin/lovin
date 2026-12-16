@@ -53,7 +53,8 @@
     ".next-e2e-plugin-slots/types/**/*.ts",
     ".next-e2e-support-cases/types/**/*.ts",
     ".next-e2e-pbx-admin/types/**/*.ts",
-    ".next-e2e-plugin-admin/types/**/*.ts"
+    ".next-e2e-plugin-admin/types/**/*.ts",
+    ".next-e2e-ad-connectors/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

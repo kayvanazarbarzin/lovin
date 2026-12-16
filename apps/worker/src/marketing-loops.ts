@@ -4,7 +4,11 @@
 // duration has passed (with no winner unless their sample is reached). The SEO audit (T-512)
 // re-runs on every change that can alter a public page. Nurture (T-514): the runner takes due
 // enrolments every minute (at once again while a full batch was due); trigger events enrol.
+// Ad platform connectors (T-508): every 15 minutes the due ones are pulled (each at most every
+// 6 hours, failures back off); it needs the KEK, so it runs only with the channel senders' deps.
 import {
+  pullAdConnectors,
+  type AdPullDeps,
   NURTURE_TRIGGERS,
   nurtureEnrollConsumer,
   refreshAllAttribution,
@@ -20,6 +24,16 @@ import type { Health } from './health.ts';
 import { startLoop } from './loop.ts';
 
 const IDLE_MS = 60 * 60_000;
+const AD_PULL_IDLE_MS = 15 * 60_000;
+
+export function adConnectorPull(deps: AdPullDeps | null, health: Health): Running | null {
+  if (!deps) return null;
+  return startLoop({
+    step: async () => (await pullAdConnectors(deps)) === 20,
+    idleMs: AD_PULL_IDLE_MS,
+    report: health.reporter('ad-connector-pull'),
+  });
+}
 
 export function marketingLoops(
   resources: { lavin: pg.Pool; webUrl: string },

@@ -53,7 +53,7 @@ function readHeader(platform: Platform, record: CsvRecord | undefined, issues: A
   return columns;
 }
 
-type Cells = Partial<Record<AdColumn, string>>;
+export type Cells = Partial<Record<AdColumn, string>>;
 
 function cellsOf(columns: (AdColumn | null)[], record: CsvRecord): Cells {
   const cells: Cells = {};
@@ -63,10 +63,10 @@ function cellsOf(columns: (AdColumn | null)[], record: CsvRecord): Cells {
   return cells;
 }
 
-function readRow(record: CsvRecord, cells: Cells, issues: AdIssue[]): AdRow | null {
+/** One row from its cell texts (Latin digits), or null after reporting its problems. */
+export function readAdCells(line: number, cells: Cells, issues: AdIssue[]): AdRow | null {
   const before = issues.length;
-  const report = (column: AdColumn, code: string) =>
-    issues.push({ line: record.line, column, code });
+  const report = (column: AdColumn, code: string) => issues.push({ line, column, code });
   const externalId = cells.ad_set_id ?? '';
   if (!externalId || externalId.length > 100) report('ad_set_id', 'invalid_id');
   const start = dayStart(cells.day ?? '', 'UTC');
@@ -85,10 +85,10 @@ function readRow(record: CsvRecord, cells: Cells, issues: AdIssue[]): AdRow | nu
   if (issues.length > before || !start) return null;
   const day = start.toISOString().slice(0, 10);
   const estimated = YES.has(flag);
-  return { line: record.line, externalId, day, spend, impressions, clicks, currency, estimated };
+  return { line, externalId, day, spend, impressions, clicks, currency, estimated };
 }
 
-function rejectDuplicates(rows: AdRow[], issues: AdIssue[]) {
+export function rejectDuplicates(rows: AdRow[], issues: AdIssue[]) {
   const seen = new Set<string>();
   for (const row of rows) {
     const key = `${row.externalId}\u0000${row.day}`;
@@ -111,7 +111,7 @@ export function readAdCsv(platform: Platform, text: string) {
       issues.push({ line: record.line, column: '', code: 'wrong_cell_count' });
       continue;
     }
-    const row = readRow(record, cellsOf(columns, record), issues);
+    const row = readAdCells(record.line, cellsOf(columns, record), issues);
     if (row) rows.push(row);
   }
   rejectDuplicates(rows, issues);

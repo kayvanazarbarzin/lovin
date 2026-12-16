@@ -23,10 +23,21 @@ export interface Figure {
   source: string;
 }
 
+/** Who writes figures: a user (import, hand entry) or the connector pull (no user). */
+export interface FigureWriter {
+  tenantId: string;
+  userId: string | null;
+}
+
+export const writerOf = (actor: Actor): FigureWriter => ({
+  tenantId: actor.access.tenantId,
+  userId: actor.actorId,
+});
+
 /** Writes figures; returns how many rows were added or changed. */
 export async function saveFigures(
   tx: PoolClient,
-  actor: Actor,
+  writer: FigureWriter,
   input: { figures: Figure[]; importId: string | null },
 ) {
   let changed = 0;
@@ -42,7 +53,7 @@ export async function saveFigures(
              IS DISTINCT FROM (EXCLUDED.spend, EXCLUDED.impressions, EXCLUDED.clicks,
                                EXCLUDED.label, EXCLUDED.source)`,
       [
-        actor.access.tenantId,
+        writer.tenantId,
         figure.adSetId,
         figure.day,
         figure.spend,
@@ -51,7 +62,7 @@ export async function saveFigures(
         figure.label,
         figure.source,
         input.importId,
-        actor.actorId,
+        writer.userId,
       ],
     );
     changed += rowCount ?? 0;
@@ -107,7 +118,7 @@ export async function importFigures(
     const { figures, issues } = figuresOf(read.rows, { sets, account: input.account });
     if (issues.length) return { issues };
     const importId = randomUUID();
-    const changed = await saveFigures(tx, actor, { figures, importId });
+    const changed = await saveFigures(tx, writerOf(actor), { figures, importId });
     const file = createHash('sha256').update(input.text).digest('hex');
     await audit(tx, actor, {
       action: 'marketing.ad_metric.import',

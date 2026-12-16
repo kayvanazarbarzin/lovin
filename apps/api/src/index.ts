@@ -78,6 +78,8 @@ export {
   campaignVisible,
   collectContentMetrics,
   marketingRoutes,
+  pullAdConnectors,
+  type AdPullDeps,
   refreshAllAttribution,
   stopDueExperiments,
   SEO_EVENTS,

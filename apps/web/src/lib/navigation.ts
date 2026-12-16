@@ -93,6 +93,12 @@ export const NAVIGATION: readonly NavigationItem[] = [
     permission: 'cti.connection.configure',
     scope: 'tenant',
   },
+  {
+    href: '/admin/ads',
+    label: 'nav.adConnectors',
+    permission: 'admin.integrations.manage',
+    scope: 'tenant',
+  },
   { href: '/admin/ai/prompts', label: 'nav.aiPrompts', permission: 'ai.prompt.view' },
   // Every role with run view also has suite view (matrix); runs are reached from their suite.
   { href: '/eval', label: 'nav.eval', permission: 'eval.suite.view' },
