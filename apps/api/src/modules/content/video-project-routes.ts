@@ -1,4 +1,5 @@
 // Video project routes (T-555, ADR-013 §1, §2, §4; behind `feature.content.video_edit`):
+// `GET /video-projects` lists the newest ones in the caller's scope (T-556, without timelines);
 // `POST /video-projects` creates one in a unit where the caller may upload assets (403 otherwise);
 // `GET /video-projects/{id}` reads it (ETag = version); `PUT /video-projects/{id}` replaces title,
 // preset and timeline with If-Match (412 when stale); `POST /video-projects/{id}/render-jobs` queues
@@ -18,6 +19,7 @@ import type { MediaJobRow } from './media-jobs.ts';
 import {
   createVideoProject,
   findVideoProject,
+  listVideoProjects,
   projectBody,
   projectCreate,
   updateVideoProject,
@@ -45,6 +47,7 @@ const projectView = z.object({
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });
+const projectSummary = projectView.omit({ timeline: true });
 const renderView = z.object({
   id: z.guid(),
   video_project_id: z.guid(),
@@ -66,17 +69,15 @@ const REFUSALS = {
   VIDEO_MINUTES_EXHAUSTED: 409,
 } as const;
 
+const toProjectView = ({ tenant_id: _tenant, ...rest }: VideoProjectRow) => ({
+  ...rest,
+  version: Number(rest.version),
+  created_at: rest.created_at.toISOString(),
+  updated_at: rest.updated_at.toISOString(),
+});
+
 function sendProject(reply: FastifyReply, row: VideoProjectRow, status = 200) {
-  const { tenant_id: _tenant, ...rest } = row;
-  return reply
-    .code(status)
-    .header('etag', `"${row.version}"`)
-    .send({
-      ...rest,
-      version: Number(row.version),
-      created_at: row.created_at.toISOString(),
-      updated_at: row.updated_at.toISOString(),
-    });
+  return reply.code(status).header('etag', `"${row.version}"`).send(toProjectView(row));
 }
 
 const toRenderView = (row: MediaJobRow) => ({
@@ -112,7 +113,19 @@ function createRoute(app: App, options: ContentDeps) {
   });
 }
 
-function readRoute(app: App, options: ContentDeps) {
+function readRoutes(app: App, options: ContentDeps) {
+  const listSchema = { tags, response: { 200: z.object({ items: z.array(projectSummary) }) } };
+  app.get('/video-projects', { config: view, schema: listSchema }, async (request, reply) => {
+    const actor = assetActor(request);
+    if (!actor)
+      return sendDenied(options.audit, request, reply, { status: 403, action: ASSET_VIEW });
+    const rows = await listVideoProjects(options.pool, actor.access);
+    const items = rows.map((row) => {
+      const { timeline: _timeline, ...summary } = toProjectView(row);
+      return summary;
+    });
+    return { items };
+  });
   const schema = { tags, params, response: { 200: projectView } };
   app.get('/video-projects/:id', { config: view, schema }, async (request, reply) => {
     const actor = assetActor(request);
@@ -188,7 +201,7 @@ function renderRoutes(app: App, options: ContentDeps) {
 export function videoProjectRoutes(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     createRoute(app, options);
-    readRoute(app, options);
+    readRoutes(app, options);
     updateRoute(app, options);
     renderRoutes(app, options);
   };

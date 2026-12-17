@@ -70,6 +70,19 @@ export async function findVideoProject(
   return rows[0];
 }
 
+/** The newest projects the caller may view, without their timelines. */
+export async function listVideoProjects(db: Queryable, access: Access) {
+  const scope = scopeFilter(access, 'content.asset.view', {
+    columns: { tenant: 'p.tenant_id', businessUnit: 'p.business_unit_id' },
+  });
+  const { rows } = await db.query<VideoProjectRow>(
+    `SELECT ${COLUMNS} FROM cntn.video_project p WHERE ${scope.text}
+      ORDER BY p.updated_at DESC, p.id LIMIT 200`,
+    scope.values,
+  );
+  return rows;
+}
+
 const FITS: Record<SourceRef['use'], string[]> = {
   clip: ['video'],
   image: ['image'],

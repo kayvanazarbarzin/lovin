@@ -1,7 +1,8 @@
 // @integration — T-555 video projects on a migrated DB with the real permission matrix and
 // `feature.content.video_edit` on: a unit-A content creator saves a 3-track timeline (ETag, If-Match,
 // 412 when stale) using only unit A's assets (a unit-B asset or an image used as a clip → 422); a
-// unit-B creator gets 404 on read, save and render; a sales agent may read but not save (403). Renders
+// unit-B creator gets 404 on read, save and render and an empty list; a sales agent may read and
+// list (without timelines, T-556) but not save (403). Renders
 // are refused before any job — without render minutes (409), over the tenant's length or track
 // limits (413), on an empty timeline (422) — and a queued compose carries the plan at the limit's
 // resolution. A tenant's second heavy job waits while the first runs; an asset job does not wait.
@@ -178,6 +179,14 @@ describe('T-555 video projects', () => {
     project = String(made.body['id']);
     expect((await call(people.viewer, 'GET', `/video-projects/${project}`)).status).toBe(200);
     expect((await call(people.creatorB, 'GET', `/video-projects/${project}`)).status).toBe(404);
+    const listed = async (who: TestPerson) =>
+      ((await call(who, 'GET', '/video-projects')).body['items'] as Json[]).map((item) => [
+        item['id'],
+        item['title'],
+        'timeline' in item,
+      ]);
+    expect(await listed(people.viewer)).toEqual([[project, 'ویدئوی پاییز', false]]);
+    expect(await listed(people.creatorB)).toEqual([]);
     const save = (who: TestPerson, version: string, payload: Json) =>
       call(who, 'PUT', `/video-projects/${project}`, {
         payload,

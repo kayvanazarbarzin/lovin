@@ -2811,6 +2811,22 @@ paths:
         '422': { description: MEDIA_NOT_VIDEO }
 
   /video-projects:
+    get:
+      tags: [content]
+      summary: تازه‌ترین پروژه‌های ویدئوی واحدهای کاربر، بدون timeline (حداکثر ۲۰۰، T-556)
+      x-permission: content.asset.view
+      x-feature: feature.content.video_edit
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/VideoProjectSummary' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [content]
       summary: پروژهٔ ویدئو در یک واحد با preset (۹:۱۶، ۱:۱، ۱۶:۹) و timeline چندلایه (T-555، ADR-013)
@@ -9056,6 +9072,18 @@ components:
         title: { type: string }
         preset: { type: string, enum: ['9:16', '1:1', '16:9'] }
         timeline: { $ref: '#/components/schemas/VideoTimeline' }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    VideoProjectSummary:
+      type: object
+      required: [id, business_unit_id, owner_id, title, preset, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        owner_id: { type: string, format: uuid }
+        title: { type: string }
+        preset: { type: string, enum: ['9:16', '1:1', '16:9'] }
         version: { type: integer }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
