@@ -68,6 +68,8 @@
 | restic | BSD-2-Clause | ✅ | پشتیبان رمزشدهٔ فایل‌ها، پروفایل `backup`، از Debian (T-413، تأیید مالک 2026-12-10) |
 | Asterisk / Issabel | GPL-2.0 | ✅ | فقط ارتباط شبکه‌ای (AMI/ARI)؛ بدون link |
 | ClamAV | GPL-2.0 | ✅ | سرویس جدا، بدون link |
+| espeak-ng (تبدیل متن فارسی به واج برای TTS) | GPL-3.0-or-later | ✅ | برنامهٔ جدا داخل کانتینر `tts-service`؛ کد Lavin آن را link نمی‌کند (ADR-014، تأیید مالک 2026-12-17، T-532) |
+| صداهای فارسی Piper و مدل `alifthi/persian-TTS` (وزن‌های VITS) | MIT / CC-BY-4.0 | ⚠️ | نامزدهای TTS در PoC ربات صوتی؛ مالک پس از شنیدن یکی را برمی‌گزیند (ADR-014، T-532)؛ CC-BY-4.0 با ذکر نام سازنده |
 | nodemailer / imapflow / mailparser | MIT-0 / MIT / MIT | ✅ | درایور ایمیل (T-112، تأیید مالک 2026-11-28) |
 | @xmldom/xmldom | MIT | ✅ | خواندن پاسخ XML/SOAP اتصال ERP در `packages/erp` (T-509، تأیید مالک 2026-12-16) |
 | GreenMail (`greenmail/standalone`) | Apache-2.0 | ✅ | فقط تست و پروفایل `mail` |
