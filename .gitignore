@@ -71,3 +71,6 @@ infra/compose/meet-recordings/
 
 # Installed plugins (pnpm plugin:install): trusted publisher keys, client keys, squid.conf, override
 infra/compose/plugins/
+
+# Exported Claude conversations (pnpm chats:export): local only, they may quote personal data or secrets
+chat-history/
