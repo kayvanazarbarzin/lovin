@@ -6,13 +6,16 @@ export type Turn = { role: 'question' | 'answer'; at: string; text: string };
 export type Session = { id: string; title: string; startedAt: string; turns: Turn[] };
 export type IndexEntry = { file: string; title: string };
 
-type Block = { type: string; text?: string };
+type Block = { type: string; text?: string; thinking?: string };
 type Entry = {
   type?: string;
   timestamp?: string;
   isSidechain?: boolean;
   isMeta?: boolean;
   isCompactSummary?: boolean;
+  // Set on the progress lines shown to the owner between tool calls, which Claude Code stores as
+  // thinking blocks; real thinking never has it.
+  staysIfReplyIsCut?: boolean;
   origin?: { kind?: string };
   aiTitle?: string;
   summary?: string;
@@ -31,10 +34,13 @@ function parseLine(line: string): Entry | undefined {
   }
 }
 
-function textOf(content: string | Block[] | undefined): string {
+function textOf(content: string | Block[] | undefined, withUpdates = false): string {
   if (typeof content === 'string') return content;
-  const texts = (content ?? []).filter((block) => block.type === 'text');
-  return texts.map((block) => block.text ?? '').join('\n\n');
+  const texts = (content ?? []).map((block) => {
+    if (block.type === 'text') return block.text ?? '';
+    return withUpdates && block.type === 'thinking' ? (block.thinking ?? '') : '';
+  });
+  return texts.filter(Boolean).join('\n\n');
 }
 
 // A slash command is stored as tags; show it the way it was typed.
@@ -51,7 +57,8 @@ function turnOf(entry: Entry): Turn | undefined {
   if (entry.isSidechain || entry.isMeta || entry.isCompactSummary) return undefined;
   if (entry.type === 'user' && entry.origin?.kind === 'human')
     return { role: 'question', at, text: cleanQuestion(textOf(content)) };
-  if (entry.type === 'assistant') return { role: 'answer', at, text: textOf(content).trim() };
+  if (entry.type === 'assistant')
+    return { role: 'answer', at, text: textOf(content, entry.staysIfReplyIsCut).trim() };
   return undefined;
 }
 

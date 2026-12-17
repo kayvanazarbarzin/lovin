@@ -13,6 +13,11 @@ const transcript = [
   { type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash' }] } },
   { type: 'user', message: { content: [{ type: 'tool_result', content: 'PASSWORD=x' }] } },
   { type: 'assistant', message: { content: [{ type: 'text', text: 'Part one' }] } },
+  {
+    type: 'assistant',
+    staysIfReplyIsCut: true,
+    message: { content: [{ type: 'thinking', thinking: 'Progress line' }] },
+  },
   { type: 'user', origin: { kind: 'task-notification' }, message: { content: 'task done' } },
   { type: 'assistant', message: { content: [{ type: 'text', text: 'Part two' }] } },
   {
@@ -41,7 +46,7 @@ describe('parseSession', () => {
     expect(session.startedAt).toBe(at);
     expect(session.turns.map((turn) => [turn.role, turn.text])).toEqual([
       ['question', 'سلام'],
-      ['answer', 'Part one\n\nPart two'],
+      ['answer', 'Part one\n\nProgress line\n\nPart two'],
       ['question', '`/start-task T-013`'],
     ]);
   });
