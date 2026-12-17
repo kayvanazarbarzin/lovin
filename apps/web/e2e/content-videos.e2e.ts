@@ -247,10 +247,10 @@ async function expectSavedTimeline() {
     'SELECT timeline FROM cntn.video_project WHERE tenant_id = $1',
     [tenant],
   );
-  const card = { type: 'text', text: 'سلام لاوین', color: '#FFFFFF', start: 0.5, duration: 2 };
+  const card = { type: 'text', text: 'سلام لاوین', color: '#FFFFFF', role: 'card', start: 0.5 };
   expect(rows[0]?.timeline.tracks.map((track) => track.items)).toEqual([
     [clipOf(clips.one, 0, [0, 3], 0), clipOf(clips.two, 2.5, [10, 12], 0.5)],
-    [{ ...card, crossfade: 0 }],
+    [{ ...card, duration: 2, crossfade: 0 }],
   ]);
 }
 
