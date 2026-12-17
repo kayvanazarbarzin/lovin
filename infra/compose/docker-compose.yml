@@ -7,6 +7,7 @@ networks:
   app: {} # api / web / worker ↔ engines
   data: {} # databases and brokers
   phone: {} # PBX / AMI (ADR-005 §CTI 7): only cti-gateway joins it
+  voice: {} # the voice bot alone (T-558); Asterisk reaches its AudioSocket port on the host
   meet: {} # Jitsi components (XMPP); only jitsi-web is browser-facing
 
 volumes:
@@ -140,7 +141,7 @@ services:
   # ${TTS_JOBS_DIR}. Voices are mounted read-only from ${TTS_MODEL_DIR}, fetched once by
   # `pnpm tts:fetch-voices`; espeak-ng (GPL-3.0) runs inside as a separate program.
   tts:
-    profiles: [tts]
+    profiles: [tts, voice]
     build:
       context: ../../services/tts-service
     image: lavin-tts:local
@@ -161,6 +162,49 @@ services:
     volumes:
       - ${TTS_JOBS_DIR:-./tts-jobs}:/jobs
       - ${TTS_MODEL_DIR:-./tts-models}:/model:ro
+
+  # Persian voice bot (T-558, ADR-014): Asterisk streams a bot call to it over AudioSocket
+  # (VOICE_BOT_PORT on loopback). AudioSocket has no authentication and whoever reaches the port
+  # starts bot calls on the tenant's minutes: for a PBX on another host, open it to that PBX's address
+  # only (host firewall; behind Docker's NAT the bot cannot tell the peer itself). It asks the AI
+  # gateway whether it may answer and sends the caller's speech there, with a token of Keycloak
+  # client `lavin-voice-bot`, and hands sentences to `tts` through ${TTS_JOBS_DIR}. Its own network
+  # holds nothing else; it has no database access. In dev the gateway and Keycloak run on the host.
+  voice-bot:
+    profiles: [voice]
+    build:
+      context: ../..
+      dockerfile: infra/compose/lavin/Dockerfile
+      target: voice-bot
+    image: lavin-voice-bot:local
+    restart: unless-stopped
+    networks: [voice]
+    extra_hosts: ['host.docker.internal:host-gateway']
+    ports: ['127.0.0.1:${VOICE_BOT_PORT:-9092}:9092']
+    read_only: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 1
+    environment:
+      AI_GATEWAY_URL: ${VOICE_BOT_GATEWAY_URL:-http://host.docker.internal:8090}
+      OIDC_ISSUER: ${VOICE_BOT_OIDC_ISSUER:-http://host.docker.internal:8080/realms/lavin}
+      KEYCLOAK_VOICE_BOT_CLIENT_SECRET: ${KEYCLOAK_VOICE_BOT_CLIENT_SECRET:?set in .env (pnpm setup:env --upgrade)}
+      TTS_JOBS_DIR: /tts-jobs
+      VOICE_BOT_PORT: '9092'
+    volumes:
+      - ${TTS_JOBS_DIR:-./tts-jobs}:/tts-jobs
+    # Ready once the fixed sentences were synthesised (tts works) and the port listens.
+    healthcheck:
+      test: ['CMD', 'test', '-f', '/tmp/voice-bot.ready']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 60s
+    depends_on: [tts]
 
   # One-off, with network: the pinned voices, each file checked by sha256.
   tts-fetch:
@@ -372,6 +416,7 @@ services:
       KEYCLOAK_WORKER_CLIENT_SECRET: ${KEYCLOAK_WORKER_CLIENT_SECRET:?set in .env}
       KEYCLOAK_CHANNEL_GATEWAY_CLIENT_SECRET: ${KEYCLOAK_CHANNEL_GATEWAY_CLIENT_SECRET:?set in .env}
       KEYCLOAK_CTI_GATEWAY_CLIENT_SECRET: ${KEYCLOAK_CTI_GATEWAY_CLIENT_SECRET:?set in .env}
+      KEYCLOAK_VOICE_BOT_CLIENT_SECRET: ${KEYCLOAK_VOICE_BOT_CLIENT_SECRET:?set in .env (pnpm setup:env --upgrade)}
       KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET: ${KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET:?set in .env}
       KEYCLOAK_API_SERVICE_CLIENT_SECRET: ${KEYCLOAK_API_SERVICE_CLIENT_SECRET:?set in .env}
       KEYCLOAK_ADMIN_API_CLIENT_SECRET: ${KEYCLOAK_ADMIN_API_CLIENT_SECRET:?set in .env}

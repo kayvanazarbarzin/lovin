@@ -67,6 +67,11 @@ jobs:
           - name: stt
             run: '--filter @lavin/ai-gateway --filter @lavin/worker --filter @lavin/api test:stt'
             stt: true
+          # T-558: one TTS job per speaker a tenant may pick, heard back by the STT model (CER ≤ 5 %).
+          - name: tts
+            run: '--filter @lavin/voice-bot test:tts'
+            stt: true
+            tts: true
           - { name: browser, run: '--filter @lavin/web test:e2e', ollama: true }
           - { name: worker, run: '--filter @lavin/worker test:integration' }
           - { name: channel-gateway, run: '--filter @lavin/channel-gateway test:integration' }
@@ -128,6 +133,24 @@ jobs:
           fi
           echo "STT_MODEL_DIR=$HOME/stt/model" >> "$GITHUB_ENV"
           echo "STT_SAMPLES_DIR=$HOME/stt/samples" >> "$GITHUB_ENV"
+      - name: TTS voices cache
+        if: ${{ matrix.tts }}
+        id: tts-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/tts
+          key: tts-alifthi-6187d76-piper-amir-614fc09-v1 # gitleaks:allow (cache key name, not a secret)
+      # Same builder as Testcontainers, so the test's own build of this tag is a cache hit.
+      - name: TTS image and voices (pinned, sha256-checked)
+        if: ${{ matrix.tts }}
+        run: |
+          DOCKER_BUILDKIT=0 docker build -q -t lavin-tts:test services/tts-service
+          if [ "${{ steps.tts-cache.outputs.cache-hit }}" != 'true' ]; then
+            mkdir -p ~/tts
+            docker run --rm --user root -v "$HOME/tts:/models" lavin-tts:test python fetch.py voices /models
+            sudo chmod -R a+rX ~/tts
+          fi
+          echo "TTS_MODEL_DIR=$HOME/tts" >> "$GITHUB_ENV"
       - run: pnpm ${{ matrix.run }}
       - name: Disk, memory and Docker usage (on failure)
         if: ${{ failure() }}

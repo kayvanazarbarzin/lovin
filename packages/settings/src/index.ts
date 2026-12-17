@@ -195,13 +195,6 @@ export { readChannelRateLimit } from './channel-rate-limits-read.ts';
 export * from './http-templates.ts';
 export { CANNED_REPLIES_KEY, cannedRepliesSchema, type CannedReply } from './canned-replies.ts';
 export {
-  CALL_FOLLOW_UP_DEFAULT,
-  CALL_FOLLOW_UP_KEY,
-  callFollowUpSchema,
-  type CallFollowUp,
-} from './call-follow-up.ts';
-export { readCallFollowUp } from './call-follow-up-read.ts';
-export {
   KNOWLEDGE_GATE_DEFAULT,
   KNOWLEDGE_GATE_KEY,
   knowledgeGateSchema,
@@ -209,18 +202,8 @@ export {
 } from './knowledge-gate.ts';
 export { readKnowledgeGate } from './knowledge-gate-read.ts';
 export { featureFlag, type FeatureKey } from './features.ts';
+export * from './cti-index.ts';
 export { isFeatureEnabled } from './features-read.ts';
-export {
-  RECORDING_RETENTION_DEFAULT,
-  RECORDING_RETENTION_KEY,
-  recordingRetentionSchema,
-  TRANSCRIPTION_QUEUES_DEFAULT,
-  TRANSCRIPTION_QUEUES_KEY,
-  transcriptionQueuesSchema,
-} from './call-recording.ts';
-export { readRecordingRetention, readTranscriptionQueues } from './call-recording-read.ts';
-export { MONITOR_NOTICE_KEY } from './call-monitor.ts';
-export { readMonitorNotice } from './call-monitor-read.ts';
 export {
   PRODUCTION_SAMPLING_KEY,
   type ProductionSampling,
@@ -233,12 +216,6 @@ export { SMART_PUBLISH_KEY, type SmartPublish } from './smart-publish.ts';
 export { readSmartPublish } from './smart-publish-read.ts';
 export { readMeetingRecordingDays, readRoomPolicy } from './meet-policy-read.ts';
 export { GUEST_LOBBY_KEY, MAX_MINUTES_CUSTOMER_KEY, type RoomPolicy } from './meet-policy.ts';
-export {
-  CONNECTION_TEST_MODE_KEY,
-  CONNECTION_TEST_MODES,
-  type ConnectionTestMode,
-} from './call-connection-test.ts';
-export { readConnectionTestMode } from './call-connection-test-read.ts';
 export {
   BROADCAST_CAP_DEFAULT,
   BROADCAST_CAP_KEY,

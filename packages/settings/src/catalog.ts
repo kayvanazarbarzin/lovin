@@ -19,6 +19,7 @@ import {
 } from './files.ts';
 import { CALL_FOLLOW_UP_DEFAULT, CALL_FOLLOW_UP_KEY } from './call-follow-up.ts';
 import { MONITOR_NOTICE_DEFINITION } from './call-monitor.ts';
+import { VOICE_BOT_DEFINITION } from './voice-bot.ts';
 import { PRODUCTION_SAMPLING_DEFINITION } from './eval-production.ts';
 import { QUALITY_DRIFT_DEFINITION } from './eval-drift.ts';
 import { ROOM_POLICY_DEFINITIONS } from './meet-policy.ts';
@@ -288,6 +289,7 @@ export const CATALOG: readonly SettingDefinition[] = [
   ATTRIBUTION_DEFINITION,
   QUIET_HOURS_DEFINITION,
   MONITOR_NOTICE_DEFINITION,
+  VOICE_BOT_DEFINITION,
   SCHEDULE_FREEZE_DEFINITION,
   ...OPS_SETTING_DEFINITIONS,
   ...EVAL_SETTING_DEFINITIONS,

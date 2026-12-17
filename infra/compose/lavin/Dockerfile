@@ -28,3 +28,18 @@ CMD ["node", "services/ai-gateway/src/main.ts"]
 
 FROM workspace AS eval-service
 CMD ["node", "services/eval-service/src/main.ts"]
+
+# The voice bot (T-558, ADR-014 §2) on its own: only its source, @lavin/http and their runtime
+# dependencies, none of the other Lavin code. It reaches the AI gateway, Keycloak's token endpoint
+# and the TTS job directory, and listens for Asterisk's AudioSocket.
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS voice-bot
+RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
+WORKDIR /lavin
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/http packages/http
+COPY services/voice-bot services/voice-bot
+RUN pnpm install --frozen-lockfile --prod --filter "@lavin/voice-bot..." && pnpm store prune
+ENV NODE_ENV=production
+USER node
+EXPOSE 9092
+CMD ["node", "services/voice-bot/src/main.ts"]

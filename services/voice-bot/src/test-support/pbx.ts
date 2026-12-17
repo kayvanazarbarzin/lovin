@@ -76,10 +76,14 @@ export async function agentInvites(pbx: BotPbx): Promise<number> {
   return Number(result.output.trim() || 0);
 }
 
-/** Starts one SIPp caller on extension 6000 in the background; `audio` files become pcaps. */
-export async function placeCall(pbx: BotPbx, call: { name: string; audio: Record<string, Buffer>; steps: CallerStep[] }) {
+/** Starts one SIPp caller on extension 6000 in the background; `audio` files become pcaps. With
+ * `dtx` the phone sends no RTP at all once a recording ends, as phones in silence suppression do. */
+export async function placeCall(
+  pbx: BotPbx,
+  call: { name: string; audio: Record<string, Buffer>; steps: CallerStep[]; dtx?: boolean },
+) {
   const files = Object.entries(call.audio).map(([name, pcm]) => ({
-    content: pcapOf(Buffer.concat([pcm, TRAILING_SILENCE])),
+    content: pcapOf(call.dtx ? pcm : Buffer.concat([pcm, TRAILING_SILENCE])),
     target: `/tmp/${call.name}-${name}.pcap`,
   }));
   const steps = call.steps.map((step) => ('play' in step ? { play: `/tmp/${call.name}-${step.play}.pcap` } : step));

@@ -1,5 +1,6 @@
 // Endpointing (ADR-014 §2): a caller turn ends after 400 ms of silence that follows at least 200 ms
-// of speech. A 20 ms frame is speech when its RMS level passes a fixed threshold: enough for the
+// of speech, or 400 ms with no frame at all (T-558: a phone in DTX stops RTP). A 20 ms frame is
+// speech when its RMS level passes a fixed threshold: enough for the
 // test line; a real line needs an adaptive noise floor or a VAD model (follow-up).
 import { FRAME_MS } from './audiosocket.ts';
 
@@ -28,34 +29,43 @@ export function rms(pcm: Buffer): number {
   return count === 0 ? 0 : Math.sqrt(sum / count);
 }
 
-/** Feed it every caller frame with its arrival time (ms); it reports speech and finished turns. */
-export function endpointer(options: EndpointOptions, handlers: EndpointHandlers) {
+export interface Endpointer {
+  /** Feed it every caller frame with its arrival time (ms). */
+  push(pcm: Buffer, at: number): void;
+  /** Drops the pending gap timer (the call ended). */
+  stop(): void;
+}
+
+/** Reports speech and finished turns. A turn also ends when no frame arrives for `silenceMs` after
+ * speech: a phone that stops sending RTP in silence (DTX) sends no quiet frames to count. */
+export function endpointer(options: EndpointOptions, handlers: EndpointHandlers): Endpointer {
   const threshold = options.threshold ?? 500;
   const minSpeechMs = options.minSpeechMs ?? 200;
   const silenceMs = options.silenceMs ?? 400;
   const maxTurnMs = options.maxTurnMs ?? 15_000;
-  let frames: Buffer[] = [];
-  let speechMs = 0;
-  let quietMs = 0;
-  let speechEndedAt = 0;
-  return (pcm: Buffer, at: number) => {
+  const turn = { frames: [] as Buffer[], speechMs: 0, quietMs: 0, speechEndedAt: 0 };
+  let gap: NodeJS.Timeout | undefined;
+  const finish = () => {
+    clearTimeout(gap);
+    if (turn.speechMs >= minSpeechMs) handlers.onTurn(Buffer.concat(turn.frames), turn.speechEndedAt);
+    Object.assign(turn, { frames: [], speechMs: 0, quietMs: 0 });
+  };
+  const push = (pcm: Buffer, at: number) => {
     const voiced = rms(pcm) > threshold;
-    if (speechMs === 0 && !voiced) {
-      frames = [...frames.slice(-(PRE_ROLL_FRAMES - 1)), pcm];
+    if (turn.speechMs === 0 && !voiced) {
+      turn.frames = [...turn.frames.slice(-(PRE_ROLL_FRAMES - 1)), pcm];
       return;
     }
-    frames.push(pcm);
+    turn.frames.push(pcm);
     if (voiced) {
-      speechMs += FRAME_MS;
-      quietMs = 0;
-      speechEndedAt = at + FRAME_MS;
-      if (speechMs === minSpeechMs) handlers.onSpeech();
-    } else quietMs += FRAME_MS;
-    const tooLong = frames.length * FRAME_MS >= maxTurnMs;
-    if (quietMs < silenceMs && !tooLong) return;
-    if (speechMs >= minSpeechMs) handlers.onTurn(Buffer.concat(frames), speechEndedAt);
-    frames = [];
-    speechMs = 0;
-    quietMs = 0;
+      turn.speechMs += FRAME_MS;
+      turn.quietMs = 0;
+      turn.speechEndedAt = at + FRAME_MS;
+      if (turn.speechMs === minSpeechMs) handlers.onSpeech();
+    } else turn.quietMs += FRAME_MS;
+    if (turn.quietMs >= silenceMs || turn.frames.length * FRAME_MS >= maxTurnMs) return finish();
+    clearTimeout(gap);
+    gap = setTimeout(finish, silenceMs);
   };
+  return { push, stop: () => clearTimeout(gap) };
 }

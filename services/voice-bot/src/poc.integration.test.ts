@@ -18,7 +18,8 @@ import pg from 'pg';
 import type { StartedTestContainer } from 'testcontainers';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
-import { gatewaySpeech, type HandoffRequest, PHRASES, startVoiceBot, synthesize, type TurnReport, type VoiceBot } from './index.ts';
+import { gatewaySpeech, type HandoffRequest, startVoiceBot, synthesize, type TurnReport, type VoiceBot } from './index.ts';
+import { DEFAULT_CONSENT, openGate } from './test-support/gate.ts';
 import { agentInvites, placeCall, startBotPbx, waitFor, type BotPbx } from './test-support/pbx.ts';
 import { ENGINE, startStt, startTts } from './test-support/runners.ts';
 
@@ -78,15 +79,16 @@ async function startGateway() {
 beforeAll(async () => {
   const [gateway, stt, tts] = await Promise.all([startGateway(), startStt({ repo: REPO, jobsDir: jobs.stt }), startTts({ repo: REPO, jobsDir: jobs.tts })]);
   running.push(stt as StartedTestContainer, tts as StartedTestContainer);
-  const speech = gatewaySpeech(gateway, { jobsDir: jobs.tts, ...BOT_VOICE });
+  const speech = gatewaySpeech(gateway, { jobsDir: jobs.tts });
   for await (const part of speech.reply([{ role: 'user', content: 'سلام' }])) void part; // loads the model
   await speech.transcribe(Buffer.alloc(16_000)); // first STT job
   for (const question of CALLS.flatMap((call) => call.questions)) {
     callerAudio.set(question, await synthesize({ jobsDir: jobs.tts, ...CALLER_VOICE }, question));
   }
-  noticeMs = (await speech.synthesize(PHRASES.notice)).length / 16;
+  noticeMs = (await speech.synthesize(DEFAULT_CONSENT, BOT_VOICE)).length / 16;
   bot = await startVoiceBot({
     speech,
+    calls: openGate(),
     handoff: async (request) => {
       handoffs.push(request);
       await pbx.handoff(request);

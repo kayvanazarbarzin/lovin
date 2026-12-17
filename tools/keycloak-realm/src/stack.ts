@@ -231,6 +231,7 @@ function realmEnvironment(secrets: StackSecrets): Record<string, string> {
     KEYCLOAK_WORKER_CLIENT_SECRET: secrets.workerClientSecret,
     KEYCLOAK_CHANNEL_GATEWAY_CLIENT_SECRET: secret(),
     KEYCLOAK_CTI_GATEWAY_CLIENT_SECRET: secret(),
+    KEYCLOAK_VOICE_BOT_CLIENT_SECRET: secret(),
     KEYCLOAK_EVAL_SERVICE_CLIENT_SECRET: secret(),
     KEYCLOAK_API_SERVICE_CLIENT_SECRET: secret(),
     KEYCLOAK_ADMIN_API_CLIENT_SECRET: secrets.adminApiClientSecret,

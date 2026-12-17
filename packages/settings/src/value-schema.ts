@@ -28,6 +28,7 @@ import { CALL_FOLLOW_UP_KEY, callFollowUpSchema } from './call-follow-up.ts';
 import { SALES_VAT_KEY, salesVatSchema } from './sales-vat.ts';
 import { CONTENT_VIDEO_LIMITS_KEY, contentVideoLimitsSchema } from './content-video.ts';
 import { MONITOR_NOTICE_KEY, monitorNoticeSchema } from './call-monitor.ts';
+import { VOICE_BOT_KEY, voiceBotSchema } from './voice-bot.ts';
 import { PRODUCTION_SAMPLING_KEY, productionSamplingSchema } from './eval-production.ts';
 import { QUALITY_DRIFT_KEY, qualityDriftSchema } from './eval-drift.ts';
 import {
@@ -84,6 +85,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [RECORDING_RETENTION_KEY]: recordingRetentionSchema,
   [TRANSCRIPTION_QUEUES_KEY]: transcriptionQueuesSchema,
   [MONITOR_NOTICE_KEY]: monitorNoticeSchema,
+  [VOICE_BOT_KEY]: voiceBotSchema,
   [AI_MODELS_KEY]: aiModelsSchema,
   [AI_REMOTE_PROVIDER_KEY]: aiRemoteProviderSchema,
   [AI_REFUSAL_TOPICS_KEY]: aiRefusalTopicsSchema,

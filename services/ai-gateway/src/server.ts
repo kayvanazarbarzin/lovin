@@ -1,7 +1,8 @@
 // AI gateway HTTP API (ADR-004 §1). Service tokens only. `POST /v1/chat` streams Server-Sent
 // Events (`delta`, then `done` or `error`); `/v1/embed` and `/v1/rerank` (vectors.ts) and
-// `/v1/transcribe` (transcribe.ts, T-517) answer JSON. Every successful call writes one
-// aiml.response_trace row with the caller's correlation id.
+// `/v1/transcribe` (transcribe.ts, T-517) and the voice bot's `/v1/voice/calls` (voice-calls.ts, T-558)
+// answer JSON. Every successful model call writes one aiml.response_trace row with the caller's
+// correlation id.
 import { randomUUID } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
@@ -20,6 +21,7 @@ import { problem, upstreamSignal, usageJson } from './reply.ts';
 import type { ServerOptions } from './options.ts';
 import { registerTranscribe } from './transcribe.ts';
 import { embed, rerank } from './vectors.ts';
+import { registerVoiceCalls } from './voice-calls.ts';
 
 export type { ServerOptions } from './options.ts';
 
@@ -81,27 +83,14 @@ export function buildServer(options: ServerOptions) {
       return typeof incoming === 'string' && UUID.test(incoming) ? incoming : randomUUID();
     },
   });
-  app.addHook('onRequest', async (request, reply) => {
-    reply.header('x-correlation-id', request.id);
-    if (request.url.startsWith('/health/')) return;
-    const verified = await options.verify(request.headers.authorization);
-    if (verified.ok) {
-      request.tenantId = verified.principal.tenantId;
-      return;
-    }
-    const status = { invalid: 401, forbidden: 403, unavailable: 503 }[verified.reason];
-    return problem(
-      reply,
-      status,
-      verified.reason === 'unavailable' ? 'AUTHN_UNAVAILABLE' : 'AUTHN_FAILED',
-    );
-  });
+  app.addHook('onRequest', (request, reply) => authenticate(options, request, reply));
   app.get('/health/live', async () => ({ status: 'ok', version: options.version ?? null }));
   app.get('/health/ready', (_request, reply) => readiness(options, reply));
   app.post('/v1/chat', (request, reply) => chat(options, request, reply));
   app.post('/v1/embed', (request, reply) => embed(options, request, reply));
   app.post('/v1/rerank', (request, reply) => rerank(options, request, reply));
   registerTranscribe(app, options);
+  registerVoiceCalls(app, options);
   app.setErrorHandler(async (error, _request, reply) => {
     if (error instanceof UpstreamError) return problem(reply, 502, 'UPSTREAM_FAILED');
     const status = (error as { statusCode?: number }).statusCode;
@@ -113,9 +102,28 @@ export function buildServer(options: ServerOptions) {
   return app;
 }
 
+/** Every route but health needs a service token; its tenant and client go on the request. */
+async function authenticate(options: ServerOptions, request: FastifyRequest, reply: FastifyReply) {
+  reply.header('x-correlation-id', request.id);
+  if (request.url.startsWith('/health/')) return;
+  const verified = await options.verify(request.headers.authorization);
+  if (verified.ok) {
+    request.tenantId = verified.principal.tenantId;
+    request.clientId = verified.principal.clientId;
+    return;
+  }
+  const status = { invalid: 401, forbidden: 403, unavailable: 503 }[verified.reason];
+  return problem(
+    reply,
+    status,
+    verified.reason === 'unavailable' ? 'AUTHN_UNAVAILABLE' : 'AUTHN_FAILED',
+  );
+}
+
 declare module 'fastify' {
   interface FastifyRequest {
     tenantId: string;
+    clientId: string;
   }
 }
 

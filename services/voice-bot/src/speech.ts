@@ -28,10 +28,14 @@ export async function transcribe(gateway: GatewayOptions, pcm8k: Buffer): Promis
   return parsed.segments.map((segment) => segment.text.trim()).join(' ').trim();
 }
 
-export interface TtsOptions {
-  jobsDir: string;
+/** A tts-service voice and one of its speakers (the tenant's `cti.voice_bot`). */
+export interface Voice {
   voice: string;
   speaker?: string;
+}
+
+export interface TtsOptions extends Voice {
+  jobsDir: string;
   pollMs?: number;
   waitMs?: number;
 }

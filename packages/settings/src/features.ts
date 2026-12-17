@@ -43,6 +43,7 @@ export const FEATURE_FLAG_DEFINITIONS: readonly SettingDefinition[] = [
     'صف‌های مهارت‌محور، تماس برگشتی سررسیددار و تماس زمان‌بندی‌شده',
   ),
   featureFlag('feature.cti.monitor', 'نظرسنجی پس از تماس و شنود، نجوا و ورود سرپرست به تماس'),
+  featureFlag('feature.cti.voice_bot', 'ربات صوتی فارسی پاسخ‌گوی تماس با انتقال به کارشناس'),
   featureFlag(
     'feature.cti.transcription',
     'رونویسی فارسی تماس‌های ضبط‌شده با حذف اطلاعات شخصی و بازبینی انسانی',

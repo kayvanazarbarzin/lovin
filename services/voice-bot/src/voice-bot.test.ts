@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { frame, frameReader, KIND, uniqueIdOf, uuidText } from './audiosocket.ts';
 import { upsample, wav, wavSamples } from './audio.ts';
 import { actionOf, asksForPerson, cutSentences } from './brain.ts';
@@ -43,7 +43,7 @@ describe('endpointing', () => {
     });
     let at = 0;
     const feed = (pcm: Buffer, count: number) => {
-      for (let index = 0; index < count; index += 1, at += 20) listen(pcm, at);
+      for (let index = 0; index < count; index += 1, at += 20) listen.push(pcm, at);
     };
     feed(tone(0), 15); // silence: only the last 10 frames stay as pre-roll
     feed(tone(3000), 25); // 500 ms of speech
@@ -54,11 +54,30 @@ describe('endpointing', () => {
     expect(turns).toEqual([{ bytes: (10 + 25 + 20) * 320, endedAt: 15 * 20 + 25 * 20 }]);
   });
 
+  it('ends a turn when no frame arrives for 400 ms after speech (a phone in DTX)', () => {
+    vi.useFakeTimers();
+    try {
+      const turns: { bytes: number; endedAt: number }[] = [];
+      const listen = endpointer({}, {
+        onSpeech: () => undefined,
+        onTurn: (pcm, endedAt) => turns.push({ bytes: pcm.length, endedAt }),
+      });
+      for (let index = 0; index < 15; index += 1) listen.push(tone(3000), index * 20);
+      vi.advanceTimersByTime(399);
+      expect(turns).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(turns).toEqual([{ bytes: 15 * 320, endedAt: 300 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('ignores a click shorter than 200 ms', () => {
     const turns: Buffer[] = [];
     const listen = endpointer({}, { onSpeech: () => undefined, onTurn: (pcm) => turns.push(pcm) });
-    for (let index = 0; index < 5; index += 1) listen(tone(3000), index * 20);
-    for (let index = 5; index < 40; index += 1) listen(tone(0), index * 20);
+    for (let index = 0; index < 5; index += 1) listen.push(tone(3000), index * 20);
+    for (let index = 5; index < 40; index += 1) listen.push(tone(0), index * 20);
+    listen.stop();
     expect(turns).toEqual([]);
     expect(rms(tone(3000))).toBe(3000);
   });
