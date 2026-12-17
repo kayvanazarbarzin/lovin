@@ -69,7 +69,9 @@
 | Asterisk / Issabel | GPL-2.0 | ✅ | فقط ارتباط شبکه‌ای (AMI/ARI)؛ بدون link |
 | ClamAV | GPL-2.0 | ✅ | سرویس جدا، بدون link |
 | espeak-ng (تبدیل متن فارسی به واج برای TTS) | GPL-3.0-or-later | ✅ | برنامهٔ جدا داخل کانتینر `tts-service`؛ کد Lavin آن را link نمی‌کند (ADR-014، تأیید مالک 2026-12-17، T-532) |
-| صداهای فارسی Piper و مدل `alifthi/persian-TTS` (وزن‌های VITS) | MIT / CC-BY-4.0 | ⚠️ | نامزدهای TTS در PoC ربات صوتی؛ مالک پس از شنیدن یکی را برمی‌گزیند (ADR-014، T-532)؛ CC-BY-4.0 با ذکر نام سازنده |
+| مدل `alifthi/persian-TTS` (وزن‌های VITS، ONNX) | CC-BY-4.0 | ⚠️ | نامزد TTS ربات صوتی (ADR-014، T-532)؛ داده‌های آموزش طبق کارت مدل CC0/MIT/CC-BY؛ ذکر نام سازنده الزامی (NOTICE سرویس `tts-service`)؛ انتخاب نهایی با مالک پس از شنیدن |
+| onnxruntime | MIT | ✅ | اجرای مدل VITS روی CPU در کانتینر `tts-service` (ADR-014، T-532) |
+| صداهای فارسی Piper (`rhasspy/piper-voices`، fa_IR) | MIT (مخزن) / داده‌ها متفاوت | ❌ | فقط مقایسهٔ شنیداری در PoC؛ برای ارائه نه: فهرست «استفادهٔ تجاری» خود Piper هیچ صدای فارسی را ندارد (amir: حقِ ناشرِ داده نامعلوم؛ ganji، ganji_adabi و reza_ibrahim از lessac با مجوز پژوهشی؛ magnoliasis بی‌مجوز) — بررسی 2026-12-17، T-532 |
 | nodemailer / imapflow / mailparser | MIT-0 / MIT / MIT | ✅ | درایور ایمیل (T-112، تأیید مالک 2026-11-28) |
 | @xmldom/xmldom | MIT | ✅ | خواندن پاسخ XML/SOAP اتصال ERP در `packages/erp` (T-509، تأیید مالک 2026-12-16) |
 | GreenMail (`greenmail/standalone`) | Apache-2.0 | ✅ | فقط تست و پروفایل `mail` |

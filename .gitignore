@@ -61,6 +61,12 @@ output/load/
 infra/compose/stt-models/
 infra/compose/stt-samples/
 infra/compose/stt-jobs/
+# TTS voices, listening samples (pnpm tts:fetch-voices / tts:bench) and its job hand-over directory
+infra/compose/tts-models/
+infra/compose/tts-samples/
+infra/compose/tts-jobs/
+# Voice bot PoC results (pnpm --filter @lavin/voice-bot test:poc)
+infra/compose/voice-bot-poc/
 infra/compose/meet-recordings/
 
 # Installed plugins (pnpm plugin:install): trusted publisher keys, client keys, squid.conf, override

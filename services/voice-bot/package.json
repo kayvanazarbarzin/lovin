@@ -1,0 +1,28 @@
+{
+  "name": "@lavin/voice-bot",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --exclude \"**/*.integration.test.ts\"",
+    "test:integration": "vitest run integration --exclude \"**/poc.integration.test.ts\" --testTimeout=180000 --hookTimeout=600000",
+    "test:poc": "vitest run poc.integration --reporter=verbose --testTimeout=1800000 --hookTimeout=1800000"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@lavin/ai-gateway": "workspace:*",
+    "@lavin/authz": "workspace:*",
+    "@lavin/cti-gateway": "workspace:*",
+    "@lavin/settings": "workspace:*",
+    "@lavin/test-kit": "workspace:*",
+    "@types/pg": "^8.23.1",
+    "pg": "^8.23.1",
+    "testcontainers": "^12.2.2"
+  }
+}

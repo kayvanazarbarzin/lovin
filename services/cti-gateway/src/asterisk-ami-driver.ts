@@ -1,6 +1,7 @@
 // Asterisk over AMI (ADR-005 §CTI 2–3): events on a persistent read-only session
 // (`read=call,agent,cdr,reporting`); call control on short sessions of a separate account with
-// `write=originate,agent`, so the long-lived connection can never change a call. Queue members
+// `write=originate,agent` (`,call` too for `transfer`, the voice bot's hand-off, T-532), so the
+// long-lived connection can never change a call. Queue members
 // (T-520) are `PJSIP/<extension>` — the SIP channel driver of Asterisk 20+ (chan_sip is gone).
 import type { BackoffOptions } from '@lavin/events';
 import { amiOnce, startAmi, type AmiEndpoint } from './ami-client.ts';

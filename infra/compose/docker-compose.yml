@@ -136,6 +136,42 @@ services:
       - ${STT_MODEL_DIR:-./stt-models}:/models
       - ./stt-samples:/samples
 
+  # Persian text to speech (T-532, ADR-014): no network; the voice bot hands sentences over through
+  # ${TTS_JOBS_DIR}. Voices are mounted read-only from ${TTS_MODEL_DIR}, fetched once by
+  # `pnpm tts:fetch-voices`; espeak-ng (GPL-3.0) runs inside as a separate program.
+  tts:
+    profiles: [tts]
+    build:
+      context: ../../services/tts-service
+    image: lavin-tts:local
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs: [/tmp]
+    pids_limit: 128
+    mem_limit: 2g
+    cpus: ${TTS_CPUS:-2}
+    environment:
+      TTS_JOBS_DIR: /jobs
+      TTS_MODEL_DIR: /model
+      TTS_THREADS: ${TTS_CPUS:-2}
+    volumes:
+      - ${TTS_JOBS_DIR:-./tts-jobs}:/jobs
+      - ${TTS_MODEL_DIR:-./tts-models}:/model:ro
+
+  # One-off, with network: the pinned voices, each file checked by sha256.
+  tts-fetch:
+    profiles: [tts-fetch]
+    image: lavin-tts:local
+    build:
+      context: ../../services/tts-service
+    user: root
+    volumes:
+      - ${TTS_MODEL_DIR:-./tts-models}:/models
+
   backup:
     profiles: [backup]
     build:

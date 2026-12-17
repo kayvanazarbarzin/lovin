@@ -22,8 +22,9 @@ owner's hosts, with consent, audit and the existing scopes; a missing bot must n
    as call-back, `handoff`) → TTS → audio back. Caller speech interrupts playback (barge-in).
    Turn texts are redacted as T-522 before storage; no audio is kept beyond the recording policy.
 3. **TTS = new container `tts-service`** (no network, model mounted, like `stt-service`) running a
-   VITS voice on CPU. Candidates to measure: Piper with a Persian voice (voice cards declare MIT;
-   ManaTTS data CC0) and the Persian VITS model `alifthi/persian-TTS` (CC-BY-4.0, attribution).
+   VITS voice on CPU. Candidates to measure: Piper with a Persian voice and the Persian VITS model
+   `alifthi/persian-TTS` (CC-BY-4.0, attribution). Correction (T-532 PoC): Piper's own commercial-use
+   list names no Persian voice (dataset rights unclear or lessac-derived), so Piper is listening-only.
    Both need espeak-ng (GPL-3.0) for phonemes: allowed only as a separate program inside that
    container, never linked into Lavin code. Excluded: MMS-TTS `fas`, OmniVoice weights, VoxCPM2
    Persian (CC-BY-NC), Nava FA (territory-limited, paid).
@@ -57,3 +58,14 @@ owner's hosts, with consent, audit and the existing scopes; a missing bot must n
 4. The bot's tool list and the consent text.
 PoC (T-532 «Done when»): SIPp calls extension 4000 on the test PBX with a recorded Persian question →
 the bot answers; «اپراتور» → transfer to agent 101; report p50/p95 turn latency on CPU and GPU.
+
+## Implementation notes (T-532 PoC, 2026-12-17)
+- Asterisk 20.9 AudioSocket forwards audio only as RTP arrives and does not pass DTMF: key 0 needs
+  an AudioSocket with DTMF frames (newer Asterisk, the voice edge) or a dialplan feature code.
+- The hand-off is AMI `Redirect` (`transfer`), so the PBX control account needs `write=…,call`. The
+  PoC calls the CTI adapter from the bot; production queues a transfer request for cti-gateway, the
+  only process on the phone network, like `call.monitor_request`.
+- The three data tools need the bot's own service principal and permissions (owner decision); until
+  then they hand off with the tool named.
+- A one- or two-word turn close to «اپراتور» / «کارشناس» hands off without the model: GPU STT heard
+  the single word as «اوکراتو» and the model then picked `callback`. Report: `docs/poc/voice-bot.md`.

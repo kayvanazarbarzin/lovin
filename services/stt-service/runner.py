@@ -28,7 +28,8 @@ THREADS = int(os.environ.get('STT_THREADS', '4'))
 # T-544: the GPU image sets cuda/float16; the CPU image keeps cpu/int8.
 DEVICE = os.environ.get('STT_DEVICE', 'cpu')
 COMPUTE_TYPE = os.environ.get('STT_COMPUTE_TYPE', 'int8')
-POLL_SECONDS = 0.25
+# T-532: the voice bot waits on every turn, so it scans more often (STT_POLL_SECONDS=0.02).
+POLL_SECONDS = float(os.environ.get('STT_POLL_SECONDS', '0.25'))
 
 
 class BadAudio(Exception):

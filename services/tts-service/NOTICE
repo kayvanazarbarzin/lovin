@@ -1,0 +1,23 @@
+Lavin text-to-speech service — third-party notices
+
+Voices (mounted at /model; not part of this image):
+  "Persian TTS: a Persian (Farsi) VITS text-to-speech model" — created by Ali Fathi
+    (https://github.com/alifthi), https://huggingface.co/alifthi/persian-TTS
+    (revision 6187d7638c4f22ec8b1ab79a07f7f369ffd94661), ONNX export used unchanged.
+    Licence: Creative Commons Attribution 4.0 International (CC BY 4.0),
+    https://creativecommons.org/licenses/by/4.0/
+    Training data per its model card: Google FLEURS (CC BY 4.0, Conneau et al.), GPTInformal-Persian
+    (CC0), Mana-TTS (CC0), Persian Speech Dataset (MIT); initialised from the Piper base model
+    (MIT) trained on LibriTTS-R (CC BY 4.0, Zen et al.; Koizumi et al.).
+  Piper voice fa_IR-amir-medium, https://huggingface.co/rhasspy/piper-voices
+    (revision 614fc090ceb399b07c52e6c9e4c8cc6523a44b9f): listening comparison in the T-532 PoC
+    only. Piper's commercial-use list (docs/COMMERCIAL_USE.md in OHF-Voice/piper1-gpl) names no
+    Persian voice; this one is not to be shipped.
+
+Software in this image:
+  espeak-ng 1.51 (GPL-3.0-or-later) with espeak-ng-data and libespeak-ng1, run as a separate
+  program (never linked by Lavin code), and the Debian packages they depend on (libpcaudio0,
+  libsonic0, libpulse0, libsndfile1 and others; `dpkg -l` lists them). Each package's licence is in
+  /usr/share/doc/<package>/copyright. Corresponding source: the Debian source packages of the same
+  versions, https://sources.debian.org/src/espeak-ng/ and https://snapshot.debian.org/.
+  ONNX Runtime (MIT), NumPy (BSD-3-Clause and others), CPython (PSF-2.0).

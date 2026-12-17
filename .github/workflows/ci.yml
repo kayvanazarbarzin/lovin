@@ -70,7 +70,9 @@ jobs:
           - { name: browser, run: '--filter @lavin/web test:e2e', ollama: true }
           - { name: worker, run: '--filter @lavin/worker test:integration' }
           - { name: channel-gateway, run: '--filter @lavin/channel-gateway test:integration' }
-          - { name: cti-gateway, run: '--filter @lavin/cti-gateway test:integration' }
+          # T-532: the voice bot's call path on the same test PBX (AudioSocket, hand-off to 101).
+          - name: cti-gateway
+            run: '--no-bail --filter @lavin/cti-gateway --filter @lavin/voice-bot test:integration'
           - { name: crm-adapter, run: '--filter @lavin/crm-adapter test:integration' }
           # T-549: the signed sample plugin installed and run in its sandbox; the sandbox probes.
           - { name: plugins, run: '--filter @lavin/plugin-sample test:integration' }

@@ -1,0 +1,190 @@
+{
+ "engine": "cpu",
+ "ollama": "http://127.0.0.1:11434",
+ "voice": {
+  "voice": "alifthi",
+  "speaker": "fleurs"
+ },
+ "first_audio_ms": {
+  "p50": 7739,
+  "p95": 9384,
+  "count": 10
+ },
+ "stt_ms": {
+  "p50": 6722,
+  "p95": 9384,
+  "count": 10
+ },
+ "llm_first_ms": {
+  "p50": 7693,
+  "p95": 9384,
+  "count": 10
+ },
+ "actions_as_expected": "8/10",
+ "calls": [
+  {
+   "call": "status",
+   "round": 1,
+   "reason": "handoff",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975208-0800-0000-0000-000000000000",
+     "turn": 1,
+     "transcript": "جلو میخواستم به دانا پروندم به کجا رسیده؟",
+     "action": "handoff",
+     "sttMs": 6648.619699999996,
+     "llmFirstMs": 7735.724199999997,
+     "firstAudioMs": 7740.276899999997,
+     "expected": "case_status"
+    }
+   ]
+  },
+  {
+   "call": "complaint",
+   "round": 1,
+   "reason": "create_case",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975208-3600-0000-0000-000000000006",
+     "turn": 1,
+     "transcript": "می خواهم از خدمات شما شکایت کنم.",
+     "action": "create_case",
+     "sttMs": 6735.180699999997,
+     "llmFirstMs": 7680.323400000008,
+     "firstAudioMs": 7681.198799999998,
+     "expected": "create_case"
+    }
+   ]
+  },
+  {
+   "call": "callback",
+   "round": 1,
+   "reason": "callback",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975208-6300-0000-0000-000000000020",
+     "turn": 1,
+     "transcript": "لطفا فردا صبح با من تماس بگیرید.",
+     "action": "callback",
+     "sttMs": 6895.95229999999,
+     "llmFirstMs": 7692.893499999991,
+     "firstAudioMs": 7693.803999999989,
+     "expected": "callback"
+    }
+   ]
+  },
+  {
+   "call": "operator",
+   "round": 1,
+   "reason": "handoff",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975208-9000-0000-0000-000000000034",
+     "turn": 1,
+     "transcript": "سلام، صدای ما را میشنوید.",
+     "action": "answer",
+     "sttMs": 6588.640100000004,
+     "llmFirstMs": 7587.253700000001,
+     "firstAudioMs": 7738.720499999996,
+     "expected": "answer"
+    },
+    {
+     "call": "17975208-9000-0000-0000-000000000034",
+     "turn": 2,
+     "transcript": "اوپراتوپ!",
+     "action": "handoff",
+     "sttMs": 9126.259900000005,
+     "llmFirstMs": 9126.522700000001,
+     "firstAudioMs": 9126.671200000012,
+     "expected": "handoff"
+    }
+   ]
+  },
+  {
+   "call": "status",
+   "round": 2,
+   "reason": "handoff",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975209-5000-0000-0000-000000000048",
+     "turn": 1,
+     "transcript": "جلو میخواستم به دانا پروندم به کجا رسیده؟",
+     "action": "handoff",
+     "sttMs": 6796.015100000019,
+     "llmFirstMs": 7829.070100000012,
+     "firstAudioMs": 7830.156099999993,
+     "expected": "case_status"
+    }
+   ]
+  },
+  {
+   "call": "complaint",
+   "round": 2,
+   "reason": "create_case",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975209-7800-0000-0000-000000000062",
+     "turn": 1,
+     "transcript": "می خواهم از خدمات شما شکایت کنم.",
+     "action": "create_case",
+     "sttMs": 6708.259500000015,
+     "llmFirstMs": 7639.844600000011,
+     "firstAudioMs": 7640.814899999998,
+     "expected": "create_case"
+    }
+   ]
+  },
+  {
+   "call": "callback",
+   "round": 2,
+   "reason": "callback",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975210-0500-0000-0000-000000000076",
+     "turn": 1,
+     "transcript": "لطفا فردا صبح با من تماس بگیرید.",
+     "action": "callback",
+     "sttMs": 6602.257099999988,
+     "llmFirstMs": 7478.779799999989,
+     "firstAudioMs": 7479.7004000000015,
+     "expected": "callback"
+    }
+   ]
+  },
+  {
+   "call": "operator",
+   "round": 2,
+   "reason": "handoff",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975210-3200-0000-0000-000000000090",
+     "turn": 1,
+     "transcript": "سلام، صدای ما را میشنوید.",
+     "action": "answer",
+     "sttMs": 6721.511700000032,
+     "llmFirstMs": 7702.834200000041,
+     "firstAudioMs": 7854.011400000018,
+     "expected": "answer"
+    },
+    {
+     "call": "17975210-3200-0000-0000-000000000090",
+     "turn": 2,
+     "transcript": "اوپراتوپ!",
+     "action": "handoff",
+     "sttMs": 9383.626699999964,
+     "llmFirstMs": 9383.675699999963,
+     "firstAudioMs": 9383.797299999977,
+     "expected": "handoff"
+    }
+   ]
+  }
+ ]
+}

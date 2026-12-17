@@ -1,0 +1,8 @@
+# TTS runner closure (T-532): onnxruntime and NumPy, every wheel pinned by hash (Linux x86_64,
+# CPython 3.12). Installed with --no-deps: onnxruntime's declared flatbuffers, packaging and
+# protobuf serve its model tools, not inference, and are left out on purpose.
+# Regenerate: pip download --no-deps <name==version ...> in the base image, then sha256sum.
+numpy==2.5.5 \
+    --hash=sha256:704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507
+onnxruntime==1.32.0 \
+    --hash=sha256:99e1074c4b2197accd5073052a465361be17b89c093b8ffb6e6bd8f986c52df8

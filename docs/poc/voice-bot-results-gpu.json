@@ -1,0 +1,170 @@
+{
+ "engine": "gpu",
+ "ollama": "http://127.0.0.1:11434",
+ "voice": {
+  "voice": "alifthi",
+  "speaker": "fleurs"
+ },
+ "first_audio_ms": {
+  "p50": 2871,
+  "p95": 3840,
+  "count": 8
+ },
+ "stt_ms": {
+  "p50": 1962,
+  "p95": 3047,
+  "count": 8
+ },
+ "llm_first_ms": {
+  "p50": 2870,
+  "p95": 3839,
+  "count": 8
+ },
+ "actions_as_expected": "6/8",
+ "calls": [
+  {
+   "call": "status",
+   "round": 1,
+   "reason": "case_status",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975205-9600-0000-0000-000000000000",
+     "turn": 1,
+     "transcript": "سلام، میخواستم بدانم پروندم به کجا رسیده؟",
+     "action": "case_status",
+     "sttMs": 2015.9121999999988,
+     "llmFirstMs": 2997.5576999999976,
+     "firstAudioMs": 3001.5342999999993,
+     "expected": "case_status"
+    }
+   ]
+  },
+  {
+   "call": "complaint",
+   "round": 1,
+   "reason": "create_case",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975206-1900-0000-0000-000000000006",
+     "turn": 1,
+     "transcript": "میخواهم از خدمات شما شکایت کنم.",
+     "action": "create_case",
+     "sttMs": 1927.857400000008,
+     "llmFirstMs": 2857.3185999999987,
+     "firstAudioMs": 2858.3359000000055,
+     "expected": "create_case"
+    }
+   ]
+  },
+  {
+   "call": "callback",
+   "round": 1,
+   "reason": "callback",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975206-4100-0000-0000-000000000020",
+     "turn": 1,
+     "transcript": "لطفا فردا صبح با من تماس بگیرید.",
+     "action": "callback",
+     "sttMs": 3046.5129000000015,
+     "llmFirstMs": 3838.8469999999943,
+     "firstAudioMs": 3839.8810999999987,
+     "expected": "callback"
+    }
+   ]
+  },
+  {
+   "call": "operator",
+   "round": 1,
+   "reason": "handoff",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975206-6400-0000-0000-000000000034",
+     "turn": 1,
+     "transcript": "سلام، صدای مرگ را می‌شنوید.",
+     "action": "handoff",
+     "sttMs": 1960.8617000000086,
+     "llmFirstMs": 2852.0376000000106,
+     "firstAudioMs": 2853.0169000000024,
+     "expected": "answer"
+    }
+   ]
+  },
+  {
+   "call": "status",
+   "round": 2,
+   "reason": "case_status",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975206-8600-0000-0000-000000000048",
+     "turn": 1,
+     "transcript": "سلام، میخواستم بدانم پروندم به کجا رسیده؟",
+     "action": "case_status",
+     "sttMs": 1965.8473999999987,
+     "llmFirstMs": 2909.655999999988,
+     "firstAudioMs": 2911.090199999977,
+     "expected": "case_status"
+    }
+   ]
+  },
+  {
+   "call": "complaint",
+   "round": 2,
+   "reason": "create_case",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975207-1000-0000-0000-000000000062",
+     "turn": 1,
+     "transcript": "میخواهم از خدمات شما شکایت کنم.",
+     "action": "create_case",
+     "sttMs": 1969.353999999992,
+     "llmFirstMs": 2933.7146999999823,
+     "firstAudioMs": 2934.597699999984,
+     "expected": "create_case"
+    }
+   ]
+  },
+  {
+   "call": "callback",
+   "round": 2,
+   "reason": "callback",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975207-3300-0000-0000-000000000076",
+     "turn": 1,
+     "transcript": "لطفا فردا صبح با من تماس بگیرید.",
+     "action": "callback",
+     "sttMs": 1932.9905000000144,
+     "llmFirstMs": 2718.694200000027,
+     "firstAudioMs": 2719.415400000027,
+     "expected": "callback"
+    }
+   ]
+  },
+  {
+   "call": "operator",
+   "round": 2,
+   "reason": "handoff",
+   "rang": 1,
+   "turns": [
+    {
+     "call": "17975207-5400-0000-0000-000000000090",
+     "turn": 1,
+     "transcript": "سلام، صدای مرگ را می‌شنوید.",
+     "action": "handoff",
+     "sttMs": 1961.623099999997,
+     "llmFirstMs": 2870.1990000000224,
+     "firstAudioMs": 2871.1873000000196,
+     "expected": "answer"
+    }
+   ]
+  }
+ ]
+}
