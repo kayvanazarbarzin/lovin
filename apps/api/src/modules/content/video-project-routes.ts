@@ -5,7 +5,8 @@
 // preset and timeline with If-Match (412 when stale); `POST /video-projects/{id}/render-jobs` queues
 // a `preview` or `compose` (413 over the limits, 409 without render minutes, 422 for an empty
 // timeline or a source that may not be used — nothing is queued); `GET …/render-jobs` lists them.
-// Another unit's project is "not found".
+// `POST /video-projects/from-script` makes one from a reviewed script draft (T-557, 409 while its
+// current version is an AI version not yet accepted). Another unit's project is "not found".
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
@@ -15,6 +16,7 @@ import { sendProblem } from '../../problem.ts';
 import { assetActor, type ContentDeps } from './asset-http.ts';
 import { ASSET_UPLOAD, ASSET_VIEW } from './assets.ts';
 import { unitAccess } from './brands.ts';
+import { DRAFT_VIEW } from './drafts.ts';
 import type { MediaJobRow } from './media-jobs.ts';
 import {
   createVideoProject,
@@ -27,6 +29,7 @@ import {
   type VideoProjectRow,
 } from './video-projects.ts';
 import { listRenders, queueRender, RENDER_KINDS } from './video-renders.ts';
+import { projectFromScript } from './video-script.ts';
 import { PRESETS } from './video-timeline.ts';
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
@@ -67,6 +70,9 @@ const REFUSALS = {
   VIDEO_TOO_MANY_TRACKS: 413,
   MEDIA_TOO_LARGE: 413,
   VIDEO_MINUTES_EXHAUSTED: 409,
+  DRAFT_NOT_SCRIPT: 422,
+  AI_VERSION_NOT_ACCEPTED: 409,
+  SCRIPT_TOO_LONG: 413,
 } as const;
 
 const toProjectView = ({ tenant_id: _tenant, ...rest }: VideoProjectRow) => ({
@@ -110,6 +116,29 @@ function createRoute(app: App, options: ContentDeps) {
     if (typeof row === 'string')
       return sendProblem(request, reply, { status: REFUSALS[row], code: row });
     return sendProject(reply, row, 201);
+  });
+}
+
+function scriptRoute(app: App, options: ContentDeps) {
+  const image = z.strictObject({ asset_id: z.guid(), version: z.int().min(1) });
+  const body = z.strictObject({
+    draft_id: z.guid(),
+    preset: z.enum(PRESETS),
+    image: image.nullable().default(null),
+  });
+  const schema = { tags, body, response: { 201: projectView } };
+  app.post('/video-projects/from-script', { config: edit, schema }, async (request, reply) => {
+    const actor = assetActor(request);
+    const outcome = actor
+      ? await transaction(options.pool, (tx) => projectFromScript(tx, actor, request.body))
+      : ('missing' as const);
+    if (outcome === 'missing')
+      return sendDenied(options.audit, request, reply, { status: 404, action: DRAFT_VIEW });
+    if (outcome === 'denied')
+      return sendDenied(options.audit, request, reply, { status: 403, action: ASSET_UPLOAD });
+    if (typeof outcome === 'string')
+      return sendProblem(request, reply, { status: REFUSALS[outcome], code: outcome });
+    return sendProject(reply, outcome, 201);
   });
 }
 
@@ -201,6 +230,7 @@ function renderRoutes(app: App, options: ContentDeps) {
 export function videoProjectRoutes(options: ContentDeps): FastifyPluginAsyncZod {
   return async (app) => {
     createRoute(app, options);
+    scriptRoute(app, options);
     readRoutes(app, options);
     updateRoute(app, options);
     renderRoutes(app, options);

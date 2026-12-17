@@ -58,7 +58,8 @@
     ".next-e2e-erp-connector/types/**/*.ts",
     ".next-e2e-deal-lines/types/**/*.ts",
     ".next-e2e-erp-writes/types/**/*.ts",
-    ".next-e2e-videos/types/**/*.ts"
+    ".next-e2e-videos/types/**/*.ts",
+    ".next-e2e-script/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

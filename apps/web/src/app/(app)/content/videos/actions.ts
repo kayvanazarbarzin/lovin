@@ -1,7 +1,8 @@
 'use server';
-// BFF actions of the video editor (T-556): create a project, save it with If-Match (= version),
-// queue a preview or final render and list renders. Only malformed ids are refused here; the API
-// checks permission, unit scope, `feature.content.video_edit`, the timeline and the limits.
+// BFF actions of the video editor (T-556): create a project (or one from a script draft, T-557),
+// save it with If-Match (= version), queue a preview or final render and list renders. Only
+// malformed ids are refused here; the API checks permission, unit scope,
+// `feature.content.video_edit`, the timeline and the limits.
 import type {
   Preset,
   RenderJob,
@@ -19,6 +20,16 @@ export async function createVideoProject(input: {
 }): Promise<Outcome<VideoProject>> {
   if (!UUID.test(input.business_unit_id)) return invalid;
   return callApi('/video-projects', post(input));
+}
+
+export async function createFromScript(input: {
+  draft_id: string;
+  preset: Preset;
+  image: { asset_id: string; version: number } | null;
+}): Promise<Outcome<VideoProject>> {
+  if (!UUID.test(input.draft_id)) return invalid;
+  if (input.image && !UUID.test(input.image.asset_id)) return invalid;
+  return callApi('/video-projects/from-script', post(input));
 }
 
 export async function saveVideoProject(input: {

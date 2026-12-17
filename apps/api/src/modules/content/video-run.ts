@@ -58,21 +58,27 @@ async function writeSources(deps: VideoRunDeps, job: MediaJobRow, dir: string) {
   return (source: PlanSource) => files[plan.sources.findIndex(same(source))] as string;
 }
 
-/** A text card as a transparent PNG of the frame, its text centred in the lower part. */
+/**
+ * A text item as a transparent PNG of the frame, its text centred: a subtitle small in the bottom
+ * band, a card large and ending above that band (a quarter of the height), so both can show.
+ */
 async function drawCard(deps: VideoRunDeps, plan: RenderPlan, layer: PlanLayer, path: string) {
   if (!deps.coverOverlay) throw new Error('MEDIA_COVER_UNAVAILABLE');
   const { width, height } = plan;
   const card = layer.text as NonNullable<PlanLayer['text']>;
-  const [side, top] = [Math.round(width * 0.08), Math.round(height * 0.1)];
+  const subtitle = card.role === 'subtitle';
+  const side = Math.round(width * (subtitle ? 0.06 : 0.08));
+  const top = Math.round(height * 0.1);
+  const bottom = Math.round(height * (subtitle ? 0.04 : 0.25));
   const drawn = await deps.coverOverlay({
-    size: { name: 'card', width, height, safe_area: { top, bottom: top, start: side, end: side } },
+    size: { name: 'card', width, height, safe_area: { top, bottom, start: side, end: side } },
     layout: {
       text_color: card.color,
       accent: card.color,
-      font_size: Math.round(Math.min(width, height) / 14),
+      font_size: Math.round(Math.min(width, height) / (subtitle ? 26 : 14)),
       align: 'center',
     },
-    layers: [{ text: card.text, role: 'title' }],
+    layers: [{ text: card.text, role: subtitle ? 'subtitle' : 'title', backdrop: subtitle }],
     logo: false,
   });
   await writeFile(path, drawn.png);

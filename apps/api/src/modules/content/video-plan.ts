@@ -12,6 +12,8 @@ import {
   type VisualItem,
 } from './video-timeline.ts';
 
+type VisualTextRole = Extract<VisualItem, { type: 'text' }>['role'];
+
 export interface PlanSource {
   asset_id: string;
   version: number;
@@ -21,7 +23,7 @@ export interface PlanLayer {
   type: VisualItem['type'];
   /** The clip's or image's asset version; null for a text card. */
   source: PlanSource | null;
-  text: { text: string; color: string } | null;
+  text: { text: string; color: string; role: VisualTextRole } | null;
   start: number;
   in: number;
   length: number;
@@ -63,7 +65,7 @@ function layerOf(item: VisualItem): PlanLayer {
     return {
       type: 'text',
       source: null,
-      text: { text: item.text, color: item.color },
+      text: { text: item.text, color: item.color, role: item.role },
       in: 0,
       ...timing,
     };

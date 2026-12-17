@@ -15,6 +15,9 @@ export const PRESET_NAMES = {
 } as const satisfies Record<Preset, MessageKey>;
 export const ITEM_TYPES = ['clip', 'image', 'text', 'audio'] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
+/** A text item is a large card or a small subtitle in the bottom band (T-557). */
+export const TEXT_ROLES = ['card', 'subtitle'] as const;
+export type TextRole = (typeof TEXT_ROLES)[number];
 export const MAX_TRACKS = 8;
 export const CROSSFADE = 0.5;
 const MAX_SECONDS = 600;
@@ -26,7 +29,13 @@ interface Placed {
 type Source = { asset_id: string; version: number };
 export type ClipItem = Placed & Source & { type: 'clip'; in: number; out: number; muted?: boolean };
 export type ImageItem = Placed & Source & { type: 'image'; duration: number };
-export type TextItem = Placed & { type: 'text'; text: string; color?: string; duration: number };
+export type TextItem = Placed & {
+  type: 'text';
+  text: string;
+  color?: string;
+  role?: TextRole;
+  duration: number;
+};
 export type AudioItem = Source & {
   type: 'audio';
   start: number;
@@ -70,6 +79,7 @@ export interface EditItem {
   version: number;
   text: string;
   color: string;
+  role: TextRole;
   gap: string;
   in: string;
   out: string;
@@ -128,6 +138,7 @@ export function newItem(type: ItemType, source: Asset | undefined, locale: Local
     version: source?.current_version ?? 1,
     text: '',
     color: '#FFFFFF',
+    role: 'card',
     gap: number(0),
     in: number(0),
     out: number(type === 'audio' ? 10 : 5),
@@ -153,6 +164,7 @@ function editItem(item: VisualItem | AudioItem, previousEnd: number | null, loca
     version: 'version' in item ? item.version : 1,
     text: item.type === 'text' ? item.text : '',
     color: item.type === 'text' ? (item.color ?? '#FFFFFF') : base.color,
+    role: item.type === 'text' ? (item.role ?? 'card') : base.role,
     gap: number(crossfade > 0 ? 0 : item.start - (previousEnd ?? 0)),
     in: 'in' in item ? number(item.in) : base.in,
     out: 'out' in item ? number(item.out) : base.out,
@@ -210,8 +222,10 @@ function apiItem(item: EditItem, start: number, span: Span): VisualItem | AudioI
   if (item.type === 'clip')
     return { type: 'clip', ...source, start, ...range, crossfade, muted: item.muted };
   if (item.type === 'image') return { type: 'image', ...source, start, duration, crossfade };
-  if (item.type === 'text')
-    return { type: 'text', text: item.text.trim(), color: item.color, start, duration, crossfade };
+  if (item.type === 'text') {
+    const text = { text: item.text.trim(), color: item.color, role: item.role };
+    return { type: 'text', ...text, start, duration, crossfade };
+  }
   const gain_db = decibelsOf(item.gain_db) ?? 0;
   return { type: 'audio', ...source, start, ...range, gain_db, ...item.fades };
 }

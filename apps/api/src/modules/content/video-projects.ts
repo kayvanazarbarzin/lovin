@@ -119,7 +119,18 @@ export async function sourceRefusal(
   return total > MAX_SOURCE_BYTES ? ('MEDIA_TOO_LARGE' as const) : null;
 }
 
-async function audit(tx: ClientBase, actor: Actor, row: VideoProjectRow, created: boolean) {
+/** Where a project was made from (T-557: a script draft's version), kept in its audit row. */
+export interface ProjectOrigin {
+  draft_id: string;
+  draft_version: number;
+}
+
+async function audit(
+  tx: ClientBase,
+  actor: Actor,
+  input: { row: VideoProjectRow; created: boolean; origin?: ProjectOrigin | undefined },
+) {
+  const { row, created } = input;
   await writeAudit(tx, {
     tenant_id: actor.access.tenantId,
     actor_type: 'user',
@@ -132,6 +143,7 @@ async function audit(tx: ClientBase, actor: Actor, row: VideoProjectRow, created
       version: Number(row.version),
       preset: row.preset,
       tracks: row.timeline.tracks.length,
+      ...(input.origin ? { origin: input.origin } : {}),
     },
     outcome: 'success',
     correlation_id: actor.correlationId,
@@ -141,7 +153,7 @@ async function audit(tx: ClientBase, actor: Actor, row: VideoProjectRow, created
 export async function createVideoProject(
   tx: ClientBase,
   actor: Actor,
-  input: ProjectInput & { business_unit_id: string },
+  input: ProjectInput & { business_unit_id: string; origin?: ProjectOrigin },
 ) {
   const tenantId = actor.access.tenantId;
   const where = { tenantId, businessUnitId: input.business_unit_id, timeline: input.timeline };
@@ -153,7 +165,7 @@ export async function createVideoProject(
     [tenantId, input.business_unit_id, actor.actorId, input.title, input.preset, input.timeline],
   );
   const row = rows[0] as VideoProjectRow;
-  await audit(tx, actor, row, true);
+  await audit(tx, actor, { row, created: true, origin: input.origin });
   return row;
 }
 
@@ -185,6 +197,6 @@ export async function updateVideoProject(
     [current.id, project.title, project.preset, project.timeline],
   );
   const row = rows[0] as VideoProjectRow;
-  await audit(tx, actor, row, false);
+  await audit(tx, actor, { row, created: false });
   return { kind: 'changed', row };
 }

@@ -81,6 +81,7 @@ describe('video editor model', () => {
                 type: 'text',
                 text: 'سلام',
                 color: '#FFFFFF',
+                role: 'card',
                 start: 0.5,
                 duration: 2,
                 crossfade: 0,
@@ -138,6 +139,20 @@ describe('video editor model', () => {
       [2],
     ]);
     expect(again.timeline.tracks[1]?.items[0]).toMatchObject({ fade_in: 1, fade_out: 0 });
+  });
+
+  it('keeps a text item’s role through the form; a new one is a card (T-557)', () => {
+    const text = { type: 'text', text: 'زیرنویس', start: 0, duration: 2 } as const;
+    const saved: Timeline = {
+      tracks: [{ kind: 'visual', items: [{ ...text, role: 'subtitle' }, { ...text, start: 2 }] }],
+    };
+    const again = timelineOf(editTracks(saved, 'fa'));
+    if (!('timeline' in again)) throw new Error('refused');
+    expect(again.timeline.tracks[0]?.items.map((one) => 'role' in one && one.role)).toEqual([
+      'subtitle',
+      'card',
+    ]);
+    expect(newItem('text', undefined, 'fa').role).toBe('card');
   });
 
   it('names the first problem and where it is', () => {

@@ -2855,6 +2855,45 @@ paths:
         '413': { description: MEDIA_TOO_LARGE }
         '422': { description: 'VALIDATION_FAILED | UNKNOWN_BUSINESS_UNIT | VIDEO_SOURCE_INVALID' }
 
+  /video-projects/from-script:
+    post:
+      tags: [content]
+      summary: پروژهٔ ویدئو از پیش‌نویس اسکریپت ویدئو (ویدئوی قالبی، T-557، ADR-013 §3a)
+      description: >-
+        از نسخهٔ فعلی پیش‌نویس video_script در واحد خودش: هر بلوک متنی (پاراگراف، نقل‌قول، فهرست، فراخوان) یک صحنه؛ طول صحنه = زمان
+        خواندن زیرنویس‌هایش (۱۵ نویسه در ثانیه، هر زیرنویس دست‌کم ۱٫۵ ثانیه، حداکثر ۲ خط ۴۲ نویسه‌ای). لایه‌ها: یک تصویر زیر کل ویدئو
+        (image، وگرنه لوگوی هستهٔ برند تأییدشده اگر تصویرِ قابل‌استفادهٔ همان واحد باشد، وگرنه بی‌تصویر)، کارت متن هر صحنه (عنوان بخش،
+        وگرنه عنوان پیش‌نویس) و زیرنویس‌ها (text با role=subtitle)؛ بیش از ۶۰۰ ثانیه یا ۶۴ آیتم = 413. نسخهٔ هوش مصنوعی که هنوز کسی آن را
+        نپذیرفته رد می‌شود (409). پیش‌نویسی که کاربر نمی‌بیند 404 است؛ بی‌مجوز بارگذاری دارایی در واحد پیش‌نویس 403. هنوز صدای گوینده ندارد.
+      x-permission: content.asset.upload
+      x-feature: feature.content.video_edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [draft_id, preset]
+              properties:
+                draft_id: { type: string, format: uuid }
+                preset: { type: string, enum: ['9:16', '1:1', '16:9'] }
+                image:
+                  type: object
+                  nullable: true
+                  additionalProperties: false
+                  required: [asset_id, version]
+                  properties:
+                    asset_id: { type: string, format: uuid }
+                    version: { type: integer, minimum: 1 }
+      responses:
+        '201': { description: Created (ETag = version), content: { application/json: { schema: { $ref: '#/components/schemas/VideoProject' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: AI_VERSION_NOT_ACCEPTED }
+        '413': { description: 'SCRIPT_TOO_LONG | MEDIA_TOO_LARGE' }
+        '422': { description: 'VALIDATION_FAILED | DRAFT_NOT_SCRIPT | VIDEO_EMPTY | VIDEO_SOURCE_INVALID' }
+
   /video-projects/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -9050,7 +9089,7 @@ components:
       additionalProperties: false
       description: >-
         حداکثر ۸ لایه و ۶۴ آیتم، پایان ≤ ۶۰۰ ثانیه. آیتم‌های تصویری: clip {asset_id, version, start, in, out, crossfade, muted}،
-        image {asset_id, version, start, duration, crossfade}، text {text, color, start, duration, crossfade}؛ آیتم صوتی:
+        image {asset_id, version, start, duration, crossfade}، text {text, color, role (card | subtitle، پیش‌فرض card)، start, duration, crossfade}؛ آیتم صوتی:
         audio {asset_id, version, start, in, out, gain_db, fade_in, fade_out}. لایهٔ اول زیر همه کشیده می‌شود.
       properties:
         tracks:

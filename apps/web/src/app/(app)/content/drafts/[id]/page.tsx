@@ -1,6 +1,7 @@
 // One content draft (T-315): editor, channel preview, versions with diff/rollback and comments;
 // renders with the brand's templates (T-317); the brandguard result of each reviewed version
-// (T-319), shown first so an approver reads it before deciding.
+// (T-319), shown first so an approver reads it before deciding. A video script links to the
+// teleprompter and, for asset uploaders, makes a template video (T-557).
 // A draft outside the caller's scope is "not found", like the API answers.
 import { notFound } from 'next/navigation';
 import type { Asset } from '../../../../../features/content/asset-model.ts';
@@ -15,6 +16,7 @@ import { DraftBrandguard } from '../../../../../features/content/DraftBrandguard
 import { DraftRenders } from '../../../../../features/content/DraftRenders.tsx';
 import { DraftView } from '../../../../../features/content/DraftView.tsx';
 import { TeleprompterLink } from '../../../../../features/content/Teleprompter.tsx';
+import { VideoFromScript } from '../../../../../features/content/VideoFromScript.tsx';
 import type { Render, Template } from '../../../../../features/content/template-model.ts';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import type { Session } from '../../../../../lib/auth/store.ts';
@@ -52,6 +54,17 @@ async function loadParts(
   return { versions, comments, assets, renders, templates, guard };
 }
 
+/** A video script's teleprompter link and, for asset uploaders, its template video (T-557). */
+function ScriptTools(props: { draft: DraftDetail; video: boolean; images: Asset[] }) {
+  if (props.draft.format !== 'video_script') return null;
+  return (
+    <>
+      <TeleprompterLink draftId={props.draft.id} />
+      {props.video ? <VideoFromScript draftId={props.draft.id} images={props.images} /> : null}
+    </>
+  );
+}
+
 export default async function DraftPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!UUID.test(id)) notFound();
@@ -72,13 +85,14 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   const can = {
     edit: canEditDraft(permissions['content.draft.edit'], draft, me?.id),
     comment: Boolean(permissions['content.draft.comment']),
+    video: Boolean(permissions['content.asset.upload']),
   };
   return (
     <main className="flex flex-col gap-4 p-6">
       <h1 className="text-xl font-semibold" dir="auto">
         {draft.title}
       </h1>
-      {draft.format === 'video_script' ? <TeleprompterLink draftId={draft.id} /> : null}
+      <ScriptTools draft={draft} video={can.video} images={images} />
       <DraftBrandguard checks={guard} />
       <DraftView {...{ draft, versions, comments, images, can }} userId={me?.id} />
       <DraftRenders

@@ -105,7 +105,8 @@ export interface CoverSizeParams {
 export interface CoverOverlayInput {
   size: CoverSizeParams;
   layout: { text_color: string; accent: string; font_size: number; align: 'start' | 'center' };
-  layers: { text: string; role: 'title' | 'subtitle'; color?: string }[];
+  /** `backdrop`: a translucent dark box behind the text (video subtitles, T-557). */
+  layers: { text: string; role: 'title' | 'subtitle'; color?: string; backdrop?: boolean }[];
   logo: boolean;
 }
 

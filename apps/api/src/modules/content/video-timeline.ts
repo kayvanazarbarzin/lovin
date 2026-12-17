@@ -2,12 +2,13 @@
 // version's in/out), images and text cards, drawn bottom track first, and audio tracks (gain,
 // fades). On a visual track an item either cuts — it starts at or after the previous item's end —
 // or crossfades: it starts exactly `crossfade` seconds before the previous item ends and fades in
-// over it. Audio items on one track do not overlap. Times are seconds.
+// over it. Audio items on one track do not overlap. Times are seconds. A text item is a card or a
+// subtitle (T-557).
 import { z } from 'zod';
 
 export const MAX_SECONDS = 600;
 export const MAX_TRACKS = 8;
-const MAX_ITEMS = 64;
+export const MAX_ITEMS = 64;
 /** Distinct asset versions one timeline may use (each is copied into the job directory). */
 const MAX_SOURCES = 16;
 const MAX_SOURCE_SECONDS = 3 * 3600;
@@ -42,6 +43,8 @@ const image = z.strictObject({
   duration: span,
   crossfade,
 });
+const TEXT_ROLES = ['card', 'subtitle'] as const;
+// A card is drawn large above the lower band, a subtitle small in it (T-557), so both can show.
 const text = z.strictObject({
   type: z.literal('text'),
   text: cardText,
@@ -49,6 +52,7 @@ const text = z.strictObject({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .default('#FFFFFF'),
+  role: z.enum(TEXT_ROLES).default('card'),
   start: time,
   duration: span,
   crossfade,

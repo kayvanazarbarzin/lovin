@@ -1,12 +1,12 @@
 'use client';
 // One timeline item in the video editor (T-556): its source (an asset of the project's unit that
-// fits the use) or card text and colour, its times in seconds (Persian digits accepted), whether
-// it crossfades into the previous item, and buttons to move or remove it.
+// fits the use) or text, colour and role (card or subtitle, T-557), its times in seconds (Persian
+// digits accepted), whether it crossfades into the previous item, and buttons to move or remove it.
 import { Button, Input } from '@lavin/ui';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useT } from '../shell/LocaleProvider.tsx';
 import type { Asset } from './asset-model.ts';
-import { CROSSFADE, type EditItem } from './video-model.ts';
+import { CROSSFADE, TEXT_ROLES, type EditItem, type TextRole } from './video-model.ts';
 
 export interface ItemProps {
   item: EditItem;
@@ -29,26 +29,37 @@ function Seconds(props: { label: string; value: string; onChange: (value: string
   );
 }
 
+function TextFields(props: ItemProps) {
+  const t = useT();
+  const { item } = props;
+  return (
+    <div className="grid gap-3 sm:grid-cols-[1fr_8rem_10rem]">
+      <Input
+        label={t('video.cardText')}
+        value={item.text}
+        maxLength={200}
+        onChange={(event) => props.onChange({ ...item, text: event.target.value })}
+      />
+      <Input
+        type="color"
+        label={t('video.cardColour')}
+        value={item.color}
+        onChange={(event) => props.onChange({ ...item, color: event.target.value.toUpperCase() })}
+      />
+      <SelectField
+        label={t('video.textRole')}
+        value={item.role}
+        options={TEXT_ROLES.map((role) => ({ value: role, label: t(`video.role.${role}`) }))}
+        onChange={(role) => props.onChange({ ...item, role: role as TextRole })}
+      />
+    </div>
+  );
+}
+
 function SourceField(props: ItemProps) {
   const t = useT();
   const { item } = props;
-  if (item.type === 'text')
-    return (
-      <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
-        <Input
-          label={t('video.cardText')}
-          value={item.text}
-          maxLength={200}
-          onChange={(event) => props.onChange({ ...item, text: event.target.value })}
-        />
-        <Input
-          type="color"
-          label={t('video.cardColour')}
-          value={item.color}
-          onChange={(event) => props.onChange({ ...item, color: event.target.value.toUpperCase() })}
-        />
-      </div>
-    );
+  if (item.type === 'text') return <TextFields {...props} />;
   const pick = (id: string) => {
     const asset = props.choices.find((choice) => choice.id === id);
     props.onChange({ ...item, asset_id: id, version: asset?.current_version ?? item.version });
