@@ -2810,6 +2810,107 @@ paths:
         '413': { description: 'MEDIA_TOO_LARGE | MEDIA_TOO_LONG' }
         '422': { description: MEDIA_NOT_VIDEO }
 
+  /video-projects:
+    post:
+      tags: [content]
+      summary: پروژهٔ ویدئو در یک واحد با preset (۹:۱۶، ۱:۱، ۱۶:۹) و timeline چندلایه (T-555، ADR-013)
+      description: >-
+        timeline حداکثر ۸ لایه دارد — لایهٔ تصویری (قطعهٔ ویدئو با in/out، عکس، کارت متن) و لایهٔ صوتی (gain و fade) —؛ هر آیتم تصویری
+        یا برش است یا crossfade (دقیقاً crossfade ثانیه پیش از پایان آیتم قبلی شروع می‌شود). فقط نسخه‌های دارایی همان واحد که حذف نشده و
+        مجوزشان نگذشته به کار می‌روند.
+      x-permission: content.asset.upload
+      x-feature: feature.content.video_edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [business_unit_id, title, preset]
+              properties:
+                business_unit_id: { type: string, format: uuid }
+                title: { type: string, minLength: 1, maxLength: 200 }
+                preset: { type: string, enum: ['9:16', '1:1', '16:9'] }
+                timeline: { $ref: '#/components/schemas/VideoTimeline' }
+      responses:
+        '201': { description: Created (ETag = version), content: { application/json: { schema: { $ref: '#/components/schemas/VideoProject' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { description: MEDIA_TOO_LARGE }
+        '422': { description: 'VALIDATION_FAILED | UNKNOWN_BUSINESS_UNIT | VIDEO_SOURCE_INVALID' }
+
+  /video-projects/{id}:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: یک پروژهٔ ویدئو با timeline؛ ETag = version (T-555)
+      x-permission: content.asset.view
+      x-feature: feature.content.video_edit
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/VideoProject' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [content]
+      summary: جایگزینی عنوان، preset و timeline با If-Match (T-555)
+      x-permission: content.asset.upload
+      x-feature: feature.content.video_edit
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, preset, timeline]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 200 }
+                preset: { type: string, enum: ['9:16', '1:1', '16:9'] }
+                timeline: { $ref: '#/components/schemas/VideoTimeline' }
+      responses:
+        '200': { description: OK (ETag = version), content: { application/json: { schema: { $ref: '#/components/schemas/VideoProject' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { description: VERSION_CONFLICT }
+        '413': { description: MEDIA_TOO_LARGE }
+        '422': { description: 'VALIDATION_FAILED | VIDEO_SOURCE_INVALID' }
+
+  /video-projects/{id}/render-jobs:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [content]
+      summary: کارهای ساخت یک پروژهٔ ویدئو (پیش‌نمایش و ساخت نهایی) با وضعیت، نتیجه یا خطا (T-555)
+      x-permission: content.asset.view
+      x-feature: feature.content.video_edit
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/VideoRenderJob' } } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [content]
+      summary: صف‌کردن پیش‌نمایش ۳۶۰p یا ساخت نهایی (WebM، VP9 + Opus) در کانتینر بدون شبکه (T-555، ADR-013)
+      description: >-
+        پیش از صف بررسی می‌شود: سقف‌های content.video_limits (مدت و تعداد لایه: 413)، دقیقه‌های ساخت ماه جلالی جاری (409؛ پیش‌فرض صفر یعنی
+        رد)، timeline خالی یا منبعی که دیگر مجاز نیست (422). ساخت نهایی با کیفیت سقف tenant ساخته می‌شود. هر tenant یک کار سنگین در هر لحظه
+        اجرا می‌کند و کار بعدی در صف می‌ماند. خروجی دارایی ویدئوی تازه‌ای در واحد پروژه است که همهٔ نسخه‌های منبع را نام می‌برد.
+      x-permission: content.asset.upload
+      x-feature: feature.content.video_edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: { type: string, enum: [preview, compose] }
+      responses:
+        '202': { description: Queued, content: { application/json: { schema: { $ref: '#/components/schemas/VideoRenderJob' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: VIDEO_MINUTES_EXHAUSTED }
+        '413': { description: 'VIDEO_TOO_LONG | VIDEO_TOO_MANY_TRACKS | MEDIA_TOO_LARGE' }
+        '422': { description: 'VIDEO_EMPTY | VIDEO_SOURCE_INVALID' }
+
   /transcripts/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -8926,6 +9027,49 @@ components:
         attempts: { type: integer }
         error: { type: string, nullable: true, description: 'MEDIA_TIMEOUT | MEDIA_UNREADABLE | MEDIA_FAILED | MEDIA_OUTPUT_TOO_LARGE' }
         result: { type: object, nullable: true, additionalProperties: true, description: '{input: probe, outputs: [{asset_id, duration, width, height}]}' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    VideoTimeline:
+      type: object
+      additionalProperties: false
+      description: >-
+        حداکثر ۸ لایه و ۶۴ آیتم، پایان ≤ ۶۰۰ ثانیه. آیتم‌های تصویری: clip {asset_id, version, start, in, out, crossfade, muted}،
+        image {asset_id, version, start, duration, crossfade}، text {text, color, start, duration, crossfade}؛ آیتم صوتی:
+        audio {asset_id, version, start, in, out, gain_db, fade_in, fade_out}. لایهٔ اول زیر همه کشیده می‌شود.
+      properties:
+        tracks:
+          type: array
+          maxItems: 8
+          items:
+            type: object
+            required: [kind, items]
+            properties:
+              kind: { type: string, enum: [visual, audio] }
+              items: { type: array, maxItems: 64, items: { type: object, additionalProperties: true } }
+    VideoProject:
+      type: object
+      required: [id, business_unit_id, owner_id, title, preset, timeline, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        business_unit_id: { type: string, format: uuid }
+        owner_id: { type: string, format: uuid }
+        title: { type: string }
+        preset: { type: string, enum: ['9:16', '1:1', '16:9'] }
+        timeline: { $ref: '#/components/schemas/VideoTimeline' }
+        version: { type: integer }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    VideoRenderJob:
+      type: object
+      required: [id, video_project_id, kind, status, attempts, error, result, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        video_project_id: { type: string, format: uuid }
+        kind: { type: string, enum: [preview, compose] }
+        status: { type: string, enum: [queued, running, done, failed] }
+        attempts: { type: integer }
+        error: { type: string, nullable: true, description: 'MEDIA_TIMEOUT | MEDIA_UNREADABLE | MEDIA_NOT_VIDEO | MEDIA_FAILED | MEDIA_OUTPUT_TOO_LARGE | VIDEO_SOURCE_INVALID' }
+        result: { type: object, nullable: true, additionalProperties: true, description: '{outputs: [{asset_id, duration, width, height}], sources: [{asset_id, version}]}' }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     SeoKeywordMapping:

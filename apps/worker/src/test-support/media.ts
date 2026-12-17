@@ -12,9 +12,11 @@ export interface AssetFile {
   size?: number;
   fileType: string;
   media: string;
+  /** The asset's kind; a video unless given. */
+  kind?: 'video' | 'audio' | 'image';
 }
 
-/** A video asset whose version 1 is `body` (stored in S3 unless `size` fakes a size). */
+/** An asset (a video unless `file.kind`) whose version 1 is `body` (in S3 unless `size` fakes a size). */
 export async function seedAsset(
   deps: { pool: pg.Pool; store: ObjectStore },
   owner: { tenant: string; unit: string; owner: string; title: string },
@@ -22,8 +24,8 @@ export async function seedAsset(
 ) {
   const { rows } = await deps.pool.query<{ id: string }>(
     `INSERT INTO cntn.asset (tenant_id, business_unit_id, kind, title, owner_id)
-     VALUES ($1, $2, 'video', $3, $4) RETURNING id`,
-    [owner.tenant, owner.unit, owner.title, owner.owner],
+     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [owner.tenant, owner.unit, file.kind ?? 'video', owner.title, owner.owner],
   );
   const id = String(rows[0]?.id);
   const key = `${owner.tenant}/assets/${randomUUID()}`;

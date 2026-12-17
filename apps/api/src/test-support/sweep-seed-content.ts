@@ -30,6 +30,13 @@ export async function seedContent(add: Add, victim: Victim & { account: string }
     publication,
     asset,
     transcript: await seedTranscript(add, victim, asset),
+    videoProject: await add('cntn.video_project', {
+      business_unit_id: victim.unit,
+      owner_id: victim.owner,
+      title: 'ویدئو',
+      preset: '9:16',
+      timeline: JSON.stringify({ tracks: [] }),
+    }),
     ...marketing,
     ...(await seedCampaignWork(add, victim, { ...drafts, ...marketing })),
     ...(await seedAdmin(add, victim)),

@@ -40,6 +40,7 @@ import { batchRoutes } from './draft-batch-routes.ts';
 import { templateRoutes } from './template-routes.ts';
 import { coverRoutes } from './covers.ts';
 import { mediaJobRoutes } from './media-job-routes.ts';
+import { videoProjectRoutes } from './video-project-routes.ts';
 import { transcriptAiRoutes } from './transcript-ai-routes.ts';
 import { transcriptJobRoutes } from './transcript-job-routes.ts';
 import { transcriptRoutes } from './transcript-routes.ts';
@@ -174,6 +175,7 @@ export function contentRoutes(options: ContentOptions): FastifyPluginAsyncZod {
     await app.register(aiCopyRoutes(options));
     await app.register(brandguardRoutes(options));
     await app.register(mediaJobRoutes(options));
+    await app.register(videoProjectRoutes(options));
     await app.register(transcriptRoutes(options));
     await app.register(transcriptJobRoutes(options));
     await app.register(transcriptAiRoutes(options));

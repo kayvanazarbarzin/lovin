@@ -26,6 +26,7 @@ import {
 } from './files.ts';
 import { CALL_FOLLOW_UP_KEY, callFollowUpSchema } from './call-follow-up.ts';
 import { SALES_VAT_KEY, salesVatSchema } from './sales-vat.ts';
+import { CONTENT_VIDEO_LIMITS_KEY, contentVideoLimitsSchema } from './content-video.ts';
 import { MONITOR_NOTICE_KEY, monitorNoticeSchema } from './call-monitor.ts';
 import { PRODUCTION_SAMPLING_KEY, productionSamplingSchema } from './eval-production.ts';
 import { QUALITY_DRIFT_KEY, qualityDriftSchema } from './eval-drift.ts';
@@ -75,6 +76,7 @@ const KEY_SCHEMAS: Record<string, z.ZodType> = {
   [CHANNEL_RATE_LIMITS_KEY]: channelRateLimitsSchema,
   [BROADCAST_CAP_KEY]: broadcastCapSchema,
   [SALES_VAT_KEY]: salesVatSchema,
+  [CONTENT_VIDEO_LIMITS_KEY]: contentVideoLimitsSchema,
   [CHANNEL_FORMATS_KEY]: channelFormatsSchema,
   [SCHEDULE_FREEZE_DEFINITION.key]: scheduleFreezeSchema,
   [CANNED_REPLIES_KEY]: cannedRepliesSchema,

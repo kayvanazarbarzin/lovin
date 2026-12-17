@@ -32,7 +32,7 @@ export interface JobSpec {
 }
 
 const INPUT = ['-nostdin', '-hide_banner', '-loglevel', 'error', '-protocol_whitelist', 'file'];
-const VP9 = [
+export const VP9 = [
   '-c:v',
   'libvpx-vp9',
   '-deadline',
@@ -44,7 +44,7 @@ const VP9 = [
   '-crf',
   '40',
 ];
-const OPUS = ['-c:a', 'libopus', '-b:a', '64k'];
+export const OPUS = ['-c:a', 'libopus', '-b:a', '64k'];
 const CROP_916 = 'crop=trunc(ih*9/16/2)*2:ih';
 const seconds = (value: number) => value.toFixed(3);
 

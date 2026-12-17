@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./task-forms": "./src/task-forms.ts"
+    "./task-forms": "./src/task-forms.ts",
+    "./content-video": "./src/content-video-read.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

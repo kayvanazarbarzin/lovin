@@ -40,6 +40,7 @@ const RESOURCES: [prefix: string, params: Record<string, string>][] = [
   ['/brands/{id}', { id: 'brand', versionId: 'brandCoreVersion' }],
   ['/assets/{id}', { id: 'asset' }],
   ['/transcripts/{id}', { id: 'transcript' }],
+  ['/video-projects/{id}', { id: 'videoProject' }],
   ['/briefs/{id}', { id: 'brief' }],
   ['/ideas/{id}', { id: 'idea' }],
   ['/drafts/{id}', { id: 'draft', number: 'one' }],

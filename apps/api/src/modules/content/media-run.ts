@@ -5,8 +5,9 @@
 // failed result, puts the job back once; the second time it fails with its error. A cover (T-519)
 // first gets its text overlays from the injected renderer, which also says where the text landed
 // for the logo-safe-area check; the job's result carries all of its brand guard checks. Transcript
-// jobs (T-518): a burn-in first gets its subtitle bands; speech to text ends in a transcript. An
-// error while handing over or storing is retried or failed the same way.
+// jobs (T-518): a burn-in first gets its subtitle bands; speech to text ends in a transcript. A
+// video project render (T-555) is handed over and stored by video-run.ts. An error while handing
+// over or storing is retried or failed the same way.
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
@@ -14,26 +15,19 @@ import { join } from 'node:path';
 import type { ObjectStore } from '@lavin/files';
 import type { ClientBase, Pool } from 'pg';
 import { transaction } from '../../db.ts';
-import { logoCheck, mergeChecks, type CoverCheck, type Rect } from './cover-guard.ts';
+import {
+  logoCheck,
+  mergeChecks,
+  type CoverCheck,
+  type CoverOverlay,
+  type CoverOverlayInput,
+  type CoverSizeParams,
+} from './cover-guard.ts';
 import { claimMediaJob, MAX_ATTEMPTS, retryOrFail, type MediaJobRow } from './media-jobs.ts';
 import { burnInHandOver, finishTranscript, type TranscriptRunDeps } from './transcript-run.ts';
+import { finishVideo, videoHandOver } from './video-run.ts';
 
-export interface CoverSizeParams {
-  name: string;
-  width: number;
-  height: number;
-  safe_area: { top: number; bottom: number; start: number; end: number };
-}
-
-export interface CoverOverlayInput {
-  size: CoverSizeParams;
-  layout: { text_color: string; accent: string; font_size: number; align: 'start' | 'center' };
-  layers: { text: string; role: 'title' | 'subtitle'; color?: string }[];
-  logo: boolean;
-}
-
-/** Draws one size's text as a transparent PNG; `boxes` are where the text landed. */
-export type CoverOverlay = (input: CoverOverlayInput) => Promise<{ png: Buffer; boxes: Rect[] }>;
+export type { CoverOverlay, CoverOverlayInput } from './cover-guard.ts';
 
 export interface MediaRunDeps extends TranscriptRunDeps {
   pool: Pool;
@@ -105,6 +99,10 @@ async function coverHandOver(deps: MediaRunDeps, job: MediaJobRow, dir: string) 
 
 async function handOver(deps: MediaRunDeps, job: MediaJobRow, dir: string): Promise<CoverCheck[]> {
   if (job.kind === 'transcript' && !deps.gateway) throw new Error('STT_NOT_CONFIGURED');
+  if (job.video_project_id) {
+    await videoHandOver(deps, job, dir);
+    return [];
+  }
   const { rows } = await deps.pool.query<{ object_key: string }>(
     'SELECT object_key FROM cntn.asset_version WHERE asset_id = $1 AND number = $2',
     [job.asset_id, job.asset_version],
@@ -227,6 +225,7 @@ export async function runMediaJob(deps: MediaRunDeps) {
     if (!result) await retryOrFail(deps.pool, job, 'MEDIA_TIMEOUT');
     else if (!result.ok)
       await retryOrFail(deps.pool, job, result.error.split(':')[0] ?? 'MEDIA_FAILED');
+    else if (job.video_project_id) await finishVideo(deps, job, { dir, result });
     else if (job.kind !== 'transcript') await finish(deps, job, { dir, result, checks });
     else {
       const error = await finishTranscript(deps, job, { dir, result });

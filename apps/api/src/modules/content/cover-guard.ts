@@ -94,3 +94,20 @@ export function mergeChecks(checks: CoverCheck[]): CoverCheck[] {
   }
   return [...byKey.values()];
 }
+
+export interface CoverSizeParams {
+  name: string;
+  width: number;
+  height: number;
+  safe_area: { top: number; bottom: number; start: number; end: number };
+}
+
+export interface CoverOverlayInput {
+  size: CoverSizeParams;
+  layout: { text_color: string; accent: string; font_size: number; align: 'start' | 'center' };
+  layers: { text: string; role: 'title' | 'subtitle'; color?: string }[];
+  logo: boolean;
+}
+
+/** Draws one size's text as a transparent PNG; `boxes` are where the text landed. */
+export type CoverOverlay = (input: CoverOverlayInput) => Promise<{ png: Buffer; boxes: Rect[] }>;

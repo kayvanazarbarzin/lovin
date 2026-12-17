@@ -95,9 +95,10 @@ export async function finishTranscript(
   if (!audio) return 'MEDIA_NO_AUDIO';
   const heard: Transcription | string = await hear(deps, job, join(input.dir, audio.file));
   if (typeof heard === 'string') return heard;
+  const { asset_id: assetId, business_unit_id, tenant_id } = job;
   await transaction(deps.pool, async (tx) => {
     const transcriptId = await insertTranscript(tx, {
-      asset: { id: job.asset_id, business_unit_id: job.business_unit_id, tenant_id: job.tenant_id },
+      asset: { id: String(assetId), business_unit_id, tenant_id },
       language: 'fa',
       mediaJobId: job.id,
       first: {

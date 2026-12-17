@@ -2,7 +2,8 @@
 // version of a video (or audio) asset the caller may upload to in its unit. Limits are checked
 // before queueing: the input's size, the number and length of clips, and — once a probe has
 // measured it — the input's duration. The worker claims a job with a lease; a job whose runner
-// died or failed is taken again once, then fails with its error (MAX_ATTEMPTS = 2).
+// died or failed is taken again once, then fails with its error (MAX_ATTEMPTS = 2). Video project
+// renders (T-555: `preview`, `compose`) are heavy: a tenant runs one at a time, the next waits.
 import type { Queryable } from '@lavin/events';
 import type { ClientBase } from 'pg';
 import { z } from 'zod';
@@ -40,9 +41,11 @@ export interface MediaJobRow {
   id: string;
   tenant_id: string;
   business_unit_id: string;
-  asset_id: string;
-  asset_version: number;
-  kind: MediaJobSpec['kind'] | 'cover';
+  /** The source asset version; null for a video project render, which names its project. */
+  asset_id: string | null;
+  asset_version: number | null;
+  video_project_id: string | null;
+  kind: MediaJobSpec['kind'] | 'cover' | 'preview' | 'compose';
   params: Record<string, unknown>;
   status: 'queued' | 'running' | 'done' | 'failed';
   attempts: number;
@@ -54,7 +57,7 @@ export interface MediaJobRow {
 }
 
 export const JOB_COLUMNS = `j.id, j.tenant_id, j.business_unit_id, j.asset_id, j.asset_version,
-  j.kind, j.params, j.status, j.attempts, j.error, j.result, j.created_by, j.created_at,
+  j.video_project_id, j.kind, j.params, j.status, j.attempts, j.error, j.result, j.created_by, j.created_at,
   j.updated_at`;
 
 /** Why the input may not be queued, or null: too large, or longer than the limit once probed. */
@@ -128,18 +131,32 @@ export async function listMediaJobs(db: Queryable, assetId: string) {
   return rows;
 }
 
-/** The oldest queued job, or a running one whose lease ran out; attempts counts this take. */
+const HEAVY = `('preview', 'compose')`;
+
+/**
+ * The oldest queued job, or a running one whose lease ran out; attempts counts this take. A heavy
+ * job waits while its tenant has another one running; when two workers race for two of a tenant's
+ * heavy jobs, the unique index `media_job_heavy_running_idx` refuses the second claim (none now).
+ */
 export async function claimMediaJob(db: Queryable, leaseMs: number) {
-  const { rows } = await db.query<MediaJobRow>(
-    `UPDATE cntn.media_job AS j SET status = 'running', attempts = j.attempts + 1,
-       lease_until = now() + make_interval(secs => $1::double precision / 1000), updated_at = now()
-      WHERE j.id = (SELECT id FROM cntn.media_job
-                     WHERE status = 'queued' OR (status = 'running' AND lease_until < now())
-                     ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
-      RETURNING ${JOB_COLUMNS}`,
-    [leaseMs],
-  );
-  return rows[0];
+  try {
+    const { rows } = await db.query<MediaJobRow>(
+      `UPDATE cntn.media_job AS j SET status = 'running', attempts = j.attempts + 1,
+         lease_until = now() + make_interval(secs => $1::double precision / 1000), updated_at = now()
+        WHERE j.id = (SELECT q.id FROM cntn.media_job q
+                       WHERE (q.status = 'queued' OR (q.status = 'running' AND q.lease_until < now()))
+                         AND NOT (q.kind IN ${HEAVY} AND EXISTS (
+                           SELECT 1 FROM cntn.media_job r WHERE r.tenant_id = q.tenant_id
+                              AND r.kind IN ${HEAVY} AND r.status = 'running' AND r.id <> q.id))
+                       ORDER BY q.created_at, q.id LIMIT 1 FOR UPDATE SKIP LOCKED)
+        RETURNING ${JOB_COLUMNS}`,
+      [leaseMs],
+    );
+    return rows[0];
+  } catch (error) {
+    if ((error as { code?: string }).code === '23505') return undefined;
+    throw error;
+  }
 }
 
 /** A take that ended without a result: queued again while attempts remain, else failed. */

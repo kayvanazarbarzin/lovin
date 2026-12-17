@@ -18,6 +18,7 @@ export const BODY_OVERRIDES: Record<string, Record<string, unknown>> = {
     holidays: [],
   },
   'PATCH /ai/prompts/{id}': { body: 'متن آزمایشی' },
+  'PUT /video-projects/{id}': { timeline: { tracks: [] } },
   'POST /eval/suites/{id}/rubrics': { rubric: { judges: {}, checks: {} } },
   'POST /campaigns/{id}/costs': {
     period_starts_at: '2031-03-20T20:30:00.000Z',

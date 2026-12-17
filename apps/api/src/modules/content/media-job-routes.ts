@@ -33,8 +33,12 @@ export const jobView = z.object({
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });
+// Jobs listed or queued here are on an asset, so they always name one (the table's CHECK).
 export const toJobView = (row: MediaJobRow) => ({
   ...row,
+  asset_id: String(row.asset_id),
+  asset_version: Number(row.asset_version),
+  kind: row.kind as z.infer<typeof jobView>['kind'],
   created_at: row.created_at.toISOString(),
   updated_at: row.updated_at.toISOString(),
 });

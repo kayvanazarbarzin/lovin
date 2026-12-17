@@ -37,6 +37,7 @@ export const FEATURE_FLAG_DEFINITIONS: readonly SettingDefinition[] = [
   featureFlag('feature.marketing.nurture', 'برنامه‌های پرورش مخاطب (nurture)'),
   featureFlag('feature.content.media', 'برش ویدئو، فریم و تبدیل قالب (FFmpeg)'),
   featureFlag('feature.content.transcripts', 'متن گفتار، زیرنویس فارسی و ترجمهٔ ویدئو'),
+  featureFlag('feature.content.video_edit', 'پروژهٔ ویدئو چندلایه، پیش‌نمایش و ساخت نهایی'),
   featureFlag(
     'feature.cti.queues',
     'صف‌های مهارت‌محور، تماس برگشتی سررسیددار و تماس زمان‌بندی‌شده',
