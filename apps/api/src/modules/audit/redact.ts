@@ -1,4 +1,5 @@
 // Callers supply field names from their domain schema. Keep free text and unknown values private.
+import { isIP } from 'node:net';
 import { z } from 'zod';
 import { dealTransitionRefusal, scoreOverrideReason } from './schema.ts';
 
@@ -109,6 +110,10 @@ const CODE_FIELDS = new Set([
   // ERP calls (T-509): login | customer | product | invoice, and a failure code (http_500 …)
   'step',
   'failure',
+  // break-glass sign-ins (T-563): Keycloak's event type, client and error codes
+  'event_type',
+  'client_id',
+  'keycloak_error',
 ]);
 // AD group names, paths and DNs of group mappings (T-347): ASCII, no address or Persian name.
 const GROUP_REF = /^[A-Za-z0-9 ._,=/-]{1,512}$/;
@@ -136,6 +141,8 @@ const INTEGER_FIELDS = new Set([
   'items',
   'records_changed',
   'records_deleted',
+  // break-glass sign-ins (T-563): Keycloak's event time (epoch ms)
+  'event_time',
 ]);
 // `transcript_deleted` (T-522): whether recording retention removed a call transcript too.
 // `complaint` (T-523): whether the model read a call as a complaint (a label, not the text).
@@ -222,6 +229,8 @@ function safeValue(field: string, value: unknown): unknown {
   }
   if (INTEGER_FIELDS.has(field) && Number.isSafeInteger(value)) return value;
   if (BOOLEAN_FIELDS.has(field) && typeof value === 'boolean') return value;
+  // The address a break-glass sign-in came from (T-563): the reviewer needs it.
+  if (field === 'sign_in_ip' && typeof value === 'string' && isIP(value) !== 0) return value;
   const calendar = calendarValue(field, value);
   if (calendar !== undefined) return calendar;
   if (CODE_FIELDS.has(field) && typeof value === 'string' && CODE.test(value)) return value;

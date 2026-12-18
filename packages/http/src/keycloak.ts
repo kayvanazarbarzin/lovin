@@ -1,7 +1,8 @@
 // Keycloak Admin API adapter for realm `lavin`. Two callers: the operator CLI (`pnpm org:*`, master
 // admin on the local port) and, since T-345, the API admin routes and the worker AD sync as the
 // confidential client lavin-admin-api (service account, owner-approved realm-management roles);
-// since T-347 also local accounts, sessions and the realm mail server; since T-545 plugin clients.
+// since T-347 also local accounts, sessions and the realm mail server; since T-545 plugin clients;
+// since T-563 the sign-in events of the break-glass account (realm-management view-events).
 import { clientOperations } from './keycloak-clients.ts';
 import { identityOperations, type AdminRequest } from './keycloak-identity.ts';
 import { roleOperations } from './keycloak-roles.ts';
@@ -19,6 +20,9 @@ export interface ServiceLogin {
   clientId: string;
   clientSecret: string;
 }
+
+/** Keycloak's page size for `signInEvents`. */
+export const SIGN_IN_PAGE = 100;
 
 export function keycloakDirectory(login: OperatorLogin | ServiceLogin) {
   const request = adminRequest(login);
@@ -42,6 +46,13 @@ export function keycloakDirectory(login: OperatorLogin | ServiceLogin) {
     syncUsers: (id: string) =>
       admin('/user-storage/' + encodeURIComponent(id) + '/sync?action=triggerFullSync', 'POST'),
     clearUsers: () => admin('/clear-user-cache', 'POST'),
+    /** Sign-ins and failed sign-ins of one user since `dateFrom` (yyyy-MM-dd), newest first (T-563). */
+    signInEvents: (userId: string, dateFrom: string, first: number) =>
+      admin(
+        '/events?type=LOGIN&type=LOGIN_ERROR' +
+          `&user=${encodeURIComponent(userId)}&dateFrom=${encodeURIComponent(dateFrom)}` +
+          `&first=${first}&max=${SIGN_IN_PAGE}`,
+      ),
     ...identityOperations(request),
     ...clientOperations(request),
     ...roleOperations(request),

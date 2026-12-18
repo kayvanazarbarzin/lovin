@@ -2,9 +2,11 @@
 // collects: the outbox backlog and its oldest event, open dead letters and JetStream consumer lag
 // per consumer, provider health (channel circuit breakers, PBX connections, the AI gateway's model
 // engines), cases escalated for a missed SLA, and (T-413) the age the backup alert compares: per kind
-// the newest successful backup, and 1.5 × the backup interval. Every source is sampled on its own; a source that
-// cannot be read reports `lavin.ops.sample_ok{source} = 0` instead of stale values. Labels are
-// bounded: consumer names, provider kinds and PBX connection names, never ids, tenants or text.
+// the newest successful backup, and 1.5 × the backup interval; (T-563) break-glass sign-ins recorded
+// in the last 15 minutes. Every source is sampled on its own; a source that cannot be read reports
+// `lavin.ops.sample_ok{source} = 0` instead of stale values. Labels are bounded: consumer names,
+// provider kinds, PBX connection names and outcomes, never ids, tenants or text.
+import { recentBreakGlassSignIns } from '@lavin/api';
 import { STREAM_NAME, type EventBus } from '@lavin/events';
 import { observeGauges, type GaugeSamples } from '@lavin/observability';
 import { BACKUP_SCHEDULE_KEY, readBackupSettings } from '@lavin/settings';
@@ -13,6 +15,8 @@ import type pg from 'pg';
 
 export interface OpsSources {
   pool: pg.Pool;
+  /** The tenant whose break-glass sign-ins the alert counts (T-563). */
+  tenantId: string;
   bus: EventBus;
   /** The send throttle's Valkey (T-212); without it no channel breaker exists to read. */
   valkey: Redis | null;
@@ -29,6 +33,9 @@ const GAUGES = {
   'lavin.consumer.pending': { description: 'Events a JetStream consumer has not acked yet' },
   'lavin.provider.up': { description: '1 when a channel, PBX or AI provider is healthy' },
   'lavin.sla.escalated': { description: 'Open cases escalated after a missed SLA' },
+  'lavin.auth.break_glass_recent': {
+    description: 'Break-glass sign-ins recorded in the last 15 minutes, per outcome',
+  },
   'lavin.ops.sample_ok': { description: '1 when the source of these metrics could be read' },
   'lavin.backup.last_success_timestamp': {
     description: 'Newest successful backup per kind, or when backups were last switched on',
@@ -150,12 +157,27 @@ async function providers(sources: OpsSources): Promise<GaugeSamples> {
   return { 'lavin.provider.up': sampled.flat() };
 }
 
+/** Both outcomes always report, so the series exist before the first sign-in. */
+async function breakGlass(pool: pg.Pool, tenantId: string): Promise<GaugeSamples> {
+  const recent = await recentBreakGlassSignIns(pool, tenantId);
+  return {
+    'lavin.auth.break_glass_recent': [
+      { value: recent.success, labels: { outcome: 'success' } },
+      { value: recent.error, labels: { outcome: 'error' } },
+    ],
+  };
+}
+
 /** Reads every source; one that fails is reported as such and leaves its gauges out. */
 export async function sampleOps(sources: OpsSources): Promise<GaugeSamples> {
   const reads: [string, () => Promise<GaugeSamples>][] = [
     [
       'database',
-      async () => ({ ...(await outbox(sources.pool)), ...(await backups(sources.pool)) }),
+      async () => ({
+        ...(await outbox(sources.pool)),
+        ...(await backups(sources.pool)),
+        ...(await breakGlass(sources.pool, sources.tenantId)),
+      }),
     ],
     ['nats', () => consumers(sources.bus)],
     ['providers', () => providers(sources)],

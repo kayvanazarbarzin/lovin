@@ -10,6 +10,7 @@ export { onRolesChanged } from './realm-roles.ts';
 export { applyMail, mailSender, onMailChanged } from './mail.ts';
 export { iamRoutes, type IamOptions } from './user-routes.ts';
 export { adminDirectory, syncDirectoryWhenDue, type DirectorySyncDeps } from './sync.ts';
+export { recentBreakGlassSignIns, watchBreakGlass } from './break-glass-watch.ts';
 export {
   closeChangeRequest,
   openChangeRequest,

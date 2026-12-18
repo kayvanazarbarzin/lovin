@@ -2,7 +2,7 @@
 
 export interface AdminApi {
   get<T>(path: string): Promise<T>;
-  send(method: 'POST' | 'PUT', path: string, body: unknown): Promise<Response>;
+  send(method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown): Promise<Response>;
 }
 
 export interface LocalUser {

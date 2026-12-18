@@ -59,7 +59,10 @@ export interface Resources {
   reportExport: ExportJobDeps | null;
   /** AI first responder in channel conversations (T-309); null without the AI gateway. */
   aiResponder: AssistDeps | null;
-  /** AD sync (T-345); null without the Keycloak admin client. */
+  /**
+   * AD sync (T-345) and the break-glass sign-in watch (T-563); null without the Keycloak admin
+   * client.
+   */
   directorySync: DirectorySyncDeps | null;
   pollMs: number;
 }

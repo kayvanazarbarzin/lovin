@@ -120,7 +120,9 @@ export {
   adminDirectory,
   iamRoutes,
   onRolesChanged,
+  recentBreakGlassSignIns,
   syncDirectoryWhenDue,
+  watchBreakGlass,
   type DirectorySyncDeps,
 } from './modules/iam/index.ts';
 export {

@@ -1725,6 +1725,7 @@
   "ops.alert.rule.LavinBackupStale": "No recent successful backup",
   "ops.alert.rule.LavinOpsSourceFailing": "An operations metrics source cannot be read",
   "ops.alert.rule.LavinOpsMetricsMissing": "No operations metrics arrive",
+  "ops.alert.rule.LavinBreakGlassSignIn": "Someone signed in, or tried to, with the break-glass account",
   "nav.accounts": "Customer accounts",
   "nav.contacts": "Contacts",
   "nav.customerGroups": "Customer groups",

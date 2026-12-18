@@ -35,6 +35,7 @@ import {
 } from '@lavin/events';
 import { relayEngineEvents } from '@lavin/workflow-facade';
 import { analyticsRefresh } from './analytics-refresh.ts';
+import { breakGlassWatch } from './break-glass-watch.ts';
 import { channelHealth, channelMaintenance } from './channel-jobs.ts';
 import { startExternalJobs } from './external-jobs.ts';
 import { campaignRun } from './campaign-run.ts';
@@ -281,6 +282,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     channelHealth(resources.channels, health),
     inboxSla(resources, health),
     directorySync(resources.directorySync, health),
+    breakGlassWatch(resources.directorySync, health),
     ...channelMaintenance(resources.channels, health),
     ...(resources.external ? startExternalJobs(resources.external, health) : []),
   ];

@@ -226,3 +226,23 @@ tests:
       - eval_time: 20m
         alertname: LavinEvalQualityDrift
         exp_alerts: []
+  - name: a break-glass sign-in fires at once per outcome and resolves 15 minutes after (T-563)
+    interval: 1m
+    input_series:
+      - series: lavin_auth_break_glass_recent{outcome="success"}
+        values: 0x4 1x15 0x10
+      - series: lavin_auth_break_glass_recent{outcome="error"}
+        values: 0x30
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: LavinBreakGlassSignIn
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: LavinBreakGlassSignIn
+        exp_alerts:
+          - exp_labels: { severity: critical, outcome: success }
+            exp_annotations:
+              summary: 'Break-glass account sign-in (success): check it against the usage log.'
+      - eval_time: 25m
+        alertname: LavinBreakGlassSignIn
+        exp_alerts: []

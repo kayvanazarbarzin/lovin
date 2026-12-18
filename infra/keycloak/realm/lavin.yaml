@@ -477,4 +477,5 @@ users:
     serviceAccountClientId: lavin-admin-api
     clientRoles:
       # manage-clients (T-545): one service client per enabled plugin and tenant (ADR-012).
-      realm-management: [view-users, manage-users, manage-realm, manage-clients]
+      # view-events (T-563, owner 2026-12-18): the worker reads the break-glass account's sign-ins.
+      realm-management: [view-users, manage-users, manage-realm, manage-clients, view-events]

@@ -11,13 +11,19 @@ const ACCOUNTS = [
   { tenant_id: 't1', provider: 'plugin', plugin_id: 'acme.sms', down: false },
   { tenant_id: 't1', provider: 'plugin', plugin_id: 'acme.chat', down: false },
 ];
+// Break-glass sign-ins recorded in the last 15 minutes (T-563): two failed, none succeeded.
+const SIGN_INS = [{ outcome: 'error', signins: 2 }];
 
-/** Stubs: the account rows above, no other rows, and a breaker `open_until` per provider (or
- * plugin: the last part of the breaker key). */
+function rows(sql: string) {
+  if (sql.includes('FROM chnl.account')) return ACCOUNTS;
+  if (sql.includes('FROM logs.audit_event')) return SIGN_INS;
+  return [];
+}
+
+/** Stubs: the account and sign-in rows above, no other rows, and a breaker `open_until` per
+ * provider (or plugin: the last part of the breaker key). */
 function sources(openUntil: Record<string, number>): OpsSources {
-  const pool = {
-    query: async (sql: string) => ({ rows: sql.includes('FROM chnl.account') ? ACCOUNTS : [] }),
-  };
+  const pool = { query: async (sql: string) => ({ rows: rows(sql) }) };
   const bus = { manager: { consumers: { list: async function* () {} } } };
   const valkey = {
     time: async () => [String(NOW_MS / 1000), '0'],
@@ -44,5 +50,15 @@ describe('lavin.provider.up for channels', () => {
 
   it('reads the breaker of each plugin (T-548)', async () => {
     expect(await channelUp({ 'acme.chat': NOW_MS + 30_000 })).toMatchObject({ plugin: 0 });
+  });
+});
+
+describe('lavin.auth.break_glass_recent (T-563)', () => {
+  it('reports both outcomes, zero for one without sign-ins', async () => {
+    const samples = await sampleOps(sources({}));
+    expect(samples['lavin.auth.break_glass_recent']).toEqual([
+      { value: 0, labels: { outcome: 'success' } },
+      { value: 2, labels: { outcome: 'error' } },
+    ]);
   });
 });

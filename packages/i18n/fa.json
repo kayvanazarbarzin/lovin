@@ -1725,6 +1725,7 @@
   "ops.alert.rule.LavinBackupStale": "پشتیبان‌گیری موفق تازه‌ای انجام نشده است",
   "ops.alert.rule.LavinOpsSourceFailing": "منبع سنجه‌های عملیاتی خوانده نمی‌شود",
   "ops.alert.rule.LavinOpsMetricsMissing": "سنجه‌های عملیاتی دریافت نمی‌شوند",
+  "ops.alert.rule.LavinBreakGlassSignIn": "کسی با حساب اضطراری وارد شد یا تلاش کرد وارد شود",
   "nav.accounts": "حساب‌های مشتری",
   "nav.contacts": "مخاطبان",
   "nav.customerGroups": "گروه‌های مشتری",

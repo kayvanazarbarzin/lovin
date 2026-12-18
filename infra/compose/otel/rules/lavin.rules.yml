@@ -117,6 +117,18 @@ groups:
           severity: critical
         annotations:
           summary: No operations metrics arrive; the worker or its telemetry export is down.
+  - name: lavin-security
+    rules:
+      - alert: LavinBreakGlassSignIn
+        # T-563 (PRD AT-02): the worker records every Keycloak sign-in and failed sign-in of the
+        # break-glass account in the audit log (/admin/audit, action auth.break_glass.sign_in) and
+        # exports how many it recorded in the last 15 minutes. One is enough, at once; the alert
+        # resolves 15 minutes after the last. Every use must match an entry in the usage log.
+        expr: max by (outcome) (lavin_auth_break_glass_recent) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Break-glass account sign-in ({{ $labels.outcome }}): check it against the usage log.'
   - name: lavin-ai-quality
     rules:
       - alert: LavinEvalQualityDrift

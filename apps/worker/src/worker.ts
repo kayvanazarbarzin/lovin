@@ -225,7 +225,13 @@ interface OpsInput {
 /** The health port, with Alertmanager's webhook, and the metrics the alert rules read (T-412, T-525). */
 async function startOps(config: WorkerConfig, input: OpsInput, log: Log) {
   const { lavin, bus, valkey, health } = input;
-  const metrics = startOpsMetrics({ pool: lavin, bus, valkey, aiGatewayUrl: config.aiGatewayUrl });
+  const metrics = startOpsMetrics({
+    pool: lavin,
+    tenantId: config.tenantId,
+    bus,
+    valkey,
+    aiGatewayUrl: config.aiGatewayUrl,
+  });
   const quality = startQualityMetrics({ pool: lavin, tenantId: config.tenantId });
   const served = await serveHealth(
     () => ({ ...health.snapshot({ nats: !bus.connection.isClosed() }), version: config.version }),
