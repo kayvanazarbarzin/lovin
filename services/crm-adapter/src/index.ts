@@ -20,4 +20,5 @@ export {
 } from './repository.ts';
 export { CORE_MODULES, ensureCrmSchema } from './schema.ts';
 export { inScope, scopeQuery } from './scope.ts';
+export { assignUnits } from './units.ts';
 export { clientCredentialsToken, CORTEZA_CLIENT_SECRET } from './token.ts';

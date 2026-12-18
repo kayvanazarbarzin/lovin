@@ -165,7 +165,7 @@ async function create(
 const STALE = /modified by someone else/i;
 
 type RecordTarget = { entity: CrmEntity; id: string };
-type Change = { fields: Record<string, unknown>; ownerUserId?: string };
+type Change = { fields: Record<string, unknown>; ownerUserId?: string; businessUnitId?: string };
 
 async function changeRecord(
   ctx: Context,
@@ -182,7 +182,11 @@ async function changeRecord(
     if (!next) return null;
     const values = [
       ...toCorteza(module, { ...current.fields, ...next.fields }),
-      ...ownershipValues({ ...current, ownerUserId: next.ownerUserId ?? current.ownerUserId }),
+      ...ownershipValues({
+        ...current,
+        ownerUserId: next.ownerUserId ?? current.ownerUserId,
+        businessUnitId: next.businessUnitId ?? current.businessUnitId,
+      }),
     ];
     const write = { values, ownedBy: raw.ownedBy, updatedAt: raw.updatedAt };
     const saved = await ctx.client
@@ -229,6 +233,23 @@ async function derive(
     const changed = fields && Object.entries(fields).some(([k, v]) => record.fields[k] !== v);
     return changed ? { fields } : null;
   });
+}
+
+/**
+ * Worker-only (T-566): a live record of `teamId` without a business unit gets the team's unit.
+ * A record that has a unit, moved team or was deleted meanwhile is left alone (false).
+ */
+async function assignUnit(
+  ctx: Context,
+  target: RecordTarget & { tenantId: string },
+  unit: { teamId: string; businessUnitId: string },
+) {
+  const saved = await changeRecord(ctx, target, (record) =>
+    record.tenantId === target.tenantId && record.teamId === unit.teamId && !record.businessUnitId
+      ? { fields: {}, businessUnitId: unit.businessUnitId }
+      : null,
+  );
+  return saved !== null;
 }
 
 /** Soft delete (Corteza keeps the record; `restore` brings it back). Null = absent or out of scope. */
@@ -280,6 +301,10 @@ export function cortezaCrm(
       derive(ctx, tenantId, { entity: 'lead', id }, (fields) => scoreChange(score(fields))),
     setDealAmount: (tenantId: string, id: string, amount: number) =>
       derive(ctx, tenantId, { entity: 'deal', id }, () => ({ amount })),
+    assignUnit: (
+      target: RecordTarget & { tenantId: string },
+      unit: { teamId: string; businessUnitId: string },
+    ) => assignUnit(ctx, target, unit),
     create: (
       access: Access,
       entity: CrmEntity,

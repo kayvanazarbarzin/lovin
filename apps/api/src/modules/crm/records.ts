@@ -17,6 +17,7 @@ import { transaction } from '../../db.ts';
 import { sendProblem } from '../../problem.ts';
 import { writeAudit } from '../audit/index.ts';
 import { ACCOUNT_FIELD_SCHEMAS, ACCOUNT_FIELDS } from './accounts.ts';
+import { businessUnitOf } from './intake.ts';
 import type { CrmOptions } from './options.ts';
 
 export interface RecordKind {
@@ -181,7 +182,9 @@ export async function createRecord(
 ) {
   const access = exchange.request.access as Access;
   const actorId = access.userId ?? exchange.request.principal?.subject ?? '';
-  const owner = { teamId: access.teamIds[0] ?? null, ownerUserId: actorId };
+  const teamId = access.teamIds[0] ?? null;
+  const businessUnitId = await businessUnitOf(options.pool, access, teamId);
+  const owner = { teamId, ownerUserId: actorId, businessUnitId };
   const record = await options.crm.create(
     access,
     exchange.kind.entity,

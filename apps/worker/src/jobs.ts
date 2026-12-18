@@ -21,6 +21,7 @@ import {
   SEND_REQUESTED_EVENT,
 } from '@lavin/channel-gateway';
 import {
+  assignUnits,
   reconcileEntity,
   syncEntity,
   type CrmEntity,
@@ -73,6 +74,7 @@ const KNOWLEDGE_IDLE_MS = 5_000;
 const INBOX_SLA_MS = 30_000;
 const INBOX_SLA_BATCH = 100;
 const CRM_ENTITIES: CrmEntity[] = ['lead', 'account', 'contact', 'deal'];
+const UNIT_ENTITIES: CrmEntity[] = ['account', 'contact'];
 
 function engineRelay(resources: Resources, health: Health): Running | null {
   const { engine, lavin, tenantId } = resources;
@@ -183,13 +185,17 @@ function crmProjector(resources: Resources, health: Health): Running | null {
   });
 }
 
-/** ADR-006 §4: count check per entity, full re-read on a mismatch. */
+/**
+ * ADR-006 §4: count check per entity, full re-read on a mismatch. T-566: every run, from boot on,
+ * also gives contacts and accounts with a team but no business unit their team's unit.
+ */
 function crmReconciliation(resources: Resources, health: Health): Running | null {
   const target = projectionTarget(resources);
   if (!target) return null;
   let started = false;
   return startLoop({
     step: async () => {
+      for (const entity of UNIT_ENTITIES) await assignUnits(target, entity);
       // First run after one interval: at boot the projector is still catching up.
       if (started) for (const entity of CRM_ENTITIES) await reconcileEntity(target, entity);
       started = true;

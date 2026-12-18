@@ -57,9 +57,9 @@ async function otherUnitTeam() {
 }
 
 /**
- * An analyst of the sales unit. Corteza contacts carry no business unit yet, so the analyst also
- * views team A as a `viewer` to open team A's contact; team B's deal is then visible only through
- * the business-unit grant.
+ * An analyst of the sales unit who also views team A as a `viewer` (written before T-566, when
+ * contacts carried no business unit), so team B's deal is visible only through the business-unit
+ * grant.
  */
 async function analyst() {
   const { rows } = await pool.query<{ business_unit_id: string }>(

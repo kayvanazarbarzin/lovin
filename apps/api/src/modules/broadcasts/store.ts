@@ -70,14 +70,21 @@ export async function usableAccount(tx: ClientBase, tenantId: string, accountId:
 }
 
 /** How many of the ids are live contacts this principal may view. */
+/** A contact's business unit is its team's (T-566); one CRM owner is both assignee and owner. */
 async function visibleContacts(tx: ClientBase, access: Access, ids: string[]) {
   const filter = scopeFilter(access, 'crm.contact.view', {
-    columns: { tenant: 'tenant_id', team: 'team_id', owner: 'owner_user_id' },
+    columns: {
+      tenant: 'r.tenant_id',
+      team: 'r.team_id',
+      businessUnit: 't.business_unit_id',
+      assignee: 'r.owner_user_id',
+      owner: 'r.owner_user_id',
+    },
     firstParameter: 2,
   });
   const { rows } = await tx.query<{ count: string }>(
-    `SELECT count(*) FROM sale.crm_record
-      WHERE entity = 'contact' AND NOT deleted AND record_id = ANY($1) AND ${filter.text}`,
+    `SELECT count(*) FROM sale.crm_record r LEFT JOIN orgs.team t ON t.id = r.team_id
+      WHERE r.entity = 'contact' AND NOT r.deleted AND r.record_id = ANY($1) AND ${filter.text}`,
     [ids, ...filter.values],
   );
   return Number(rows[0]?.count ?? 0);

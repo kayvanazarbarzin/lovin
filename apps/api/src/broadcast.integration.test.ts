@@ -38,13 +38,14 @@ async function insertRow<T>(sql: string, values: unknown[]) {
   return rows[0]?.id as T;
 }
 
-/** A CRM contact in the projection, visible to the team. */
-async function contact(team: string, email: string) {
+/** A CRM contact in the projection, visible to the team (and to its owner, when given). */
+async function contact(team: string, email: string, owner: string | null = null) {
   const id = String(++contactSeq);
   await pool.query(
-    `INSERT INTO sale.crm_record (tenant_id, entity, record_id, revision, team_id, fields, changed_at)
-     VALUES ($1, 'contact', $2, 1, $3, $4, now())`,
-    [tenant, id, team, { title: 'مخاطب', email }],
+    `INSERT INTO sale.crm_record
+       (tenant_id, entity, record_id, revision, team_id, owner_user_id, fields, changed_at)
+     VALUES ($1, 'contact', $2, 1, $3, $4, $5, now())`,
+    [tenant, id, team, owner, { title: 'مخاطب', email }],
   );
   return id;
 }
@@ -306,6 +307,16 @@ describe('broadcast', () => {
     });
     expect((await call(people.creator, `/${id}`)).json()).toMatchObject({
       recipients: { requested: 2, opted_out: 2, no_consent: 1, frequency_cap: 1 },
+    });
+  });
+
+  it('T-566 lets a sales agent address their own contact, not a teammate’s', async () => {
+    const own = await contact(teamA, 'own@example.ir', people.agent.id);
+    const teammate = await contact(teamA, 'mate@example.ir', people.creator.id);
+    expect((await draft(people.agent, [own])).statusCode).toBe(201);
+    expect((await draft(people.agent, [teammate])).json()).toMatchObject({
+      status: 422,
+      code: 'CONTACT_NOT_FOUND',
     });
   });
 });

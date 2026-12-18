@@ -7,14 +7,18 @@ import { recordAggregateId, type CrmRecord } from '@lavin/crm-adapter';
 import type { ClientBase, Pool } from 'pg';
 import { compileRule, type GroupRule } from './group-rules.ts';
 
+// An account's business unit is its team's (T-566), as for deals (T-564): the projection has no
+// unit column and teams never change unit.
 const SCOPE_COLUMNS = {
   tenant: 'r.tenant_id',
   team: 'r.team_id',
+  businessUnit: 't.business_unit_id',
   assignee: 'r.owner_user_id',
   owner: 'r.owner_user_id',
 };
 const NAME = "coalesce(r.fields->>'title', '')";
 const LIVE = "r.tenant_id = $1 AND r.entity = 'account' AND NOT r.deleted";
+const TEAM_JOIN = 'LEFT JOIN orgs.team t ON t.id = r.team_id';
 
 function accountScope(access: Access, first: number) {
   return scopeFilter(access, 'crm.account.view', { columns: SCOPE_COLUMNS, firstParameter: first });
@@ -39,7 +43,8 @@ export async function previewAccounts(pool: Pool, access: Access, rule: GroupRul
   const compiled = compileRule(rule, 2, 'r.');
   const scope = accountScope(access, 2 + compiled.values.length);
   const { rows } = await pool.query<{ record_id: string; name: string; total: string }>(
-    `SELECT r.record_id, ${NAME} AS name, count(*) OVER () AS total FROM sale.crm_record r
+    `SELECT r.record_id, ${NAME} AS name, count(*) OVER () AS total
+       FROM sale.crm_record r ${TEAM_JOIN}
       WHERE ${LIVE} AND ${compiled.text}
         AND ${scope.text}
       ORDER BY 2, 1 LIMIT 50`,
@@ -59,7 +64,7 @@ export async function memberCounts(pool: Pool, access: Access) {
   const { rows } = await pool.query<{ group_id: string; members: number }>(
     `SELECT m.group_id, count(*)::int AS members FROM sale.customer_group_member m
        JOIN sale.crm_record r ON r.tenant_id = m.tenant_id AND r.entity = 'account'
-        AND r.record_id = m.record_id
+        AND r.record_id = m.record_id ${TEAM_JOIN}
       WHERE ${LIVE} AND m.member AND ${scope.text} GROUP BY m.group_id`,
     [access.tenantId, ...scope.values],
   );
@@ -79,7 +84,7 @@ export async function groupMembers(pool: Pool, access: Access, query: MemberQuer
   const { rows } = await pool.query<{ record_id: string; name: string; manual: string | null }>(
     `SELECT r.record_id, ${NAME} AS name, m.manual FROM sale.customer_group_member m
        JOIN sale.crm_record r ON r.tenant_id = m.tenant_id AND r.entity = 'account'
-        AND r.record_id = m.record_id
+        AND r.record_id = m.record_id ${TEAM_JOIN}
       WHERE ${LIVE} AND m.group_id = $2
         AND (CASE WHEN $3 THEN m.manual = 'exclude' ELSE m.member END)
         AND ($4::text IS NULL OR (${NAME}, r.record_id) > ($4, $5)) AND ${scope.text}
@@ -137,6 +142,7 @@ interface ProjectedAccount {
   record_id: string;
   revision: number;
   team_id: string | null;
+  business_unit_id: string | null;
   owner_user_id: string | null;
   fields: Record<string, unknown>;
   created: Date;
@@ -148,9 +154,10 @@ export async function groupAccountPage(pool: Pool, access: Access, query: Accoun
   const where = pageConditions(query, values);
   const scope = accountScope(access, values.length + 1);
   const { rows } = await pool.query<ProjectedAccount>(
-    `SELECT r.record_id, r.revision, r.team_id, r.owner_user_id, r.fields, ${CREATED} AS created
+    `SELECT r.record_id, r.revision, r.team_id, t.business_unit_id, r.owner_user_id, r.fields,
+            ${CREATED} AS created
        FROM sale.crm_record r JOIN sale.customer_group_member m ON m.tenant_id = r.tenant_id
-        AND m.group_id = $2 AND m.record_id = r.record_id AND m.member
+        AND m.group_id = $2 AND m.record_id = r.record_id AND m.member ${TEAM_JOIN}
       WHERE ${[LIVE, ...where, scope.text].join(' AND ')}
       ORDER BY ${CREATED} DESC, r.record_id DESC LIMIT ${query.limit + 1}`,
     [...values, ...scope.values],
@@ -162,7 +169,7 @@ export async function groupAccountPage(pool: Pool, access: Access, query: Accoun
     revision: row.revision,
     tenantId: access.tenantId,
     teamId: row.team_id,
-    businessUnitId: null,
+    businessUnitId: row.business_unit_id,
     ownerUserId: row.owner_user_id,
     fields: row.fields,
     createdAt: row.created.toISOString(),
