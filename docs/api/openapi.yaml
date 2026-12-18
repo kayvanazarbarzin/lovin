@@ -7144,8 +7144,8 @@ components:
       required: [id, template, params, subject, text, read_at, created_at]
       properties:
         id: { type: string, format: uuid }
-        template: { type: string, enum: [case.escalated] }
-        params: { type: object, additionalProperties: { type: string } }
+        template: { type: string, enum: [case.escalated, content.mentioned, task.mentioned, knowledge.gate_failed, call.monitored] }
+        params: { type: object, additionalProperties: { type: string }, description: 'شناسه‌های موضوع اعلان: case_id، draft_id، task_id یا document_id' }
         subject: { type: string }
         text: { type: string }
         read_at: { type: [string, 'null'], format: date-time }

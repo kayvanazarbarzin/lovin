@@ -1,8 +1,11 @@
-// App shell for signed-in pages: header with language switcher, sign-out and permission-aware
-// navigation, in the user's language (T-342). There is no global search box until search exists
+// App shell for signed-in pages: header with the notification bell (T-568), language switcher,
+// sign-out and permission-aware navigation, in the user's language (T-342). There is no global search box until search exists
 // (no placeholder UI).
+import type { Translate } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import type { ReactNode } from 'react';
+import { loadUnreadCount } from '../../features/notifications/load.ts';
+import { NotificationBell } from '../../features/notifications/NotificationBell.tsx';
 import { frameSourcePolicy } from '../../features/plugins/model.ts';
 import { loadPluginUi } from '../../features/plugins/slots.ts';
 import { LanguageSwitcher } from '../../features/shell/LanguageSwitcher.tsx';
@@ -12,11 +15,40 @@ import { loadMe } from '../../lib/me.ts';
 import { visibleNavigation } from '../../lib/navigation.ts';
 import { currentSession } from '../../lib/session.ts';
 
+/** Bell, language, the user's name and sign-out. */
+function HeaderTools(props: {
+  unread: number;
+  name: string | undefined;
+  csrf: string;
+  t: Translate;
+}) {
+  const { unread, name, csrf, t } = props;
+  return (
+    <div className="flex items-center gap-3">
+      {/* Remounted with a fresh count when the server's count changes (marked read). */}
+      <NotificationBell key={unread} unread={unread} />
+      <LanguageSwitcher />
+      {name ? <span className="text-sm text-muted">{name}</span> : null}
+      <form method="post" action="/auth/logout">
+        <input type="hidden" name="csrf" value={csrf} />
+        <Button type="submit" variant="secondary" size="sm">
+          {t('auth.signOut')}
+        </Button>
+      </form>
+    </div>
+  );
+}
+
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await currentSession();
   // Without a session the page itself redirects to the login.
   if (!session) return children;
-  const [me, t, plugins] = await Promise.all([loadMe(), getT(), loadPluginUi()]);
+  const [me, t, plugins, unread] = await Promise.all([
+    loadMe(),
+    getT(),
+    loadPluginUi(),
+    loadUnreadCount(),
+  ]);
   const pluginLinks = plugins.nav.map((entry) => ({
     href: `/plugins/${entry.plugin_id}`,
     name: entry.name,
@@ -29,16 +61,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <a href="/" className="text-lg font-semibold text-ink">
           {t('app.title')}
         </a>
-        <div className="flex items-center gap-3">
-          <LanguageSwitcher />
-          {me?.display_name ? <span className="text-sm text-muted">{me.display_name}</span> : null}
-          <form method="post" action="/auth/logout">
-            <input type="hidden" name="csrf" value={session.csrf} />
-            <Button type="submit" variant="secondary" size="sm">
-              {t('auth.signOut')}
-            </Button>
-          </form>
-        </div>
+        <HeaderTools unread={unread} name={me?.display_name} csrf={session.csrf} t={t} />
       </header>
       <div className="flex flex-1">
         <aside className="w-56 shrink-0 border-e border-line bg-surface">

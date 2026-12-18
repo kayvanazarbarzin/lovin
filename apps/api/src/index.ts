@@ -8,6 +8,7 @@ export {
   refreshSalesAnalytics,
 } from './modules/crm/index.ts';
 export { slaDueHandler, supportRoutes } from './modules/support/index.ts';
+export { notifyRoutes } from './modules/notify/index.ts';
 export { KnowledgeGateError, runKnowledgeGate, type KnowledgeGateDeps } from './knowledge-gate.ts';
 export {
   ProductionEvalError,

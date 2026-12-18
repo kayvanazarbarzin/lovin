@@ -8,6 +8,7 @@ describe('permission-aware navigation', () => {
   it('a sales agent sees the lead and deal links and no admin link (T-540, T-541)', () => {
     expect(hrefs({ 'crm.lead.view': 'assigned', 'crm.deal.view': 'own' })).toEqual([
       '/',
+      '/notifications',
       '/crm/leads',
       '/crm/deals',
     ]);
@@ -16,6 +17,7 @@ describe('permission-aware navigation', () => {
   it('CRM grants in any scope show the account and contact links (T-539)', () => {
     expect(hrefs({ 'crm.account.view': 'assigned', 'crm.contact.view': 'team' })).toEqual([
       '/',
+      '/notifications',
       '/crm/accounts',
       '/crm/contacts',
     ]);
@@ -24,6 +26,7 @@ describe('permission-aware navigation', () => {
   it('a customer-group grant shows the groups link (T-537)', () => {
     expect(hrefs({ 'crm.account.view': 'team', 'crm.group.view': 'tenant' })).toEqual([
       '/',
+      '/notifications',
       '/crm/accounts',
       '/crm/groups',
     ]);
@@ -32,36 +35,40 @@ describe('permission-aware navigation', () => {
   it('a tenant-wide settings grant shows the settings, system and identity links; a team grant does not', () => {
     expect(hrefs({ 'admin.settings.view': 'tenant' })).toEqual([
       '/',
+      '/notifications',
       '/admin/settings',
       '/admin/system',
       '/admin/identity',
     ]);
-    expect(hrefs({ 'admin.settings.view': 'team' })).toEqual(['/']);
+    expect(hrefs({ 'admin.settings.view': 'team' })).toEqual(['/', '/notifications']);
   });
 
   it('a tenant-wide iam.user.read grant shows the users and organization links', () => {
     expect(hrefs({ 'iam.user.read': 'tenant' })).toEqual([
       '/',
+      '/notifications',
       '/admin/users',
       '/admin/organization',
     ]);
-    expect(hrefs({ 'iam.user.read': 'team' })).toEqual(['/']);
+    expect(hrefs({ 'iam.user.read': 'team' })).toEqual(['/', '/notifications']);
   });
 
   it('a tenant-wide iam.group.map grant shows the group mappings link', () => {
     const security = { 'iam.user.read': 'tenant', 'iam.group.map': 'tenant' };
     expect(hrefs(security)).toEqual([
       '/',
+      '/notifications',
       '/admin/users',
       '/admin/users/groups',
       '/admin/organization',
     ]);
-    expect(hrefs({ 'iam.group.map': 'team' })).toEqual(['/']);
+    expect(hrefs({ 'iam.group.map': 'team' })).toEqual(['/', '/notifications']);
   });
 
   it('process designers see the BPM pages', () => {
     expect(hrefs({ 'bpm.definition.design': 'tenant' })).toEqual([
       '/',
+      '/notifications',
       '/admin/bpm/designer',
       '/admin/bpm/decisions',
       '/admin/settings/discounts',
@@ -77,17 +84,18 @@ describe('permission-aware navigation', () => {
     };
     expect(hrefs(aiAdmin)).toEqual([
       '/',
+      '/notifications',
       '/ai/chat',
       '/knowledge',
       '/admin/ai/prompts',
       '/admin/ai/models',
     ]);
-    expect(hrefs({ 'ai.chat.use': 'own' })).toEqual(['/', '/ai/chat']);
+    expect(hrefs({ 'ai.chat.use': 'own' })).toEqual(['/', '/notifications', '/ai/chat']);
   });
 
   it('shows the EVAL pages to whoever may view suites, in any scope', () => {
-    expect(hrefs({ 'eval.suite.view': 'business_unit' })).toEqual(['/', '/eval']);
-    expect(hrefs({ 'eval.run.start': 'tenant' })).toEqual(['/']);
+    expect(hrefs({ 'eval.suite.view': 'business_unit' })).toEqual(['/', '/notifications', '/eval']);
+    expect(hrefs({ 'eval.run.start': 'tenant' })).toEqual(['/', '/notifications']);
   });
 
   it('marks the deepest matching link as active', () => {
