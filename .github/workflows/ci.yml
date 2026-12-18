@@ -75,7 +75,8 @@ jobs:
           - { name: browser, run: '--filter @lavin/web test:e2e', ollama: true }
           - { name: worker, run: '--filter @lavin/worker test:integration' }
           - { name: channel-gateway, run: '--filter @lavin/channel-gateway test:integration' }
-          # T-532: the voice bot's call path on the same test PBX (AudioSocket, hand-off to 101).
+          # T-532, T-561: the voice bot's call path on the same test PBX (AudioSocket, hand-off to 101)
+          # and behind the voice edge (its image is built in the test).
           - name: cti-gateway
             run: '--no-bail --filter @lavin/cti-gateway --filter @lavin/voice-bot test:integration'
           - { name: crm-adapter, run: '--filter @lavin/crm-adapter test:integration' }

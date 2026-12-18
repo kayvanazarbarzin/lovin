@@ -1,6 +1,7 @@
 // The bot over a local TCP connection that speaks AudioSocket like Asterisk does: the gateway's
 // answer when the call arrives (T-558), key 0 (sent by Asterisk versions whose AudioSocket passes
-// DTMF), a hand-off the PBX carries out (T-559) and barge-in.
+// DTMF), a hand-off the PBX carries out (T-559), barge-in, and a silence frame a second while nobody
+// talks (T-561). Silence frames have level 0; the bot's words are louder.
 import { connect } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -158,7 +159,7 @@ describe('bot call', () => {
     await until(() => received.length > 0);
     await sleep(800);
     socket.destroy();
-    expect(received[0]?.level).toBeGreaterThan(CONSENT_LEVEL - 50);
+    expect(received.find(({ level }) => level > 0)?.level).toBeGreaterThan(CONSENT_LEVEL - 50);
     expect(heard.transcribed).toBe(0);
   });
 
@@ -217,6 +218,15 @@ describe('bot call', () => {
     socket.destroy();
     expect(received.length).toBeGreaterThan(20);
     // The turn that follows (DTX timer) may already answer; the notice itself must have stopped.
-    expect(received.filter(({ at, level }) => level <= CONSENT_LEVEL && at > stoppedAt + 100)).toEqual([]);
+    expect(received.filter(({ at, level }) => level > 0 && level <= CONSENT_LEVEL && at > stoppedAt + 100)).toEqual([]);
+  });
+
+  it('sends a silence frame a second while nobody talks, so the edge keeps the call', async () => {
+    const { socket, received } = await callBot({ handoffs: [], transcribed: 0 }, { noInputMs: 60_000 });
+    await sleep(3_200);
+    socket.destroy();
+    expect(received.filter(({ level }) => level === 0).length).toBeGreaterThanOrEqual(2);
+    const gaps = received.slice(1).map(({ at }, index) => at - (received[index]?.at ?? at));
+    expect(Math.max(...gaps)).toBeLessThan(1_500);
   });
 });

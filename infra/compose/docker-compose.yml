@@ -208,6 +208,38 @@ services:
       start_period: 60s
     depends_on: [tts]
 
+  # Voice edge (T-561, ADR-014 §1, `pnpm stack:up:voice-edge`): for a PBX without AudioSocket
+  # (Grandstream UCM). The PBX sends its bot extension over a SIP trunk; the edge accepts calls only
+  # from VOICE_EDGE_PBX_ADDRESS, streams them to `voice-bot` and, on a hand-off, dials the tenant's
+  # target back over the trunk; when the bot lets go without one, VOICE_EDGE_FALLBACK_EXTENSION. Add
+  # it in Lavin as the tenant's own PBX connection: Asterisk AMI on 127.0.0.1:${VOICE_EDGE_AMI_PORT}
+  # (host-run cti-gateway), users lavin-events / lavin-control with the two secrets below, inbound
+  # context `from-pbx`, outbound context `to-pbx`. SIP 5060 and RTP 10100-10199 (UDP) listen on
+  # VOICE_EDGE_BIND_ADDRESS (default loopback); the PBX trusts the trunk by address, so firewall them
+  # to the PBX alone. VOICE_EDGE_ADDRESS is the host address the PBX reaches (Docker's NAT). Asterisk
+  # (GPL-2.0) is a separate program.
+  voice-edge:
+    profiles: [voice-edge]
+    build: ./voice-edge
+    image: lavin-voice-edge:local
+    restart: unless-stopped
+    networks: [voice]
+    ports:
+      - '${VOICE_EDGE_BIND_ADDRESS:-127.0.0.1}:5060:5060/udp'
+      - '${VOICE_EDGE_BIND_ADDRESS:-127.0.0.1}:10100-10199:10100-10199/udp'
+      - '127.0.0.1:${VOICE_EDGE_AMI_PORT:-5039}:5038'
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 256m
+    environment:
+      AMI_EVENTS_SECRET: ${VOICE_EDGE_AMI_SECRET:-}
+      AMI_CONTROL_SECRET: ${VOICE_EDGE_AMI_CONTROL_SECRET:-}
+      PBX_ADDRESS: ${VOICE_EDGE_PBX_ADDRESS:-}
+      PBX_FALLBACK_EXTENSION: ${VOICE_EDGE_FALLBACK_EXTENSION:-}
+      VOICE_EDGE_ADDRESS: ${VOICE_EDGE_ADDRESS:-}
+      VOICE_BOT_ADDRESS: voice-bot:9092
+
   # One-off, with network: the pinned voices, each file checked by sha256.
   tts-fetch:
     profiles: [tts-fetch]

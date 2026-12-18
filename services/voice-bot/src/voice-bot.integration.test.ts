@@ -7,7 +7,11 @@
 // to the API as the bot's service principal and cti-gateway (in this process) redirects the call
 // to the tenant's target, agent 101, which rings once; the bot has no PBX account, and a second
 // request for the call is refused. STT, the model and TTS are stand-ins here; poc.integration runs
-// the real ones. Asterisk 20.9 does not pass DTMF to AudioSocket, so key 0 is covered in call.test.ts.
+// the real ones. The test PBX (Asterisk 20.9) passes no DTMF to AudioSocket. Behind the voice edge
+// (Asterisk 20.15, T-561) the test PBX plays a PBX without AudioSocket: its extension 7000 goes over a
+// SIP trunk to the edge (the edge tenant's CTI connection); key 0 reaches the bot as a DTMF frame,
+// and key 0 or «اپراتور» hands off: the edge dials the tenant's target back over the trunk. A
+// hand-off the API cannot place sends the caller to the edge's fallback number instead.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
@@ -16,6 +20,7 @@ import { disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { apiHandoff, gatewayCalls, type HandoffRequest, startVoiceBot, type TurnReport, type VoiceBot } from './index.ts';
 import { startTestCti, type TestCti } from './test-support/cti.ts';
+import { startVoiceEdge, type VoiceEdge } from './test-support/edge.ts';
 import { startTestGateway, type TestGateway } from './test-support/gateway.ts';
 import { agentInvites, placeCall, startBotPbx, waitFor, type BotPbx } from './test-support/pbx.ts';
 import { tone } from './test-support/rtp.ts';
@@ -24,11 +29,12 @@ disableRyukOnWindows();
 const REPO = resolve(import.meta.dirname, '../../..');
 const CONSENT = 'این تماس را دستیار خودکار پاسخ می‌دهد؛ برای صحبت با کارشناس بگویید اپراتور.';
 const sttJobs = mkdtempSync(join(tmpdir(), 'lavin-stt-'));
-const tenants = { on: '', off: '', noMinutes: '' };
+const tenants = { on: '', off: '', noMinutes: '', edge: '' };
 let current = '';
 let gateway: TestGateway;
 let bot: VoiceBot;
 let pbx: BotPbx;
+let edge: VoiceEdge;
 let cti: TestCti;
 const heard = {
   handoffs: [] as HandoffRequest[],
@@ -48,6 +54,9 @@ beforeAll(async () => {
   const target = { handoff_extension: '101' };
   tenants.off = await gateway.addTenant({ flag: false, botMinutes: 10, sttMinutes: 10, voice: target });
   tenants.noMinutes = await gateway.addTenant({ flag: true, botMinutes: 0, sttMinutes: 10, voice: target });
+  // The edge's hand-off target is the test PBX's queue stand-in, dialled back over the trunk.
+  const queue = { consent_text: CONSENT, handoff_extension: '7100' };
+  tenants.edge = await gateway.addTenant({ flag: true, botMinutes: 10, sttMinutes: 10, voice: queue });
   bot = await startVoiceBot({
     speech: {
       transcribe: async () => {
@@ -70,12 +79,15 @@ beforeAll(async () => {
     onTurn: (report) => heard.turns.push(report),
   });
   pbx = await startBotPbx(bot.port);
-  cti = await startTestCti(gateway, pbx, Object.values(tenants));
-  await waitFor(() => (cti.running() === 3 ? true : undefined), 30_000);
+  edge = await startVoiceEdge(pbx, bot.port);
+  const onPbx = [tenants.on, tenants.off, tenants.noMinutes].map((tenantId) => ({ tenantId, pbx }));
+  cti = await startTestCti(gateway, [...onPbx, { tenantId: tenants.edge, pbx: edge }]);
+  await waitFor(() => (cti.running() === 4 ? true : undefined), 30_000);
 }, 600_000);
 
 afterAll(async () => {
   await cti?.stop();
+  await edge?.stop();
   await pbx?.stop();
   await bot?.close();
   await gateway?.stop();
@@ -158,5 +170,33 @@ describe('voice bot on the test PBX', () => {
     // The bot's gap timer: 400 ms after the last frame, well inside the 2 s the task allows.
     expect(heard.turns[0]?.sttMs).toBeGreaterThan(300);
     expect(heard.turns[0]?.sttMs).toBeLessThan(2_000);
+  });
+});
+
+describe('voice bot behind the voice edge (a PBX without AudioSocket)', () => {
+  it('hands off on key 0, which reaches the bot as an AudioSocket DTMF frame', async () => {
+    const call = { name: 'key0', audio: {}, steps: [{ pauseMs: 3_000 }, { dtmf: '0' }, { pauseMs: 20_000 }], extension: '7000' };
+    const handoff = await callAs('edge', call);
+    expect(handoff.reason).toBe('dtmf');
+    expect(handoff.uniqueId).toMatch(/^\d{10}\.\d+$/);
+    expect(heard.transcribed).toBe(0);
+    expect(await handoffRows(tenants.edge)).toEqual([{ reason: 'dtmf', status: 'sent', turns: [] }]);
+  });
+
+  it('hands off on «اپراتور» the same way', async () => {
+    const handoff = await callAs('edge', { ...speaks('edge-asks', 30_000), extension: '7000' });
+    expect(handoff.reason).toBe('handoff');
+    expect(await handoffRows(tenants.edge)).toContainEqual({
+      reason: 'handoff',
+      status: 'sent',
+      turns: [{ role: 'caller', text: 'اپراتور' }],
+    });
+  });
+
+  it('sends the caller to the PBX fallback number when the hand-off cannot be placed', async () => {
+    // Asked as a tenant without a connection to the edge, the API knows no such call (404): the bot
+    // lets go, and the edge dials its fallback number back over the trunk.
+    const handoff = await callAs('off', { ...speaks('edge-lost'), extension: '7000' });
+    expect(handoff.reason).toBe('refused');
   });
 });

@@ -1,6 +1,7 @@
 // Test support: the Asterisk 20 test PBX (infra/compose/asterisk) whose extension 6000 sends the
 // caller to the bot on this host over AudioSocket, SIPp phones in a second container of the same
-// image, and the hand-off through the CTI adapter's AMI `transfer` (control account, Redirect).
+// image, and the PoC hand-off through the CTI adapter's AMI `transfer` (control account, Redirect).
+// Its extension 7000 goes over a SIP trunk to the voice edge (edge.ts, T-561).
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -22,12 +23,20 @@ const AGENT_TRACE = '/tmp/agent-101.log';
 /** A phone keeps sending RTP after the caller stops talking; Asterisk forwards only what arrives. */
 const TRAILING_SILENCE = Buffer.alloc(8000 * 2 * 2);
 
-export interface BotPbx {
-  network: StartedNetwork;
+/** An Asterisk a CTI connection reads (T-559): calls arrive in `inbound`; a hand-off is redirected
+ * into `outbound`. */
+export interface AmiPbx {
   pbx: StartedTestContainer;
-  sipp: StartedTestContainer;
-  /** The AMI accounts' secrets, for a CTI connection to this PBX (T-559). */
+  /** The AMI accounts' secrets. */
   secrets: { events: string; control: string };
+  contexts: { inbound: string; outbound: string };
+}
+
+export const amiSecrets = () => ({ events: randomBytes(18).toString('base64url'), control: randomBytes(18).toString('base64url') });
+
+export interface BotPbx extends AmiPbx {
+  network: StartedNetwork;
+  sipp: StartedTestContainer;
   /** Sends the caller to agent 101 (AMI Redirect by the channel's unique id); the PoC only. */
   handoff(request: HandoffRequest): Promise<void>;
   stop(): Promise<void>;
@@ -39,7 +48,7 @@ export async function startBotPbx(botPort: number): Promise<BotPbx> {
   const network = await new Network().start();
   const context = resolve(import.meta.dirname, '../../../../infra/compose/asterisk');
   await GenericContainer.fromDockerfile(context).build(IMAGE, { deleteOnExit: false });
-  const secrets = { events: randomBytes(18).toString('base64url'), control: randomBytes(18).toString('base64url') };
+  const secrets = amiSecrets();
   // root: SIPp's play_pcap_audio sends from a raw socket.
   const sipp = await new GenericContainer(IMAGE).withNetwork(network).withNetworkAliases('sipp').withUser('root').withCommand(['sipp']).start();
   const pbx = await new GenericContainer(IMAGE)
@@ -62,6 +71,7 @@ export async function startBotPbx(botPort: number): Promise<BotPbx> {
     pbx,
     sipp,
     secrets,
+    contexts: { inbound: 'from-trunk', outbound: 'from-internal' },
     async handoff(request) {
       if (!request.uniqueId) throw new Error('no channel id in the bot call UUID');
       await driver.transfer({ channel: request.uniqueId, extension: '101', context: 'from-internal' });
@@ -79,11 +89,12 @@ export async function agentInvites(pbx: BotPbx): Promise<number> {
   return Number(result.output.trim() || 0);
 }
 
-/** Starts one SIPp caller on extension 6000 in the background; `audio` files become pcaps. With
- * `dtx` the phone sends no RTP at all once a recording ends, as phones in silence suppression do. */
+/** Starts one SIPp caller on `extension` (default 6000, the bot) in the background; `audio` files
+ * become pcaps. With `dtx` the phone sends no RTP at all once a recording ends, as phones in silence
+ * suppression do. */
 export async function placeCall(
   pbx: BotPbx,
-  call: { name: string; audio: Record<string, Buffer>; steps: CallerStep[]; dtx?: boolean },
+  call: { name: string; audio: Record<string, Buffer>; steps: CallerStep[]; dtx?: boolean; extension?: string },
 ) {
   const files = Object.entries(call.audio).map(([name, pcm]) => ({
     content: pcapOf(call.dtx ? pcm : Buffer.concat([pcm, TRAILING_SILENCE])),
@@ -91,7 +102,7 @@ export async function placeCall(
   }));
   const steps = call.steps.map((step) => ('play' in step ? { play: `/tmp/${call.name}-${step.play}.pcap` } : step));
   await pbx.sipp.copyContentToContainer([...files, { content: callerScenario(steps), target: `/tmp/${call.name}.xml` }]);
-  const command = `sipp pbx:5060 -sf /tmp/${call.name}.xml -s 6000 -m 1 -nostdin -timeout 300s -trace_err -error_file /tmp/${call.name}.err`;
+  const command = `sipp pbx:5060 -sf /tmp/${call.name}.xml -s ${call.extension ?? '6000'} -m 1 -nostdin -timeout 300s -trace_err -error_file /tmp/${call.name}.err`;
   await pbx.sipp.exec(['sh', '-c', `nohup ${command} >/dev/null 2>&1 &`]);
 }
 

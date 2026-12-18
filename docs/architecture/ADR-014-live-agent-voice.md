@@ -69,3 +69,18 @@ the bot answers; «اپراتور» → transfer to agent 101; report p50/p95 tu
   then they hand off with the tool named.
 - A one- or two-word turn close to «اپراتور» / «کارشناس» hands off without the model: GPU STT heard
   the single word as «اوکراتو» and the model then picked `callback`. Report: `docs/poc/voice-bot.md`.
+
+## Implementation notes (T-561 voice edge, 2026-12-18)
+- Image `infra/compose/voice-edge` (Alpine 3.23, `asterisk-20.15.2-r1`, owner): AudioSocket on 20.15
+  sends DTMF frames, so key 0 reaches the bot with no feature code (checked with the test PBX as the
+  PBX without AudioSocket, sending the key over the trunk as RFC 4733).
+- 20.15 also ends an AudioSocket call after 2 s with no frame either way (hard-coded; 20.9 waits).
+  The bot sends one 20 ms silence frame a second while it says nothing, else a DTX phone and a slow
+  STT/LLM turn would drop the call.
+- The edge accepts calls only from the PBX trunk's address and is the tenant's own CTI connection
+  (contexts `from-pbx` / `to-pbx`): the hand-off is the T-559 path unchanged, and the edge dials the
+  target (the PBX's queue number) back over the trunk (owner). Each bot call is therefore also a call
+  on the edge connection, and the PBX agent's screen pop does not carry the bot's turns (follow-up).
+- The trunk contact gets port 5060 when VOICE_EDGE_PBX_ADDRESS has none: without a port PJSIP first
+  does NAPTR/SRV lookups (RFC 3263), which waited for DNS timeouts before each call back (seen as a
+  hand-off that rang the agent seconds late, or not within the test's 15 s).

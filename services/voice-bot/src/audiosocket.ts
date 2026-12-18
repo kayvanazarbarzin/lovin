@@ -1,6 +1,7 @@
 // Asterisk AudioSocket protocol (ADR-014 §1): TCP frames of kind (1 byte), payload length (2 bytes,
 // big-endian) and payload. Asterisk sends the call's UUID first, then 20 ms of signed linear audio
 // (8 kHz, 16-bit little-endian, mono) per frame; either side ends the call with a hang-up frame.
+import type { Socket } from 'node:net';
 
 export const KIND = { hangup: 0x00, uuid: 0x01, dtmf: 0x03, audio: 0x10, error: 0xff } as const;
 export const RATE = 8000;
@@ -48,4 +49,15 @@ export function uniqueIdOf(uuid: string): string | undefined {
   const digits = uuid.replaceAll('-', '');
   if (!/^\d{32}$/.test(digits)) return undefined;
   return `${digits.slice(0, 10)}.${Number(digits.slice(10))}`;
+}
+
+/** Asterisk 20.15 (the voice edge, T-561) ends an AudioSocket call when no frame passes either way
+ * for 2 s; 20.9 waits. While the bot says nothing (waiting, thinking, handing off) and the phone sends
+ * no RTP (DTX), one 20 ms silence frame a second keeps the call. */
+export function keepAlive(socket: Socket, playing: () => boolean, everyMs = 1_000) {
+  const silence = frame(KIND.audio, Buffer.alloc(FRAME_BYTES));
+  const timer = setInterval(() => {
+    if (!playing() && socket.writable) socket.write(silence);
+  }, everyMs);
+  socket.once('close', () => clearInterval(timer));
 }

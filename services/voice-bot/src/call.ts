@@ -10,7 +10,7 @@
 // principal, which is not granted yet, so they hand off with the tool named in the reason. Every
 // turn reports its timings; no audio is kept.
 import type { Socket } from 'node:net';
-import { frameReader, KIND, uniqueIdOf, uuidText } from './audiosocket.ts';
+import { frameReader, keepAlive, KIND, uniqueIdOf, uuidText } from './audiosocket.ts';
 import { type Action, asksForPerson, type Message, OPENING, type ReplyPart } from './brain.ts';
 import { type Endpointer, endpointer, type EndpointOptions } from './endpointing.ts';
 import type { CallGate } from './gate.ts';
@@ -124,6 +124,7 @@ export function handleCall(socket: Socket, options: BotOptions, say: Say) {
   const context: Context = { call, options, say, socket, listen };
   socket.on('error', () => undefined);
   socket.on('close', () => void close(context));
+  keepAlive(socket, () => call.out.playing());
   socket.on('data', frameReader((frame) => {
     if (frame.kind === KIND.uuid) call.opening = open(context, uuidText(frame.payload));
     else if (frame.kind === KIND.audio && call.listening && !call.ended) listen.push(frame.payload, performance.now());
