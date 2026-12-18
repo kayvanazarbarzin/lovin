@@ -28,6 +28,8 @@ function peak(pcm: Buffer) {
 interface Heard {
   handoffs: HandoffRequest[];
   transcribed: number;
+  /** Date.now() when the last hand-off was asked for. */
+  handedAt?: number;
 }
 
 interface CallOptions {
@@ -63,6 +65,7 @@ async function callBot(heard: Heard, options: CallOptions = {}) {
     ...(options.handoffWaitMs ? { handoffWaitMs: options.handoffWaitMs } : {}),
     handoff: async (request) => {
       heard.handoffs.push(request);
+      heard.handedAt = Date.now();
       return options.accepted;
     },
   });
@@ -203,11 +206,11 @@ describe('bot call', () => {
     await sleep(100);
     socket.write(frame(KIND.dtmf, Buffer.from('0', 'ascii')));
     await until(() => heard.handoffs.length > 0);
-    const handedAt = Date.now();
     await sleep(1_000);
     expect(closedAt).toBe(0);
     await until(() => closedAt > 0);
-    expect(closedAt - handedAt).toBeGreaterThanOrEqual(1_400);
+    // Measured from the hand-off itself, not from the 100 ms poll that saw it (CI got 1399 of 1400).
+    expect(closedAt - (heard.handedAt ?? 0)).toBeGreaterThanOrEqual(1_450);
   });
 
   it('stops the notice when the caller talks over it', async () => {
