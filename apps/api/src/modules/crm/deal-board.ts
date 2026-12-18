@@ -6,6 +6,7 @@ import { scopeFilter, type Access } from '@lavin/authz';
 import { recordAggregateId } from '@lavin/crm-adapter';
 import { labelIn, type LabelLocale, type Pipeline, type PipelineStage } from '@lavin/settings';
 import type { Pool } from 'pg';
+import { visibleFields } from './deal-report.ts';
 import { pipelinesAt } from './deals.ts';
 
 interface Row {
@@ -59,12 +60,14 @@ export async function pinnedPipelines(
   return found;
 }
 
+/** A card; `amount` is null when unset or when a `crm.deal` field policy hides or masks it (T-565). */
 function card(access: Access, row: Row, pipeline: Pipeline | undefined) {
   const stage = String(row.fields['stage'] ?? '');
+  const amount = visibleFields(access).amount ? row.fields['amount'] : null;
   return {
     id: recordAggregateId(access.tenantId, 'deal', row.record_id),
     title: typeof row.fields['title'] === 'string' ? row.fields['title'] : '',
-    amount: typeof row.fields['amount'] === 'number' ? row.fields['amount'] : null,
+    amount: typeof amount === 'number' ? amount : null,
     owner_id: row.owner_user_id,
     stage_id: stage,
     pipeline_version: Number(row.fields['pipeline_version'] ?? 0),

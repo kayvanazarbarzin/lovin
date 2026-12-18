@@ -7749,7 +7749,7 @@ components:
                   properties:
                     id: { type: string, format: uuid }
                     title: { type: string }
-                    amount: { type: [number, 'null'] }
+                    amount: { type: [number, 'null'], description: خالی وقتی مبلغ ثبت نشده یا field policy فیلد amount را برای کاربر پنهان یا ماسک کند (T-565) }
                     owner_id: { type: [string, 'null'], format: uuid }
                     stage_id: { type: string }
                     pipeline_version: { type: integer }

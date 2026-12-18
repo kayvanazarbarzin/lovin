@@ -87,6 +87,13 @@ const stage = (id: string, deals: number, amount: number, weighted: number) => (
 });
 const funnel = (who: TestPerson) => call(who, 'GET /reports/sales/funnel?pipeline_key=b2b');
 const winLoss = (who: TestPerson) => call(who, 'GET /reports/sales/win-loss?pipeline_key=b2b');
+const boardAmounts = async (who: TestPerson) => {
+  const board = await call(who, 'GET /deals/boards/b2b');
+  expect(board.status).toBe(200);
+  const columns = board.body['columns'] as { deals: { amount: number | null }[] }[];
+  const amounts = columns.flatMap((column) => column.deals.map((deal) => deal.amount));
+  return amounts.sort((a, b) => (a ?? 0) - (b ?? 0));
+};
 
 it('SALE-009 funnel equals the hand-computed figures of the team manager', async () => {
   const report = await funnel(managerA);
@@ -158,4 +165,7 @@ it('SALE-009 leaves out amounts that a field policy hides from the caller', asyn
   });
   expect((await funnel(agentA)).body['open']).toEqual({ deals: 2 });
   expect((await winLoss(managerA)).body['won']).toEqual({ deals: 2, amount: 6500 });
+  // T-565: the board follows the same policy.
+  expect(await boardAmounts(agentA)).toEqual([null, null, null, null]);
+  expect(await boardAmounts(managerA)).toEqual([500, 1000, 1000, 1500, 2000, 3000, 4000, 5000]);
 });
