@@ -15,13 +15,19 @@ interface Row {
   fields: Record<string, unknown>;
 }
 
-/** Scope columns of `sale.crm_record` and of the `sale.deal` view (same names). */
+/**
+ * Scope columns of a deal read as `d` (`sale.crm_record` or the `sale.deal` view) joined with
+ * `DEAL_TEAM_JOIN`. The business unit is the team's: Corteza sets the record's `bu_id` from its
+ * team at creation and neither changes later, so lists match the single-record check (T-564).
+ */
 export const DEAL_SCOPE_COLUMNS = {
-  tenant: 'tenant_id',
-  team: 'team_id',
-  assignee: 'owner_user_id',
-  owner: 'owner_user_id',
+  tenant: 'd.tenant_id',
+  team: 'd.team_id',
+  businessUnit: 't.business_unit_id',
+  assignee: 'd.owner_user_id',
+  owner: 'd.owner_user_id',
 };
+export const DEAL_TEAM_JOIN = 'LEFT JOIN orgs.team t ON t.id = d.team_id';
 
 async function scopedDeals(pool: Pool, access: Access, key: string) {
   const scope = scopeFilter(access, 'crm.deal.view', {
@@ -29,9 +35,9 @@ async function scopedDeals(pool: Pool, access: Access, key: string) {
     firstParameter: 2,
   });
   const { rows } = await pool.query<Row>(
-    `SELECT record_id, revision, owner_user_id, fields FROM sale.crm_record
-      WHERE entity = 'deal' AND NOT deleted AND fields->>'pipeline_key' = $1 AND ${scope.text}
-      ORDER BY changed_at DESC LIMIT 500`,
+    `SELECT d.record_id, d.revision, d.owner_user_id, d.fields FROM sale.crm_record d ${DEAL_TEAM_JOIN}
+      WHERE d.entity = 'deal' AND NOT d.deleted AND d.fields->>'pipeline_key' = $1 AND ${scope.text}
+      ORDER BY d.changed_at DESC LIMIT 500`,
     [key, ...scope.values],
   );
   return rows;

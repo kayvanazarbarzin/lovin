@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { userLocale } from '../orgs/index.ts';
-import { DEAL_SCOPE_COLUMNS, pinnedPipelines } from './deal-board.ts';
+import { DEAL_SCOPE_COLUMNS, DEAL_TEAM_JOIN, pinnedPipelines } from './deal-board.ts';
 import {
   funnelReport,
   visibleFields,
@@ -33,7 +33,7 @@ const IN_GROUP = `EXISTS (SELECT 1 FROM sale.crm_record c
     JOIN sale.customer_group g ON g.tenant_id = c.tenant_id AND g.key = $2 AND g.deleted_at IS NULL
     JOIN sale.customer_group_member m ON m.group_id = g.id AND m.member
      AND m.account_id::text = c.fields->>'account_id'
-   WHERE c.tenant_id = sale.deal.tenant_id AND c.entity = 'deal' AND c.record_id = sale.deal.record_id)`;
+   WHERE c.tenant_id = d.tenant_id AND c.entity = 'deal' AND c.record_id = d.record_id)`;
 
 async function dealGroups(pool: Pool, access: Access, filter: Filter): Promise<DealGroup[]> {
   const scope = scopeFilter(access, 'crm.deal.view', {
@@ -41,11 +41,11 @@ async function dealGroups(pool: Pool, access: Access, filter: Filter): Promise<D
     firstParameter: 3,
   });
   const { rows } = await pool.query<Row>(
-    `SELECT pipeline_version AS version, stage, lost_reason, count(*)::int AS deals,
-            coalesce(sum(amount), 0)::text AS amount
-       FROM sale.deal WHERE pipeline_key = $1 AND ($2::text IS NULL OR ${IN_GROUP})
-        AND ${scope.text}
-      GROUP BY pipeline_version, stage, lost_reason`,
+    `SELECT d.pipeline_version AS version, d.stage, d.lost_reason, count(*)::int AS deals,
+            coalesce(sum(d.amount), 0)::text AS amount
+       FROM sale.deal d ${DEAL_TEAM_JOIN} WHERE d.pipeline_key = $1
+        AND ($2::text IS NULL OR ${IN_GROUP}) AND ${scope.text}
+      GROUP BY d.pipeline_version, d.stage, d.lost_reason`,
     [filter.pipeline_key, filter.group ?? null, ...scope.values],
   );
   return rows.map((row) => ({

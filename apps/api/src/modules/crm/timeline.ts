@@ -1,5 +1,6 @@
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { Pool } from 'pg';
+import { DEAL_SCOPE_COLUMNS, DEAL_TEAM_JOIN } from './deal-board.ts';
 
 export const TIMELINE_TYPES = [
   'message',
@@ -111,14 +112,14 @@ async function messageItems(pool: Pool, access: Access, input: TimelineQuery) {
 async function dealItems(pool: Pool, access: Access, input: TimelineQuery) {
   const first = input.cursor ? 4 : 2;
   const scope = scopeFilter(access, 'crm.deal.view', {
-    columns: { tenant: 'r.tenant_id', team: 'r.team_id', owner: 'r.owner_user_id' },
+    columns: DEAL_SCOPE_COLUMNS,
     firstParameter: first,
   });
   const { rows } = await pool.query<Row>(
-    `SELECT r.record_id AS id, r.changed_at AS at, r.fields->>'title' AS summary
-       FROM sale.crm_record r WHERE r.entity = 'deal' AND NOT r.deleted
-        AND r.fields->>'contact_id' = $1 ${cursorClause('r.record_id', 'r.changed_at', input.cursor)}
-        AND ${scope.text} ORDER BY r.changed_at DESC, r.record_id DESC LIMIT ${input.limit + 1}`,
+    `SELECT d.record_id AS id, d.changed_at AS at, d.fields->>'title' AS summary
+       FROM sale.crm_record d ${DEAL_TEAM_JOIN} WHERE d.entity = 'deal' AND NOT d.deleted
+        AND d.fields->>'contact_id' = $1 ${cursorClause('d.record_id', 'd.changed_at', input.cursor)}
+        AND ${scope.text} ORDER BY d.changed_at DESC, d.record_id DESC LIMIT ${input.limit + 1}`,
     [...parameters(input.contactRef, input.cursor), ...scope.values],
   );
   return items('deal', rows, '/deals');
