@@ -259,4 +259,23 @@ describe('events: outbox → JetStream → inbox', { timeout: 60_000 }, () => {
     expect(await count("task.test_side_effect WHERE consumer = 'deferred'")).toBe(1);
     expect(await count("evnt.delivery_failure WHERE consumer = 'deferred'")).toBe(0);
   });
+
+  it('a durable whose event types grew in a release keeps its position and gets the new type', async () => {
+    const publish = jetStreamPublisher(bus.js);
+    const send = async (type: string) => {
+      const event = testEvent(type);
+      await publish(`lavin.events.${type}`, JSON.stringify(event), event.event_id);
+    };
+    const options = { bus, pool: appPool, consumer: 'grown', handler: recordSideEffect('grown') };
+    const first = await consume({ ...options, eventTypes: ['test.grown.v1'] });
+    await send('test.grown.v1');
+    await waitFor(async () => (await count("evnt.inbox WHERE consumer = 'grown'")) === 1);
+    await first.stop();
+    await send('test.grown.v1');
+    await send('test.added.v1');
+    const second = await consume({ ...options, eventTypes: ['test.grown.v1', 'test.added.v1'] });
+    await waitFor(async () => (await count("evnt.inbox WHERE consumer = 'grown'")) === 3);
+    await second.stop();
+    expect(await count("task.test_side_effect WHERE consumer = 'grown'")).toBe(3);
+  });
 });

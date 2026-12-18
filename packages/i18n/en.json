@@ -203,6 +203,7 @@
   "tasks.refused.no_outcome_for_column": "This column takes no process cards; the card went back.",
   "tasks.refused.column_not_on_board": "The target column is not on this board.",
   "tasks.refused.blocked_by_dependency": "Complete the prerequisite cards before finishing this card.",
+  "tasks.refused.task_ended": "This card's process step has ended; the card left the board.",
   "tasks.refused.version": "The card changed meanwhile; the board was refreshed.",
   "tasks.refused.notFound": "You no longer have access to this card.",
   "tasks.refused.form": "The form is incomplete or invalid.",

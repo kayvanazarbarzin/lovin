@@ -23,6 +23,7 @@ const REFUSALS: Record<string, MessageKey> = {
   wip_limit_reached: 'tasks.refused.wip_limit_reached',
   no_outcome_for_column: 'tasks.refused.no_outcome_for_column',
   column_not_on_board: 'tasks.refused.column_not_on_board',
+  task_ended: 'tasks.refused.task_ended',
 };
 
 /** The sentence shown when the server refuses a move. */

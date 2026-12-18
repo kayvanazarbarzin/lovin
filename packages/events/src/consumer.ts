@@ -38,7 +38,9 @@ const UNKNOWN_EVENT_ID = '00000000-0000-0000-0000-000000000000';
 export async function consume(options: ConsumeOptions): Promise<Running> {
   const { bus, consumer } = options;
   const filters = options.eventTypes?.map(subjectFor) ?? ['lavin.events.>'];
-  await bus.manager.consumers.add(STREAM_NAME, {
+  // Create or update (T-562): a durable whose event types changed in a release keeps its position;
+  // a plain create answers "consumer already exists" once the filter differs.
+  await bus.manager.consumers.addOrUpdate(STREAM_NAME, {
     durable_name: consumer,
     ack_policy: AckPolicy.Explicit,
     deliver_policy: DeliverPolicy.All,

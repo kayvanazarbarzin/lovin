@@ -9,7 +9,8 @@ import { openEventStream } from '../../sse.ts';
 import { userLocale } from '../orgs/index.ts';
 import { taskIn, toTask, visibleTask } from './repo.ts';
 
-const TYPES = ['task.created.v1', 'task.transitioned.v1'];
+// task.ended.v1 (T-562) sends the card with `ended_at`: the board drops it.
+const TYPES = ['task.created.v1', 'task.transitioned.v1', 'task.ended.v1'];
 
 async function pending(pool: Pool, access: Access, boardId: string, since: Date) {
   const { rows } = await pool.query<{

@@ -30,11 +30,14 @@ export interface TaskRow {
   task_key: string | null;
   process_instance_id: string | null;
   form_schema: TaskForm | null;
+  ended_at: Date | null;
+  end_reason: 'completed' | 'cancelled' | null;
   version: number;
 }
 
 export const TASK_SELECT = `SELECT t.id, t.board_id, t.column_id, t.kind, t.flowable_task_id, t.title, t.priority, t.due_at,
-  t.sla_due_at, t.assignee_id, t.team_id, t.related_type, t.related_id, t.task_key, t.process_instance_id, t.form_schema, t.version::int AS version
+  t.sla_due_at, t.assignee_id, t.team_id, t.related_type, t.related_id, t.task_key, t.process_instance_id, t.form_schema,
+  t.ended_at, t.end_reason, t.version::int AS version
   FROM task.task t`;
 
 export function toTask(row: TaskRow): Task {
@@ -52,6 +55,9 @@ export function toTask(row: TaskRow): Task {
       ? { related: { type: row.related_type, id: row.related_id } }
       : {}),
     ...(row.form_schema ? { form: row.form_schema } : {}),
+    ...(row.ended_at && row.end_reason
+      ? { ended_at: row.ended_at.toISOString(), end_reason: row.end_reason }
+      : {}),
     version: row.version,
   };
 }
@@ -114,7 +120,8 @@ export async function boardWithTasks(
     firstParameter: 2,
   });
   const tasks = await db.query<TaskRow>(
-    `${TASK_SELECT} WHERE t.board_id = $1 AND ${scope.text} ORDER BY t.position, t.created_at`,
+    `${TASK_SELECT} WHERE t.board_id = $1 AND t.ended_at IS NULL AND ${scope.text}
+      ORDER BY t.position, t.created_at`,
     [boardId, ...scope.values],
   );
   return {

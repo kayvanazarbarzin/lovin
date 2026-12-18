@@ -203,6 +203,7 @@
   "tasks.refused.no_outcome_for_column": "این ستون برای کارت‌های فرایندی تعریف نشده است؛ کارت به جای قبلی برگشت.",
   "tasks.refused.column_not_on_board": "ستون مقصد در این برد نیست.",
   "tasks.refused.blocked_by_dependency": "برای پایان دادن به این کارت، ابتدا کارت‌های پیش‌نیاز را تکمیل کنید.",
+  "tasks.refused.task_ended": "کار این کارت در فرایند پایان یافته است؛ کارت از برد برداشته شد.",
   "tasks.refused.version": "کارت هم‌زمان تغییر کرده بود؛ وضعیت تازه برد نمایش داده شد.",
   "tasks.refused.notFound": "این کارت دیگر در دسترس شما نیست.",
   "tasks.refused.form": "فرم کامل یا معتبر نیست.",

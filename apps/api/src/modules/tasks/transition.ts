@@ -6,6 +6,7 @@
 // A card with an unfinished dependency cannot enter a terminal column (T-117). The module that owns
 // a BPM card's related record may add its own rules (T-316 content approval) through a hook keyed by
 // `related_type`, wired by the composition root: checked before the engine is asked, told after.
+// A card whose engine task ended off the board (T-562) does not move (`task_ended`).
 import type { Access } from '@lavin/authz';
 import { createEvent, writeOutbox } from '@lavin/events';
 import { formDataSchema, variableTypes } from '@lavin/settings';
@@ -191,7 +192,7 @@ function hookOf(deps: TransitionDeps, task: TaskRow) {
 async function wipReached(tx: PoolClient, column: Column, task: TaskRow) {
   if (column.wip_limit === null || column.id === task.column_id) return false;
   const { rows } = await tx.query<{ count: number }>(
-    'SELECT count(*)::int AS count FROM task.task WHERE column_id = $1',
+    'SELECT count(*)::int AS count FROM task.task WHERE column_id = $1 AND ended_at IS NULL',
     [column.id],
   );
   return (rows[0]?.count ?? 0) >= column.wip_limit;
@@ -200,6 +201,7 @@ async function wipReached(tx: PoolClient, column: Column, task: TaskRow) {
 /** Why the move is refused, or `allowed` when the hook and the engine (for BPM tasks) accepted it. */
 async function verdict(tx: PoolClient, attempt: Attempt): Promise<Refusal | Allowed> {
   const { deps, task, input } = attempt;
+  if (task.ended_at) return refused('task_ended');
   const column = await lockColumn(tx, input.targetColumnId);
   if (column?.board_id !== task.board_id) return refused('column_not_on_board');
   if (await wipReached(tx, column, task)) return refused('wip_limit_reached');

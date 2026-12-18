@@ -183,6 +183,10 @@ describe('T-316 approval rules', () => {
     expect((await move(people.approverA, schedule, 'scheduled')).statusCode).toBe(403);
 
     expect((await save(people.managerA, id, '"1"', 'متن تازه پس از تأیید')).statusCode).toBe(201);
+    // Superseded, its run not cancelled yet: the content hook refuses the stale card.
+    const early = await move(people.manager2A, schedule, 'scheduled');
+    expect(early.statusCode).toBe(409);
+    expect(early.json()).toMatchObject({ detail: 'review_closed' });
     await stack.settle();
     const [frozen, fresh] = (await history(people.managerA, id)).items.reverse();
     expect(frozen).toMatchObject({ status: 'superseded', version_number: 1 });
@@ -196,8 +200,12 @@ describe('T-316 approval rules', () => {
     const [approvedRun, newRun] = await instances(id);
     expect(await openTasks(approvedRun)).toEqual([]); // cancelled
     expect(await openTasks(newRun)).toEqual(['review']);
-    const stale = await move(people.manager2A, schedule, 'scheduled');
+    // T-562: the cancelled run's open card is ended (off the board) and does not move.
+    const version = schedule.version + 1;
+    const ended = await call(people.manager2A, { method: 'GET', url: `/tasks/${schedule.id}` });
+    expect(ended.json()).toMatchObject({ end_reason: 'cancelled', version });
+    const stale = await move(people.manager2A, { ...schedule, version }, 'scheduled');
     expect(stale.statusCode).toBe(409);
-    expect(stale.json()).toMatchObject({ detail: 'review_closed' });
+    expect(stale.json()).toMatchObject({ detail: 'task_ended' });
   }, 300_000);
 });

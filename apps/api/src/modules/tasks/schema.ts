@@ -32,6 +32,9 @@ export const task = z.object({
   related: z.object({ type: z.string(), id: z.string() }).optional(),
   /** The user-task form (JSON Schema subset) to fill before the card moves; absent = none. */
   form: taskFormSchema.optional(),
+  /** Set when the engine ended the BPM task without a move on the board (T-562); the card is off the board. */
+  ended_at: z.string().optional(),
+  end_reason: z.enum(['completed', 'cancelled']).optional(),
   version: z.int(),
 });
 

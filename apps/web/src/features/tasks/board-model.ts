@@ -17,6 +17,9 @@ export interface BoardTask {
   team_id: string | null;
   related?: { type: string; id: string };
   form?: TaskFormSpec;
+  /** Set when the engine ended the BPM task off the board (T-562): the card leaves the board. */
+  ended_at?: string;
+  end_reason?: 'completed' | 'cancelled';
   version: number;
 }
 
@@ -52,15 +55,17 @@ export interface SavedView {
 export const findTask = (board: Board, id: string) =>
   board.columns.flatMap((column) => column.tasks).find((task) => task.id === id);
 
-/** Puts `task` (new or changed) into its column; a stale version never replaces a newer one. */
+/** Puts `task` (new or changed) into its column, or takes it off the board once ended; a stale
+ * version never replaces a newer one. */
 export function upsertTask(board: Board, task: BoardTask): Board {
   const current = findTask(board, task.id);
   if (current && current.version > task.version) return board;
+  const placed = task.ended_at ? undefined : task.column_id;
   return {
     ...board,
     columns: board.columns.map((column) => {
       const others = column.tasks.filter((item) => item.id !== task.id);
-      return { ...column, tasks: column.id === task.column_id ? [...others, task] : others };
+      return { ...column, tasks: column.id === placed ? [...others, task] : others };
     }),
   };
 }

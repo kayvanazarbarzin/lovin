@@ -4,7 +4,7 @@
 // accepted entry into that column, and it is counted when that instant falls in [from, to).
 // Lead time = created → done. Cycle time = first move out of the board's first column → done
 // (created → done when the card never sat in the first column). Column time = stays in each
-// non-terminal column that ended in [from, to).
+// non-terminal column that ended in [from, to). Cards the engine ended off the board (T-562) are left out.
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Pool } from 'pg';
@@ -63,7 +63,7 @@ function flowCte(access: Access) {
   });
   const text = `WITH cards AS (
     SELECT t.id, t.team_id, t.column_id, t.created_at FROM task.task t
-    WHERE t.board_id = $1 AND ${scope.text}
+    WHERE t.board_id = $1 AND t.ended_at IS NULL AND ${scope.text}
   ), moves AS (
     SELECT tr.task_id, tr.from_column, tr.to_column, tr.at,
       row_number() OVER (PARTITION BY tr.task_id ORDER BY tr.at, tr.id) AS n

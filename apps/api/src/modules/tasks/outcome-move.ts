@@ -29,7 +29,7 @@ async function openCard(db: Queryable, tenantId: string, move: OutcomeMove) {
               WHERE c.board_id = t.board_id AND c.bpm_outcome = $4 LIMIT 1) AS target
        FROM task.task t JOIN task.board_column here ON here.id = t.column_id
       WHERE t.tenant_id = $1 AND t.process_instance_id = $2 AND t.task_key = ANY($3)
-        AND here.bpm_outcome IS NULL
+        AND here.bpm_outcome IS NULL AND t.ended_at IS NULL
       ORDER BY t.created_at DESC LIMIT 1`,
     [tenantId, move.processInstanceId, move.taskKeys, move.outcome],
   );
@@ -63,7 +63,7 @@ export async function closeCard(
             (SELECT c.id FROM task.board_column c WHERE c.board_id = t.board_id AND c.is_terminal
               ORDER BY c.position LIMIT 1) AS target
        FROM task.task t JOIN task.board_column here ON here.id = t.column_id
-      WHERE t.tenant_id = $1 AND t.id = $2 AND NOT here.is_terminal`,
+      WHERE t.tenant_id = $1 AND t.id = $2 AND NOT here.is_terminal AND t.ended_at IS NULL`,
     [caller.access.tenantId, taskId],
   );
   const card = rows[0];

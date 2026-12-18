@@ -52,6 +52,19 @@ describe('board model', () => {
     expect(stale.columns[0]?.tasks.map((item) => item.id)).toEqual(['1', '2']);
   });
 
+  it('takes a card the engine ended off the board, but not for a stale version (T-562)', () => {
+    const ended = upsertTask(
+      board,
+      task('1', 'todo', { version: 2, ended_at: '2026-12-18T08:00:00Z', end_reason: 'cancelled' }),
+    );
+    expect(ended.columns.flatMap((column) => column.tasks).map((item) => item.id)).toEqual(['2']);
+    const stale = upsertTask(
+      board,
+      task('2', 'doing', { version: 0, ended_at: '2026-12-18T08:00:00Z' }),
+    );
+    expect(stale.columns[1]?.tasks.map((item) => item.id)).toEqual(['2']);
+  });
+
   it('warns about a full WIP column and filters cards', () => {
     expect(board.columns.map(columnFull)).toEqual([false, true]);
     const all = board.columns.flatMap((column) => column.tasks);

@@ -1,6 +1,7 @@
-// Overdue work of the dashboard (T-330): open tasks (not in a terminal column) whose due time or
-// SLA due time has passed, per assignee, within the caller's dashboard scope over the task's unit,
-// team, assignee and owner (optionally one team). Counted as of now, whatever the period.
+// Overdue work of the dashboard (T-330): open tasks (not in a terminal column, not ended by the
+// engine — T-562) whose due time or SLA due time has passed, per assignee, within the caller's
+// dashboard scope over the task's unit, team, assignee and owner (optionally one team). Counted as
+// of now, whatever the period.
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { Pool } from 'pg';
 import type { Filters } from './filters.ts';
@@ -20,7 +21,8 @@ export async function overdueTasks(pool: Pool, access: Access, filters: Filters)
   const { rows } = await pool.query<{ assignee_id: string | null; overdue: number }>(
     `SELECT t.assignee_id, count(*)::int AS overdue
        FROM task.task t JOIN task.board_column c ON c.id = t.column_id
-      WHERE t.tenant_id = $1 AND NOT c.is_terminal AND least(t.due_at, t.sla_due_at) < now()
+      WHERE t.tenant_id = $1 AND NOT c.is_terminal AND t.ended_at IS NULL
+        AND least(t.due_at, t.sla_due_at) < now()
         AND ($2::uuid IS NULL OR t.team_id = $2) AND ${scope.text}
       GROUP BY 1`,
     [access.tenantId, filters.teamId, ...scope.values],

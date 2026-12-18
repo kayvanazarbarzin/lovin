@@ -86,7 +86,7 @@ export function backgroundConsumers(
   const definitions: ConsumerDefinition[] = [
     {
       consumer: 'task-projector',
-      eventTypes: ['bpm.task.created.v1'],
+      eventTypes: ['bpm.task.created.v1', 'bpm.task.completed.v1', 'bpm.task.cancelled.v1'],
       handler: taskProjector(PROCESS_BOARDS),
     },
     { consumer: 'support-sla', eventTypes: ['bpm.timer.fired.v1'], handler: escalateOnTimer() },

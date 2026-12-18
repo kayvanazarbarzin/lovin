@@ -60,6 +60,15 @@ async function lavinEvents(processInstanceId: string) {
   return rows.map((row) => row.event_type);
 }
 
+async function cancelled(processInstanceId: string) {
+  const { rows } = await lavinPool.query<{ task_id: string; task_key: string }>(
+    `SELECT payload->>'task_id' AS task_id, payload->>'task_key' AS task_key FROM evnt.outbox
+      WHERE event_type = 'bpm.task.cancelled.v1' AND payload->>'process_instance_id' = $1`,
+    [processInstanceId],
+  );
+  return rows;
+}
+
 describe('option A: Lavin designer output on Flowable 7.2', () => {
   it('deploys a version once per id and starts the latest version in its tenant', async () => {
     const processKey = 'BPM-MANAGED-TEST';
@@ -125,6 +134,38 @@ describe('option A: Lavin designer output on Flowable 7.2', () => {
       'bpm.timer.fired.v1',
       'bpm.task.created.v1',
     ]);
+  });
+
+  it('a cancelled instance writes bpm.task.cancelled.v1 for its open task (T-562)', async () => {
+    await flowable.deploy('complaint', await toBpmnXml(complaintReview));
+    const instance = await flowable.start(complaintReview.key);
+    const [task] = await flowable.tasks(instance.id);
+    expect(await flowable.cancel(instance.id, 'case_closed')).toBe(true);
+    await relayEngineEvents(engineData, lavinPool, tenant);
+    expect(await lavinEvents(instance.id)).toEqual(['bpm.task.created.v1', 'bpm.task.cancelled.v1']);
+    expect(await cancelled(instance.id)).toEqual([{ task_id: task?.id, task_key: 'review' }]);
+  });
+
+  it('an interrupting timer writes bpm.task.cancelled.v1 for the task it ends (T-562)', async () => {
+    const interrupting: Design = {
+      ...complaintReview,
+      key: 'lavin_complaint_interrupting_sla',
+      nodes: complaintReview.nodes.map((node) =>
+        node.kind === 'timerBoundary' ? { ...node, duration: 'PT2S', cancelActivity: true } : node,
+      ),
+    };
+    await flowable.deploy('complaint-interrupting', await toBpmnXml(interrupting));
+    const instance = await flowable.start(interrupting.key);
+    const [task] = await flowable.tasks(instance.id);
+    await vi.waitFor(
+      async () => {
+        const keys = (await flowable.tasks(instance.id)).map((open) => open.taskDefinitionKey);
+        expect(keys).toEqual(['escalate']);
+      },
+      { timeout: 90_000, interval: 1_000 },
+    );
+    await relayEngineEvents(engineData, lavinPool, tenant);
+    expect(await cancelled(instance.id)).toEqual([{ task_id: task?.id, task_key: 'review' }]);
   });
 
   it('the listener is part of the engine transaction: no outbox table, no process instance', async () => {
