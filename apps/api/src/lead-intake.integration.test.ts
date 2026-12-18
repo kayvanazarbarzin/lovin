@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, describe, expect, it } from 'vitest';
+import { audienceQuery } from './modules/broadcasts/index.ts';
 import { startCrmApi, type Json } from './test-support/crm.ts';
 
 disableRyukOnWindows();
@@ -92,5 +93,71 @@ describe('T-105 lead intake', () => {
     expect(created).toMatchObject({ status: 201, body: { utm } });
     const read = await call(people.agentA, `GET /leads/${String(created.body['id'])}`);
     expect(read.body['utm']).toEqual(utm);
+  });
+});
+
+/** The lead's consent rows (marked by their evidence), by channel. */
+async function consentRows(evidence: object) {
+  const { rows } = await pool.query<Json>(
+    `SELECT id, channel, address, granted, evidence FROM cust.consent
+      WHERE tenant_id = $1 AND purpose = 'marketing' AND evidence = $2::jsonb ORDER BY channel`,
+    [tenant, evidence],
+  );
+  return rows;
+}
+
+const withoutId = (rows: Json[]) => rows.map(({ id: _id, ...row }) => row);
+
+/** The broadcast audience's verdict on email for one projected contact (null = may be sent). */
+async function emailVerdict(contactId: string) {
+  const query = audienceQuery({
+    tenantId: tenant,
+    channel: 'email',
+    cap: { period_days: 7, max_messages: 10 },
+    candidates: (first) => ({ text: `SELECT $${first}::text AS contact_id`, values: [contactId] }),
+  });
+  const { rows } = await pool.query<{ reason: string | null }>(query.text, query.values);
+  return rows[0]?.reason;
+}
+
+describe('T-567 marketing consent per address', () => {
+  it('records one row per address of the lead; the audience reaches its email', async () => {
+    const evidence = { form: 'landing-567', ip_hash: 'x567' };
+    const created = await call(people.agentA, 'POST /leads', {
+      full_name: 'نشانی‌دار',
+      email: 'Sara.Ahmadi@Example.com',
+      phone: '0912 123 4567',
+      source: 'website',
+      consent: { marketing: true, evidence },
+    });
+    expect(created.status).toBe(201);
+    const rows = await consentRows(evidence);
+    expect(withoutId(rows)).toEqual([
+      { channel: 'email', address: 'sara.ahmadi@example.com', granted: true, evidence },
+      { channel: 'sms', address: '+989121234567', granted: true, evidence },
+    ]);
+    expect(created.body['consent_id']).toBe(rows[0]?.['id']);
+
+    // The lead later becomes a contact with the same email: the opt-in reaches it.
+    await pool.query(
+      `INSERT INTO sale.crm_record (tenant_id, entity, record_id, revision, fields, changed_at)
+       VALUES ($1, 'contact', '567001', 1, $2, now())`,
+      [tenant, { title: 'سارا احمدی', email: 'sara.ahmadi@example.com' }],
+    );
+    expect(await emailVerdict('567001')).toBeNull();
+  });
+
+  it('records a refusal on the address too', async () => {
+    const evidence = { form: 'landing-567-no' };
+    const created = await call(people.agentA, 'POST /leads', {
+      full_name: 'بدون رضایت',
+      phone: '09129876543',
+      source: 'form',
+      consent: { marketing: false, evidence },
+    });
+    expect(created.status).toBe(201);
+    expect(withoutId(await consentRows(evidence))).toEqual([
+      { channel: 'sms', address: '+989129876543', granted: false, evidence },
+    ]);
   });
 });

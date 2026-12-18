@@ -11,10 +11,10 @@ import { transaction } from '../../db.ts';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { writeAudit } from '../audit/index.ts';
-import { recordConsent } from '../consent/index.ts';
 import { duplicateCandidates } from './duplicates.ts';
 import { claimKey, completeKey, releaseKey, requestHash, type KeyScope } from './idempotency.ts';
 import { accountVisible, placementAccess, placementFor } from './assignment.ts';
+import { recordLeadConsent } from './lead-consent.ts';
 import { createFields, toLead } from './lead.ts';
 import type { CrmOptions } from './options.ts';
 import type { Lead, LeadCreate } from './schema.ts';
@@ -82,12 +82,13 @@ export async function recordCreation(pool: Pool, context: CreationContext, creat
 
 async function intakeLead(options: CrmOptions, access: Access, input: LeadCreate) {
   const consentId = input.consent
-    ? await recordConsent(options.pool, {
+    ? await recordLeadConsent(options.pool, {
         tenantId: access.tenantId,
-        purpose: 'marketing',
-        channel: input.source,
         granted: input.consent.marketing,
         evidence: input.consent.evidence,
+        email: input.email,
+        phone: input.phone,
+        channel: input.source,
       })
     : undefined;
   const teamId = access.teamIds[0] ?? null;

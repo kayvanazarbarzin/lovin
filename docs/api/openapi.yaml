@@ -7216,7 +7216,7 @@ components:
         source_ref: { type: string }
         campaign_id: { type: string, format: uuid }
         utm: { $ref: '#/components/schemas/Utm' }
-        consent: { type: object, properties: { marketing: { type: boolean }, evidence: { type: object } } }
+        consent: { type: object, description: 'برای هر نشانیِ سرنخ یک رکورد رضایت بازاریابی ثبت می‌شود (ایمیل → کانال email با حروف کوچک، تلفن → کانال sms به شکل E.164) و consent_id سرنخ اولین آن‌هاست؛ سرنخ بی‌نشانی یک رکورد روی کانالِ source می‌گیرد (T-567)', properties: { marketing: { type: boolean }, evidence: { type: object } } }
     LeadPatch:
       type: object
       additionalProperties: false

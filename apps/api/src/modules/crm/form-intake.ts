@@ -4,11 +4,10 @@
 // Consent is recorded per address the person gave (email → channel email, phone → sms) with the
 // form's consent text as evidence, so later marketing on that channel can rely on it.
 import type { Access } from '@lavin/authz';
-import { normalizeIranPhone } from '@lavin/i18n';
 import type { Pool } from 'pg';
-import { recordConsent } from '../consent/index.ts';
 import { claimKey, completeKey, releaseKey, requestHash, type KeyScope } from './idempotency.ts';
 import { recordCreation } from './intake.ts';
+import { recordLeadConsent } from './lead-consent.ts';
 import { createFields, toLead } from './lead.ts';
 import type { CrmOptions } from './options.ts';
 import type { LeadCreate } from './schema.ts';
@@ -42,19 +41,11 @@ function formAccess(input: FormLead): Access {
 }
 
 /** One consent row per address (none given → one row for the form itself); the first id. */
-async function recordFormConsent(pool: Pool, input: FormLead) {
+function recordFormConsent(pool: Pool, input: FormLead) {
   const evidence = { lead_form_id: input.form.id, consent_text: input.form.consentText };
   const { email, phone } = input.values;
-  const addresses = [
-    ...(email ? [{ channel: 'email', address: email.trim().toLowerCase() }] : []),
-    ...(phone ? [{ channel: 'sms', address: normalizeIranPhone(phone) }] : []),
-  ];
-  const ids: string[] = [];
-  for (const target of addresses.length > 0 ? addresses : [{ channel: 'form', address: null }]) {
-    const entry = { tenantId: input.tenantId, purpose: 'marketing' as const, evidence };
-    ids.push(await recordConsent(pool, { ...entry, ...target, granted: input.consent }));
-  }
-  return ids[0];
+  const consent = { tenantId: input.tenantId, granted: input.consent, evidence, channel: 'form' };
+  return recordLeadConsent(pool, { ...consent, email, phone });
 }
 
 async function createRecord(options: CrmOptions, input: FormLead, access: Access) {
