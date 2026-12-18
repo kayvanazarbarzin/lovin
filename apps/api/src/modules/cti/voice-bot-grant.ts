@@ -1,6 +1,7 @@
-// The voice bot's service principal (T-559, owner 2026-12-18): role `service.voice-bot` holding only
-// `cti.call.transfer` at tenant scope, bound to Keycloak client `lavin-voice-bot` (T-560 adds the
-// data tools' permissions the owner approves). `pnpm org:install` grants it; running it again
+// The voice bot's service principal (T-559, T-560, owner 2026-12-18): role `service.voice-bot` with
+// `cti.call.transfer` and its data tools' permissions (match the caller to a contact, read the
+// caller's cases, open a case, open a callback task), all at tenant scope, bound to Keycloak client
+// `lavin-voice-bot`; the tools keep reads to the matched caller. `pnpm org:install` grants it; running it again
 // replaces the role's permissions and the binding with the same ones. Audited as a system change,
 // with an authz-changed event so cached access is dropped.
 import { randomUUID } from 'node:crypto';
@@ -9,12 +10,13 @@ import { createEvent, writeOutbox } from '@lavin/events';
 import type { ClientBase } from 'pg';
 import { writeAudit } from '../audit/index.ts';
 import { setServiceGrant } from '../iam/index.ts';
+import { CASE_CREATE, CASE_VIEW, CONTACT_VIEW, TASK_CREATE } from './bot-tools.ts';
 import { TRANSFER, VOICE_BOT_CLIENT } from './handoff.ts';
 
 const ACTOR = 'org-install';
 
 export async function grantVoiceBot(tx: ClientBase, tenantId: string) {
-  const permissions = [TRANSFER];
+  const permissions = [TRANSFER, CONTACT_VIEW, CASE_VIEW, CASE_CREATE, TASK_CREATE];
   const roleId = await setServiceGrant(tx, {
     tenantId,
     clientId: VOICE_BOT_CLIENT,

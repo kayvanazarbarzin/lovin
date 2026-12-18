@@ -84,3 +84,18 @@ the bot answers; «اپراتور» → transfer to agent 101; report p50/p95 tu
 - The trunk contact gets port 5060 when VOICE_EDGE_PBX_ADDRESS has none: without a port PJSIP first
   does NAPTR/SRV lookups (RFC 3263), which waited for DNS timeouts before each call back (seen as a
   hand-off that rang the agent seconds late, or not within the test's 15 s).
+
+## Implementation notes (T-560 data tools, 2026-12-18)
+- Three bot-only endpoints (owner): `POST /cti/calls/bot/case-status`, `/case`, `/callback`, each
+  with the caller channel's id. The API finds the live call (as the hand-off), matches the caller by
+  number to a contact and acts for that contact only; a caller who is no contact is refused and the
+  bot hands off. The role `service.voice-bot` holds `crm.contact.view`, `support.case.view`,
+  `support.case.create` and `tasks.task.create` at tenant scope (owner); the caller-only limit sits in
+  the tools. The API guard confines client `lavin-voice-bot` to the routes reserved for it (route
+  config `client`: the hand-off and the three tools), so its token reads nothing through the general
+  contact or case routes.
+- The bot speaks results from fixed templates (fa.json), never model text; a case or a callback is
+  read back and made only on «بله». Every tool call, refusals included, is in `logs.audit_event`.
+- A call where the bot opened a case or a callback is linked to it, so the end-of-call follow-up adds
+  no callback task; a status read links nothing. Identity check beyond caller ID (§5 "verified for sensitive items") is not done: the
+  tools tell only case numbers and statuses.

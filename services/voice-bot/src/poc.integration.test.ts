@@ -89,6 +89,12 @@ beforeAll(async () => {
   bot = await startVoiceBot({
     speech,
     calls: openGate(),
+    // The PoC measures turns and the hand-off only: a tool the model picks hands off, as before T-560.
+    tools: {
+      caseStatus: () => Promise.reject(new Error('no API in the PoC')),
+      createCase: () => Promise.reject(new Error('no API in the PoC')),
+      callback: () => Promise.reject(new Error('no API in the PoC')),
+    },
     handoff: async (request) => {
       handoffs.push(request);
       await pbx.handoff(request);

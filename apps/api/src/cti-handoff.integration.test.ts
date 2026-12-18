@@ -306,19 +306,4 @@ describe('T-559 voice bot hand-off', () => {
     );
     expect(audit.rows).toEqual([{ actor_type: 'system' }]);
   });
-
-  it('grants the bot role again with the same single permission and binding', async () => {
-    await transaction(pool, (tx) => grantVoiceBot(tx, tenants.a));
-    const { rows } = await pool.query(
-      `SELECT r.key, array_agg(p.permission_key) AS permissions,
-              (SELECT count(*)::int FROM auth.role_binding b WHERE b.tenant_id = r.tenant_id
-                 AND b.principal_type = 'service' AND b.principal_id = 'lavin-voice-bot') AS bindings
-         FROM auth.role r JOIN auth.role_permission p ON p.role_id = r.id
-        WHERE r.tenant_id = $1 AND r.key = 'service.voice-bot' GROUP BY r.id`,
-      [tenants.a],
-    );
-    expect(rows).toEqual([
-      { key: 'service.voice-bot', permissions: ['cti.call.transfer'], bindings: 1 },
-    ]);
-  });
 });

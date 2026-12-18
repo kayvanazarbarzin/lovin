@@ -2381,6 +2381,125 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 'HANDOFF_EXISTS (این تماس قبلاً سپرده شده) یا NO_HANDOFF_TARGET (cti.voice_bot.handoff_extension خالی است)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /cti/calls/bot/case-status:
+    post:
+      tags: [cti]
+      summary: ربات صوتی وضعیت پرونده‌های باز تماس‌گیرنده را می‌خواند (T-560، ADR-014 §5)
+      description: >-
+        فقط کلاینت ربات (lavin-voice-bot) که crm.contact.view هم دارد؛ هر کس دیگر → 403 ثبت‌شده در audit.
+        تماس زنده با شناسهٔ کانال تماس‌گیرنده پیدا می‌شود (هنوز نزد کارشناس نرفته)، شمارهٔ تماس‌گیرنده به یک مخاطب
+        وصل می‌شود و ابزار فقط برای همان مخاطب کار می‌کند. تماس ناشناخته، پایان‌یافته، در دست کارشناس یا سازمان دیگر → 404 ثبت‌شده؛
+        تماس‌گیرنده‌ای که مخاطب نیست → 409 NO_CONTACT (ثبت‌شده با نتیجهٔ denied) و ربات تماس را به کارشناس می‌دهد.
+        فقط پرونده‌های باز همان مخاطب، تازه‌ترین اول، حداکثر سه تا؛ خواندن در audit ثبت می‌شود.
+        خواندن وضعیت تماس را به پرونده‌ای وصل نمی‌کند، پس پیگیری پایان تماس همچنان می‌تواند تسک تماس برگشتی بسازد.
+      x-permission: support.case.view
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel_id]
+              properties:
+                channel_id: { type: string, pattern: '^\d{1,20}\.\d{1,20}$', description: UNIQUEID کانال تماس‌گیرنده }
+      responses:
+        '200':
+          description: پرونده‌های باز تماس‌گیرنده
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cases]
+                properties:
+                  cases:
+                    type: array
+                    maxItems: 3
+                    items:
+                      type: object
+                      required: [number, status]
+                      properties:
+                        number: { type: integer }
+                        status: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'NO_CONTACT (شمارهٔ تماس‌گیرنده به مخاطبی وصل نیست)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /cti/calls/bot/case:
+    post:
+      tags: [cti]
+      summary: ربات صوتی پس از «بله» تماس‌گیرنده برایش پرونده شکایت باز می‌کند (T-560، ADR-014 §5)
+      description: >-
+        فقط کلاینت ربات (lavin-voice-bot) که crm.contact.view هم دارد؛ هر کس دیگر → 403 ثبت‌شده در audit.
+        تماس زنده با شناسهٔ کانال تماس‌گیرنده پیدا می‌شود (هنوز نزد کارشناس نرفته)، شمارهٔ تماس‌گیرنده به یک مخاطب
+        وصل می‌شود و ابزار فقط برای همان مخاطب کار می‌کند. تماس ناشناخته، پایان‌یافته، در دست کارشناس یا سازمان دیگر → 404 ثبت‌شده؛
+        تماس‌گیرنده‌ای که مخاطب نیست → 409 NO_CONTACT (ثبت‌شده با نتیجهٔ denied) و ربات تماس را به کارشناس می‌دهد.
+        ابزاری که کاری انجام داد تماس را به نتیجه‌اش وصل می‌کند تا پیگیری پایان تماس تسک تماس برگشتی نسازد.
+        عنوان پرونده موضوعی است که تماس‌گیرنده گفت، با شماره‌ها و ایمیل‌های پوشانده (T-522)؛ پرونده با نام ربات ثبت می‌شود.
+      x-permission: support.case.create
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel_id, subject]
+              properties:
+                channel_id: { type: string, pattern: '^\d{1,20}\.\d{1,20}$', description: UNIQUEID کانال تماس‌گیرنده }
+                subject: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: پرونده باز شد
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, number]
+                properties:
+                  id: { type: string, format: uuid }
+                  number: { type: integer }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'NO_CONTACT (شمارهٔ تماس‌گیرنده به مخاطبی وصل نیست)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /cti/calls/bot/callback:
+    post:
+      tags: [cti]
+      summary: ربات صوتی پس از «بله» تماس‌گیرنده تسک تماس برگشتی می‌سازد (T-560، ADR-014 §5)
+      description: >-
+        فقط کلاینت ربات (lavin-voice-bot) که crm.contact.view هم دارد؛ هر کس دیگر → 403 ثبت‌شده در audit.
+        تماس زنده با شناسهٔ کانال تماس‌گیرنده پیدا می‌شود (هنوز نزد کارشناس نرفته)، شمارهٔ تماس‌گیرنده به یک مخاطب
+        وصل می‌شود و ابزار فقط برای همان مخاطب کار می‌کند. تماس ناشناخته، پایان‌یافته، در دست کارشناس یا سازمان دیگر → 404 ثبت‌شده؛
+        تماس‌گیرنده‌ای که مخاطب نیست → 409 NO_CONTACT (ثبت‌شده با نتیجهٔ denied) و ربات تماس را به کارشناس می‌دهد.
+        ابزاری که کاری انجام داد تماس را به نتیجه‌اش وصل می‌کند تا پیگیری پایان تماس تسک تماس برگشتی نسازد.
+        تسک روی بُرد cti.follow_up.missed_call_board ساخته می‌شود، به مخاطب وصل است و متن گفت‌وگو (پوشانده) در شرح آن است.
+      x-permission: tasks.task.create
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel_id, turns]
+              properties:
+                channel_id: { type: string, pattern: '^\d{1,20}\.\d{1,20}$', description: UNIQUEID کانال تماس‌گیرنده }
+                turns: { type: array, maxItems: 24, items: { $ref: '#/components/schemas/HandoffTurn' } }
+      responses:
+        '201':
+          description: تسک تماس برگشتی ساخته شد
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'NO_CONTACT (شمارهٔ تماس‌گیرنده به مخاطبی وصل نیست) یا NO_CALLBACK_BOARD (بُرد تماس‌های بی‌پاسخ نیست)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /cti/calls/{id}/monitor:
     post:

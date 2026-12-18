@@ -27,7 +27,7 @@ export interface NewCase {
   teamId: string | null;
   assigneeId: string | null;
   severity?: (typeof SEVERITIES)[number];
-  actor: { type: 'user' | 'system'; id: string };
+  actor: { type: 'user' | 'service' | 'system'; id: string };
   correlationId: string;
 }
 

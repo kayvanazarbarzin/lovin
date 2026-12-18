@@ -74,8 +74,12 @@ async function complaintCase(tx: ClientBase, call: EndedCall, correlationId: str
   return { type: 'case', id: opened.id };
 }
 
-/** The callback's due time: with `feature.cti.queues`, minutes after the call ended. */
-async function dueOf(tx: ClientBase, call: EndedCall, rules: CallFollowUp) {
+/** The callback's due time: with `feature.cti.queues`, minutes after the call ended (or now). */
+export async function dueOf(
+  tx: ClientBase,
+  call: Pick<EndedCall, 'tenant_id' | 'ended_at'>,
+  rules: CallFollowUp,
+) {
   if (!(await isFeatureEnabled(tx, call.tenant_id, 'feature.cti.queues'))) return null;
   const ended = call.ended_at ?? new Date();
   return new Date(ended.getTime() + rules.callback_due_minutes * 60_000);

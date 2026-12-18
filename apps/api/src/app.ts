@@ -5,7 +5,12 @@ import swagger from '@fastify/swagger';
 import { operation, recordHttpRequest } from '@lavin/observability';
 import { hasPermission, type Access } from '@lavin/authz';
 import { redactLogObject, redactUrl, type FeatureKey } from '@lavin/settings';
-import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+  type RouteOptions,
+} from 'fastify';
 import {
   jsonSchemaTransform,
   serializerCompiler,
@@ -39,6 +44,9 @@ declare module 'fastify' {
     permission?: RoutePermission;
     /** P1/P2 feature flag (T-501): while off for the caller's tenant the route answers 404. */
     feature?: FeatureKey;
+    /** The one service client this route is for (T-560): only it may call the route, and it may
+     * call no route that is not for it, whatever its role grants. */
+    client?: string;
   }
 }
 
@@ -76,21 +84,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
-  app.addHook('onRoute', (route) => {
-    // Default deny starts here: a route that does not say who may call it does not start.
-    if (!route.config?.permission) throw new Error(`${route.method} ${route.url}: no permission`);
-    // A flag is read per tenant, which a public route does not know.
-    if (route.config.feature && route.config.permission === 'public') {
-      throw new Error(`${route.method} ${route.url}: a public route cannot have a feature flag`);
-    }
-  });
+  const confined = new Set<string>();
+  app.addHook('onRoute', (route) => checkRoute(route, confined));
   app.addHook('onRequest', traceRequest);
   registerProblemHandlers(app);
   await app.register(swagger, openApiOptions(options.issuer));
   await app.register(healthRoutes(options.readiness));
   await app.register(
     async (api) => {
-      api.addHook('onRequest', guard(options));
+      api.addHook('onRequest', guard(options, confined));
       await api.register(meRoutes(options));
       await api.register(auditRoutes(options.audit));
       for (const module of options.modules ?? []) await api.register(module);
@@ -105,8 +107,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   return app;
 }
 
+/** Collects the clients routes are reserved for into `confined`. */
+function checkRoute(route: RouteOptions, confined: Set<string>) {
+  if (route.config?.client) confined.add(route.config.client);
+  // Default deny starts here: a route that does not say who may call it does not start.
+  if (!route.config?.permission) throw new Error(`${route.method} ${route.url}: no permission`);
+  // A flag is read per tenant, which a public route does not know.
+  if (route.config.feature && route.config.permission === 'public') {
+    throw new Error(`${route.method} ${route.url}: a public route cannot have a feature flag`);
+  }
+}
+
 /** Authentication, then the route's permission (ADR-003 §Authorization 5, endpoint guard). */
-function guard({ verifyToken, authorizer, audit, features }: AppOptions) {
+function guard({ verifyToken, authorizer, audit, features }: AppOptions, confined: Set<string>) {
   return async (request: FastifyRequest, reply: FastifyReply) => {
     const permission = request.routeOptions.config.permission;
     if (permission === 'public') return;
@@ -126,12 +139,22 @@ function guard({ verifyToken, authorizer, audit, features }: AppOptions) {
       return sendProblem(request, reply, { status: 404, code: 'FEATURE_DISABLED' });
     }
     request.access = await authorizer.access(result.principal, request.id);
-    if (permission === 'authenticated') return;
-    if (!permission || !hasPermission(request.access, permission)) {
-      await auditDenial(audit, request, permission ?? 'undeclared');
-      return sendProblem(request, reply, { status: 403, code: 'AUTHZ_DENIED' });
-    }
+    if (mayCall(request, confined)) return;
+    await auditDenial(audit, request, permission ?? 'undeclared');
+    return sendProblem(request, reply, { status: 403, code: 'AUTHZ_DENIED' });
   };
+}
+
+/** The route's client rule (`config.client`), then its permission. */
+function mayCall(request: FastifyRequest, confined: Set<string>): boolean {
+  const { permission, client: routeClient } = request.routeOptions.config;
+  const principal = request.principal as Principal;
+  const client = principal.kind === 'service' ? principal.clientId : undefined;
+  if (routeClient ? client !== routeClient : client !== undefined && confined.has(client)) {
+    return false;
+  }
+  if (permission === 'authenticated') return true;
+  return !!permission && hasPermission(request.access as Access, permission);
 }
 
 /** Correlation id back to the caller; the request span continues the caller's W3C trace. */

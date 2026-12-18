@@ -122,6 +122,26 @@ export async function listCases(
   return { items, next: rows.length > input.limit && last ? encodeCursor(last) : null };
 }
 
+/** A contact's open cases the caller may view, newest first, at most `limit` (T-560: what the voice
+ * bot tells the caller about their own cases). */
+export async function openCasesOf(
+  db: Pool | ClientBase,
+  access: Access,
+  input: { contactId: string; limit: number },
+) {
+  const scope = scopeFilter(access, 'support.case.view', {
+    columns: SCOPE_COLUMNS,
+    firstParameter: 3,
+  });
+  const { rows } = await db.query<{ id: string; number: string; status: CaseView['status'] }>(
+    `SELECT id, number, status FROM care.ticket
+      WHERE crm_contact_id = $1 AND status <> 'closed' AND ${scope.text}
+      ORDER BY created_at DESC, number DESC LIMIT $2`,
+    [input.contactId, input.limit, ...scope.values],
+  );
+  return rows.map(({ id, number, status }) => ({ id, number: Number(number), status }));
+}
+
 export type ReferenceRefusal =
   'unknown_consent' | 'unknown_recording' | 'recording_without_consent';
 

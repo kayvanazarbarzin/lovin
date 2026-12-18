@@ -58,6 +58,7 @@ async function callBot(heard: Heard, options: CallOptions = {}) {
       },
     },
     calls: options.calls ?? openGate(),
+    tools: { caseStatus: async () => [], createCase: async () => 1, callback: async () => undefined },
     ...(options.noInputMs ? { noInputMs: options.noInputMs } : {}),
     ...(options.handoffWaitMs ? { handoffWaitMs: options.handoffWaitMs } : {}),
     handoff: async (request) => {

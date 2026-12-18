@@ -16,6 +16,8 @@ export interface SystemTask {
   related?: { type: string; id: string };
   /** Who opens it, e.g. `cti-follow-up`; also the audit actor. */
   actorId: string;
+  /** A service principal (T-560: the voice bot) rather than a system job. */
+  actorType?: 'service' | 'system';
   correlationId: string;
   /** A user opening the card for themself: assignee/owner, and the card's business unit. */
   user?: { id: string; businessUnitId: string };
@@ -62,7 +64,7 @@ export async function openSystemTask(tx: ClientBase, input: SystemTask): Promise
   if (!created) return null;
   await writeAudit(tx, {
     tenant_id: input.tenantId,
-    actor_type: input.user ? 'user' : 'system',
+    actor_type: input.user ? 'user' : (input.actorType ?? 'system'),
     actor_id: input.user?.id ?? input.actorId,
     action: 'tasks.task.create',
     entity_type: 'task',
@@ -83,7 +85,7 @@ export async function openSystemTask(tx: ClientBase, input: SystemTask): Promise
       correlation_id: input.correlationId,
       actor: input.user
         ? { type: 'user', id: input.user.id }
-        : { type: 'system', id: input.actorId },
+        : { type: input.actorType ?? 'system', id: input.actorId },
       payload: { board_id: created.board_id, column_id: created.column_id, title: input.title },
     }),
   );

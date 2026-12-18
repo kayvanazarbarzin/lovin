@@ -2,17 +2,20 @@
 // `node --env-file=.env services/voice-bot/src/main.ts`. Logs are JSON lines with the call id, the
 // reason and timings only: no transcript, no caller number. A hand-off goes to the API (T-559), and
 // cti-gateway redirects the call; a refused one only closes the AudioSocket, so the dialplan goes on.
+// The data tools (T-560) go to the API as the same service principal.
 import { writeFile } from 'node:fs/promises';
 import { serviceToken } from '@lavin/http';
 import { loadConfig } from './config.ts';
 import { gatewayCalls } from './gate.ts';
 import { apiHandoff } from './handoff.ts';
 import { gatewaySpeech, startVoiceBot } from './server.ts';
+import { apiTools } from './tools.ts';
 
 const config = loadConfig(process.env);
 const token = serviceToken(config.token);
 const gateway = { baseUrl: config.gatewayUrl, token };
-const handoff = apiHandoff({ baseUrl: config.apiUrl, token });
+const api = { baseUrl: config.apiUrl, token };
+const handoff = apiHandoff(api);
 const log = (fields: object) => console.info(JSON.stringify(fields));
 const calls = gatewayCalls(gateway);
 
@@ -28,6 +31,7 @@ const bot = await startVoiceBot({
     },
     end: (id) => calls.end(id),
   },
+  tools: apiTools(api),
   handoff: async (request) => {
     log({ level: 'info', msg: 'voice-bot.handoff', call: request.call, reason: request.reason });
     return handoff(request);

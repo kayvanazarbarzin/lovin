@@ -11,15 +11,29 @@
 // (Asterisk 20.15, T-561) the test PBX plays a PBX without AudioSocket: its extension 7000 goes over a
 // SIP trunk to the edge (the edge tenant's CTI connection); key 0 reaches the bot as a DTMF frame,
 // and key 0 or «اپراتور» hands off: the edge dials the tenant's target back over the trunk. A
-// hand-off the API cannot place sends the caller to the edge's fallback number instead.
+// hand-off the API cannot place sends the caller to the edge's fallback number instead. The data
+// tools (T-560) go to the API as the bot: the caller (matched by number) hears the status of their
+// own case only, a case or a callback is made on «بله» and nothing on «نه», each audited; behind the
+// edge, a tenant that does not know the caller tells nothing and hands off.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { apiHandoff, gatewayCalls, type HandoffRequest, startVoiceBot, type TurnReport, type VoiceBot } from './index.ts';
+import {
+  type Action,
+  apiHandoff,
+  apiTools,
+  type BotTools,
+  gatewayCalls,
+  type HandoffRequest,
+  startVoiceBot,
+  type TurnReport,
+  type VoiceBot,
+} from './index.ts';
 import { startTestCti, type TestCti } from './test-support/cti.ts';
+import { CONTACTS, madeFor, refusals, seedCustomer, spoken } from './test-support/customers.ts';
 import { startVoiceEdge, type VoiceEdge } from './test-support/edge.ts';
 import { startTestGateway, type TestGateway } from './test-support/gateway.ts';
 import { agentInvites, placeCall, startBotPbx, waitFor, type BotPbx } from './test-support/pbx.ts';
@@ -36,6 +50,9 @@ let bot: VoiceBot;
 let pbx: BotPbx;
 let edge: VoiceEdge;
 let cti: TestCti;
+let customer: Awaited<ReturnType<typeof seedCustomer>>;
+/** The caller's words, turn by turn, and the model's actions; then «اپراتور» and a hand-off. */
+const script = { transcripts: [] as string[], actions: [] as Action[] };
 const heard = {
   handoffs: [] as HandoffRequest[],
   turns: [] as TurnReport[],
@@ -57,14 +74,15 @@ beforeAll(async () => {
   // The edge's hand-off target is the test PBX's queue stand-in, dialled back over the trunk.
   const queue = { consent_text: CONSENT, handoff_extension: '7100' };
   tenants.edge = await gateway.addTenant({ flag: true, botMinutes: 10, sttMinutes: 10, voice: queue });
+  customer = await seedCustomer(gateway.pool, tenants.on);
   bot = await startVoiceBot({
     speech: {
       transcribe: async () => {
         heard.transcribed += 1;
-        return 'اپراتور';
+        return script.transcripts.shift() ?? 'اپراتور';
       },
       reply: async function* () {
-        yield { action: 'handoff' as const };
+        yield { action: script.actions.shift() ?? 'handoff' };
       },
       synthesize: async (text, voice) => {
         heard.said.push({ text, speaker: voice.speaker });
@@ -72,6 +90,11 @@ beforeAll(async () => {
       },
     },
     calls: gatewayCalls({ baseUrl: gateway.baseUrl, token: () => gateway.token(current) }),
+    tools: {
+      caseStatus: (channel) => tools().caseStatus(channel),
+      createCase: (channel, subject) => tools().createCase(channel, subject),
+      callback: (channel, lines) => tools().callback(channel, lines),
+    },
     handoff: async (request) => {
       heard.handoffs.push(request);
       return handOff(request);
@@ -95,7 +118,9 @@ afterAll(async () => {
 });
 
 /** The production path: the API as the bot's service principal, then cti-gateway's redirect. */
-const handOff = (request: HandoffRequest) => apiHandoff({ baseUrl: cti.baseUrl, token: () => gateway.token(current) })(request);
+const asBot = () => ({ baseUrl: cti.baseUrl, token: () => gateway.token(current) });
+const handOff = (request: HandoffRequest) => apiHandoff(asBot())(request);
+const tools = (): BotTools => apiTools(asBot());
 
 /** One caller for `tenant`: waits for the hand-off and for agent 101's phone to ring once more,
  * and only once. */
@@ -119,10 +144,15 @@ const handoffRows = async (tenantId: string) =>
     )
   ).rows;
 
-const speaks = (name: string, after = 10_000) => ({
+const speaks = (name: string, after = 10_000, turns = 1) => ({
   name,
   audio: { speech: tone(1_200) },
-  steps: [{ pauseMs: 1_500 }, { play: 'speech' }, { pauseMs: after }],
+  steps: [
+    { pauseMs: 1_500 },
+    ...Array.from({ length: turns - 1 }, () => [{ play: 'speech' }, { pauseMs: 3_000 }]).flat(),
+    { play: 'speech' },
+    { pauseMs: after },
+  ],
 });
 
 const callRows = async (tenantId: string) =>
@@ -198,5 +228,52 @@ describe('voice bot behind the voice edge (a PBX without AudioSocket)', () => {
     // lets go, and the edge dials its fallback number back over the trunk.
     const handoff = await callAs('off', { ...speaks('edge-lost'), extension: '7000' });
     expect(handoff.reason).toBe('refused');
+  });
+});
+
+describe('voice bot data tools on the test PBX (T-560)', () => {
+  const MORE = 'کار دیگری هست که برایتان انجام دهم؟';
+  const bot = (handoff: HandoffRequest) => ({ tenantId: tenants.on, channel: handoff.uniqueId ?? '' });
+
+  it("tells the caller's own case only, then opens a case on «بله», each audited", async () => {
+    const subject = 'بسته‌ام دیر رسید و می‌خواهم شکایت کنم';
+    Object.assign(script, { transcripts: ['پرونده من به کجا رسید؟', subject, 'بله'], actions: ['case_status', 'create_case'] });
+    const handoff = await callAs('on', speaks('tools-case', 30_000, 4));
+    expect(handoff.reason).toBe('handoff');
+    const said = heard.said.map(({ text }) => text);
+    expect(said).toContain(`پرونده شماره ${spoken(customer.own)} شما: در حال بررسی. ${MORE}`);
+    expect(said.join(' ')).not.toContain(spoken(customer.other));
+    const made = await madeFor(gateway.pool, bot(handoff));
+    expect(made.cases).toEqual([
+      { number: expect.any(String), crm_contact_id: CONTACTS.caller, title: `شکایت تلفنی (دستیار صوتی): ${subject}` },
+    ]);
+    expect(said).toContain(`پرونده شما با شماره ${spoken(Number(made.cases[0]?.number))} ثبت شد. ${MORE}`);
+    expect(made.audit).toEqual(['support.case.view', 'support.case.create']);
+  });
+
+  it('makes nothing on «نه» after the read-back, and a callback task on «بله»', async () => {
+    const asks = 'لطفاً با من تماس بگیرید';
+    Object.assign(script, { transcripts: [asks, 'نه', asks, 'بله'], actions: ['callback', 'callback'] });
+    const handoff = await callAs('on', speaks('tools-callback', 30_000, 5));
+    expect(handoff.reason).toBe('handoff');
+    const said = heard.said.map(({ text }) => text);
+    expect(said).toContain(`باشد، چیزی ثبت نکردم. ${MORE}`);
+    expect(said).toContain(`درخواست تماس برگشتی شما ثبت شد؛ همکاران ما با شما تماس می‌گیرند. ${MORE}`);
+    const made = await madeFor(gateway.pool, bot(handoff));
+    expect(made.cases).toEqual([]);
+    expect(made.tasks).toHaveLength(1);
+    expect(made.tasks[0]?.related_id).toBe(CONTACTS.caller);
+    expect(made.tasks[0]?.description.split('\n').filter((line) => line.endsWith(': بله'))).toHaveLength(1);
+    expect(made.audit).toEqual(['tasks.task.create']);
+  });
+
+  it("behind the edge, a tenant that does not know the caller tells nothing and hands off", async () => {
+    Object.assign(script, { transcripts: ['پرونده‌ام چه شد؟'], actions: ['case_status'] });
+    const handoff = await callAs('edge', { ...speaks('tools-edge', 30_000), extension: '7000' });
+    expect(handoff.reason).toBe('case_status');
+    expect(heard.said.map(({ text }) => text).join(' ')).not.toContain('پرونده شماره');
+    const made = await madeFor(gateway.pool, { tenantId: tenants.edge, channel: handoff.uniqueId ?? '' });
+    expect(made).toEqual({ cases: [], tasks: [], audit: [] });
+    expect(await refusals(gateway.pool, tenants.edge)).toEqual([{ action: 'support.case.view', outcome: 'denied' }]);
   });
 });

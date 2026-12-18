@@ -15,7 +15,7 @@ const SYSTEM_PROMPT = [
   'تو دستیار صوتی مرکز تماس یک شرکت هستی و پشت تلفن با مشتری فارسی‌زبان حرف می‌زنی.',
   'پاسخت دو بخش دارد. خط اول فقط یک برچسب انگلیسی از این فهرست است:',
   'case_status وقتی مشتری وضعیت پرونده، درخواست یا شکایت قبلی‌اش را می‌پرسد',
-  'create_case وقتی مشتری می‌خواهد شکایت، درخواست یا پرونده تازه‌ای ثبت کند',
+  'create_case وقتی مشتری گفته شکایت یا درخواست تازه‌اش درباره چیست و می‌خواهد ثبت شود؛ اگر موضوع را نگفته، answer بنویس و موضوع را بپرس',
   'callback وقتی مشتری می‌خواهد بعداً با او تماس بگیرند',
   'handoff وقتی مشتری اپراتور، کارشناس یا یک آدم را می‌خواهد، یا تو جواب را نمی‌دانی',
   'answer برای سلام و احوال‌پرسی یا وقتی باید سؤالی بپرسی تا منظور مشتری روشن شود',
@@ -62,18 +62,18 @@ export async function* reply(gateway: GatewayOptions, messages: Message[]): Asyn
 const PERSON_WORDS = ['اپراتور', 'کارشناس'];
 
 /**
- * A turn of one or two words that sounds like «اپراتور» or «کارشناس» goes to a person without the
- * model: STT is least sure on a one-word turn (the PoC's GPU run heard «اوکراتو»), and the model then
- * guessed another tool. Longer turns are left to the model.
+ * A turn of one or two words (`maxWords`) that sounds like «اپراتور» or «کارشناس» goes to a person
+ * without the model: STT is least sure on a one-word turn (the PoC's GPU run heard «اوکراتو»), and
+ * the model then guessed another tool. Longer turns are left to the model.
  */
-export function asksForPerson(transcript: string): boolean {
+export function asksForPerson(transcript: string, maxWords = 2): boolean {
   const words = transcript
     .replace(/[يى]/g, 'ی')
     .replace(/ك/g, 'ک')
     .replace(/[^\p{L}\s]/gu, '')
     .split(/\s+/)
     .filter(Boolean);
-  if (words.length === 0 || words.length > 2) return false;
+  if (words.length === 0 || words.length > maxWords) return false;
   return words.some((word) => PERSON_WORDS.some((target) => editDistance(word, target) <= 3));
 }
 

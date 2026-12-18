@@ -3,7 +3,8 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { apiHandoff, handoffTurns } from './handoff.ts';
+import { apiHandoff } from './handoff.ts';
+import { handoffTurns } from './turns.ts';
 
 const servers: ReturnType<typeof createServer>[] = [];
 afterEach(() => {

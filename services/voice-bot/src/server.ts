@@ -4,7 +4,8 @@
 // synthesis once the notice has been said.
 import { createServer, type Server } from 'node:net';
 import { reply } from './brain.ts';
-import { type BotOptions, DEFAULT_VOICE, handleCall, PHRASES, type Say, type Speech } from './call.ts';
+import { DEFAULT_VOICE, handleCall, PHRASES } from './call.ts';
+import type { BotOptions, Say, Speech } from './call-types.ts';
 import { type GatewayOptions, synthesize, transcribe, type TtsOptions } from './speech.ts';
 
 export interface VoiceBot {

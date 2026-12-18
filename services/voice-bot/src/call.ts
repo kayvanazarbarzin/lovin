@@ -6,93 +6,29 @@
 // gateway is told when the call ends.
 // A hand-off the API accepted (T-559) is cti-gateway's redirect of the channel: the bot keeps the
 // AudioSocket open until the PBX takes the call (at most `handoffWaitMs`); after any other hand-off
-// it closes the AudioSocket at once, so the dialplan goes on (to a queue). PoC: the three data tools need the bot's own service
-// principal, which is not granted yet, so they hand off with the tool named in the reason. Every
-// turn reports its timings; no audio is kept.
+// it closes the AudioSocket at once, so the dialplan goes on (to a queue). The data tools (T-560,
+// call-tools.ts) run through the API as the bot's own service principal; a refused one hands off
+// with the tool named in the reason. Every turn reports its timings; no audio is kept.
 import type { Socket } from 'node:net';
+import { t } from '@lavin/i18n';
 import { frameReader, keepAlive, KIND, uniqueIdOf, uuidText } from './audiosocket.ts';
-import { type Action, asksForPerson, type Message, OPENING, type ReplyPart } from './brain.ts';
-import { type Endpointer, endpointer, type EndpointOptions } from './endpointing.ts';
-import type { CallGate } from './gate.ts';
-import { player, type Player } from './player.ts';
+import { type Action, asksForPerson, OPENING } from './brain.ts';
+import { confirmTool, useTool } from './call-tools.ts';
+import type { BotOptions, CallState, Context, HandoffRequest, Say, TurnReport } from './call-types.ts';
+import { endpointer } from './endpointing.ts';
+import { player } from './player.ts';
 import type { Voice } from './speech.ts';
+import { TOOLS, type Tool } from './tools.ts';
 
 /** The owner's choice (T-558) and the `cti.voice_bot` default, until the gateway names the tenant's. */
 export const DEFAULT_VOICE: Voice = { voice: 'alifthi', speaker: 'fleurs' };
 
-/** The bot's fixed sentences; the consent notice is the tenant's (`cti.voice_bot`). */
+/** The bot's fixed sentences (fa.json); the consent notice is the tenant's (`cti.voice_bot`). */
 export const PHRASES = {
-  unclear: 'متوجه نشدم؛ لطفاً دوباره بگویید.',
-  handoff: 'چند لحظه صبر کنید، شما را به کارشناس وصل می‌کنم.',
+  unclear: t('voiceBot.unclear'),
+  yesNo: t('voiceBot.yesNo'),
+  handoff: t('voiceBot.handoff'),
 };
-
-export interface TurnReport {
-  call: string;
-  turn: number;
-  transcript: string;
-  action: Action | 'unclear';
-  /** Caller speech end → transcript; → first bot sentence from the model; → first audio out. */
-  sttMs: number;
-  llmFirstMs: number | undefined;
-  firstAudioMs: number | undefined;
-}
-
-export interface HandoffRequest {
-  call: string;
-  /** Asterisk's id of the caller's channel, from the bot dialplan's UUID. */
-  uniqueId: string | undefined;
-  reason: Action | 'dtmf' | 'unclear' | 'turns' | 'time' | 'error' | 'refused';
-  /** Caller and bot lines, for the agent's screen pop. */
-  lines: Message[];
-}
-
-/** STT, the model and TTS; `gatewaySpeech` (server.ts) wires them to the AI gateway and tts-service. */
-export interface Speech {
-  transcribe(pcm8k: Buffer): Promise<string>;
-  reply(messages: Message[]): AsyncIterable<ReplyPart>;
-  synthesize(text: string, voice: Voice): Promise<Buffer>;
-}
-
-export interface BotOptions {
-  speech: Speech;
-  calls: CallGate;
-  endpoint?: EndpointOptions;
-  /** Neither side talking this long counts as an unclear turn (default 8 s). */
-  noInputMs?: number;
-  /** How long a hand-off the PBX will carry out may take before the bot lets go (default 35 s). */
-  handoffWaitMs?: number;
-  /** Resolves true when the PBX will take the call (redirect requested); on anything else the bot
-   * closes the AudioSocket. */
-  handoff(request: HandoffRequest): Promise<unknown>;
-  onTurn?(report: TurnReport): void;
-  onError?(error: unknown): void;
-}
-
-/** Synthesises a fixed sentence or a consent notice once per voice and keeps it. */
-export type Say = (text: string, voice: Voice) => Promise<Buffer>;
-
-interface CallState {
-  uuid: string;
-  /** The gateway's answer, still on its way when the caller may already have hung up. */
-  opening: Promise<void> | undefined;
-  /** Set once the gateway allowed the call: its id, voice, turn limit and time limit. */
-  id: string | undefined;
-  voice: Voice;
-  maxTurns: number;
-  maxSeconds: number;
-  /** The caller's speech is heard only once the consent notice is queued. */
-  listening: boolean;
-  /** Between the caller's first speech frames and the end of that turn. */
-  speaking: boolean;
-  turns: number;
-  unclear: number;
-  busy: boolean;
-  ended: boolean;
-  history: Message[];
-  out: Player;
-}
-
-type Context = { call: CallState; options: BotOptions; say: Say; socket: Socket; listen: Endpointer };
 
 export function handleCall(socket: Socket, options: BotOptions, say: Say) {
   const call: CallState = {
@@ -109,6 +45,7 @@ export function handleCall(socket: Socket, options: BotOptions, say: Say) {
     busy: false,
     ended: false,
     history: [...OPENING],
+    pending: undefined,
     out: player(socket),
   };
   const listen = endpointer(options.endpoint ?? {}, {
@@ -121,7 +58,7 @@ export function handleCall(socket: Socket, options: BotOptions, say: Say) {
       if (!call.busy && !call.ended) void turn(context, pcm, endedAt);
     },
   });
-  const context: Context = { call, options, say, socket, listen };
+  const context: Context = { call, options, say, socket, listen, handOff: (reason) => handOff(context, reason) };
   socket.on('error', () => undefined);
   socket.on('close', () => void close(context));
   keepAlive(socket, () => call.out.playing());
@@ -192,9 +129,12 @@ async function turn(context: Context, pcm: Buffer, endedAt: number) {
     let llmFirstMs: number | undefined;
     if (transcript) {
       call.history.push({ role: 'user', content: transcript });
-      ({ action, llmFirstMs } = asksForPerson(transcript)
-        ? { action: 'handoff', llmFirstMs: performance.now() - endedAt }
-        : await speakReply(context, endedAt));
+      // An answer to a read-back is short: a person asked for anywhere in it wins over «بله».
+      if (asksForPerson(transcript, call.pending ? Infinity : 2)) {
+        action = 'handoff';
+        llmFirstMs = performance.now() - endedAt;
+      } else if (call.pending) action = await confirmTool(context, transcript);
+      else ({ action, llmFirstMs } = await speakReply(context, endedAt));
     }
     await afterReply(context, action);
     const first = call.out.firstFrameAt();
@@ -208,15 +148,21 @@ async function turn(context: Context, pcm: Buffer, endedAt: number) {
   }
 }
 
-/** A tool or a person ends the bot's part; so do two unclear turns or the turn limit. */
+const isTool = (action: string): action is Tool => (TOOLS as readonly string[]).includes(action);
+
+/** A person ends the bot's part; so do two unclear turns, a refused tool or the turn limit (not
+ * while a read-back waits for its answer). */
 async function afterReply(context: Context, action: TurnReport['action']) {
   const { call, say } = context;
+  if (call.ended) return;
   if (action === 'unclear') {
     call.unclear += 1;
-    if (call.unclear < 2) return call.out.play(await say(PHRASES.unclear, call.voice));
+    const phrase = call.pending ? PHRASES.yesNo : PHRASES.unclear;
+    if (call.unclear < 2) return call.out.play(await say(phrase, call.voice));
   }
-  if (action !== 'answer') return await handOff(context, action);
-  if (call.turns >= call.maxTurns) await handOff(context, 'turns');
+  if (isTool(action)) await useTool(context, action);
+  else if (action !== 'answer') return await handOff(context, action);
+  if (call.turns >= call.maxTurns && !call.pending) await handOff(context, 'turns');
 }
 
 /** Streams the model's sentences to TTS and the call; a tool or hand-off stops after the action. */
@@ -244,7 +190,9 @@ async function handOff(context: Context, reason: HandoffRequest['reason']) {
   if (call.ended) return;
   call.ended = true;
   listen.stop();
-  call.out.stop();
+  // At the turn limit the last reply (a case number among others) is heard to its end.
+  if (reason === 'turns') await call.out.idle();
+  else call.out.stop();
   await lastWord(context);
   const lines = call.history.slice(OPENING.length);
   const request = { call: call.uuid, uniqueId: uniqueIdOf(call.uuid), reason, lines };

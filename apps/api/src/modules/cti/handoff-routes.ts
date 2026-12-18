@@ -28,7 +28,7 @@ export const handoffTurn = z.strictObject({
 const CONFLICTS = { exists: 'HANDOFF_EXISTS', no_target: 'NO_HANDOFF_TARGET' } as const;
 
 /** The bot's actor, or null for anyone else. */
-function botOf(request: FastifyRequest): HandoffActor | null {
+export function botOf(request: FastifyRequest): HandoffActor | null {
   const principal = request.principal;
   if (principal?.kind !== 'service' || principal.clientId !== VOICE_BOT_CLIENT) return null;
   const access = request.access as Access;
@@ -48,7 +48,7 @@ export function handoffRoutes(options: { pool: Pool; audit: AuditStore }): Fasti
         202: z.object({ id: z.guid(), call_id: z.guid(), status: z.literal('requested') }),
       },
     };
-    const config = { permission: TRANSFER } as const;
+    const config = { permission: TRANSFER, client: VOICE_BOT_CLIENT } as const;
     app.post('/cti/calls/handoff', { config, schema }, async (request, reply) => {
       const input = {
         channelId: request.body.channel_id,
@@ -56,7 +56,8 @@ export function handoffRoutes(options: { pool: Pool; audit: AuditStore }): Fasti
         turns: request.body.turns,
       };
       const actor = botOf(request);
-      if (!actor) return sendDenied(options.audit, request, reply, { status: 403, action: TRANSFER });
+      if (!actor)
+        return sendDenied(options.audit, request, reply, { status: 403, action: TRANSFER });
       const outcome = await transaction(options.pool, (tx) => requestHandoff(tx, actor, input));
       if (outcome.kind === 'requested')
         return reply
