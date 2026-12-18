@@ -760,6 +760,9 @@ importers:
       '@lavin/ai-gateway':
         specifier: workspace:*
         version: link:../ai-gateway
+      '@lavin/api':
+        specifier: workspace:*
+        version: link:../../apps/api
       '@lavin/authz':
         specifier: workspace:*
         version: link:../../packages/authz

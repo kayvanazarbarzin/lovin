@@ -26,7 +26,9 @@ export interface BotPbx {
   network: StartedNetwork;
   pbx: StartedTestContainer;
   sipp: StartedTestContainer;
-  /** Sends the caller to agent 101 (AMI Redirect by the channel's unique id). */
+  /** The AMI accounts' secrets, for a CTI connection to this PBX (T-559). */
+  secrets: { events: string; control: string };
+  /** Sends the caller to agent 101 (AMI Redirect by the channel's unique id); the PoC only. */
   handoff(request: HandoffRequest): Promise<void>;
   stop(): Promise<void>;
 }
@@ -59,6 +61,7 @@ export async function startBotPbx(botPort: number): Promise<BotPbx> {
     network,
     pbx,
     sipp,
+    secrets,
     async handoff(request) {
       if (!request.uniqueId) throw new Error('no channel id in the bot call UUID');
       await driver.transfer({ channel: request.uniqueId, extension: '101', context: 'from-internal' });

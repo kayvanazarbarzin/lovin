@@ -397,8 +397,9 @@ clients:
     serviceAccountsEnabled: true
     defaultClientScopes: [basic, lavin-service]
     optionalClientScopes: []
-  # The voice bot (T-558, ADR-014 §5) calls only the AI gateway, which takes no other client on its
-  # `/v1/voice/calls` routes. No Lavin API permission yet (T-560).
+  # The voice bot (T-558, ADR-014 §5) calls the AI gateway, which takes no other client on its
+  # `/v1/voice/calls` routes, and the API's hand-off route (T-559; role service.voice-bot with only
+  # cti.call.transfer, from `pnpm org:install`). Its data tools wait for T-560.
   - clientId: lavin-voice-bot
     name: Lavin voice bot
     enabled: true

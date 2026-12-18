@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@lavin/ai-gateway": "workspace:*",
+    "@lavin/api": "workspace:*",
     "@lavin/authz": "workspace:*",
     "@lavin/cti-gateway": "workspace:*",
     "@lavin/settings": "workspace:*",

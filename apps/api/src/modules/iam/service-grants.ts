@@ -17,7 +17,8 @@ export interface ServiceGrant {
   permissions: string[];
   scope_type: 'tenant' | 'business_unit' | 'team';
   scope_id: string | null;
-  grantedBy: string;
+  /** null for a grant made by the install (T-559), not by a person. */
+  grantedBy: string | null;
 }
 
 const unbind = (tx: ClientBase, tenantId: string, clientId: string) =>

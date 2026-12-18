@@ -4,8 +4,9 @@
 // caller turns until the bot hands the call to a person (asked for, key 0, a tool, two unclear
 // turns (silence counts as one), the turn or time limit, an error) or the caller hangs up; the
 // gateway is told when the call ends.
-// After a hand-off the bot closes the AudioSocket, so the dialplan goes on (to a queue) unless the
-// hand-off already redirected the channel. PoC: the three data tools need the bot's own service
+// A hand-off the API accepted (T-559) is cti-gateway's redirect of the channel: the bot keeps the
+// AudioSocket open until the PBX takes the call (at most `handoffWaitMs`); after any other hand-off
+// it closes the AudioSocket at once, so the dialplan goes on (to a queue). PoC: the three data tools need the bot's own service
 // principal, which is not granted yet, so they hand off with the tool named in the reason. Every
 // turn reports its timings; no audio is kept.
 import type { Socket } from 'node:net';
@@ -58,7 +59,11 @@ export interface BotOptions {
   endpoint?: EndpointOptions;
   /** Neither side talking this long counts as an unclear turn (default 8 s). */
   noInputMs?: number;
-  handoff(request: HandoffRequest): Promise<void>;
+  /** How long a hand-off the PBX will carry out may take before the bot lets go (default 35 s). */
+  handoffWaitMs?: number;
+  /** Resolves true when the PBX will take the call (redirect requested); on anything else the bot
+   * closes the AudioSocket. */
+  handoff(request: HandoffRequest): Promise<unknown>;
   onTurn?(report: TurnReport): void;
   onError?(error: unknown): void;
 }
@@ -241,14 +246,22 @@ async function handOff(context: Context, reason: HandoffRequest['reason']) {
   call.out.stop();
   await lastWord(context);
   const lines = call.history.slice(OPENING.length);
-  try {
-    await options.handoff({ call: call.uuid, uniqueId: uniqueIdOf(call.uuid), reason, lines });
-  } catch (error) {
-    options.onError?.(error);
-  } finally {
-    socket.end();
-  }
+  const request = { call: call.uuid, uniqueId: uniqueIdOf(call.uuid), reason, lines };
+  const taken = await options.handoff(request).catch((error: unknown) => options.onError?.(error));
+  if (taken === true) await released(socket, options.handoffWaitMs ?? 35_000);
+  socket.end();
 }
+
+/** Resolves when the PBX closes the AudioSocket (the redirect took the channel) or after `ms`. */
+const released = (socket: Socket, ms: number) =>
+  new Promise<void>((resolve) => {
+    if (socket.closed) return resolve();
+    const timer = setTimeout(resolve, ms);
+    socket.once('close', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 
 /** The bot says it is passing the call on, only on a call it was allowed to answer; a failure here
  * never stops the hand-off. */

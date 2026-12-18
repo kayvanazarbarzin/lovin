@@ -1,5 +1,6 @@
 // GET /cti/calls/{id}: call data (ADR-005 §CTI 5). Scope: cti.call.view on the call's agent
-// (own/assigned) or the whole tenant; the contact is returned as a CRM id + confidence only.
+// (own/assigned) or the whole tenant; the contact is returned as a CRM id + confidence only, and a
+// voice bot's hand-off (T-559) as its reason and masked turn texts.
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { Kek } from '@lavin/settings';
@@ -12,6 +13,8 @@ import { callTranscriptRoutes } from './call-transcript-routes.ts';
 import { connectionRoutes } from './connection-routes.ts';
 import { dialRoutes } from './dial.ts';
 import { extensionRoutes } from './extensions.ts';
+import { callHandoff, HANDOFF_REASONS } from './handoff.ts';
+import { handoffRoutes, handoffTurn } from './handoff-routes.ts';
 import { monitorRoutes } from './monitor-routes.ts';
 import { queueRoutes } from './queue-routes.ts';
 import { recordingRoutes, type RecordingDeps } from './recordings.ts';
@@ -27,6 +30,9 @@ const call = z.object({
   ended_at: z.string().nullable(),
   match: z.object({ contact_id: z.string(), confidence: z.number() }).optional(),
   has_recording: z.boolean(),
+  bot: z
+    .object({ reason: z.enum(HANDOFF_REASONS), status: z.string(), turns: handoffTurn.array() })
+    .optional(),
 });
 
 interface CallRow {
@@ -62,8 +68,10 @@ async function findCall(pool: Pool, access: Access, id: string) {
   const row = rows[0];
   if (!row) return null;
   const { contact_id, confidence, ...rest } = row;
+  const bot = await callHandoff(pool, id);
   return {
     ...rest,
+    ...(bot ? { bot } : {}),
     started_at: row.started_at.toISOString(),
     ended_at: row.ended_at?.toISOString() ?? null,
     ...(contact_id ? { match: { contact_id, confidence: Number(confidence) } } : {}),
@@ -106,6 +114,7 @@ export function ctiRoutes(options: CtiOptions): FastifyPluginAsyncZod {
     await app.register(dialRoutes(options));
     await app.register(queueRoutes(options));
     await app.register(monitorRoutes(options));
+    await app.register(handoffRoutes(options));
     await app.register(callTranscriptRoutes(options));
     await app.register(callAnalysisRoutes(options));
     if (options.connections)

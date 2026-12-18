@@ -2341,6 +2341,47 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ActiveCall' } } } } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /cti/calls/handoff:
+    post:
+      tags: [cti]
+      summary: ربات صوتی تماس جاری را به کارشناس می‌سپارد؛ cti-gateway کانال تماس‌گیرنده را به مقصد tenant منتقل می‌کند (T-559، ADR-014 §4)
+      description: >-
+        فقط کلاینت ربات (lavin-voice-bot) با مجوز cti.call.transfer؛ هر کس دیگر → 403 ثبت‌شده در audit.
+        تماس با شناسهٔ کانال Asterisk تماس‌گیرنده (linkedid تماس) پیدا می‌شود و هنوز نباید به کارشناس رسیده باشد.
+        مقصد فقط cti.voice_bot.handoff_extension است و ربات آن را انتخاب نمی‌کند. شماره‌ها و ایمیل‌های متن گفت‌وگو
+        پیش از ذخیره پوشانده می‌شوند (T-522) و متن با مهلت cti.recording_retention_days پاک می‌شود.
+        هر تماس یک درخواست؛ درخواستی که ظرف ۲۰ ثانیه اجرا نشود expired می‌شود.
+        تماس ناشناخته، خارج از محدوده یا در دست کارشناس → 404 ثبت‌شده در audit.
+      x-permission: cti.call.transfer
+      parameters: [ { $ref: '#/components/parameters/CorrelationId' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [channel_id, reason, turns]
+              properties:
+                channel_id: { type: string, pattern: '^\d{1,20}\.\d{1,20}$', description: UNIQUEID کانال تماس‌گیرنده }
+                reason: { $ref: '#/components/schemas/HandoffReason' }
+                turns: { type: array, maxItems: 24, items: { $ref: '#/components/schemas/HandoffTurn' } }
+      responses:
+        '202':
+          description: ثبت شد
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, call_id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  call_id: { type: string, format: uuid }
+                  status: { type: string, enum: [requested] }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: 'HANDOFF_EXISTS (این تماس قبلاً سپرده شده) یا NO_HANDOFF_TARGET (cti.voice_bot.handoff_extension خالی است)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
   /cti/calls/{id}/monitor:
     post:
       tags: [cti]
@@ -8284,6 +8325,24 @@ components:
         ended_at: { type: [string, 'null'], format: date-time }
         match: { type: object, properties: { contact_id: { type: string }, confidence: { type: number } } }
         has_recording: { type: boolean }
+        bot:
+          type: object
+          description: آنچه ربات صوتی با تماس سپرد (T-559)؛ متن‌ها پوشانده‌شده
+          required: [reason, status, turns]
+          properties:
+            reason: { $ref: '#/components/schemas/HandoffReason' }
+            status: { type: string }
+            turns: { type: array, items: { $ref: '#/components/schemas/HandoffTurn' } }
+    HandoffReason:
+      type: string
+      enum: [answer, case_status, create_case, callback, handoff, dtmf, unclear, turns, time, error, refused]
+    HandoffTurn:
+      type: object
+      additionalProperties: false
+      required: [role, text]
+      properties:
+        role: { type: string, enum: [caller, bot] }
+        text: { type: string, minLength: 1, maxLength: 2000 }
     Money:
       type: [object, 'null']
       required: [amount, currency]

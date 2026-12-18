@@ -38,6 +38,8 @@ export { createAuditStore } from './modules/audit/index.ts';
 export { crmRoutes } from './modules/crm/index.ts';
 export {
   ctiRoutes,
+  grantVoiceBot,
+  purgeExpiredHandoffTurns,
   purgeExpiredRecordings,
   queueCallAnalyses,
   queueCallTranscripts,

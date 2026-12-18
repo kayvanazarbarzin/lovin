@@ -1,13 +1,14 @@
 // GET /cti/stream (SSE, T-215, ADR-005 §CTI 5): screen pop. Wakes on the outbox NOTIFY and sends a
 // `call.ringing.v1` only to the user mapped to that extension (`call.agent_extension`); everyone
 // else gets nothing. The pop carries the call, the best phone match and the contact card with the
-// caller's field policy applied — never the raw event.
+// caller's field policy applied — never the raw event — and what a voice bot handed over (T-559).
 import type { Access } from '@lavin/authz';
 import { OUTBOX_CHANNEL } from '@lavin/events';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { openEventStream } from '../../sse.ts';
 import { findContactCard } from '../crm/index.ts';
+import { callHandoff } from './handoff.ts';
 
 interface Ringing {
   id: string;
@@ -55,6 +56,7 @@ async function popOf(pool: Pool, access: Access, ringing: Ringing) {
   const call = rows[0];
   if (!call) return null;
   const contact = call.contact_ref ? await findContactCard(pool, access, call.contact_ref) : null;
+  const bot = await callHandoff(pool, call.id);
   return {
     call: {
       id: call.id,
@@ -67,6 +69,7 @@ async function popOf(pool: Pool, access: Access, ringing: Ringing) {
       ? { match: { contact_id: call.contact_ref, confidence: Number(call.confidence) } }
       : {}),
     ...(contact ? { contact } : {}),
+    ...(bot ? { bot } : {}),
   };
 }
 

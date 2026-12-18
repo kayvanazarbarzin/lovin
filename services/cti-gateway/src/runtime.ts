@@ -12,6 +12,7 @@ import type { Pool } from 'pg';
 import { asteriskAmiDriver } from './asterisk-ami-driver.ts';
 import { amiEndpoint } from './connection-test.ts';
 import { dialPending } from './dialer.ts';
+import { handoffPending } from './handoffs.ts';
 import { monitorPending } from './monitor.ts';
 import { declaredPbxCapabilities, pluginPbxDriver } from './plugin-driver.ts';
 import { UCM_INBOUND_CONTEXT } from './ucm-calls.ts';
@@ -44,7 +45,8 @@ export interface CtiRuntimeOptions {
   pool: Pool;
   kek: Kek;
   pollMs?: number;
-  /** How often click-to-call (T-216) and monitor (T-521) requests are picked up; default 500 ms. */
+  /** How often click-to-call (T-216), monitor (T-521) and bot hand-off (T-559) requests are picked
+   * up; default 500 ms. */
   dialPollMs?: number;
   /** How often connection tests requested by the API are picked up (T-219); default 500 ms. */
   testPollMs?: number;
@@ -196,6 +198,7 @@ export function startCtiRuntime(options: CtiRuntimeOptions) {
       const drivers = runningDrivers(workers);
       await dialPending(options.pool, drivers).catch(failed);
       await monitorPending(options.pool, drivers).catch(failed);
+      await handoffPending(options.pool, drivers).catch(failed);
     }),
     repeat(stopping.signal, options.testPollMs ?? 500, () =>
       testRequestedVersions(options).then(() => undefined, failed),

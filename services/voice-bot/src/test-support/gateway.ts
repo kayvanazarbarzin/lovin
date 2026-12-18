@@ -43,6 +43,7 @@ export async function startTestGateway(repo: string, sttJobsDir: string) {
   return {
     baseUrl,
     pool,
+    issuer,
     /** The bot's own service token for a tenant. */
     token: (tenantId: string) =>
       issuer.token('service-account-lavin-voice-bot', { tenant_id: tenantId, azp: 'lavin-voice-bot', principal_type: 'service' }),

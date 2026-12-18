@@ -9,6 +9,7 @@ import {
   ingestPendingDocuments,
   leadScoringConsumer,
   markSlaBreaches,
+  purgeExpiredHandoffTurns,
   purgeExpiredRecordings,
   scanPendingAttachments,
   type ConsumerDefinition,
@@ -218,6 +219,15 @@ function recordingRetention(resources: Resources, health: Health): Running | nul
   });
 }
 
+/** T-559: a voice bot's hand-off turns are cleared with the recording retention. */
+function handoffRetention(resources: Resources, health: Health): Running {
+  return startLoop({
+    step: () => purgeExpiredHandoffTurns(resources.lavin),
+    idleMs: RETENTION_IDLE_MS,
+    report: health.reporter('handoff-retention'),
+  });
+}
+
 function knowledgeIngestion(resources: Resources, health: Health): Running | null {
   const deps = resources.knowledgeIngestion;
   if (!deps) return null;
@@ -247,6 +257,7 @@ export async function startJobs(resources: Resources, health: Health): Promise<R
     crmReconciliation(resources, health),
     attachmentScan(resources, health),
     recordingRetention(resources, health),
+    handoffRetention(resources, health),
     knowledgeIngestion(resources, health),
     knowledgeGate(resources, health),
     productionEval(resources, health),

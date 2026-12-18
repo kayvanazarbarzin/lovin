@@ -1,17 +1,21 @@
-// @integration — the bot's call path on the test PBX (T-532, T-558, ADR-014): SIPp calls extension
-// 6000, Asterisk streams the call to the bot over AudioSocket, and the bot asks the AI gateway (in
-// this process, on a migrated database) whether it may answer. A refused call (flag off, no bot
-// minutes) goes to agent 101 at once, without a word and without STT. An allowed call plays the
-// tenant's consent text first, hears the caller and hands off on request, also when the phone
-// stops RTP after speaking (DTX); the gateway stores the call's length. STT, the model and TTS are
-// stand-ins here; poc.integration runs the real ones. Asterisk 20.9 does not pass DTMF to
-// AudioSocket, so key 0 is covered in call.test.ts.
+// @integration — the bot's call path on the test PBX (T-532, T-558, T-559, ADR-014): SIPp calls
+// extension 6000, Asterisk streams the call to the bot over AudioSocket, and the bot asks the AI
+// gateway (in this process, on a migrated database) whether it may answer. A refused call (flag
+// off, no bot minutes) goes to agent 101 at once, without a word and without STT. An allowed call
+// plays the tenant's consent text first, hears the caller and hands off on request, also when the
+// phone stops RTP after speaking (DTX); the gateway stores the call's length. Every hand-off goes
+// to the API as the bot's service principal and cti-gateway (in this process) redirects the call
+// to the tenant's target, agent 101, which rings once; the bot has no PBX account, and a second
+// request for the call is refused. STT, the model and TTS are stand-ins here; poc.integration runs
+// the real ones. Asterisk 20.9 does not pass DTMF to AudioSocket, so key 0 is covered in call.test.ts.
 import { mkdtempSync, rmSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { gatewayCalls, type HandoffRequest, startVoiceBot, type TurnReport, type VoiceBot } from './index.ts';
+import { apiHandoff, gatewayCalls, type HandoffRequest, startVoiceBot, type TurnReport, type VoiceBot } from './index.ts';
+import { startTestCti, type TestCti } from './test-support/cti.ts';
 import { startTestGateway, type TestGateway } from './test-support/gateway.ts';
 import { agentInvites, placeCall, startBotPbx, waitFor, type BotPbx } from './test-support/pbx.ts';
 import { tone } from './test-support/rtp.ts';
@@ -25,6 +29,7 @@ let current = '';
 let gateway: TestGateway;
 let bot: VoiceBot;
 let pbx: BotPbx;
+let cti: TestCti;
 const heard = {
   handoffs: [] as HandoffRequest[],
   turns: [] as TurnReport[],
@@ -38,10 +43,11 @@ beforeAll(async () => {
     flag: true,
     botMinutes: 10,
     sttMinutes: 10,
-    voice: { consent_text: CONSENT },
+    voice: { consent_text: CONSENT, handoff_extension: '101' },
   });
-  tenants.off = await gateway.addTenant({ flag: false, botMinutes: 10, sttMinutes: 10 });
-  tenants.noMinutes = await gateway.addTenant({ flag: true, botMinutes: 0, sttMinutes: 10 });
+  const target = { handoff_extension: '101' };
+  tenants.off = await gateway.addTenant({ flag: false, botMinutes: 10, sttMinutes: 10, voice: target });
+  tenants.noMinutes = await gateway.addTenant({ flag: true, botMinutes: 0, sttMinutes: 10, voice: target });
   bot = await startVoiceBot({
     speech: {
       transcribe: async () => {
@@ -59,21 +65,28 @@ beforeAll(async () => {
     calls: gatewayCalls({ baseUrl: gateway.baseUrl, token: () => gateway.token(current) }),
     handoff: async (request) => {
       heard.handoffs.push(request);
-      await pbx.handoff(request);
+      return handOff(request);
     },
     onTurn: (report) => heard.turns.push(report),
   });
   pbx = await startBotPbx(bot.port);
+  cti = await startTestCti(gateway, pbx, Object.values(tenants));
+  await waitFor(() => (cti.running() === 3 ? true : undefined), 30_000);
 }, 600_000);
 
 afterAll(async () => {
+  await cti?.stop();
   await pbx?.stop();
   await bot?.close();
   await gateway?.stop();
   rmSync(sttJobs, { recursive: true, force: true });
 });
 
-/** One caller for `tenant`: waits for the hand-off and for agent 101's phone to ring once more. */
+/** The production path: the API as the bot's service principal, then cti-gateway's redirect. */
+const handOff = (request: HandoffRequest) => apiHandoff({ baseUrl: cti.baseUrl, token: () => gateway.token(current) })(request);
+
+/** One caller for `tenant`: waits for the hand-off and for agent 101's phone to ring once more,
+ * and only once. */
 async function callAs(tenant: keyof typeof tenants, call: Parameters<typeof placeCall>[1]) {
   current = tenants[tenant];
   Object.assign(heard, { handoffs: [], turns: [], said: [], transcribed: 0 });
@@ -81,8 +94,18 @@ async function callAs(tenant: keyof typeof tenants, call: Parameters<typeof plac
   await placeCall(pbx, call);
   const handoff = await waitFor(() => heard.handoffs[0], 60_000);
   await waitFor(async () => ((await agentInvites(pbx)) === invites + 1 ? true : undefined), 15_000);
+  await sleep(2_000);
+  expect(await agentInvites(pbx)).toBe(invites + 1);
   return handoff;
 }
+
+const handoffRows = async (tenantId: string) =>
+  (
+    await gateway.pool.query<{ reason: string; status: string; turns: unknown }>(
+      'SELECT reason, status, turns FROM call.handoff_request WHERE tenant_id = $1 ORDER BY requested_at',
+      [tenantId],
+    )
+  ).rows;
 
 const speaks = (name: string, after = 10_000) => ({
   name,
@@ -100,6 +123,7 @@ describe('voice bot on the test PBX', () => {
     expect(handoff).toMatchObject({ reason: 'refused', lines: [] });
     expect({ said: heard.said, transcribed: heard.transcribed }).toEqual({ said: [], transcribed: 0 });
     expect(await callRows(tenants.off)).toEqual([]);
+    expect(await handoffRows(tenants.off)).toEqual([{ reason: 'refused', status: 'sent', turns: [] }]);
   });
 
   it('does the same when the tenant has no bot minutes', async () => {
@@ -116,6 +140,10 @@ describe('voice bot on the test PBX', () => {
     expect(handoff.uniqueId).toMatch(/^\d{10}\.\d+$/);
     expect(handoff.lines).toEqual([{ role: 'user', content: 'اپراتور' }]);
     expect(heard.turns[0]).toMatchObject({ turn: 1, transcript: 'اپراتور', action: 'handoff' });
+    expect(await handoffRows(tenants.on)).toEqual([
+      { reason: 'handoff', status: 'sent', turns: [{ role: 'caller', text: 'اپراتور' }] },
+    ]);
+    await expect(handOff(handoff)).rejects.toThrow('409 HANDOFF_EXISTS');
     const [row] = await waitFor(async () => {
       const rows = await callRows(tenants.on);
       return rows[0]?.seconds === null ? undefined : rows;

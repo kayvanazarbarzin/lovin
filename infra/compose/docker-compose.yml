@@ -168,8 +168,9 @@ services:
   # starts bot calls on the tenant's minutes: for a PBX on another host, open it to that PBX's address
   # only (host firewall; behind Docker's NAT the bot cannot tell the peer itself). It asks the AI
   # gateway whether it may answer and sends the caller's speech there, with a token of Keycloak
-  # client `lavin-voice-bot`, and hands sentences to `tts` through ${TTS_JOBS_DIR}. Its own network
-  # holds nothing else; it has no database access. In dev the gateway and Keycloak run on the host.
+  # client `lavin-voice-bot`, and hands sentences to `tts` through ${TTS_JOBS_DIR}. A hand-off goes to
+  # the API with the same token (T-559); cti-gateway redirects the call. Its own network holds nothing
+  # else; it has no database or PBX account. In dev the gateway, API and Keycloak run on the host.
   voice-bot:
     profiles: [voice]
     build:
@@ -191,6 +192,7 @@ services:
     cpus: 1
     environment:
       AI_GATEWAY_URL: ${VOICE_BOT_GATEWAY_URL:-http://host.docker.internal:8090}
+      CORE_API_URL: ${VOICE_BOT_API_URL:-http://host.docker.internal:3001}
       OIDC_ISSUER: ${VOICE_BOT_OIDC_ISSUER:-http://host.docker.internal:8080/realms/lavin}
       KEYCLOAK_VOICE_BOT_CLIENT_SECRET: ${KEYCLOAK_VOICE_BOT_CLIENT_SECRET:?set in .env (pnpm setup:env --upgrade)}
       TTS_JOBS_DIR: /tts-jobs
