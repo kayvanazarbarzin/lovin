@@ -25,6 +25,7 @@ export const WORKER_JOBS = [
   'external:campaign.start',
   'external:sla.due',
   'forecast-snapshot',
+  'handoff-retention',
   'identity-resolver',
   'inbox-router',
   'inbox-sla',
