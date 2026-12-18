@@ -1,9 +1,10 @@
 // @integration — T-117 card extras: dependency cycles refused and open dependencies block a
 // terminal move; a mention creates one notification; bulk transition skips the cards the caller
 // may not move and reports them; subtasks, checklist and card detail with cross-team denial.
+// T-569: the detail names its board and its people (those on the card and the active teammates).
 import { randomUUID } from 'node:crypto';
 import { handleOnce, type EventEnvelope } from '@lavin/events';
-import { disableRyukOnWindows } from '@lavin/test-kit';
+import { createPerson, disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { notificationFanout } from './modules/notify/index.ts';
 import { caller, startBoardApi, type BoardApi } from './test-support/board.ts';
@@ -185,5 +186,60 @@ describe('T-117 subtasks, checklist and detail', () => {
     expect(
       (await outsider('POST', `/tasks/${parent}/checklist`, { title: 'نفوذ' })).statusCode,
     ).toBe(404);
+  });
+});
+
+describe('T-569 card detail names its board and people', () => {
+  const person = (team: string) =>
+    createPerson(api.pool, api.issuer, {
+      tenantId: api.tenant,
+      role: 'support_supervisor',
+      teams: [team],
+    });
+  const leave = (userId: string) =>
+    api.pool.query('DELETE FROM orgs.team_member WHERE team_id = $1 AND user_id = $2', [
+      api.teams.a,
+      userId,
+    ]);
+
+  it('lists the people on the card and the active teammates, nobody else', async () => {
+    const card = await api.card('افراد', api.teams.a);
+    const [writer, uploader, teammate, disabled, mentioned, stranger] = await Promise.all([
+      person(api.teams.a),
+      person(api.teams.a),
+      person(api.teams.a),
+      person(api.teams.a),
+      person(api.teams.b),
+      person(api.teams.b),
+    ]);
+    const { outsider } = api.people;
+    await api.pool.query('UPDATE task.task SET assignee_id = $1 WHERE id = $2', [
+      outsider.id,
+      card,
+    ]);
+    const comment = { body: 'نظر', mentions: [mentioned.id] };
+    expect((await caller(api, writer)('POST', `/tasks/${card}/comments`, comment)).statusCode).toBe(
+      201,
+    );
+    const upload = await api.app.inject({
+      method: 'POST',
+      url: `/api/v1/tasks/${card}/attachments?file_name=note.txt`,
+      headers: { ...uploader.headers, 'content-type': 'text/plain' },
+      payload: Buffer.from('یادداشت'),
+    });
+    expect(upload.statusCode).toBe(201);
+    // Off the team now: named only for what they did on the card.
+    await Promise.all([leave(writer.id), leave(uploader.id)]);
+    await api.pool.query("UPDATE orgs.user_profile SET status = 'disabled' WHERE id = $1", [
+      disabled.id,
+    ]);
+    const detail = (await lead('GET', `/tasks/${card}`)).json();
+    expect(detail.board_id).toBe(api.board.id);
+    const ids = detail.people.map((entry: { id: string }) => entry.id);
+    const expected = [api.people.lead, api.people.colleague, outsider, writer, uploader, mentioned];
+    expect([...ids].sort()).toEqual([...expected.map((entry) => entry.id), teammate.id].sort());
+    expect(ids).not.toContain(disabled.id);
+    expect(ids).not.toContain(stranger.id);
+    expect(detail.people[0]).toEqual({ id: expect.any(String), display_name: expect.any(String) });
   });
 });

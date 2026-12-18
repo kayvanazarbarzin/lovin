@@ -1,6 +1,7 @@
 // Asset library view model (T-314): API shapes, the media type the browser sends per file
 // extension, tag parsing and the labels the table shows. The API decides types, size and scan.
 import { formatNumber, type Locale } from '@lavin/i18n';
+import { acceptOf, mediaTypeIn } from '../../lib/media-type.ts';
 
 export const ASSET_KINDS = ['image', 'video', 'audio', 'font', 'file'] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number];
@@ -57,14 +58,9 @@ const MEDIA_TYPES: Record<string, string> = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
-export const ACCEPTED_ASSETS = Object.keys(MEDIA_TYPES)
-  .map((extension) => `.${extension}`)
-  .join(',');
+export const ACCEPTED_ASSETS = acceptOf(MEDIA_TYPES);
 
-export function mediaTypeOf(fileName: string): string | null {
-  const extension = fileName.split('.').pop()?.toLowerCase() ?? '';
-  return MEDIA_TYPES[extension] ?? null;
-}
+export const mediaTypeOf = (fileName: string) => mediaTypeIn(MEDIA_TYPES, fileName);
 
 /** Tags typed as "a، b, c": split on Latin or Persian commas, trimmed, empty ones dropped. */
 export function parseTags(text: string): string[] {

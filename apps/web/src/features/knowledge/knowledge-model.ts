@@ -1,5 +1,6 @@
 // Knowledge documents as the UI uses them (T-304 API) and the pure rules of the knowledge page:
 // the media type sent with a file, the upload query, and whether the list still changes.
+import { acceptOf, mediaTypeIn } from '../../lib/media-type.ts';
 
 export const CLASSIFICATIONS = ['public', 'internal', 'confidential', 'restricted'] as const;
 export type Classification = (typeof CLASSIFICATIONS)[number];
@@ -32,16 +33,10 @@ const MEDIA_TYPES: Readonly<Record<string, string>> = {
   htm: 'text/html',
   csv: 'text/csv',
 };
-export const ACCEPTED_FILES = Object.keys(MEDIA_TYPES)
-  .map((extension) => `.${extension}`)
-  .join(',');
+export const ACCEPTED_FILES = acceptOf(MEDIA_TYPES);
 
 /** The API's media type for a file name (browsers leave Markdown untyped); null when refused. */
-export function mediaTypeOf(fileName: string): string | null {
-  const dot = fileName.lastIndexOf('.');
-  if (dot < 0) return null;
-  return MEDIA_TYPES[fileName.slice(dot + 1).toLowerCase()] ?? null;
-}
+export const mediaTypeOf = (fileName: string) => mediaTypeIn(MEDIA_TYPES, fileName);
 
 export interface UploadInput {
   title: string;

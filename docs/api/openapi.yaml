@@ -7897,12 +7897,17 @@ components:
         - { $ref: '#/components/schemas/Task' }
         - type: object
           properties:
+            board_id: { type: string, format: uuid, description: برد کارت (T-569) }
             parent_id: { type: [string, 'null'], format: uuid }
             checklist: { type: array, items: { $ref: '#/components/schemas/ChecklistItem' } }
             attachments: { type: array, items: { $ref: '#/components/schemas/Attachment' } }
             subtasks: { type: array, items: { $ref: '#/components/schemas/Task' } }
             depends_on: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, title: { type: [string, 'null'], description: 'null = بیرون از scope' }, done: { type: boolean } } } }
             comments: { type: array, items: { $ref: '#/components/schemas/TaskComment' } }
+            people:
+              type: array
+              description: 'T-569: نام افراد کارت (مسئول، نویسندگان و نام‌بردگان یادداشت‌ها، بارگذارندگان پیوست) و اعضای فعال تیم کارت؛ از اینان می‌توان در یادداشت نام برد'
+              items: { type: object, properties: { id: { type: string, format: uuid }, display_name: { type: string } } }
     ChecklistItem:
       type: object
       properties:

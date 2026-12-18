@@ -24,4 +24,4 @@ export function post(body?: unknown): RequestInit {
   };
 }
 
-export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+export { UUID } from './uuid.ts';

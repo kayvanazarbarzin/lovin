@@ -2,6 +2,7 @@
 // and the channel preference form. A target is built only from a UUID parameter and a fixed path,
 // so a notification can never send the browser off-site.
 import { formatNumber, toLatinDigits, type Locale } from '@lavin/i18n';
+import { UUID } from '../../lib/uuid.ts';
 
 export interface Notification {
   id: string;
@@ -30,7 +31,6 @@ export type Filter = (typeof FILTERS)[number];
 export const filterOf = (value: string | undefined): Filter =>
   value === 'unread' ? 'unread' : 'all';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const under = (path: string, id: unknown) =>
   typeof id === 'string' && UUID.test(id) ? `${path}/${id}` : null;
 
@@ -38,8 +38,7 @@ const TARGETS: Record<string, (params: Record<string, unknown>) => string | null
   'case.escalated': (params) => under('/support/cases', params['case_id']),
   'content.mentioned': (params) => under('/content/drafts', params['draft_id']),
   'knowledge.gate_failed': (params) => under('/knowledge', params['document_id']),
-  // A task id does not name its board; the boards list is the way in.
-  'task.mentioned': () => '/tasks/boards',
+  'task.mentioned': (params) => under('/tasks', params['task_id']),
 };
 
 /** The page a notification is about, or null (e.g. a supervisor joining a call). */

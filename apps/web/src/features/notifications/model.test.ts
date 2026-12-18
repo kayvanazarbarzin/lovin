@@ -14,7 +14,7 @@ describe('notification targets (T-568)', () => {
     expect(targetOf({ template: 'knowledge.gate_failed', params: { document_id: ID } })).toBe(
       `/knowledge/${ID}`,
     );
-    expect(targetOf({ template: 'task.mentioned', params: { task_id: ID } })).toBe('/tasks/boards');
+    expect(targetOf({ template: 'task.mentioned', params: { task_id: ID } })).toBe(`/tasks/${ID}`);
   });
 
   it('has no target for a call, an unknown template or a parameter that is not a UUID', () => {

@@ -1,7 +1,9 @@
 'use client';
-// One draggable card (dnd-kit): pointer or keyboard (Space/Enter, arrows) moves it.
+// One draggable card (dnd-kit): pointer or keyboard (Space/Enter, arrows) moves it. Its page
+// (T-569) opens from a link beside the draggable button, not inside it (no nested controls).
 import { useDraggable } from '@dnd-kit/core';
 import { formatDate } from '@lavin/i18n';
+import Link from 'next/link';
 import type { BoardTask } from './board-model.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 
@@ -22,6 +24,7 @@ function CardMeta({ task }: { task: BoardTask }) {
 }
 
 export function TaskCard({ task, disabled }: { task: BoardTask; disabled: boolean }) {
+  const t = useT();
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: task.id,
     disabled,
@@ -45,6 +48,13 @@ export function TaskCard({ task, disabled }: { task: BoardTask; disabled: boolea
         </p>
         <CardMeta task={task} />
       </div>
+      <Link
+        href={`/tasks/${task.id}`}
+        aria-label={t('tasks.card.detailsOf', { title: task.title })}
+        className="mt-1 inline-block text-xs text-muted underline"
+      >
+        {t('tasks.card.details')}
+      </Link>
     </li>
   );
 }
