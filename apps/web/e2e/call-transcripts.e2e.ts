@@ -164,7 +164,10 @@ test('a supervisor corrects a call transcript, saved redacted and reviewed', asy
   await expect(table).toContainText('support');
   await expectNoAxeViolations(page);
   await table.getByRole('link').click();
-  await expect(page).toHaveURL(new RegExp(`/cti/transcripts/${transcript}$`, 'u'));
+  // The first visit compiles the transcript page under `next dev` (far over 5 s on a CI runner).
+  await expect(page).toHaveURL(new RegExp(`/cti/transcripts/${transcript}$`, 'u'), {
+    timeout: 60_000,
+  });
   await expect(page.getByRole('heading', { name: 'متن تماس', exact: true })).toBeVisible();
   await hydrated(page);
   await expect(page.getByRole('note').filter({ hasText: '[#]' })).toBeVisible();

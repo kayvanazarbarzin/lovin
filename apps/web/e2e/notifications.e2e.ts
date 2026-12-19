@@ -217,8 +217,19 @@ test('the bell is live on other pages, in two tabs over one stream', async ({ pa
   await second.goto(`${base}/support/cases/${escalated.id}`);
   await expect(second.getByRole('heading', { level: 1 })).toContainText(escalated.title);
   await expect(bell(second)).toHaveAttribute('aria-label', 'اعلان‌ها، ۱ خوانده‌نشده');
-  // A tab hears the other tab's broadcasts once hydrated; each notification is broadcast once.
-  await second.waitForLoadState('networkidle');
+  // Each notification is broadcast once, so the second tab must already listen: its feed opens the
+  // channel before it queues for the lock the first tab holds. `networkidle` came before hydration
+  // on a slow CI runner and the tab missed the broadcast.
+  await expect
+    .poll(
+      () =>
+        second.evaluate(async () => {
+          const { pending = [] } = await navigator.locks.query();
+          return pending.filter((lock) => lock.name === 'lavin-notifications').length;
+        }),
+      { timeout: 60_000 },
+    )
+    .toBeGreaterThan(0);
   await addNotification({ id: ids.live, template: 'call.monitored', params: {} });
   await expect(async () => {
     await pool.query('SELECT pg_notify($1, $2)', ['chnl_notification', agentId]);
