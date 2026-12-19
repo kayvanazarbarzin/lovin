@@ -18,6 +18,7 @@ import {
 } from '../../../../../features/crm/lead-load.ts';
 import type { Lead, Person } from '../../../../../features/crm/lead-model.ts';
 import { MergeHistory } from '../../../../../features/crm/MergeHistory.tsx';
+import { MeetingsSection } from '../../../../../features/meetings/MeetingsSection.tsx';
 import { PluginSlot } from '../../../../../features/plugins/PluginSlot.tsx';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import { UUID } from '../../../../../lib/api-call.ts';
@@ -72,6 +73,7 @@ export default async function LeadPage(props: { params: Promise<{ id: string }> 
       {allows(permissions, 'crm.lead.edit') ? (
         <LeadActions lead={lead} people={canAssign ? people : null} accounts={accounts} />
       ) : null}
+      <MeetingsSection session={session} related={{ type: 'lead', id }} />
       <MergeHistory merges={merges} canRollback={canMerge} />
       <PluginSlot slot="lead.panel" record={{ type: 'lead', id }} />
     </main>

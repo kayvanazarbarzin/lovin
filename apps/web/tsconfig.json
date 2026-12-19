@@ -63,7 +63,9 @@
     ".next-e2e-notifications/types/**/*.ts",
     ".next-e2e-task-page/types/**/*.ts",
     ".next-e2e-recording/types/**/*.ts",
-    ".next-e2e-publications/types/**/*.ts"
+    ".next-e2e-publications/types/**/*.ts",
+    ".next-e2e-eval/types/**/*.ts",
+    ".next-e2e-meetings/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

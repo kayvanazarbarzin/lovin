@@ -16,6 +16,7 @@ import { loadDeal, loadDealBoard, loadDealLines } from '../../../../../features/
 import { loadDealDocuments } from '../../../../../features/crm/document-load.ts';
 import type { DealLines } from '../../../../../features/crm/deal-lines-model.ts';
 import type { Deal } from '../../../../../features/crm/deal-model.ts';
+import { MeetingsSection } from '../../../../../features/meetings/MeetingsSection.tsx';
 import { loadRecord, loadTimeline, recordOptions } from '../../../../../features/crm/load.ts';
 import { Timeline } from '../../../../../features/crm/RecordDetail.tsx';
 import { PluginSlot } from '../../../../../features/plugins/PluginSlot.tsx';
@@ -130,6 +131,7 @@ export default async function DealPage(props: { params: Promise<{ id: string }> 
         locale={locale}
       />
       <DealEditing deal={deal} editable={editable} parts={{ lines, erpWrites, options }} />
+      <MeetingsSection session={session} related={{ type: 'deal', id }} />
       {timeline ? (
         <Timeline
           items={timeline.items}

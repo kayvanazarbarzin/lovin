@@ -1775,6 +1775,24 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
 
   /meetings:
+    get:
+      tags: [meetings]
+      summary: جلسه‌هایی که کاربر می‌تواند وارد شود (scope جلسه یا دعوت‌شده، مثل GET /meetings/{id}) — T-574
+      description: >-
+        upcoming = جلسه‌هایی که هنوز می‌شود واردشان شد (تا ۳۰ دقیقه بعد از پایان)، از زودتر به دیرتر؛ past = بقیه،
+        از جدید به قدیم. related_type و related_id با هم می‌آیند (یکی تنها → 400). صفحهٔ بعد با cursor = next_cursor
+        پاسخ قبلی (cursor نامعتبر → 400).
+      x-permission: meeting.room.join
+      parameters:
+        - { name: when, in: query, required: false, schema: { type: string, enum: [upcoming, past], default: upcoming } }
+        - { name: related_type, in: query, required: false, schema: { type: string, enum: [lead, deal] } }
+        - { name: related_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items, next_cursor], properties: { items: { type: array, items: { $ref: '#/components/schemas/MeetingSummary' } }, next_cursor: { type: [string, 'null'] } } } } } }
+        '400': { description: VALIDATION_FAILED (cursor نامعتبر یا related_type بدون related_id), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [meetings]
       summary: ساخت جلسه Jitsi از Lead یا Deal (Lead/Deal باید در scope مشاهده CRM باشد) — T-124، E17.F1، ADR-007
@@ -7551,6 +7569,17 @@ components:
               user_id: { type: [string, 'null'], format: uuid }
               display_name: { type: string }
               moderator: { type: boolean }
+    MeetingSummary:
+      type: object
+      required: [id, title, related_type, related_id, contact_id, starts_at, ends_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        related_type: { type: string, enum: [lead, deal] }
+        related_id: { type: string, format: uuid }
+        contact_id: { type: [string, 'null'], format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
     Brand:
       type: object
       required: [id, business_unit_id, name, version, created_at, updated_at]

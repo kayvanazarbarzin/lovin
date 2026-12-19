@@ -13,6 +13,7 @@ import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { hasEnded, roomToken } from './jitsi.ts';
 import { customerLinkRoute } from './link-route.ts';
+import { listRoute } from './list-route.ts';
 import type { MeetingOptions } from './options.ts';
 import {
   CREATE,
@@ -238,6 +239,7 @@ export function meetingRoutes(options: MeetingOptions): FastifyPluginAsyncZod {
   return async (app) => {
     await app.register(createRoute(options));
     await app.register(readRoutes(options));
+    await app.register(listRoute(options));
     await app.register(customerLinkRoute(options));
   };
 }

@@ -52,7 +52,10 @@ export {
 } from './modules/cti/index.ts';
 export {
   collectMeetingRecordings,
+  JITSI_SECRET,
+  jitsiMinter,
   meetingRecordingRoutes,
+  meetingRoutes,
   purgeExpiredMeetingRecordings,
   type RecordingIntakeDeps,
 } from './modules/meetings/index.ts';

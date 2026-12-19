@@ -7,7 +7,8 @@ import { z } from 'zod';
 
 export const JITSI_SECRET = 'meet.jitsi_app_secret';
 const EARLY_MS = 15 * 60_000;
-const LATE_MS = 30 * 60_000;
+/** Tokens stay valid this long after the end, so a meeting that runs over can still be joined. */
+export const LATE_MS = 30 * 60_000;
 
 export interface JitsiConfig {
   publicUrl: string;
