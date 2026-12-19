@@ -1,9 +1,11 @@
 // Parts of the case page (T-550): its header and fields — status, severity, source, assignee, SLA
 // due (red once passed on an open case), consent and recording references, and the resolution of
-// a closed case. Times are shown in the user's calendar, stored as UTC by the API.
+// a closed case. Times are shown in the user's calendar, stored as UTC by the API. A caller who may
+// hear call recordings gets the player instead of the recording's id (T-571).
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi } from '@lavin/ui';
 import type { ReactNode } from 'react';
+import { RecordingPlayer } from '../cti/RecordingPlayer.tsx';
 import { overdue, type Case } from './case-model.ts';
 
 export function CaseHeader(props: { item: Case; t: Translate; locale: Locale }) {
@@ -41,7 +43,24 @@ function SlaDue({ item, t, locale }: { item: Case; t: Translate; locale: Locale 
   );
 }
 
-export function CaseFields(props: { item: Case; assignee: string; t: Translate; locale: Locale }) {
+/** What the caller may do with call recordings (cti.recording.view / .download). */
+export interface RecordingAccess {
+  play: boolean;
+  download: boolean;
+}
+
+function Recording({ id, access }: { id: string | null; access: RecordingAccess }) {
+  if (!id || !access.play) return reference(id);
+  return <RecordingPlayer id={id} canDownload={access.download} />;
+}
+
+export function CaseFields(props: {
+  item: Case;
+  assignee: string;
+  recording: RecordingAccess;
+  t: Translate;
+  locale: Locale;
+}) {
   const { item, t, locale } = props;
   const date = (iso: string) => formatDate(new Date(iso), { locale, withTime: true });
   return (
@@ -57,7 +76,9 @@ export function CaseFields(props: { item: Case; assignee: string; t: Translate; 
       </Row>
       <Row label={t('support.case.created')}>{date(item.created_at)}</Row>
       <Row label={t('support.case.consent')}>{reference(item.consent_id)}</Row>
-      <Row label={t('support.case.recording')}>{reference(item.recording_id)}</Row>
+      <Row label={t('support.case.recording')}>
+        <Recording id={item.recording_id} access={props.recording} />
+      </Row>
       {item.closed_at ? <Row label={t('support.case.closed')}>{date(item.closed_at)}</Row> : null}
       {item.resolution ? (
         <Row label={t('support.case.resolution')}>

@@ -1,7 +1,7 @@
 // One support case (T-550): its fields, SLA due and references, closing it with a resolution for a
 // user with `support.case.close`, and the plugins' `case.panel` slot. Outside the caller's scope the
 // API answers 404 and the page shows "forbidden" — and no plugin frame, which the slot API refuses
-// too (T-547).
+// too (T-547). The recording row plays the call for a user with `cti.recording.view` (T-571).
 import type { Translate } from '@lavin/i18n';
 import { notFound } from 'next/navigation';
 import { CaseClose } from '../../../../../features/support/CaseClose.tsx';
@@ -30,11 +30,16 @@ export default async function CasePage(props: { params: Promise<{ id: string }> 
   const [item, me] = await Promise.all([loadCase(session, id), loadMe()]);
   if (!item) return <Forbidden title="support.cases.title" />;
   const assignee = assigneeLabel(item.assignee_id, me?.id, t);
-  const canClose = item.status !== 'closed' && allows(me?.permissions ?? {}, 'support.case.close');
+  const permissions = me?.permissions ?? {};
+  const canClose = item.status !== 'closed' && allows(permissions, 'support.case.close');
+  const recording = {
+    play: allows(permissions, 'cti.recording.view'),
+    download: allows(permissions, 'cti.recording.download'),
+  };
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <CaseHeader item={item} t={t} locale={locale} />
-      <CaseFields item={item} assignee={assignee} t={t} locale={locale} />
+      <CaseFields item={item} assignee={assignee} recording={recording} t={t} locale={locale} />
       {canClose ? <CaseClose item={item} /> : null}
       <PluginSlot slot="case.panel" record={{ type: 'case', id }} />
     </main>

@@ -2,16 +2,20 @@
 // the complaint suggestion (T-523, when `feature.cti.call_analysis` is on), then its redacted text
 // to correct. Every opening is audited by the API (cti.transcript.read, cti.call_analysis.read). A
 // transcript outside the caller's scope, gone with its recording, or with
-// `feature.cti.transcription` off is "not found", as the API answers.
+// `feature.cti.transcription` off is "not found", as the API answers. The call's recording plays
+// above the text (T-571; the page already needs cti.recording.view, download needs its own grant).
 import { formatDate } from '@lavin/i18n';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { CallAnalysisPanel } from '../../../../../features/cti/CallAnalysisPanel.tsx';
 import { CallTranscriptReview } from '../../../../../features/cti/CallTranscriptReview.tsx';
+import { RecordingPlayer } from '../../../../../features/cti/RecordingPlayer.tsx';
 import type { CallAnalysis } from '../../../../../features/cti/call-analysis-model.ts';
 import type { CallTranscript } from '../../../../../features/cti/call-transcript-model.ts';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import { getLocale, getT } from '../../../../../lib/locale.ts';
+import { loadMe } from '../../../../../lib/me.ts';
+import { allows } from '../../../../../lib/navigation.ts';
 import { apiFetch, requireSession } from '../../../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +27,19 @@ async function analysisOf(session: Session, callId: string) {
   const response = await apiFetch(session, `/cti/call-analyses?call_id=${callId}`);
   if (!response.ok) return null;
   return ((await response.json()) as { items: CallAnalysis[] }).items[0] ?? null;
+}
+
+async function RecordingSection({ id }: { id: string }) {
+  const [t, me] = await Promise.all([getT(), loadMe()]);
+  const canDownload = allows(me?.permissions ?? {}, 'cti.recording.download');
+  return (
+    <section aria-labelledby="call-recording" className="flex flex-col gap-2">
+      <h2 id="call-recording" className="text-lg font-semibold">
+        {t('callRecording.title')}
+      </h2>
+      <RecordingPlayer id={id} canDownload={canDownload} />
+    </section>
+  );
 }
 
 export default async function CallTranscriptPage({ params }: { params: Promise<{ id: string }> }) {
@@ -52,6 +69,7 @@ export default async function CallTranscriptPage({ params }: { params: Promise<{
         {t('callTranscript.back')}
       </Link>
       {analysis ? <CallAnalysisPanel analysis={analysis} /> : null}
+      <RecordingSection id={transcript.recording_id} />
       <CallTranscriptReview transcript={transcript} />
     </main>
   );
