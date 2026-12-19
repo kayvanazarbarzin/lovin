@@ -1,4 +1,4 @@
-// App shell for signed-in pages: header with the notification bell (T-568), language switcher,
+// App shell for signed-in pages: header with the notification bell (T-568, live since T-570), language switcher,
 // sign-out and permission-aware navigation, in the user's language (T-342). There is no global search box until search exists
 // (no placeholder UI).
 import type { Translate } from '@lavin/i18n';
@@ -18,15 +18,17 @@ import { currentSession } from '../../lib/session.ts';
 /** Bell, language, the user's name and sign-out. */
 function HeaderTools(props: {
   unread: number;
+  /** The caller has a profile, so the bell may follow the live feed. */
+  live: boolean;
   name: string | undefined;
   csrf: string;
   t: Translate;
 }) {
-  const { unread, name, csrf, t } = props;
+  const { unread, live, name, csrf, t } = props;
   return (
     <div className="flex items-center gap-3">
       {/* Remounted with a fresh count when the server's count changes (marked read). */}
-      <NotificationBell key={unread} unread={unread} />
+      <NotificationBell key={unread} unread={unread} live={live} />
       <LanguageSwitcher />
       {name ? <span className="text-sm text-muted">{name}</span> : null}
       <form method="post" action="/auth/logout">
@@ -61,7 +63,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <a href="/" className="text-lg font-semibold text-ink">
           {t('app.title')}
         </a>
-        <HeaderTools unread={unread} name={me?.display_name} csrf={session.csrf} t={t} />
+        <HeaderTools
+          unread={unread}
+          live={Boolean(me?.id)}
+          name={me?.display_name}
+          csrf={session.csrf}
+          t={t}
+        />
       </header>
       <div className="flex flex-1">
         <aside className="w-56 shrink-0 border-e border-line bg-surface">

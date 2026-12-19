@@ -1,23 +1,19 @@
 'use client';
-// New in-app notifications of the caller, live (SSE through the BFF relay, event `notification`).
+// New in-app notifications of the caller, live from the browser's shared feed (T-570).
 import { useEffect, useRef } from 'react';
 import type { Notification } from './model.ts';
+import { subscribeNotifications } from './notification-feed.ts';
 
-export function useNotificationStream(onNotification: (item: Notification) => void) {
+export function useNotificationStream(
+  onNotification: (item: Notification) => void,
+  enabled = true,
+) {
   const handler = useRef(onNotification);
   useEffect(() => {
     handler.current = onNotification;
   });
   useEffect(() => {
-    const source = new EventSource('/notifications/stream');
-    const receive = (event: MessageEvent<string>) => {
-      try {
-        handler.current(JSON.parse(event.data) as Notification);
-      } catch {
-        // A malformed line carries no notification.
-      }
-    };
-    source.addEventListener('notification', receive);
-    return () => source.close();
-  }, []);
+    if (!enabled) return;
+    return subscribeNotifications((item) => handler.current(item));
+  }, [enabled]);
 }

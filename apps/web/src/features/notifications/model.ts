@@ -23,9 +23,6 @@ export interface Preference {
   address: string | null;
 }
 
-/** Window event the notifications page fires for each live notification (the bell counts it). */
-export const NOTIFICATION_ARRIVED = 'lavin:notification-arrived';
-
 export const FILTERS = ['all', 'unread'] as const;
 export type Filter = (typeof FILTERS)[number];
 export const filterOf = (value: string | undefined): Filter =>

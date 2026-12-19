@@ -1,11 +1,10 @@
 'use client';
 // The caller's notifications, newest first: the server's page plus those that arrive live. A live
 // one the server's page already holds (e.g. after it was marked read) shows the server's copy.
-// This page holds the only live stream (each API stream keeps a database connection open), so it
-// tells the header bell about each new notification with a window event.
+// The live ones come from the browser's shared feed (T-570), which the header bell follows too.
 import { useRef, useState } from 'react';
 import { useT } from '../shell/LocaleProvider.tsx';
-import { NOTIFICATION_ARRIVED, type Filter, type Notification } from './model.ts';
+import type { Filter, Notification } from './model.ts';
 import { NotificationItem } from './NotificationItem.tsx';
 import { useNotificationStream } from './useNotificationStream.ts';
 
@@ -19,7 +18,6 @@ export function NotificationList({ initial, filter }: { initial: Notification[];
     if (seen.current.has(item.id) || known.has(item.id)) return;
     seen.current.add(item.id);
     setLive((items) => [item, ...items]);
-    window.dispatchEvent(new Event(NOTIFICATION_ARRIVED));
   });
   const items = [...live.filter((item) => !known.has(item.id)), ...initial];
   if (items.length === 0)

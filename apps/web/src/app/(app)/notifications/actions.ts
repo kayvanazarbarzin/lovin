@@ -3,6 +3,7 @@
 // profile (another user's notification is 404); these check the shape and forward with the session.
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
+import { readUnreadCount } from '../../../features/notifications/load.ts';
 import {
   missingChatId,
   preferencesFromForm,
@@ -10,6 +11,11 @@ import {
   type PreferenceState,
 } from '../../../features/notifications/model.ts';
 import { callApi, post, UUID } from '../../../lib/api-call.ts';
+
+/** The header bell's unread count, read again after a live notification (T-570); `null`: unknown. */
+export async function countUnread() {
+  return readUnreadCount();
+}
 
 export async function markNotificationRead(id: string) {
   if (typeof id !== 'string' || !UUID.test(id)) return;

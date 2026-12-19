@@ -2,6 +2,7 @@
 // in-app notifications; the «اعلان‌ها» page lists them, marks one read (the bell drops), shows a new
 // one without a reload (the bell counts it) and opens an escalated case at the case page. The
 // channel form refuses Bale without a chat id and keeps one that has it. axe finds nothing.
+// T-570: the bell is live on every page; two tabs share one stream (only the first tab opens it).
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -33,7 +34,7 @@ let base: string;
 let org: Organization;
 let agentId: string;
 const agent: RealmUser = { username: 'notified1', password: randomBytes(12).toString('hex') };
-const ids = { case: randomUUID(), call: randomUUID(), task: randomUUID() };
+const ids = { case: randomUUID(), call: randomUUID(), task: randomUUID(), live: randomUUID() };
 
 test.describe.configure({ mode: 'serial' });
 
@@ -199,4 +200,32 @@ test('Bale needs a chat id; channels with one are kept', async ({ page }) => {
   await expect(form.getByRole('checkbox', { name: 'بله' })).toBeChecked();
   await expect(form.getByLabel('شناسهٔ گفتگوی بله')).toHaveValue('12345');
   await expectNoAxeViolations(page);
+});
+
+test('the bell is live on other pages, in two tabs over one stream', async ({ page, context }) => {
+  test.setTimeout(180_000);
+  const streams: string[] = [];
+  const first = page.waitForResponse((response) =>
+    response.url().endsWith('/notifications/stream'),
+  );
+  await signIn(page, `${base}/`, realm, agent);
+  await first;
+  const second = await context.newPage();
+  second.on('request', (request) => {
+    if (request.url().endsWith('/notifications/stream')) streams.push(request.url());
+  });
+  await second.goto(`${base}/support/cases/${escalated.id}`);
+  await expect(second.getByRole('heading', { level: 1 })).toContainText(escalated.title);
+  await expect(bell(second)).toHaveAttribute('aria-label', 'اعلان‌ها، ۱ خوانده‌نشده');
+  // A tab hears the other tab's broadcasts once hydrated; each notification is broadcast once.
+  await second.waitForLoadState('networkidle');
+  await addNotification({ id: ids.live, template: 'call.monitored', params: {} });
+  await expect(async () => {
+    await pool.query('SELECT pg_notify($1, $2)', ['chnl_notification', agentId]);
+    await expect(bell(second)).toHaveAttribute('aria-label', 'اعلان‌ها، ۲ خوانده‌نشده', {
+      timeout: 1_000,
+    });
+  }).toPass({ timeout: 30_000 });
+  await expect(bell(page)).toHaveAttribute('aria-label', 'اعلان‌ها، ۲ خوانده‌نشده');
+  expect(streams).toEqual([]);
 });

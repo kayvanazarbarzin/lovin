@@ -26,14 +26,17 @@ export function loadPreferences(session: Session) {
   return items<Preference>(session, '/me/notification-preferences');
 }
 
-/** Unread count for the header, once per request; 0 when the API is unreachable or refuses. */
-export const loadUnreadCount = cache(async (): Promise<number> => {
+/** Unread count; `null` when it cannot be read (no session or profile, API unreachable or refusing). */
+export async function readUnreadCount(): Promise<number | null> {
   // Without a profile (`/me` has no id) the API refuses and audits it: not on every page load.
   const [session, me] = await Promise.all([currentSession(), loadMe()]);
-  if (!session || !me?.id) return 0;
+  if (!session || !me?.id) return null;
   const response = await apiFetch(session, `/notifications?unread=true&limit=${BELL_LIMIT}`).catch(
     () => null,
   );
-  if (!response?.ok) return 0;
+  if (!response?.ok) return null;
   return ((await response.json()) as { items: unknown[] }).items.length;
-});
+}
+
+/** Unread count for the header, once per request; 0 when it cannot be read. */
+export const loadUnreadCount = cache(async (): Promise<number> => (await readUnreadCount()) ?? 0);

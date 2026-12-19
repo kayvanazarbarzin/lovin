@@ -1,12 +1,15 @@
 'use client';
-// Header bell (T-568): the caller's unread in-app notifications, counted on the server at each page
-// load, linking to the notifications page. It holds no stream of its own (each API stream keeps a
-// database connection open, too many for one per tab); on the notifications page the list's stream
-// raises it. The layout remounts it (by key) with a fresh count after a notification is read.
+// Header bell (T-568, live since T-570): the caller's unread in-app notifications, counted on the
+// server at each page load, linking to the notifications page. On every page it follows the
+// browser's shared notification feed and reads the count again after each arrival, so the count
+// stays exact across tabs and replays. A caller without a profile gets no feed (the API would refuse
+// and audit it). The layout remounts it (by key) with a fresh count after a notification is read.
 import { formatNumber } from '@lavin/i18n';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
+import { countUnread } from '../../app/(app)/notifications/actions.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
-import { badgeText, NOTIFICATION_ARRIVED } from './model.ts';
+import { badgeText } from './model.ts';
+import { useNotificationStream } from './useNotificationStream.ts';
 
 function BellIcon() {
   return (
@@ -27,15 +30,37 @@ function BellIcon() {
   );
 }
 
-export function NotificationBell({ unread }: { unread: number }) {
+/** The unread count, read again after each live notification; one read at a time, plus one more. */
+function useLiveCount(initial: number, live: boolean) {
+  const [count, setCount] = useState(initial);
+  const reading = useRef({ busy: false, again: false });
+  useNotificationStream(() => {
+    const state = reading.current;
+    if (state.busy) {
+      state.again = true;
+      return;
+    }
+    state.busy = true;
+    const read = async () => {
+      do {
+        state.again = false;
+        const value = await countUnread();
+        if (value !== null) setCount(value);
+      } while (state.again);
+    };
+    void read()
+      .catch(() => undefined)
+      .finally(() => {
+        state.busy = false;
+      });
+  }, live);
+  return count;
+}
+
+export function NotificationBell({ unread, live }: { unread: number; live: boolean }) {
   const t = useT();
   const locale = useLocale();
-  const [count, setCount] = useState(unread);
-  useEffect(() => {
-    const raise = () => setCount((value) => value + 1);
-    window.addEventListener(NOTIFICATION_ARRIVED, raise);
-    return () => window.removeEventListener(NOTIFICATION_ARRIVED, raise);
-  }, []);
+  const count = useLiveCount(unread, live);
   const label =
     count > 0
       ? t('notifications.bell.unread', { count: formatNumber(count, locale) })
