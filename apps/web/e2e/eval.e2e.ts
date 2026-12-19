@@ -10,7 +10,14 @@ import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
 import { expect, test, type Page } from '@playwright/test';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startEvalStack } from './support/eval-stack.ts';
-import { breakGlassSubject, signIn, startValkey, startWeb, stopWeb } from './support/web-stack.ts';
+import {
+  breakGlassSubject,
+  signIn,
+  startValkey,
+  startWeb,
+  stopWeb,
+  untilHydrated,
+} from './support/web-stack.ts';
 
 disableRyukOnWindows();
 let realm: RealmStack;
@@ -90,6 +97,7 @@ const csv = (name: string, text: string) => ({
 
 async function createSuite(page: Page) {
   const form = page.getByRole('form', { name: 'مجموعهٔ آزمون تازه' });
+  await untilHydrated(form.getByRole('button', { name: 'ساخت مجموعه' }));
   await form.getByLabel('کلید مجموعه').fill('support-faq');
   await form.getByLabel('نام مجموعه').fill('پرسش‌های پشتیبانی');
   await form.getByRole('button', { name: 'ساخت مجموعه' }).click();

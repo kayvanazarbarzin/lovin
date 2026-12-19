@@ -21,6 +21,7 @@ import {
   startValkey,
   startWeb,
   stopWeb,
+  untilHydrated,
   type RealmUser,
 } from './support/web-stack.ts';
 
@@ -217,8 +218,10 @@ test('a dependency is linked, a cycle is refused and the link is removed', async
   await page.goto(`${base}/tasks/${ids.main}`);
   await page.waitForLoadState('networkidle');
   dependencies = section(page, 'پیش‌نیازها');
-  await dependencies.getByRole('button', { name: `برداشتن پیش‌نیاز «${titles.other}»` }).click();
-  await expect(dependencies.getByText('پیش‌نیازی ندارد.')).toBeVisible();
+  const remove = dependencies.getByRole('button', { name: `برداشتن پیش‌نیاز «${titles.other}»` });
+  await untilHydrated(remove);
+  await remove.click();
+  await expect(dependencies.getByText('پیش‌نیازی ندارد.')).toBeVisible({ timeout: 30_000 });
 });
 
 test('a comment mentions a teammate by name and asks to notify them', async ({ page }) => {

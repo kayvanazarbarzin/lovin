@@ -26,6 +26,7 @@ import {
   startValkey,
   startWeb,
   stopWeb,
+  untilHydrated,
   type RealmUser,
 } from './support/web-stack.ts';
 
@@ -111,6 +112,7 @@ async function createAccount(page: Page, name: string, details = false) {
   await page.getByRole('link', { name: 'حساب جدید' }).click();
   await page.waitForURL(`${base}/crm/accounts/new`);
   await hydrated(page);
+  await untilHydrated(page.getByRole('button', { name: 'ایجاد', exact: true }));
   await page.getByLabel('نام', { exact: true }).fill(name);
   await page
     .getByLabel('صنعت', { exact: true })
@@ -118,7 +120,8 @@ async function createAccount(page: Page, name: string, details = false) {
   if (details) await fillAccountDetails(page);
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'ایجاد', exact: true }).click();
-  await page.waitForURL(/\/crm\/accounts\/[0-9a-f-]{36}$/u);
+  // The first visit compiles the account page under `next dev` (slow on a CI runner).
+  await page.waitForURL(/\/crm\/accounts\/[0-9a-f-]{36}$/u, { timeout: 60_000 });
   await hydrated(page);
   return idOf(page);
 }
@@ -145,14 +148,16 @@ test('a manager creates an account and a contact; the 360 view shows four source
   await page.getByRole('link', { name: 'افزودن مخاطب به این حساب' }).click();
   await page.waitForURL(`${base}/crm/contacts/new?account=${made.account}`);
   await hydrated(page);
+  await untilHydrated(page.getByRole('button', { name: 'ایجاد', exact: true }));
   await page.getByLabel('نام', { exact: true }).fill('علی رضایی');
   await page.getByLabel('تلفن', { exact: true }).fill('۰۹۱۲ ۱۲۳ ۴۵۶۷');
   await page.getByLabel('ایمیل', { exact: true }).fill('ali@example.com');
   await expect(page.getByLabel('حساب', { exact: true })).toHaveValue(made.account);
   await page.getByRole('button', { name: 'ایجاد', exact: true }).click();
-  await page.waitForURL(/\/crm\/contacts\/[0-9a-f-]{36}$/u);
+  await page.waitForURL(/\/crm\/contacts\/[0-9a-f-]{36}$/u, { timeout: 60_000 });
   made.contact = idOf(page);
-  await expect(page.getByText('+989121234567')).toBeVisible();
+  // The first visit compiles the contact page under `next dev` (slow on a CI runner).
+  await expect(page.getByText('+989121234567')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'شرکت لاوین' })).toBeVisible();
   await seedTimeline(pool, org, { id: made.contact, agentId: managerId });
   await page.reload();

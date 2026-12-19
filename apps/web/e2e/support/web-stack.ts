@@ -5,7 +5,7 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { freePort } from '@lavin/test-kit';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { GenericContainer, Wait } from 'testcontainers';
 import type { RealmStack } from '../../../../tools/keycloak-realm/src/stack.ts';
 
@@ -174,4 +174,15 @@ export async function signIn(page: Page, url: string, realm: RealmStack, user?: 
   await page.locator('#password').fill(user?.password ?? realm.secrets.breakGlassPassword);
   await page.locator('#kc-login').click();
   await expect(page).toHaveURL(url, { timeout: 90_000 });
+}
+
+/** Waits until React has hydrated `locator`'s element (its props are attached to the DOM node), so
+ * a click reaches its handler. Under `next dev` on a slow CI runner `networkidle` can come before
+ * hydration, and a click before it is lost or submits the form natively (the page reloads). */
+export async function untilHydrated(locator: Locator) {
+  const hydratedElement = () =>
+    locator.evaluate((element) =>
+      Object.keys(element).some((key) => key.startsWith('__reactProps$')),
+    );
+  await expect.poll(hydratedElement, { timeout: 60_000 }).toBe(true);
 }
