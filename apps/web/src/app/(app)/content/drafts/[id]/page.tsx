@@ -1,7 +1,8 @@
 // One content draft (T-315): editor, channel preview, versions with diff/rollback and comments;
 // renders with the brand's templates (T-317); the brandguard result of each reviewed version
 // (T-319), shown first so an approver reads it before deciding. A video script links to the
-// teleprompter and, for asset uploaders, makes a template video (T-557).
+// teleprompter and, for asset uploaders, makes a template video (T-557). Its publications: targets,
+// own times and manual handoff evidence (T-572).
 // A draft outside the caller's scope is "not found", like the API answers.
 import { notFound } from 'next/navigation';
 import type { Asset } from '../../../../../features/content/asset-model.ts';
@@ -13,8 +14,10 @@ import {
   type VersionMeta,
 } from '../../../../../features/content/draft-model.ts';
 import { DraftBrandguard } from '../../../../../features/content/DraftBrandguard.tsx';
+import { DraftPublications } from '../../../../../features/content/DraftPublications.tsx';
 import { DraftRenders } from '../../../../../features/content/DraftRenders.tsx';
 import { DraftView } from '../../../../../features/content/DraftView.tsx';
+import { loadPublications } from '../../../../../features/content/publication-load.ts';
 import { TeleprompterLink } from '../../../../../features/content/Teleprompter.tsx';
 import { VideoFromScript } from '../../../../../features/content/VideoFromScript.tsx';
 import type { Render, Template } from '../../../../../features/content/template-model.ts';
@@ -39,7 +42,7 @@ async function loadParts(
   permissions: Record<string, unknown>,
 ) {
   const id = draft.id;
-  const [versions, comments, assets, renders, templates, guard] = await Promise.all([
+  const [versions, comments, assets, renders, templates, guard, publications] = await Promise.all([
     items<VersionMeta>(session, `/drafts/${id}/versions`),
     items<DraftComment>(session, `/drafts/${id}/comments`),
     permissions['content.asset.view']
@@ -50,8 +53,20 @@ async function loadParts(
       ? items<Template>(session, `/templates?brand_id=${draft.brand_id}`)
       : [],
     items<BrandguardCheck>(session, `/drafts/${id}/brandguard`),
+    loadPublications(session, id, permissions),
   ]);
-  return { versions, comments, assets, renders, templates, guard };
+  return { versions, comments, assets, renders, templates, guard, publications };
+}
+
+type Permissions = Record<string, string | undefined>;
+
+function abilities(permissions: Permissions, draft: DraftDetail, userId?: string) {
+  return {
+    edit: canEditDraft(permissions['content.draft.edit'], draft, userId),
+    comment: Boolean(permissions['content.draft.comment']),
+    video: Boolean(permissions['content.asset.upload']),
+    publish: Boolean(permissions['content.draft.publish']),
+  };
 }
 
 /** A video script's teleprompter link and, for asset uploaders, its template video (T-557). */
@@ -76,17 +91,10 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   const draft = (await response.json()) as DraftDetail;
   const me = await loadMe();
   const permissions = me?.permissions ?? {};
-  const { versions, comments, assets, renders, templates, guard } = await loadParts(
-    session,
-    draft,
-    permissions,
-  );
+  const parts = await loadParts(session, draft, permissions);
+  const { versions, comments, assets, renders, templates, guard, publications } = parts;
   const images = assets.filter((asset) => !asset.licence_expired);
-  const can = {
-    edit: canEditDraft(permissions['content.draft.edit'], draft, me?.id),
-    comment: Boolean(permissions['content.draft.comment']),
-    video: Boolean(permissions['content.asset.upload']),
-  };
+  const can = abilities(permissions, draft, me?.id);
   return (
     <main className="flex flex-col gap-4 p-6">
       <h1 className="text-xl font-semibold" dir="auto">
@@ -100,6 +108,12 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
         templates={templates}
         renders={renders}
         canRender={can.edit}
+      />
+      <DraftPublications
+        draftId={draft.id}
+        data={publications}
+        renders={renders}
+        canPublish={can.publish}
       />
     </main>
   );
