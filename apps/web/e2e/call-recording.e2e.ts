@@ -180,6 +180,7 @@ test.afterAll(async () => {
 });
 
 const play = (page: Page) => page.getByRole('button', { name: 'پخش ضبط تماس' });
+const loading = (page: Page) => page.getByRole('button', { name: 'در حال دریافت ضبط…' });
 const player = (page: Page) =>
   page.getByLabel('ضبط تماس', { exact: true }).and(page.locator('audio'));
 
@@ -191,8 +192,14 @@ async function open(page: Page, path: string, user: RealmUser) {
 
 /** Plays the recording and waits until the browser has decoded it; returns the bytes it holds. */
 async function playAndDecode(page: Page) {
-  await play(page).click();
-  await expect(player(page)).toBeVisible();
+  // A click before hydration is lost: click until the button turns to loading (never again after,
+  // which would spend a second one-time link). The first fetch compiles the BFF route under
+  // `next dev`, which can take far longer than 5 s on a CI runner.
+  await expect(async () => {
+    if (await play(page).isVisible()) await play(page).click();
+    await expect(loading(page).or(player(page))).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(player(page)).toBeVisible({ timeout: 60_000 });
   await expect
     .poll(() => player(page).evaluate((audio: HTMLAudioElement) => audio.duration || 0))
     .toBeGreaterThan(0.4);

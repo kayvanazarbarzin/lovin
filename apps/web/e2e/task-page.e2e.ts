@@ -250,7 +250,10 @@ test('a file is uploaded, listed and downloaded', async ({ page }) => {
     buffer: Buffer.from(text),
   });
   await attachments.getByRole('button', { name: 'بارگذاری پیوست' }).click();
-  await expect(attachments.getByRole('status')).toHaveText('پیوست بارگذاری شد.');
+  // The first upload compiles the BFF relay route under `next dev` (slow on a CI runner).
+  await expect(attachments.getByRole('status')).toHaveText('پیوست بارگذاری شد.', {
+    timeout: 60_000,
+  });
   const download = page.waitForEvent('download');
   await attachments.getByRole('button', { name: 'دریافت «گزارش.txt»' }).click();
   const file = await download;

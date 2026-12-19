@@ -160,7 +160,9 @@ test('the system admin defines a connector, sees its health and tests it', async
     await form.getByLabel('کلید API').fill(SECRET);
     await form.getByLabel('اتصال روشن باشد (هر ۶ ساعت خوانده می‌شود)').check();
     await form.getByRole('button', { name: 'ذخیرهٔ اتصال' }).click();
-    await expect(form.getByRole('status').first()).toHaveText('اتصال ذخیره شد.', {
+    // After the save the refresh adds the test button and its own status line before the form's:
+    // match by text, or `.first()` may watch the empty one for the whole retry.
+    await expect(form.getByRole('status').filter({ hasText: 'اتصال ذخیره شد.' })).toBeVisible({
       timeout: 5_000,
     });
   }).toPass({ timeout: 120_000 });
