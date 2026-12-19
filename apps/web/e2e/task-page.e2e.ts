@@ -158,8 +158,15 @@ test('the board card opens the task page with its facts', async ({ page }) => {
   test.setTimeout(300_000);
   await signIn(page, `${base}/tasks/boards/${ids.board}`, realm, user);
   await page.waitForLoadState('networkidle');
-  await page.getByRole('link', { name: `جزئیات کار «${titles.main}»` }).click();
-  await page.waitForURL(`${base}/tasks/${ids.main}`);
+  const details = page.getByRole('link', { name: `جزئیات کار «${titles.main}»` });
+  await untilHydrated(details);
+  // A navigation is safe to repeat: click again until the URL changes (a click lost while the board
+  // hydrates left the page on the board until the test timed out). The first visit compiles the
+  // task page under `next dev`.
+  await expect(async () => {
+    if (page.url().includes('/tasks/boards/')) await details.click();
+    await page.waitForURL(`${base}/tasks/${ids.main}`, { timeout: 15_000 });
+  }).toPass({ timeout: 90_000 });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(titles.main);
   await expect(page.getByRole('link', { name: 'بازگشت به برد «کارهای پشتیبانی»' })).toBeVisible();
   await expect(page.getByRole('definition').filter({ hasText: 'برای انجام' })).toBeVisible();
