@@ -1,5 +1,6 @@
 // @integration — SALE-005/006 (T-109): versioned pipelines, guarded deal moves and the deal board on
-// real Corteza and PostgreSQL; a deal names the lead it came from (T-329).
+// real Corteza and PostgreSQL; a deal names the lead it came from (T-329) and links only a contact
+// and an account its creator can see (T-577).
 import { randomUUID } from 'node:crypto';
 import { startProjector } from '@lavin/crm-adapter';
 import { PIPELINES_KEY, type Pipeline } from '@lavin/settings';
@@ -240,4 +241,33 @@ it('T-329 links a deal to a lead its creator may view; any other lead id is unkn
   expect(hidden).toMatchObject({ status: 422, body: { code: 'UNKNOWN_LEAD' } });
   const made = await call(sales, 'POST /deals', { ...body, lead_id: randomUUID() });
   expect(made).toMatchObject({ status: 422, body: { code: 'UNKNOWN_LEAD' } });
+});
+
+it('T-577 links only a contact and an account its creator can see; any other id is unknown', async () => {
+  const contact = await call(sales, 'POST /contacts', { name: 'مریم کاظمی' });
+  const account = await call(sales, 'POST /accounts', { name: 'آریا صنعت' });
+  const links = { contact_id: contact.body['id'], account_id: account.body['id'] };
+  const body = { title: 'با پیوند', pipeline_key: 'b2b' };
+  const linked = await call(sales, 'POST /deals', { ...body, ...links });
+  expect(linked).toMatchObject({ status: 201, body: links });
+  const otherContact = await call(people.managerB, 'POST /contacts', { name: 'مخاطب تیم ب' });
+  const otherAccount = await call(people.managerB, 'POST /accounts', { name: 'حساب تیم ب' });
+  const refused = async (who: typeof sales, link: Json) =>
+    (await call(who, 'POST /deals', { ...body, ...link })).body['code'];
+  expect(await refused(sales, { contact_id: otherContact.body['id'] })).toBe('UNKNOWN_CONTACT');
+  expect(await refused(sales, { account_id: otherAccount.body['id'] })).toBe('UNKNOWN_ACCOUNT');
+  expect(await refused(sales, { contact_id: randomUUID() })).toBe('UNKNOWN_CONTACT');
+  // A sales agent sees only its own contacts (scope A), even inside its team.
+  expect(await refused(people.agentA, { contact_id: links.contact_id })).toBe('UNKNOWN_CONTACT');
+  // A refused body writes nothing: no deal, so no creation audit row.
+  const creations = async () =>
+    (
+      await pool.query<{ n: number }>(
+        "SELECT count(*)::int AS n FROM logs.audit_event WHERE tenant_id = $1 AND action = 'crm.deal.create'",
+        [tenant],
+      )
+    ).rows[0]?.n;
+  const before = await creations();
+  expect(await refused(sales, { account_id: randomUUID() })).toBe('UNKNOWN_ACCOUNT');
+  expect(await creations()).toBe(before);
 });

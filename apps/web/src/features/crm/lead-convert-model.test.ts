@@ -67,6 +67,7 @@ describe('lead to deal conversion (T-576)', () => {
     expect(key('LEAD_CONVERTED', 409)).toBe('crm.lead.convert.already');
     expect(key('UNKNOWN_LEAD')).toBe('crm.lead.convert.gone');
     expect(key('UNKNOWN_PIPELINE')).toBe('crm.deal.problem.pipeline');
+    expect(key('UNKNOWN_CONTACT')).toBe('crm.deal.problem.contact');
     expect(key('AUTHZ_DENIED', 403)).toBe('common.forbidden');
     expect(key('ERROR', 500)).toBe('common.error');
   });

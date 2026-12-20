@@ -28,6 +28,7 @@ export const CONVERT_PROBLEMS: Readonly<Record<string, MessageKey>> = {
   LEAD_CONVERTED: 'crm.lead.convert.already',
   VALIDATION_FAILED: 'crm.problem.invalid',
   UNKNOWN_PIPELINE: 'crm.deal.problem.pipeline',
+  UNKNOWN_CONTACT: 'crm.deal.problem.contact',
   UNKNOWN_ACCOUNT: 'crm.deal.problem.account',
   UNKNOWN_LEAD: 'crm.lead.convert.gone',
 };

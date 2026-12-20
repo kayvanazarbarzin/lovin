@@ -6,13 +6,14 @@
 // change; the audit row names the changed fields only. While the deal has product lines (T-554)
 // its amount follows them, and an amount in the patch is refused (409 AMOUNT_FROM_LINES).
 import type { Access } from '@lavin/authz';
-import { CrmConflictError, recordIdOf, type CrmEntity } from '@lavin/crm-adapter';
+import { CrmConflictError, recordIdOf } from '@lavin/crm-adapter';
 import { normalizePersian } from '@lavin/i18n';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
 import { writeAudit } from '../audit/index.ts';
+import { unknownLink } from './deal-service.ts';
 import { deal, FORECAST_CATEGORIES, toDeal } from './deals.ts';
 import type { CrmOptions } from './options.ts';
 import { idParams, ifMatch } from './schema.ts';
@@ -28,20 +29,6 @@ export const dealPatch = z
   })
   .refine((input) => Object.keys(input).length > 0, { message: 'empty patch' });
 type DealPatch = z.infer<typeof dealPatch>;
-
-const LINKS = { contact_id: 'contact', account_id: 'account' } as const;
-
-/** The first linked record the editor cannot see, as its problem code. */
-async function unknownLink(options: CrmOptions, access: Access, input: DealPatch) {
-  for (const [field, entity] of Object.entries(LINKS) as [keyof typeof LINKS, CrmEntity][]) {
-    const id = input[field];
-    if (!id) continue;
-    const recordId = recordIdOf(access.tenantId, entity, id);
-    const found = recordId ? await options.crm.get(access, entity, recordId) : null;
-    if (!found) return entity === 'contact' ? 'UNKNOWN_CONTACT' : 'UNKNOWN_ACCOUNT';
-  }
-  return null;
-}
 
 function fieldsOf(input: DealPatch): Record<string, unknown> {
   const fields: Record<string, unknown> = {};

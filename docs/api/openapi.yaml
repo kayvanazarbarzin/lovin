@@ -929,7 +929,7 @@ paths:
       responses:
         '201': { description: Created, content: { application/json: { schema: { $ref: '#/components/schemas/Deal' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
-        '422': { $ref: '#/components/responses/Validation' }
+        '422': { description: 'VALIDATION_FAILED | UNKNOWN_PIPELINE | UNKNOWN_LEAD | UNKNOWN_CONTACT | UNKNOWN_ACCOUNT — لید، مخاطب یا حسابی که سازنده نمی‌بیند، مثل نبودنش (T-577)' }
 
   /deals/{id}:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -7751,8 +7751,8 @@ components:
         title: { type: string, maxLength: 200 }
         amount: { type: number, minimum: 0 }
         pipeline_key: { type: string, maxLength: 40 }
-        contact_id: { type: string, format: uuid }
-        account_id: { type: string, format: uuid, description: اگر حساب در گروهِ یک قاعدهٔ crm.assignment_rules باشد، فرصت به تیم و مسئولِ آن قاعده می‌رود (T-538) }
+        contact_id: { type: string, format: uuid, description: مخاطبی که سازنده می‌بیند؛ وگرنه 422 UNKNOWN_CONTACT (T-577) }
+        account_id: { type: string, format: uuid, description: حسابی که سازنده می‌بیند (وگرنه 422 UNKNOWN_ACCOUNT، T-577)؛ اگر حساب در گروهِ یک قاعدهٔ crm.assignment_rules باشد، فرصت به تیم و مسئولِ آن قاعده می‌رود (T-538) }
         lead_id: { type: string, format: uuid, description: 'لید زنده‌ای که سازنده می‌بیند؛ وگرنه 422 UNKNOWN_LEAD (T-329)' }
         expected_close: { type: string, format: date, description: روز مورد انتظار بستن (T-504) }
         forecast_category: { type: string, enum: [commit, best_case, pipeline, omitted] }

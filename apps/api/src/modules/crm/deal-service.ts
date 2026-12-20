@@ -8,6 +8,7 @@ import {
   inScope,
   recordAggregateId,
   recordIdOf,
+  type CrmEntity,
   type CrmRecord,
 } from '@lavin/crm-adapter';
 import { createEvent, writeOutbox } from '@lavin/events';
@@ -123,7 +124,31 @@ async function leadVisible(options: CrmOptions, access: Access, leadId: string) 
   return recordId !== null && (await options.crm.get(access, 'lead', recordId)) !== null;
 }
 
-/** A new deal on the first stage of the published version; null when out of the create scope. */
+const LINKS = { contact_id: 'contact', account_id: 'account' } as const;
+
+/**
+ * The first contact or account a new or edited deal links that the caller cannot see, as its
+ * problem code (T-541 edit, T-577 create); missing and hidden answer alike.
+ */
+export async function unknownLink(
+  options: CrmOptions,
+  access: Access,
+  input: { contact_id?: string | null | undefined; account_id?: string | null | undefined },
+) {
+  for (const [field, entity] of Object.entries(LINKS) as [keyof typeof LINKS, CrmEntity][]) {
+    const id = input[field];
+    if (!id) continue;
+    const recordId = recordIdOf(access.tenantId, entity, id);
+    const found = recordId ? await options.crm.get(access, entity, recordId) : null;
+    if (!found) return entity === 'contact' ? 'UNKNOWN_CONTACT' : 'UNKNOWN_ACCOUNT';
+  }
+  return null;
+}
+
+/**
+ * A new deal on the first stage of the published version; a 422 problem code for a lead, contact,
+ * account or pipeline it may not name (checked before any write); null when out of the create scope.
+ */
 export async function createDeal(
   options: CrmOptions,
   request: FastifyRequest,
@@ -131,10 +156,12 @@ export async function createDeal(
 ) {
   const access = request.access as Access;
   if (input.lead_id && !(await leadVisible(options, access, input.lead_id)))
-    return 'unknown_lead' as const;
+    return 'UNKNOWN_LEAD' as const;
+  const link = await unknownLink(options, access, input);
+  if (link) return link;
   const published = await pipelinesAt(options.pool, access.tenantId);
   const pipeline = published?.pipelines.find((item) => item.key === input.pipeline_key);
-  if (!published || !pipeline) return 'unknown_pipeline' as const;
+  if (!published || !pipeline) return 'UNKNOWN_PIPELINE' as const;
   const teamId = access.teamIds[0] ?? null;
   const owner = {
     teamId,

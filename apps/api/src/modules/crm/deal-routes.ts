@@ -1,6 +1,7 @@
 // /deals (SALE-005/006, T-109): create on the published pipeline version, read, guarded stage moves
 // (`crm.deal.transition`: 409 with the reason, 412 when stale) and the deal board. Out of scope is
-// 404 + audit, as for leads.
+// 404 + audit, as for leads. A new deal may link only a lead, contact or account its creator can
+// see (else 422, T-329/T-577).
 import type { Access } from '@lavin/authz';
 import { recordIdOf } from '@lavin/crm-adapter';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
@@ -55,10 +56,8 @@ function createRoute(options: CrmOptions): FastifyPluginAsyncZod {
       { config, schema: { tags: ['crm'], body: dealCreate, response: { 201: deal } } },
       async (request, reply) => {
         const record = await createDeal(options, request, request.body);
-        if (record === 'unknown_pipeline')
-          return sendProblem(request, reply, { status: 422, code: 'UNKNOWN_PIPELINE' });
-        if (record === 'unknown_lead')
-          return sendProblem(request, reply, { status: 422, code: 'UNKNOWN_LEAD' });
+        if (typeof record === 'string')
+          return sendProblem(request, reply, { status: 422, code: record });
         if (!record)
           return sendDenied(options.audit, request, reply, {
             status: 403,
