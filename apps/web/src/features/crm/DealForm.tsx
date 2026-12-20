@@ -105,7 +105,8 @@ function ForecastFields({ entry, change }: FieldProps) {
   );
 }
 
-function EntryFields(props: Props & FieldProps) {
+/** The deal's own fields; the lead conversion form (T-576) uses them too. */
+export function EntryFields(props: Props & FieldProps) {
   const t = useT();
   return (
     <>

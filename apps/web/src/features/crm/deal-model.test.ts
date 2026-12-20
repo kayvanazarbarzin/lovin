@@ -7,6 +7,7 @@ import {
   moveNeeds,
   readAmount,
   refusalKey,
+  validDealBody,
   visibleDeals,
   type Deal,
   type DealBoard,
@@ -124,5 +125,18 @@ describe('deal page model (T-541)', () => {
   it('reads the picked day in Tehran (T-504)', () => {
     expect(dayOf('2026-12-19T20:30:00.000Z')).toBe('2026-12-20');
     expect(dayOf('2026-12-20')).toBe('2026-12-20');
+  });
+
+  it('checks a deal body before the API: known fields only, a new deal names its pipeline (T-576)', () => {
+    const body = { title: 'سرور', amount: 10, pipeline_key: 'b2b', expected_close: '2026-12-30' };
+    expect(validDealBody(body, true)).toBe(true);
+    expect(validDealBody({ ...body, lead_id: '11111111-1111-4111-8111-111111111111' }, true)).toBe(
+      false,
+    );
+    expect(validDealBody({ ...body, pipeline_key: '' }, true)).toBe(false);
+    expect(validDealBody({ ...body, expected_close: '1405/10/09' }, true)).toBe(false);
+    expect(validDealBody({ ...body, contact_id: 'x' }, true)).toBe(false);
+    expect(validDealBody({ title: 'سرور' }, false)).toBe(true);
+    expect(validDealBody({ title: 'سرور', pipeline_key: 'b2b' }, false)).toBe(false);
   });
 });

@@ -2,6 +2,7 @@
 // card move shown while the API decides, and the sentences for the guard's refusals. Moves go only
 // through POST /deals/{id}/transitions (AGENTS §4); nothing here changes a stage on its own.
 import type { MessageKey } from '@lavin/i18n';
+import { UUID } from '../../lib/uuid.ts';
 
 export interface DealCard {
   id: string;
@@ -169,5 +170,45 @@ export function dealBody(
   };
   return Object.fromEntries(
     Object.entries(fields).filter(([key, value]) => value !== current[key]),
+  );
+}
+
+const PIPELINE_KEY = /^[a-z0-9_-]{1,40}$/u;
+const DAY = /^\d{4}-\d{2}-\d{2}$/u;
+const DEAL_FIELDS = new Set([
+  'title',
+  'amount',
+  'contact_id',
+  'account_id',
+  'pipeline_key',
+  'expected_close',
+  'forecast_category',
+]);
+const CATEGORY_SET = new Set<unknown>(FORECAST_CATEGORIES);
+const isText = (value: unknown, max: number) => typeof value === 'string' && value.length <= max;
+const isLink = (value: unknown) =>
+  value === null || (typeof value === 'string' && UUID.test(value));
+/** Absent, cleared (null) or valid. */
+const optional = (value: unknown, valid: (value: unknown) => boolean) =>
+  value === undefined || value === null || valid(value);
+
+/**
+ * The shape check the deal server actions run before the API decides (T-541): known fields only,
+ * and a new deal names its pipeline. The lead conversion (T-576) runs it before making a contact.
+ */
+export function validDealBody(body: Record<string, unknown>, creating: boolean): boolean {
+  return (
+    Object.keys(body).every((key) => DEAL_FIELDS.has(key)) &&
+    (body['title'] === undefined || isText(body['title'], 200)) &&
+    (body['amount'] === undefined ||
+      body['amount'] === null ||
+      typeof body['amount'] === 'number') &&
+    (body['contact_id'] === undefined || isLink(body['contact_id'])) &&
+    (body['account_id'] === undefined || isLink(body['account_id'])) &&
+    optional(body['expected_close'], (value) => typeof value === 'string' && DAY.test(value)) &&
+    optional(body['forecast_category'], (value) => CATEGORY_SET.has(value)) &&
+    (creating
+      ? PIPELINE_KEY.test(String(body['pipeline_key']))
+      : body['pipeline_key'] === undefined)
   );
 }

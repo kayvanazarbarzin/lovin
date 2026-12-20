@@ -1,5 +1,6 @@
 // One lead (T-540): its fields, the score and why, duplicate candidates (open them, or merge with
-// `crm.lead.merge`), status / score / owner changes with the edit grants, and the merge history.
+// `crm.lead.merge`), status / score / owner changes with the edit grants, the merge history and
+// (T-576) a link to convert it into a deal.
 // Outside the caller's scope the API answers 404 and the page shows "forbidden".
 import type { Translate } from '@lavin/i18n';
 import { notFound } from 'next/navigation';
@@ -25,7 +26,7 @@ import { UUID } from '../../../../../lib/api-call.ts';
 import { getLocale, getT } from '../../../../../lib/locale.ts';
 import { accountOptions } from '../../../../../features/crm/load.ts';
 import { loadMe } from '../../../../../lib/me.ts';
-import { allows } from '../../../../../lib/navigation.ts';
+import { allows, type Permissions } from '../../../../../lib/navigation.ts';
 import { requireSession } from '../../../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
@@ -37,6 +38,18 @@ function ownerLabel(lead: Lead, context: { meId?: string; people: Person[]; t: T
   return lead.owner_id === context.meId
     ? context.t('crm.lead.ownerMe')
     : context.t('crm.lead.ownerOther');
+}
+
+/** Conversion needs both grants, and a converted lead is not converted again. */
+function ConvertLink(props: { lead: Lead; permissions: Permissions; t: Translate }) {
+  const { lead, permissions, t } = props;
+  const allowed = allows(permissions, 'crm.deal.create') && allows(permissions, 'crm.lead.edit');
+  if (!allowed || lead.status === 'converted') return null;
+  return (
+    <a href={`/crm/leads/${lead.id}/convert`} className="self-start text-brand-700 underline">
+      {t('crm.lead.convert.action')}
+    </a>
+  );
 }
 
 export default async function LeadPage(props: { params: Promise<{ id: string }> }) {
@@ -58,18 +71,14 @@ export default async function LeadPage(props: { params: Promise<{ id: string }> 
   ]);
   const account = accounts?.find((option) => option.value === lead.account_id);
   const owner = ownerLabel(lead, { ...(me ? { meId: me.id } : {}), people, t });
+  const view = { t, locale };
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <LeadHeader lead={lead} t={t} />
-      <DuplicateWarning
-        lead={lead}
-        candidates={candidates}
-        canMerge={canMerge}
-        t={t}
-        locale={locale}
-      />
-      <LeadFields lead={lead} owner={owner} account={account} t={t} locale={locale} />
-      <ScorePanel lead={lead} t={t} locale={locale} />
+      <DuplicateWarning lead={lead} candidates={candidates} canMerge={canMerge} {...view} />
+      <LeadFields lead={lead} owner={owner} account={account} {...view} />
+      <ScorePanel lead={lead} {...view} />
+      <ConvertLink lead={lead} permissions={permissions} t={t} />
       {allows(permissions, 'crm.lead.edit') ? (
         <LeadActions lead={lead} people={canAssign ? people : null} accounts={accounts} />
       ) : null}
