@@ -2,7 +2,7 @@
 // creates an account (T-536: type, tier, industry and a Tehran address; a short postal code is
 // refused; the list filters by tier and province) and, from it, a contact (phone typed in Persian
 // digits); the contact's 360 view shows a call, a case, a deal and a task; a save on a stale page
-// shows the "changed by someone else" message. A sales agent of team B sees only their own account
+// shows the "changed by someone else" message; an emptied e-mail is cleared (T-581). A sales agent of team B sees only their own account
 // and gets the forbidden page on team A's account and contact. axe finds nothing on list, form and
 // detail.
 import type { ChildProcess } from 'node:child_process';
@@ -202,6 +202,19 @@ test('a save on a page opened before someone else saved shows the conflict', asy
   await search.getByRole('button', { name: 'جست‌وجو' }).click();
   await expect(page).toHaveURL(/tier=strategic/u);
   await expect(page.getByText('حسابی پیدا نشد.')).toBeVisible();
+});
+
+test('an emptied e-mail is cleared from the contact (T-581)', async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/crm/contacts/${made.contact}`, realm, manager);
+  await hydrated(page);
+  await expect(page.locator('dl')).toContainText('ali@example.com');
+  const fresh = page.getByRole('form', { name: 'ویرایش' });
+  await fresh.getByLabel('ایمیل', { exact: true }).fill('');
+  await fresh.getByRole('button', { name: 'ذخیرهٔ تغییرات' }).click();
+  await expect(fresh.getByRole('status')).toHaveText('تغییرات ذخیره شد.');
+  await expect(page.locator('dl')).not.toContainText('ali@example.com');
+  await expectNoAxeViolations(page);
 });
 
 test('a sales agent sees only their own records and is refused team A records', async ({

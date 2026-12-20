@@ -48,13 +48,12 @@ const stringOf = (value: unknown) => (typeof value === 'string' && value ? value
 
 /** The 422 problem code of an account change, or null when it may be stored. */
 export function accountProblem(input: Input, lists: CrmLists, address: Address): string | null {
-  if (
-    input['customer_type'] !== undefined &&
-    !inList(lists[CUSTOMER_TYPES_KEY], input['customer_type'])
-  )
+  // `null` clears the key (T-581), which no list has to hold.
+  const type = stringOf(input['customer_type']);
+  if (type !== undefined && !inList(lists[CUSTOMER_TYPES_KEY], type))
     return 'UNKNOWN_CUSTOMER_TYPE';
-  if (input['tier'] !== undefined && !inList(lists[CUSTOMER_TIERS_KEY], input['tier']))
-    return 'UNKNOWN_TIER';
+  const tier = stringOf(input['tier']);
+  if (tier !== undefined && !inList(lists[CUSTOMER_TIERS_KEY], tier)) return 'UNKNOWN_TIER';
   if (address.country.toUpperCase() !== DEFAULT_COUNTRY) return null;
   if (address.province && !isIranProvince(address.province)) return 'INVALID_PROVINCE';
   if (address.postal_code && !isIranPostalCode(normalizePostalCode(address.postal_code)))
@@ -62,12 +61,14 @@ export function accountProblem(input: Input, lists: CrmLists, address: Address):
   return null;
 }
 
-/** The address after the change; on an edit, stored values fill what the change leaves out. */
+/** The address after the change; on an edit, stored values fill what the change leaves out (a
+ * field the change clears with `null` stays empty). */
 async function addressAfter(options: CrmOptions, access: Access, input: Input, id?: string) {
   const touched = ['country', 'province', 'postal_code'].some((field) => field in input);
   const recordId = id && touched ? recordIdOf(access.tenantId, 'account', id) : null;
   const stored = recordId ? await options.crm.get(access, 'account', recordId) : null;
-  const value = (field: string) => stringOf(input[field]) ?? stringOf(stored?.fields[field]);
+  const value = (field: string) =>
+    field in input ? stringOf(input[field]) : stringOf(stored?.fields[field]);
   return {
     country: value('country') ?? DEFAULT_COUNTRY,
     province: value('province'),

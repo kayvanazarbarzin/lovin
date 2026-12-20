@@ -1,6 +1,6 @@
 import { recordIdOf, type CrmEntity } from '@lavin/crm-adapter';
 import { hasPermission, type Access } from '@lavin/authz';
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyRequest } from 'fastify';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
@@ -86,16 +86,19 @@ async function listPage(options: CrmOptions, access: Access, kind: RecordKind, q
   });
 }
 
-/** 422 when an account change breaks the tenant's lists or the address rules (T-536). */
-async function accountRefused(
+/**
+ * The 422 code of an account change that breaks the tenant's lists or the address rules (T-536).
+ * It returns the code, not the sent reply: a reply is thenable, so awaiting it gave `undefined`
+ * and the refused change was written after the 422 (fixed in T-581).
+ */
+async function accountProblemOf(
   options: CrmOptions,
-  exchange: { request: FastifyRequest; reply: FastifyReply; kind: RecordKind; id?: string },
+  exchange: { request: FastifyRequest; kind: RecordKind; id?: string },
 ) {
   if (exchange.kind !== ACCOUNTS) return null;
   const { request } = exchange;
   const input = request.body as Record<string, unknown>;
-  const code = await checkAccount(options, request.access as Access, input, exchange.id);
-  return code ? sendProblem(request, exchange.reply, { status: 422, code }) : null;
+  return checkAccount(options, request.access as Access, input, exchange.id);
 }
 
 function permission(kind: RecordKind, action: 'view' | 'create' | 'edit') {
@@ -176,8 +179,8 @@ function registerCreate(
       schema: { tags: ['crm'], body: schemas.create, response: { 201: schemas.out } },
     },
     async (request, reply) => {
-      const refused = await accountRefused(options, { request, reply, kind });
-      if (refused) return refused;
+      const code = await accountProblemOf(options, { request, kind });
+      if (code) return sendProblem(request, reply, { status: 422, code });
       const input =
         kind === ACCOUNTS ? { country: DEFAULT_COUNTRY, ...request.body } : request.body;
       return createRecord(options, { request, reply, kind, input });
@@ -204,13 +207,8 @@ function registerPatch(
       },
     },
     async (request, reply) => {
-      const refused = await accountRefused(options, {
-        request,
-        reply,
-        kind,
-        id: request.params.id,
-      });
-      if (refused) return refused;
+      const code = await accountProblemOf(options, { request, kind, id: request.params.id });
+      if (code) return sendProblem(request, reply, { status: 422, code });
       return patchRecord(options, {
         request,
         reply,

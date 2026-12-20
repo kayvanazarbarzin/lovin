@@ -1,6 +1,7 @@
 // Accounts and contacts on Corteza (SALE-003, T-107): the rules of /leads (scope in Corteza, out of
 // scope = 404 + audit, If-Match/412, field policy per entity) with a plain field set; `name` is the
-// Corteza `title`. Input is normalized at this boundary.
+// Corteza `title`. Input is normalized at this boundary. A PATCH clears a field with `null` (T-581,
+// merge-patch), except the name and an account's country, which every record keeps.
 import { applyFieldPolicy, type Access } from '@lavin/authz';
 import {
   CrmConflictError,
@@ -44,6 +45,14 @@ const FIELD_SCHEMAS: Record<string, z.ZodType<string>> = {
 };
 const inputFields = (kind: RecordKind) =>
   Object.fromEntries(kind.fields.map((field) => [field, FIELD_SCHEMAS[field] ?? text]));
+const KEPT = new Set(['name', 'country']);
+const patchFields = (kind: RecordKind) =>
+  Object.fromEntries(
+    Object.entries(inputFields(kind)).map(([field, schema]) => [
+      field,
+      KEPT.has(field) ? schema : schema.nullable(),
+    ]),
+  );
 
 export const recordSchemas = (kind: RecordKind) => ({
   out: z.object({
@@ -57,7 +66,7 @@ export const recordSchemas = (kind: RecordKind) => ({
   }),
   create: z.strictObject(inputFields(kind)).partial().required({ name: true }),
   patch: z
-    .strictObject(inputFields(kind))
+    .strictObject(patchFields(kind))
     .partial()
     .refine((input) => Object.keys(input).length > 0, { message: 'empty patch' }),
 });
@@ -100,11 +109,11 @@ const NORMALIZE: Record<string, (value: string) => string> = {
   address_line: normalizePersian,
 };
 
-/** API fields → Corteza fields, normalized (`name` is Corteza's `title`). */
+/** API fields → Corteza fields, normalized (`name` is Corteza's `title`); `null` clears a field. */
 export function toFields(input: Record<string, unknown>) {
   const fields: Record<string, unknown> = {};
   for (const [field, value] of Object.entries(input)) {
-    const raw = typeof value === 'string' ? value : undefined;
+    const raw = typeof value === 'string' ? value : null;
     const normalize = NORMALIZE[field];
     fields[field === 'name' ? 'title' : field] = raw && normalize ? normalize(raw) : raw;
   }

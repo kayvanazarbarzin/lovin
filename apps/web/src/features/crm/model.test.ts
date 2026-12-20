@@ -74,4 +74,24 @@ describe('CRM record forms', () => {
     expect(initialForm('accounts', undefined, ACCOUNT)).toMatchObject({ name: '', country: 'IR' });
     expect(initialForm('accounts', undefined, ACCOUNT)).not.toHaveProperty('account_id');
   });
+
+  it('T-581: an edit clears an emptied field with null but keeps the name and the country', () => {
+    const linked: CrmRecord = { ...contact, email: 'a@example.com', account_id: ACCOUNT };
+    const form = { ...initialForm('contacts', linked), phone: ' ', account_id: '' };
+    expect(toInput('contacts', form, linked)).toEqual({
+      ok: true,
+      input: { phone: null, account_id: null },
+    });
+    const account: CrmRecord = { ...contact, name: 'شرکت', country: 'IR', province: 'tehran' };
+    expect(toInput('accounts', { name: 'شرکت', country: 'IR', province: '' }, account)).toEqual({
+      ok: true,
+      input: { province: null },
+    });
+    expect(toInput('accounts', { name: 'شرکت', country: '' }, account)).toMatchObject({
+      problem: 'crm.problem.country',
+    });
+    expect(validInput('contacts', { phone: null })).toBe(true);
+    expect(validInput('contacts', { name: null })).toBe(false);
+    expect(validInput('accounts', { country: null })).toBe(false);
+  });
 });

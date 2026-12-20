@@ -1,6 +1,7 @@
 'use client';
-// Create or edit an account or contact (T-539). Editing sends only changed fields with the version
-// the page was opened at; someone else's save in between comes back as a conflict message.
+// Create or edit an account or contact (T-539). Editing sends only changed fields (an emptied one
+// clears it, T-581) with the version the page was opened at; someone else's save in between comes
+// back as a conflict message.
 import type { MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';

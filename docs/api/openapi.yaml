@@ -7301,11 +7301,12 @@ components:
       type: object
       additionalProperties: false
       minProperties: 1
+      description: 'null یک فیلد را پاک می‌کند (merge-patch، T-581)؛ نام پاک نمی‌شود'
       properties:
         name: { type: string, maxLength: 200 }
-        phone: { type: string, maxLength: 200 }
-        email: { type: string, format: email, maxLength: 200 }
-        account_id: { type: string, format: uuid }
+        phone: { type: [string, 'null'], maxLength: 200 }
+        email: { type: [string, 'null'], format: email, maxLength: 200 }
+        account_id: { type: [string, 'null'], format: uuid, description: 'null مخاطب را از حساب جدا می‌کند' }
     Account:
       type: object
       required: [id, crm_ref, team_id, owner_id, version, created_at]
@@ -7553,16 +7554,17 @@ components:
       type: object
       additionalProperties: false
       minProperties: 1
+      description: 'null یک فیلد را پاک می‌کند (merge-patch، T-581)؛ نام و کشور پاک نمی‌شوند'
       properties:
         name: { type: string, maxLength: 200 }
-        industry: { type: string, maxLength: 200 }
-        customer_type: { type: string, pattern: '^[a-z0-9_]{1,40}$', description: 'کلید فهرست crm.customer_types (T-536)' }
-        tier: { type: string, pattern: '^[a-z0-9_]{1,40}$', description: 'کلید فهرست crm.customer_tiers' }
+        industry: { type: [string, 'null'], maxLength: 200 }
+        customer_type: { type: [string, 'null'], pattern: '^[a-z0-9_]{1,40}$', description: 'کلید فهرست crm.customer_types (T-536)' }
+        tier: { type: [string, 'null'], pattern: '^[a-z0-9_]{1,40}$', description: 'کلید فهرست crm.customer_tiers' }
         country: { type: string, pattern: '^[A-Za-z]{2}$', description: 'ISO 3166-1 alpha-2؛ در ایجاد پیش‌فرض IR' }
-        province: { type: string, maxLength: 100, description: 'وقتی کشور IR است، کد یکی از ۳۱ استان (tehran، alborz، …)؛ در غیر این صورت متن آزاد' }
-        city: { type: string, maxLength: 100 }
-        postal_code: { type: string, maxLength: 20, description: 'برای IR ده رقم؛ رقم فارسی/عربی، فاصله و خط تیره پذیرفته و یکسان‌سازی می‌شود' }
-        address_line: { type: string, maxLength: 300 }
+        province: { type: [string, 'null'], maxLength: 100, description: 'وقتی کشور IR است، کد یکی از ۳۱ استان (tehran، alborz، …)؛ در غیر این صورت متن آزاد' }
+        city: { type: [string, 'null'], maxLength: 100 }
+        postal_code: { type: [string, 'null'], maxLength: 20, description: 'برای IR ده رقم؛ رقم فارسی/عربی، فاصله و خط تیره پذیرفته و یکسان‌سازی می‌شود' }
+        address_line: { type: [string, 'null'], maxLength: 300 }
     Choice:
       type: object
       required: [key, label]
