@@ -1,11 +1,14 @@
 // T-570: every SSE stream listens through one Postgres connection per pool. Many subscribers on two
 // channels hold one connection (the pool has three); a NOTIFY reaches only its channel's
 // subscribers with its payload; the connection goes back once nobody listens; after the backend is
-// terminated every subscriber is woken without a payload and later NOTIFYs still arrive.
+// terminated every subscriber is woken without a payload and later NOTIFYs still arrive. T-575: a
+// stream whose client left before it opened does not listen at all.
 import { disableRyukOnWindows, startLavinDatabase, type LavinDatabase } from '@lavin/test-kit';
 import pg from 'pg';
+import Fastify, { type FastifyRequest } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { listen } from './listener.ts';
+import { openEventStream } from './sse.ts';
 
 disableRyukOnWindows();
 let database: LavinDatabase;
@@ -68,5 +71,34 @@ describe('shared LISTEN connection (T-570)', () => {
     expect(bell.payloads).toEqual([undefined]);
     for (const stop of stops) stop();
     await vi.waitFor(() => expect(inUse()).toBe(0));
+  });
+
+  it('a stream whose client left while the route was still awaiting does not listen', async () => {
+    let gone: FastifyRequest | undefined;
+    let opened: Promise<void> | undefined;
+    let resume = () => {};
+    const app = Fastify();
+    app.get('/stream', async (request, reply) => {
+      gone = request;
+      await new Promise<void>((resolve) => (resume = resolve));
+      opened = openEventStream(
+        pool,
+        { request, reply },
+        { channel: 'test_left', flush: async () => {} },
+      );
+      await opened;
+    });
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    const client = new AbortController();
+    const response = fetch(`${address}/stream`, { signal: client.signal }).catch(() => undefined);
+    await vi.waitFor(() => expect(gone).toBeDefined());
+    client.abort();
+    await response;
+    await vi.waitFor(() => expect(gone?.raw.destroyed).toBe(true));
+    resume();
+    await vi.waitFor(() => expect(opened).toBeDefined());
+    await opened;
+    expect(inUse()).toBe(0);
+    await app.close();
   });
 });

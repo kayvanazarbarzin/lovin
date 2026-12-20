@@ -133,7 +133,7 @@ async function enter(field: Locator, text: string) {
   await field.fill(text);
 }
 
-/** next dev hydrates late and drops input given before; retry until `button` is enabled. */
+/** The page can hydrate late and drops input given before; retry until `button` is enabled. */
 async function fillForm(fill: () => Promise<void>, button: Locator) {
   await expect(async () => {
     await fill();

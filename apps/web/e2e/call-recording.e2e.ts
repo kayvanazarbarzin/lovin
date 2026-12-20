@@ -193,8 +193,8 @@ async function open(page: Page, path: string, user: RealmUser) {
 /** Plays the recording and waits until the browser has decoded it; returns the bytes it holds. */
 async function playAndDecode(page: Page) {
   // A click before hydration is lost: click until the button turns to loading (never again after,
-  // which would spend a second one-time link). The first fetch compiles the BFF route under
-  // `next dev`, which can take far longer than 5 s on a CI runner.
+  // which would spend a second one-time link). The first fetch can take far longer than 5 s on a
+  // slow CI runner.
   await expect(async () => {
     if (await play(page).isVisible()) await play(page).click();
     await expect(loading(page).or(player(page))).toBeVisible({ timeout: 2_000 });

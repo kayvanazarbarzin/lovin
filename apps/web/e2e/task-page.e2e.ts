@@ -161,8 +161,7 @@ test('the board card opens the task page with its facts', async ({ page }) => {
   const details = page.getByRole('link', { name: `جزئیات کار «${titles.main}»` });
   await untilHydrated(details);
   // A navigation is safe to repeat: click again until the URL changes (a click lost while the board
-  // hydrates left the page on the board until the test timed out). The first visit compiles the
-  // task page under `next dev`.
+  // hydrates left the page on the board until the test timed out).
   await expect(async () => {
     if (page.url().includes('/tasks/boards/')) await details.click();
     await page.waitForURL(`${base}/tasks/${ids.main}`, { timeout: 15_000 });
@@ -260,7 +259,7 @@ test('a file is uploaded, listed and downloaded', async ({ page }) => {
     buffer: Buffer.from(text),
   });
   await attachments.getByRole('button', { name: 'بارگذاری پیوست' }).click();
-  // The first upload compiles the BFF relay route under `next dev` (slow on a CI runner).
+  // The first upload through the BFF relay route can be slow on a CI runner.
   await expect(attachments.getByRole('status')).toHaveText('پیوست بارگذاری شد.', {
     timeout: 60_000,
   });

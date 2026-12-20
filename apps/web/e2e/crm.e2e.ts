@@ -120,7 +120,7 @@ async function createAccount(page: Page, name: string, details = false) {
   if (details) await fillAccountDetails(page);
   await expectNoAxeViolations(page);
   await page.getByRole('button', { name: 'ایجاد', exact: true }).click();
-  // The first visit compiles the account page under `next dev` (slow on a CI runner).
+  // The first visit of the account page can be slow on a CI runner.
   await page.waitForURL(/\/crm\/accounts\/[0-9a-f-]{36}$/u, { timeout: 60_000 });
   await hydrated(page);
   return idOf(page);
@@ -156,7 +156,7 @@ test('a manager creates an account and a contact; the 360 view shows four source
   await page.getByRole('button', { name: 'ایجاد', exact: true }).click();
   await page.waitForURL(/\/crm\/contacts\/[0-9a-f-]{36}$/u, { timeout: 60_000 });
   made.contact = idOf(page);
-  // The first visit compiles the contact page under `next dev` (slow on a CI runner).
+  // The first visit of the contact page can be slow on a CI runner.
   await expect(page.getByText('+989121234567')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'شرکت لاوین' })).toBeVisible();
   await seedTimeline(pool, org, { id: made.contact, agentId: managerId });

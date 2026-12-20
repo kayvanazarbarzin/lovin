@@ -154,7 +154,7 @@ test('the system admin defines a connector, sees its health and tests it', async
   const card = page.getByRole('listitem').filter({ hasText: 'یکتانت نمونه' });
   await expect(card.getByTestId('connector-health')).toContainText('تعریف نشده');
   const form = card.getByRole('form', { name: 'تعریف اتصال یکتانت نمونه' });
-  // A fill before hydration (next dev compiles lazily) is lost: retry until the save lands.
+  // A fill before hydration is lost: retry until the save lands.
   await expect(async () => {
     await form.getByLabel('تعریف درخواست و پاسخ (JSON)').fill(definition());
     await form.getByLabel('کلید API').fill(SECRET);

@@ -10,17 +10,24 @@ export default defineConfig({
   // Production-build audits (web vitals, ZAP) have their own config: playwright.audit.config.ts.
   testIgnore: ['**/web-vitals.e2e.ts', '**/zap.e2e.ts', '**/plugin-zap.e2e.ts'],
   timeout: 60_000,
-  // On a shared CI runner `next dev` compiles each page on its first request, which can take over
-  // two minutes when the other worker is compiling too; one retry there, reported as flaky.
+  // A shared CI runner can still be slow for a moment (two workers, containers starting, Ollama);
+  // one retry there, reported as flaky.
   retries: process.env['CI'] ? 1 : 0,
   fullyParallel: false,
   reporter: [['list']],
   use: { baseURL: `http://localhost:${PORT}`, locale: 'fa-IR', timezoneId: 'Asia/Tehran' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // One production build for every test file (T-575): built here once into `.next-e2e`, without
+  // any test environment (the server reads its configuration per request), then served for the
+  // style guide; each file's own `next start` (e2e/support/web-stack.ts) reuses it. Nothing is
+  // compiled on a first request, so a run of one file pays for one whole build.
   webServer: {
-    command: `pnpm exec next dev -p ${PORT}`,
+    command: `pnpm exec next build && pnpm exec next start -p ${PORT}`,
+    env: { NEXT_DIST_DIR: '.next-e2e' },
+    // The build's output goes to the run log (its time and route list).
+    stdout: 'pipe',
     url: `http://localhost:${PORT}/styleguide`,
     reuseExistingServer: false,
-    timeout: 180_000,
+    timeout: 900_000,
   },
 });

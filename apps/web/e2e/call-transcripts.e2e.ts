@@ -164,7 +164,7 @@ test('a supervisor corrects a call transcript, saved redacted and reviewed', asy
   await expect(table).toContainText('support');
   await expectNoAxeViolations(page);
   await table.getByRole('link').click();
-  // The first visit compiles the transcript page under `next dev` (far over 5 s on a CI runner).
+  // The first visit of the transcript page can take far over 5 s on a slow CI runner.
   await expect(page).toHaveURL(new RegExp(`/cti/transcripts/${transcript}$`, 'u'), {
     timeout: 60_000,
   });

@@ -1,6 +1,6 @@
 // Shared browser-test pieces around the `lavin` realm: a Valkey for BFF sessions, an own
-// `next dev` (or a production build) pointed at a test API, the break-glass user's Keycloak id and
-// the login form.
+// `next start` of the shared production build pointed at a test API, the break-glass user's
+// Keycloak id and the login form.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, openSync, writeFileSync } from 'node:fs';
@@ -33,17 +33,20 @@ export interface WebInput {
   realm: RealmStack;
   cache: Awaited<ReturnType<typeof startValkey>>;
   apiUrl: string;
-  /** Test name: log `test-results/web-<name>.log`, build dir `.next-e2e-<name>`. */
+  /** Test name: log `test-results/web-<name>.log` (audits: build dir `.next-e2e-<name>`). */
   name: string;
 }
+
+/** The build the Playwright web server makes once for every browser test file (T-575). */
+export const E2E_DIST_DIR = '.next-e2e';
 
 /** Outside Windows the server gets its own process group, so `stopWeb` can end all of it. */
 export const OWN_GROUP = process.platform !== 'win32';
 
-function webEnvironment(input: WebInput): NodeJS.ProcessEnv {
+function webEnvironment(input: WebInput, distDir: string): NodeJS.ProcessEnv {
   return {
     ...process.env,
-    NEXT_DIST_DIR: `.next-e2e-${input.name}`,
+    NEXT_DIST_DIR: distDir,
     LAVIN_WEB_URL: input.base,
     OIDC_ISSUER: `${input.realm.keycloakUrl}/realms/lavin`,
     KEYCLOAK_WEB_CLIENT_SECRET: input.realm.secrets.webClientSecret,
@@ -60,32 +63,8 @@ const status = (url: string) =>
     () => 0,
   );
 
-export async function startWeb(input: WebInput): Promise<ChildProcess> {
+async function serve(input: WebInput, env: NodeJS.ProcessEnv): Promise<ChildProcess> {
   mkdirSync('test-results', { recursive: true });
-  const log = openSync(`test-results/web-${input.name}.log`, 'w');
-  const web = spawn(`pnpm exec next dev -H 0.0.0.0 -p ${input.port}`, {
-    shell: true,
-    detached: OWN_GROUP,
-    stdio: ['ignore', log, log],
-    env: webEnvironment(input),
-  });
-  await expect.poll(() => status(`${input.base}/styleguide`), { timeout: 180_000 }).toBe(200);
-  return web;
-}
-
-/** A production build (`next build`, then `next start`) instead of `next dev`, for measurements
- * that must not include on-demand compilation (T-416). Same environment as `startWeb`. */
-export async function startWebProduction(input: WebInput): Promise<ChildProcess> {
-  mkdirSync('test-results', { recursive: true });
-  const env = webEnvironment(input);
-  const build = spawnSync('pnpm exec next build', { shell: true, env, encoding: 'utf8' });
-  const buildLog = `test-results/web-${input.name}-build.log`;
-  writeFileSync(
-    buildLog,
-    `${build.stdout}
-${build.stderr}`,
-  );
-  if (build.status !== 0) throw new Error(`next build failed (${buildLog})`);
   const log = openSync(`test-results/web-${input.name}.log`, 'w');
   const web = spawn(`pnpm exec next start -H 0.0.0.0 -p ${input.port}`, {
     shell: true,
@@ -95,6 +74,27 @@ ${build.stderr}`,
   });
   await expect.poll(() => status(`${input.base}/styleguide`), { timeout: 180_000 }).toBe(200);
   return web;
+}
+
+/** `next start` on the shared build with this file's realm, Valkey and API. */
+export function startWeb(input: WebInput): Promise<ChildProcess> {
+  return serve(input, webEnvironment(input, E2E_DIST_DIR));
+}
+
+/** An own production build (`next build`, then `next start`) for the audit specs (T-416, T-417),
+ * which run without the shared build's web server. Same environment as `startWeb`. */
+export async function startWebProduction(input: WebInput): Promise<ChildProcess> {
+  mkdirSync('test-results', { recursive: true });
+  const env = webEnvironment(input, `.next-e2e-${input.name}`);
+  const build = spawnSync('pnpm exec next build', { shell: true, env, encoding: 'utf8' });
+  const buildLog = `test-results/web-${input.name}-build.log`;
+  writeFileSync(
+    buildLog,
+    `${build.stdout}
+${build.stderr}`,
+  );
+  if (build.status !== 0) throw new Error(`next build failed (${buildLog})`);
+  return serve(input, env);
 }
 
 /** Stops the shell, pnpm and next together: killing only the shell left next running, and on a
@@ -177,8 +177,8 @@ export async function signIn(page: Page, url: string, realm: RealmStack, user?: 
 }
 
 /** Waits until React has hydrated `locator`'s element (its props are attached to the DOM node), so
- * a click reaches its handler. Under `next dev` on a slow CI runner `networkidle` can come before
- * hydration, and a click before it is lost or submits the form natively (the page reloads). */
+ * a click reaches its handler. On a slow CI runner `networkidle` can come before hydration, and a
+ * click before it is lost or submits the form natively (the page reloads). */
 export async function untilHydrated(locator: Locator) {
   const hydratedElement = () =>
     locator.evaluate((element) =>

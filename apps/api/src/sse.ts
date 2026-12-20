@@ -44,11 +44,16 @@ export async function openEventStream(
   // The client may leave while the subscription is still being made: then it ends right after.
   const subscription: { stop?: (() => void) | undefined; closed: boolean } = { closed: false };
   const heartbeat = setInterval(() => reply.raw.write(': ping\n\n'), HEARTBEAT_MS);
-  request.raw.on('close', () => {
+  const leave = () => {
     subscription.closed = true;
     clearInterval(heartbeat);
     subscription.stop?.();
-  });
+  };
+  request.raw.on('close', leave);
+  // A client that left while the route was still awaiting (the caller's locale, its profile) sent
+  // its 'close' before this listener existed: it would have kept listening, and held the shared
+  // connection, for good (T-575, seen with a production build).
+  if (request.raw.destroyed) return leave();
   subscription.stop = await listen(pool, input.channel, (payload) => {
     if (payload !== undefined && input.wakes && !input.wakes(payload)) return;
     void input.flush(send).catch(() => reply.raw.end());

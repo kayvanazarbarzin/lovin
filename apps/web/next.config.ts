@@ -19,7 +19,7 @@ const SECURITY_HEADERS = [
 const config: NextConfig = {
   poweredByHeader: false,
   headers: async () => [{ source: '/:path*', headers: SECURITY_HEADERS }],
-  // Browser tests run a second dev server beside the style guide one, each with its own build dir.
+  // Browser tests serve one shared production build (`.next-e2e`); the audit specs build their own.
   distDir: process.env['NEXT_DIST_DIR'] ?? '.next',
   reactStrictMode: true,
   // No sharp (LGPL-3.0, excluded in pnpm-workspace.yaml): images are served as uploaded.

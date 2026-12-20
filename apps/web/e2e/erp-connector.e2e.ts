@@ -163,7 +163,7 @@ test('the system admin defines the connector, tests it and sees its health', asy
   const health = page.getByTestId('erp-health');
   await expect(health).toContainText('تعریف نشده');
   const form = page.getByRole('form', { name: 'تعریف اتصال ERP' });
-  // A fill before hydration (next dev compiles lazily) is lost: retry until the save lands.
+  // A fill before hydration is lost: retry until the save lands.
   await expect(async () => {
     await form.getByLabel('تعریف درخواست‌ها و پاسخ‌ها (JSON)').fill(definition());
     await form.getByLabel('کلید API').fill(SECRET);

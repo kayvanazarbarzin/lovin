@@ -153,7 +153,7 @@ async function expectNoAxeViolations(page: Page) {
   expect(results.violations.map((entry) => entry.id)).toEqual([]);
 }
 
-/** Clicks until the form opens: a click before hydration (next dev compiles lazily) is lost. */
+/** Clicks until the form opens: a click before hydration is lost. */
 async function openForm(page: Page, button: Locator, name: string) {
   const form = page.getByRole('form', { name });
   await expect(async () => {

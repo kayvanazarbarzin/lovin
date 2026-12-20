@@ -91,7 +91,7 @@ test.afterAll(async () => {
   await Promise.all([database?.container.stop(), realm?.stop(), valkey?.container.stop()]);
 });
 
-/** next dev hydrates late: wait for the client code, then clear before typing (React's value
+/** The page can hydrate late: wait for the client code, then clear before typing (React's value
  * tracker ignores the same text typed again). */
 const hydrated = (page: Page) => page.waitForLoadState('networkidle');
 async function enter(field: Locator, text: string) {

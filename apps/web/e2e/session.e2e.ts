@@ -8,7 +8,7 @@ import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
 import { expect, test, type Page } from '@playwright/test';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
-import { OWN_GROUP, stopWeb } from './support/web-stack.ts';
+import { E2E_DIST_DIR, OWN_GROUP, stopWeb } from './support/web-stack.ts';
 
 disableRyukOnWindows();
 const VALKEY =
@@ -34,14 +34,14 @@ async function startWeb(port: number, valkeyAddress: Awaited<ReturnType<typeof s
   mkdirSync('test-results', { recursive: true });
   const log = openSync('test-results/web-session.log', 'w');
   // One command string (port is a number): pnpm is a .cmd shim on Windows, so a shell is needed.
-  web = spawn(`pnpm exec next dev -H 0.0.0.0 -p ${port}`, {
+  web = spawn(`pnpm exec next start -H 0.0.0.0 -p ${port}`, {
     shell: true,
     detached: OWN_GROUP,
     // Server output for failure analysis (gitignored).
     stdio: ['ignore', log, log],
     env: {
       ...process.env,
-      NEXT_DIST_DIR: '.next-e2e-session',
+      NEXT_DIST_DIR: E2E_DIST_DIR,
       LAVIN_WEB_URL: base,
       OIDC_ISSUER: `${stack.keycloakUrl}/realms/lavin`,
       KEYCLOAK_WEB_CLIENT_SECRET: stack.secrets.webClientSecret,

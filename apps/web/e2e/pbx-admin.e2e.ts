@@ -113,7 +113,7 @@ test.afterAll(async () => {
 
 const row = (page: Page, name: string) => page.getByRole('row').filter({ hasText: name });
 
-/** Clicks until the form opens: a click before hydration (next dev compiles lazily) is lost. */
+/** Clicks until the form opens: a click before hydration is lost. */
 async function openForm(page: Page, button: ReturnType<Page['getByRole']>, name: string) {
   const form = page.getByRole('form', { name });
   await expect(async () => {
