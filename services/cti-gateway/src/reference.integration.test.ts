@@ -2,6 +2,8 @@
 // agent phones 101–103, the CTI runtime writing to a migrated database. Inbound call transferred
 // between extensions, missed call, and an AMI link cut while a transfer happens: correct legs and
 // dispositions, no duplicate rows or events, call events in `aggregate_version` order.
+// T-580: CEL `LINKEDID_END` and DialEnd reach AMI by separate Asterisk paths, so on a loaded
+// host the call can end before its leg's DialEnd arrives; the leg is closed a moment later.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -24,7 +26,7 @@ import {
 } from 'testcontainers';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { migrate } from '../../../tools/db-migrate/src/index.ts';
-import { startCtiRuntime } from './index.ts';
+import { applyCallEvent, startCtiRuntime } from './index.ts';
 
 disableRyukOnWindows();
 type Name = 'a' | 'b';
@@ -219,15 +221,41 @@ describe('PRD §9.3 reference test on two PBXs', () => {
     for (const name of ['a', 'b'] as const) {
       const call = await ended(name, '3000');
       expect(call).toMatchObject({ disposition: 'missed', extension: null, answered: false });
-      expect(await legs(call.id)).toEqual([
-        { extension: '103', disposition: 'missed', answered: false },
-      ]);
+      await vi.waitFor(
+        async () =>
+          expect(await legs(call.id)).toEqual([
+            { extension: '103', disposition: 'missed', answered: false },
+          ]),
+        { timeout: 5_000, interval: 100 },
+      );
       expect(await events(call.id)).toEqual([
         { event_type: 'call.started.v1', version: 1, disposition: null },
         { event_type: 'call.ended.v1', version: 2, disposition: 'missed' },
       ]);
     }
     expect(errors).toEqual([]);
+  });
+
+  it('a DialEnd after LINKEDID_END still closes its leg; the call keeps its end disposition', async () => {
+    const connection = { id: pbx.b.id, tenantId: tenant, inboundContexts: ['from-trunk'] };
+    const at = new Date();
+    const ids = { linkedid: 'late.1', at };
+    const channel = { ...ids, uniqueid: 'late.1', channel: 'PJSIP/trunk-1', up: false };
+    const steps = [
+      {
+        kind: 'channel',
+        channel: { ...channel, callerNumber: null, exten: '3001', context: 'from-trunk' },
+      },
+      { kind: 'dial', ...ids, uniqueid: 'late.2', extension: '103' },
+      { kind: 'callEnd', ...ids },
+      { kind: 'dialEnd', ...ids, uniqueid: 'late.2', disposition: 'busy' },
+    ] as const;
+    for (const step of steps) await applyCallEvent(pool, connection, step);
+    const [call] = await callsOf('b', '3001');
+    expect(call).toMatchObject({ open: false, disposition: 'missed' });
+    expect(await legs(call?.id ?? '')).toEqual([
+      { extension: '103', disposition: 'busy', answered: false },
+    ]);
   });
 
   it('AMI link cut while a call is transferred: resync, one call, no duplicates', async () => {
