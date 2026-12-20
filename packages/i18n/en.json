@@ -1893,6 +1893,8 @@
   "crm.accountFilter": "Contacts of “{name}”",
   "crm.clearFilter": "Clear filter",
   "crm.noAccount": "No account",
+  "crm.picker.search": "Search {label}",
+  "crm.picker.noMatch": "No match.",
   "crm.edit": "Edit",
   "crm.save": "Save changes",
   "crm.create": "Create",

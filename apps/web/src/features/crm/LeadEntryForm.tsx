@@ -13,6 +13,7 @@ import { SelectField } from '../shell/SelectField.tsx';
 import { leadInput, MANUAL_SOURCES, type LeadEntry } from './lead-model.ts';
 import { Notice, type Message } from './Notice.tsx';
 import type { Option } from './RecordForm.tsx';
+import { RecordPicker } from './RecordPicker.tsx';
 
 const CODES: Readonly<Record<string, MessageKey>> = {
   VALIDATION_FAILED: 'crm.problem.invalid',
@@ -49,10 +50,12 @@ function AccountField({ entry, setEntry, accounts }: FieldsProps) {
   const t = useT();
   if (!accounts.length) return null;
   return (
-    <SelectField
+    <RecordPicker
+      kind="accounts"
       label={t('crm.field.account_id')}
       value={entry.account_id}
-      options={[{ value: '', label: t('crm.noAccount') }, ...accounts]}
+      options={accounts}
+      empty={{ value: '', label: t('crm.noAccount') }}
       onChange={(value) => setEntry((current) => ({ ...current, account_id: value }))}
     />
   );

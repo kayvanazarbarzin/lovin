@@ -38,6 +38,16 @@ interface Context {
 }
 
 const SAFE_TEXT = /[^\p{L}\p{N}\s@.+-]/gu;
+const ZWNJ = /\u200c+/gu;
+
+/**
+ * Search text safe inside a quoted LIKE: letters, digits, spaces and `@.+-` only. A ZWNJ becomes a
+ * wildcard (T-578), so «نیک‌نام» finds a name stored with or without its ZWNJ.
+ */
+export function searchText(text: string): string {
+  const kept = text.replace(SAFE_TEXT, (char) => (char === '\u200c' ? char : ''));
+  return kept.replace(ZWNJ, '%').trim();
+}
 
 /** Module definitions are cached briefly; an admin's new field shows up after `moduleTtlMs`. */
 function moduleCache(client: CortezaClient, slug: string, ttlMs: number) {
@@ -108,7 +118,7 @@ function listQuery(module: CortezaModule, scope: string, input: ListInput) {
     if (!known || !SAFE_VALUE.test(value)) throw new Error(`invalid filter: ${name}`);
     parts.push(`${name} = '${value}'`);
   }
-  const text = (input.text ?? '').replace(SAFE_TEXT, '').trim();
+  const text = searchText(input.text ?? '');
   const field = input.field ?? 'title';
   if (text && !module.fields.some((item) => item.name === field))
     throw new Error('unknown search field');

@@ -1893,6 +1893,8 @@
   "crm.accountFilter": "مخاطبان حساب «{name}»",
   "crm.clearFilter": "حذف فیلتر",
   "crm.noAccount": "بدون حساب",
+  "crm.picker.search": "جستجوی {label}",
+  "crm.picker.noMatch": "موردی پیدا نشد.",
   "crm.edit": "ویرایش",
   "crm.save": "ذخیرهٔ تغییرات",
   "crm.create": "ایجاد",

@@ -8,7 +8,6 @@ import { useState } from 'react';
 import { createRecord, updateRecord } from '../../app/(app)/crm/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
-import { SelectField } from '../shell/SelectField.tsx';
 import { NO_CHOICES, type AccountChoices } from './account-model.ts';
 import { AccountFields, type Change } from './AccountFields.tsx';
 import {
@@ -20,6 +19,7 @@ import {
   type FieldName,
   type RecordForm as Form,
 } from './model.ts';
+import { RecordPicker } from './RecordPicker.tsx';
 
 const CODES: Readonly<Record<string, MessageKey>> = {
   VERSION_CONFLICT: 'crm.problem.stale',
@@ -102,10 +102,12 @@ function KindFields(props: {
     <>
       <Input {...field('phone')} type="tel" dir="ltr" inputMode="tel" />
       <Input {...field('email')} type="email" dir="ltr" />
-      <SelectField
+      <RecordPicker
+        kind="accounts"
         label={t('crm.field.account_id')}
         value={props.form.account_id ?? ''}
-        options={[{ value: '', label: t('crm.noAccount') }, ...props.accounts]}
+        options={props.accounts}
+        empty={{ value: '', label: t('crm.noAccount') }}
         onChange={(value) => props.change('account_id', value)}
       />
     </>

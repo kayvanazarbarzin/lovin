@@ -9,10 +9,10 @@ import { useState } from 'react';
 import { setMember } from '../../app/(app)/crm/groups/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
-import { SelectField } from '../shell/SelectField.tsx';
 import type { CustomerGroup, GroupAccount } from './group-model.ts';
 import { Notice, type Message } from './Notice.tsx';
 import type { Option } from './RecordForm.tsx';
+import { RecordPicker } from './RecordPicker.tsx';
 
 const CODES: Readonly<Record<string, MessageKey>> = { GROUP_KIND: 'crm.group.problem.kind' };
 type Manual = 'include' | 'exclude' | null;
@@ -109,10 +109,12 @@ function AddAccount(props: { accounts: Option[]; add: (accountId: string) => Pro
         if (accountId) void props.add(accountId);
       }}
     >
-      <SelectField
+      <RecordPicker
+        kind="accounts"
         label={t('crm.group.account')}
         value={accountId}
-        options={[{ value: '', label: t('crm.noAccount') }, ...props.accounts]}
+        options={props.accounts}
+        empty={{ value: '', label: t('crm.noAccount') }}
         onChange={setAccountId}
       />
       <Button type="submit" variant="secondary">

@@ -23,6 +23,7 @@ import {
 } from './deal-model.ts';
 import { Notice, type Message } from './Notice.tsx';
 import type { Option } from './RecordForm.tsx';
+import { RecordPicker } from './RecordPicker.tsx';
 
 const CODES: Readonly<Record<string, MessageKey>> = {
   VERSION_CONFLICT: 'crm.problem.stale',
@@ -127,19 +128,33 @@ export function EntryFields(props: Props & FieldProps) {
         {...(props.amountLocked ? { hint: t('dealLines.amountFromLines') } : {})}
         onChange={(event) => props.change('amount', event.target.value)}
       />
-      <SelectField
+      <LinkFields {...props} />
+      <ForecastFields entry={props.entry} change={props.change} />
+    </>
+  );
+}
+
+/** The linked contact and account, each searchable past the first records in scope (T-578). */
+function LinkFields(props: Props & FieldProps) {
+  const t = useT();
+  return (
+    <>
+      <RecordPicker
+        kind="contacts"
         label={t('crm.deal.contact')}
         value={props.entry.contact_id}
-        options={[{ value: '', label: t('crm.deal.noContact') }, ...props.contacts]}
+        options={props.contacts}
+        empty={{ value: '', label: t('crm.deal.noContact') }}
         onChange={(value) => props.change('contact_id', value)}
       />
-      <SelectField
+      <RecordPicker
+        kind="accounts"
         label={t('crm.field.account_id')}
         value={props.entry.account_id}
-        options={[{ value: '', label: t('crm.noAccount') }, ...props.accounts]}
+        options={props.accounts}
+        empty={{ value: '', label: t('crm.noAccount') }}
         onChange={(value) => props.change('account_id', value)}
       />
-      <ForecastFields entry={props.entry} change={props.change} />
     </>
   );
 }

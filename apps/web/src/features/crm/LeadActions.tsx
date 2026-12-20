@@ -22,6 +22,7 @@ import {
 } from './lead-model.ts';
 import { Notice, type Message } from './Notice.tsx';
 import type { Option } from './RecordForm.tsx';
+import { RecordPicker } from './RecordPicker.tsx';
 
 const CODES: Readonly<Record<string, MessageKey>> = {
   VERSION_CONFLICT: 'crm.problem.stale',
@@ -159,18 +160,17 @@ function AccountPart(props: {
 }) {
   const t = useT();
   const [accountId, setAccountId] = useState(props.lead.account_id ?? '');
-  const options = accountId
-    ? props.accounts
-    : [{ value: '', label: t('crm.choose') }, ...props.accounts];
   return (
     <Part
       title={t('crm.lead.account.title')}
       onSubmit={() => props.apply({ kind: 'account', accountId })}
     >
-      <SelectField
+      <RecordPicker
+        kind="accounts"
         label={t('crm.field.account_id')}
         value={accountId}
-        options={options}
+        options={props.accounts}
+        empty={accountId ? undefined : { value: '', label: t('crm.choose') }}
         onChange={setAccountId}
       />
       <Button

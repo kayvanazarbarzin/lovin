@@ -9,6 +9,7 @@ import {
   type CortezaModule,
   type CrmRecord,
 } from './index.ts';
+import { searchText } from './repository.ts';
 
 const tenant = randomUUID();
 const user = randomUUID();
@@ -135,5 +136,15 @@ describe('business unit scope', () => {
       inScope(marketing, 'crm.lead.view', record(randomUUID(), randomUUID(), randomUUID())),
     ).toBe(false);
     expect(inScope(marketing, 'crm.lead.view', record(randomUUID()))).toBe(false);
+  });
+});
+
+describe('search text (T-578)', () => {
+  it('turns a ZWNJ into a LIKE wildcard and drops quotes and other symbols', () => {
+    expect(searchText('نیک‌نام')).toBe('نیک%نام');
+    expect(searchText('پارس‌‌داده')).toBe('پارس%داده');
+    expect(searchText(" a'b%c_d;  ")).toBe('abcd');
+    expect(searchText('sara@example.ir +98')).toBe('sara@example.ir +98');
+    expect(searchText('‌')).toBe('%');
   });
 });

@@ -59,7 +59,10 @@ export async function loadChoices(session: Session): Promise<AccountChoices> {
   return (await readJson<AccountChoices>(session, '/accounts/choices')) ?? NO_CHOICES;
 }
 
-/** Records a form can link to: the first 200 in scope, plus the current one. */
+/**
+ * Records a form starts with: the first 200 in scope, plus the current one; its picker searches
+ * the rest (T-578).
+ */
 export async function recordOptions(session: Session, kind: CrmKind, current?: string) {
   const page = await loadPage(session, kind, { limit: 200 });
   const options = (page?.items ?? []).map((item) => ({ value: item.id, label: item.name ?? '' }));
