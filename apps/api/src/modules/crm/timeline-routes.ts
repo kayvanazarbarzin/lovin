@@ -12,6 +12,8 @@ import {
   decodeTimelineCursor,
   encodeTimelineCursor,
 } from './timeline.ts';
+import { DEAL_TIMELINE_TYPES, dealTimeline } from './deal-timeline.ts';
+import { userLocale } from '../orgs/index.ts';
 
 const types = z.preprocess(
   (value) => (typeof value === 'string' ? value.split(',') : value),
@@ -30,9 +32,69 @@ const item = z.object({
   link: z.string(),
 });
 const page = z.object({ items: z.array(item), next_cursor: z.string().nullable() });
+const dealQuery = z.strictObject({
+  cursor: z.string().max(1000).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+const dealItem = z.object({
+  type: z.enum(DEAL_TIMELINE_TYPES),
+  id: z.string(),
+  at: z.iso.datetime(),
+  summary: z.string().optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  fields: z.array(z.string()).optional(),
+  version: z.int().optional(),
+  state: z.string().optional(),
+  link: z.string().optional(),
+});
+const dealPage = z.object({ items: z.array(dealItem), next_cursor: z.string().nullable() });
+const DEAL_SCHEMA = {
+  tags: ['crm'],
+  params: idParams,
+  querystring: dealQuery,
+  response: { 200: dealPage },
+};
+
+/** T-579: the deal's own timeline; a deal outside the reader's scope is 404 + audit. */
+function dealTimelineRoute(options: CrmOptions): FastifyPluginAsyncZod {
+  return async (app) => {
+    app.get(
+      '/deals/:id/timeline',
+      { config: { permission: 'crm.deal.view' }, schema: DEAL_SCHEMA },
+      async (request, reply) => {
+        const access = request.access as Access;
+        const dealRef = recordIdOf(access.tenantId, 'deal', request.params.id);
+        const deal = dealRef ? await options.crm.get(access, 'deal', dealRef) : null;
+        if (!deal || !dealRef) return absent(options, { request, reply }, 'crm.deal.view');
+        const cursor = decodeTimelineCursor(request.query.cursor);
+        if (cursor === null)
+          return sendProblem(request, reply, { status: 400, code: 'VALIDATION_ERROR' });
+        const pipeline = {
+          key: String(deal.fields['pipeline_key'] ?? ''),
+          version: Number(deal.fields['pipeline_version'] ?? 0),
+        };
+        const result = await dealTimeline(options, access, {
+          dealId: request.params.id,
+          dealRef,
+          pipeline,
+          locale: await userLocale(options.pool, access),
+          limit: request.query.limit,
+          ...(cursor ? { cursor } : {}),
+        });
+        const last = result.items.at(-1);
+        return {
+          items: result.items,
+          next_cursor: result.hasMore && last ? encodeTimelineCursor(last) : null,
+        };
+      },
+    );
+  };
+}
 
 export function timelineRoutes(options: CrmOptions): FastifyPluginAsyncZod {
   return async (app) => {
+    await app.register(dealTimelineRoute(options));
     app.get(
       '/contacts/:id/timeline',
       {

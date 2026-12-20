@@ -210,6 +210,15 @@ function exportValue(field: string, value: unknown): unknown {
   };
 }
 
+/**
+ * Which fields an edit changed (T-579): names only, never their values, so a record's timeline can
+ * say what was edited. Anything but a short list of code-like names stays redacted.
+ */
+function fieldNames(field: string, value: unknown): unknown {
+  if (field !== 'fields' || !Array.isArray(value) || value.length > 50) return undefined;
+  return value.every((name) => typeof name === 'string' && CODE.test(name)) ? value : undefined;
+}
+
 export function redactChanges(changes: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(changes).map(([field, value]) => [field, safeValue(field, value)]),
@@ -218,7 +227,7 @@ export function redactChanges(changes: Record<string, unknown>): Record<string, 
 
 function safeValue(field: string, value: unknown): unknown {
   if (value === null) return null;
-  const exported = exportValue(field, value);
+  const exported = exportValue(field, value) ?? fieldNames(field, value);
   if (exported !== undefined) return exported;
   if (
     (field === 'before' || field === 'after') &&

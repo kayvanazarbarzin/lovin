@@ -3,7 +3,8 @@
 // with the guard's reason and the card stays, a legal drag moves it. A second pipeline version
 // drops the stage the deal is on: the deal keeps its pinned version's moves and goes on with the
 // keyboard through its "move to" menu (the stage asks for a note). A deal on the new version is
-// lost with a reason that its page shows, and its title is edited there. axe finds nothing.
+// lost with a reason that its page shows, and its title is edited there; the deal's own timeline
+// (T-579) lists the edit, the stage move with both stage names and the creation. axe finds nothing.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -268,5 +269,12 @@ test('a deal lost with a reason shows it on its page, where its title is edited'
   await page.getByRole('button', { name: 'ذخیرهٔ تغییرات' }).click();
   await expect(page.getByRole('status')).toHaveText('تغییرات ذخیره شد.');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('چاپگر رنگی');
+  const entries = page.getByTestId('deal-timeline').getByRole('listitem');
+  await expect(entries).toHaveCount(3);
+  await expect(entries.nth(0)).toContainText('ویرایش');
+  await expect(entries.nth(0)).toContainText('فیلدهای تغییرکرده: عنوان');
+  await expect(entries.nth(1)).toContainText('تغییر مرحله');
+  await expect(entries.nth(1)).toContainText('از جدید به ناموفق');
+  await expect(entries.nth(2)).toContainText('فروش سازمانی');
   await expectNoAxeViolations(page);
 });

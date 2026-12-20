@@ -38,10 +38,14 @@ interface TimelineQuery {
   types?: TimelineType[];
 }
 
-const cursorClause = (id: string, at: string, cursor: TimelineQuery['cursor']) =>
-  cursor ? `AND (${at}, ${id}) < ($2::timestamptz, $3)` : '';
+/** The keyset condition after `cursor` (its instant and id at `$2`, `$3`); empty on the first page. */
+export const cursorClause = (
+  id: string,
+  at: string,
+  cursor: { at: string; id: string } | undefined,
+) => (cursor ? `AND (${at}, ${id}) < ($2::timestamptz, $3)` : '');
 
-const parameters = (contact: unknown, cursor: TimelineQuery['cursor']) =>
+export const parameters = (contact: unknown, cursor: { at: string; id: string } | undefined) =>
   cursor ? [contact, cursor.at, cursor.id] : [contact];
 
 async function callItems(pool: Pool, access: Access, input: TimelineQuery) {
@@ -196,7 +200,7 @@ export async function contactTimeline(pool: Pool, access: Access, input: Timelin
   return { items: page, hasMore: all.length > input.limit };
 }
 
-export const encodeTimelineCursor = (item: TimelineItem) =>
+export const encodeTimelineCursor = (item: { at: string; id: string }) =>
   Buffer.from(JSON.stringify({ at: item.at, id: item.id })).toString('base64url');
 
 export function decodeTimelineCursor(value?: string) {

@@ -1,7 +1,7 @@
 // One deal (T-541): its fields with the stage named from the pinned pipeline version, the lost
-// reason, links to the contact and account, the contact's 360 timeline, and the edit form with
-// `crm.deal.edit`, its quotes and contracts (T-542), its product lines (T-554) and its sends to the
-// ERP (T-553). Outside the caller's scope the API answers 404 and the page shows "forbidden".
+// reason, links to the contact and account, the edit form with `crm.deal.edit`, its quotes and
+// contracts (T-542), its product lines (T-554), its sends to the ERP (T-553) and the deal's own
+// timeline (T-579; the contact's is on the contact page behind the link). Outside the caller's scope the API answers 404 and the page shows "forbidden".
 import type { Translate } from '@lavin/i18n';
 import { notFound } from 'next/navigation';
 import { DealDocuments } from '../../../../../features/crm/DealDocuments.tsx';
@@ -12,13 +12,18 @@ import {
 } from '../../../../../features/crm/DealDetail.tsx';
 import { DealForm } from '../../../../../features/crm/DealForm.tsx';
 import { DealLinesSection } from '../../../../../features/crm/DealLinesSection.tsx';
-import { loadDeal, loadDealBoard, loadDealLines } from '../../../../../features/crm/deal-load.ts';
+import {
+  loadDeal,
+  loadDealBoard,
+  loadDealLines,
+  loadDealTimeline,
+} from '../../../../../features/crm/deal-load.ts';
+import { DealTimeline } from '../../../../../features/crm/DealTimeline.tsx';
 import { loadDealDocuments } from '../../../../../features/crm/document-load.ts';
 import type { DealLines } from '../../../../../features/crm/deal-lines-model.ts';
 import type { Deal } from '../../../../../features/crm/deal-model.ts';
 import { MeetingsSection } from '../../../../../features/meetings/MeetingsSection.tsx';
-import { loadRecord, loadTimeline, recordOptions } from '../../../../../features/crm/load.ts';
-import { Timeline } from '../../../../../features/crm/RecordDetail.tsx';
+import { loadRecord, recordOptions } from '../../../../../features/crm/load.ts';
 import { PluginSlot } from '../../../../../features/plugins/PluginSlot.tsx';
 import { DealErpSection } from '../../../../../features/sales/DealErpSection.tsx';
 import { loadDealErpWrites } from '../../../../../features/sales/erp-write-load.ts';
@@ -60,12 +65,12 @@ function editOptions(session: Session, deal: Deal) {
   ]);
 }
 
-type View = { meId?: string; t: Translate; editable: boolean };
+type View = { meId?: string; t: Translate; editable: boolean; cursor?: string };
 
 function loadParts(session: Session, deal: Deal, view: View) {
   return Promise.all([
     loadContext(session, deal, view),
-    deal.contact_id ? loadTimeline(session, deal.contact_id) : null,
+    loadDealTimeline(session, deal.id, view.cursor),
     view.editable ? editOptions(session, deal) : null,
     loadDealDocuments(session, deal.id),
     loadDealLines(session, deal.id),
@@ -105,8 +110,11 @@ function DealEditing(props: {
   );
 }
 
-export default async function DealPage(props: { params: Promise<{ id: string }> }) {
-  const { id } = await props.params;
+export default async function DealPage(props: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ timeline?: string | string[] }>;
+}) {
+  const [{ id }, { timeline: cursor }] = await Promise.all([props.params, props.searchParams]);
   if (!UUID.test(id)) notFound();
   const [t, locale] = await Promise.all([getT(), getLocale()]);
   const session = await requireSession(`/crm/deals/${id}`);
@@ -118,6 +126,7 @@ export default async function DealPage(props: { params: Promise<{ id: string }> 
     ...(me ? { meId: me.id } : {}),
     t,
     editable,
+    ...(typeof cursor === 'string' ? { cursor } : {}),
   });
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
@@ -132,14 +141,7 @@ export default async function DealPage(props: { params: Promise<{ id: string }> 
       />
       <DealEditing deal={deal} editable={editable} parts={{ lines, erpWrites, options }} />
       <MeetingsSection session={session} related={{ type: 'deal', id }} />
-      {timeline ? (
-        <Timeline
-          items={timeline.items}
-          next={timeline.next_cursor && context.contact ? context.contact.href : null}
-          t={t}
-          locale={locale}
-        />
-      ) : null}
+      {timeline ? <DealTimeline dealId={deal.id} page={timeline} t={t} locale={locale} /> : null}
       <PluginSlot slot="deal.panel" record={{ type: 'deal', id }} />
     </main>
   );

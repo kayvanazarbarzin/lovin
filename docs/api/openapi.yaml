@@ -920,6 +920,28 @@ paths:
                       items: { type: array, items: { $ref: '#/components/schemas/TimelineItem' } }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /deals/{id}/timeline:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [crm]
+      summary: تاریخچهٔ خود فرصت فروش (T-579) — ایجاد، تغییر مرحله، ویرایش، نسخه‌های پیش‌فاکتور/قرارداد، جلسه و تسک؛ تازه‌ترین اول، هر منبع با دسترسی خودش
+      x-permission: crm.deal.view
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/DealTimelineItem' } }
+        '400': { description: VALIDATION_ERROR — cursor نامعتبر }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /deals:
     post:
       tags: [crm]
@@ -7712,6 +7734,20 @@ components:
         at: { type: string, format: date-time }
         summary: { type: string }
         link: { type: string }
+    DealTimelineItem:
+      type: object
+      required: [type, id, at]
+      properties:
+        type: { type: string, enum: [created, stage, edited, quote, contract, meeting, task] }
+        id: { type: string }
+        at: { type: string, format: date-time }
+        summary: { type: string, description: 'created: نام Pipeline؛ quote/contract: عنوان سند؛ meeting/task: عنوان' }
+        from: { type: string, description: 'stage: نام مرحلهٔ قبلی در نسخهٔ سنجاق‌شده، به زبان کاربر' }
+        to: { type: string, description: 'stage: نام مرحلهٔ تازه' }
+        fields: { type: array, items: { type: string }, description: 'edited: نام فیلدهای تغییرکرده' }
+        version: { type: integer, description: 'quote/contract: شمارهٔ نسخه' }
+        state: { type: string, description: 'quote/contract: وضعیت نسخه' }
+        link: { type: string, description: 'مسیر API خود مورد: /sales/documents/{id}، /meetings/{id} یا /tasks/{id}؛ رویدادهای ممیزی ندارند' }
     Deal:
       type: object
       required: [id, stage_id, pipeline_key, pipeline_version, version, created_at]

@@ -41,3 +41,16 @@ describe('break-glass sign-in fields (T-563)', () => {
     });
   });
 });
+
+describe('changed field names (T-579)', () => {
+  it('keeps a short list of field names and redacts anything else under `fields`', () => {
+    expect(redactChanges({ fields: ['title', 'amount', 'contact_id'] })).toEqual({
+      fields: ['title', 'amount', 'contact_id'],
+    });
+    expect(redactChanges({ fields: ['title', 'سارا احمدی'] })).toEqual({ fields: '[REDACTED]' });
+    expect(redactChanges({ fields: ['sara@example.ir'] })).toEqual({ fields: '[REDACTED]' });
+    expect(redactChanges({ fields: 'title' })).toEqual({ fields: '[REDACTED]' });
+    const many = Array.from({ length: 51 }, (_, index) => `field_${index}`);
+    expect(redactChanges({ fields: many })).toEqual({ fields: '[REDACTED]' });
+  });
+});
