@@ -259,8 +259,9 @@ test('cti: a plugin PBX connection is created, tested and active; an unreachable
 test('without channels.account.configure the admin pages are forbidden', async ({ page }) => {
   await bindRole(realm.secrets.tenantId, 'viewer');
   await signIn(page, `${base}/admin/channels`, realm);
-  await expect(page.getByRole('alert')).toHaveText('به این بخش دسترسی ندارید.');
+  // In `main`: Next's route announcer is an alert too, there once the page has hydrated (T-575).
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('به این بخش دسترسی ندارید.');
   await page.goto(`${base}/admin/cti`);
-  await expect(page.getByRole('alert')).toHaveText('به این بخش دسترسی ندارید.');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('به این بخش دسترسی ندارید.');
   await expectNoAxeViolations(page);
 });

@@ -181,6 +181,7 @@ test('the system admin defines a connector, sees its health and tests it', async
 test('without admin.integrations.manage the page is forbidden', async ({ page }) => {
   await bindRole(realm.secrets.tenantId, 'viewer');
   await signIn(page, `${base}/admin/ads`, realm);
-  await expect(page.getByRole('alert')).toHaveText('به این بخش دسترسی ندارید.');
+  // In `main`: Next's route announcer is an alert too, there once the page has hydrated (T-575).
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('به این بخش دسترسی ندارید.');
   await expectNoAxeViolations(page);
 });

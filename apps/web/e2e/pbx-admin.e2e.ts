@@ -212,6 +212,7 @@ test('admin adds a Grandstream UCM: its own fields, the test passes, it connects
 test('without the permission the page refuses', async ({ page }) => {
   await bindRole(realm.secrets.tenantId, 'cti_operator');
   await signIn(page, `${base}/admin/cti`, realm);
-  await expect(page.getByRole('alert')).toHaveText('به این بخش دسترسی ندارید.');
+  // In `main`: Next's route announcer is an alert too, there once the page has hydrated (T-575).
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText('به این بخش دسترسی ندارید.');
   await expect(page.getByRole('link', { name: 'اتصال‌های تلفنی (PBX)' })).toHaveCount(0);
 });
