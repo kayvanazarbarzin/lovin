@@ -39,7 +39,8 @@ let pbx: TestPbx;
 let app: Awaited<ReturnType<typeof buildApp>>;
 let runtimes: ReturnType<typeof startCtiRuntime>[] = [];
 const ids = { connection: '', idle: '' };
-const people: Record<'admin' | 'supervisor' | 'agent101' | 'agent102', TestPerson> = {} as never;
+const people: Record<'admin' | 'supervisor' | 'agent101' | 'agent102' | 'nobody', TestPerson> =
+  {} as never;
 
 const one = async (sql: string, values: unknown[]) =>
   String((await pool.query<{ id: string }>(sql, values)).rows[0]?.id);
@@ -92,6 +93,7 @@ async function seed(issuer: Awaited<ReturnType<typeof createTestIssuer>>) {
   });
   people.agent101 = await person('cti_operator');
   people.agent102 = await person('cti_operator');
+  people.nobody = await person('viewer');
   await pool.query(
     `INSERT INTO conf.value (key, tenant_id, environment, value, version, status, actor_id)
      VALUES ('feature.cti.queues', $1, 'prod', 'true', 1, 'active', $2)`,
@@ -226,7 +228,7 @@ describe('T-520 skill queues, callbacks and scheduled calls', () => {
     expect(tasks[0]?.due_at.getTime()).toBe(call.ended_at.getTime() + 60 * 60_000);
   });
 
-  it('shows queue status to supervisors only', async () => {
+  it('shows queue status to supervisors and tenant-wide connection admins only', async () => {
     await vi.waitFor(
       async () => {
         const reply = await send(people.supervisor, 'GET', '/cti/queues');
@@ -237,6 +239,12 @@ describe('T-520 skill queues, callbacks and scheduled calls', () => {
       { timeout: 10_000 },
     );
     expect((await send(people.agent101, 'GET', '/cti/queues')).statusCode).toBe(403);
+    // T-582: system_admin holds no `cti.call.view` but configures queues tenant-wide.
+    const admin = await send(people.admin, 'GET', '/cti/queues');
+    expect(admin.statusCode).toBe(200);
+    const items = admin.json<{ items: { name: string; skill: string }[] }>().items;
+    expect(items).toEqual([expect.objectContaining({ name: 'support', skill: 'billing' })]);
+    expect((await send(people.nobody, 'GET', '/cti/queues')).statusCode).toBe(403);
   });
 
   it('dials a scheduled call once, within 60 s of its time', async () => {

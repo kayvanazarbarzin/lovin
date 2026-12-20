@@ -2600,9 +2600,11 @@ paths:
   /cti/queues:
     get:
       tags: [cti]
-      summary: صف‌های مهارت‌محور با اعضای اعمال‌شده و آخرین وضعیت مشاهده‌شده در PBX (T-520)؛ برای سرپرست
-      description: cti.call.view با grant تیم، واحد یا کل سازمان؛ grant فقط «تماس‌های خودم» (کارشناس) → 403.
-      x-permission: cti.call.view
+      summary: صف‌های مهارت‌محور با اعضای اعمال‌شده و آخرین وضعیت مشاهده‌شده در PBX (T-520)؛ برای سرپرست و مدیر اتصال
+      description: >-
+        cti.call.view با grant تیم، واحد یا کل سازمان، یا cti.connection.configure در سطح کل سازمان (T-582)؛
+        grant فقط «تماس‌های خودم» (کارشناس) یا نبودِ هر دو → 403. بررسی در handler انجام می‌شود، نه guard.
+      x-permission: authenticated
       x-feature: feature.cti.queues
       responses:
         '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CallQueue' } } } } } } }

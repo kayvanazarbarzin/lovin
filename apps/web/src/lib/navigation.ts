@@ -98,6 +98,12 @@ export const NAVIGATION: readonly NavigationItem[] = [
     scope: 'tenant',
   },
   {
+    href: '/admin/cti/queues',
+    label: 'nav.ctiQueues',
+    permission: 'cti.connection.configure',
+    scope: 'tenant',
+  },
+  {
     href: '/admin/ads',
     label: 'nav.adConnectors',
     permission: 'admin.integrations.manage',

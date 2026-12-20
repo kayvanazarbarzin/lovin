@@ -47,6 +47,11 @@ export default async function CtiAdminPage() {
       <header className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{t('cti.admin.title')}</h1>
         <p className="text-sm text-muted">{t('cti.admin.intro')}</p>
+        <p className="text-sm">
+          <a className="text-brand-700 underline" href="/admin/cti/queues">
+            {t('nav.ctiQueues')}
+          </a>
+        </p>
         {mode ? (
           <p className="text-sm">
             {t('cti.admin.testMode', { mode: t(`cti.admin.testMode.${mode}`) })}{' '}

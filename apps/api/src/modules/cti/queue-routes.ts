@@ -1,7 +1,7 @@
 // Queue routes (T-520, PRD CTI-007; behind `feature.cti.queues`): supervisors read the queues with
 // the PBX's last observed status and the members the gateway applied (`cti.call.view` with a team,
 // unit or tenant grant — an agent's own-calls grant is not enough); tenant-wide connection admins
-// set the skill a queue needs and an agent's skills.
+// read them too (T-582) and set the skill a queue needs and an agent's skills.
 import { grantsOf, type Access } from '@lavin/authz';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import type { FastifyRequest } from 'fastify';
@@ -66,11 +66,12 @@ function adminOf(request: FastifyRequest) {
 export function queueRoutes(options: { pool: Pool; audit: AuditStore }): FastifyPluginAsyncZod {
   return async (app) => {
     const tags = ['cti'];
-    const view = { permission: VIEW, feature: QUEUES_FEATURE } as const;
+    // Either of two permissions reads the list (T-582), so the handler checks, not the guard.
+    const view = { permission: 'authenticated', feature: QUEUES_FEATURE } as const;
     const list = { tags, response: { 200: z.object({ items: queueView.array() }) } };
     app.get('/cti/queues', { config: view, schema: list }, async (request, reply) => {
       const access = request.access as Access;
-      if (!supervises(access))
+      if (!supervises(access) && !tenantWide(access))
         return sendDenied(options.audit, request, reply, { status: 403, action: VIEW });
       const rows = await transaction(options.pool, (tx) => listQueues(tx, access.tenantId));
       return { items: rows.map(toView) };
