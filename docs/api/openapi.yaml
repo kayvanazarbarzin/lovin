@@ -898,6 +898,26 @@ paths:
                   tiers: { type: array, items: { $ref: '#/components/schemas/Choice' } }
                   industries: { type: array, items: { $ref: '#/components/schemas/Choice' } }
 
+  /accounts/problems:
+    get:
+      tags: [crm]
+      summary: حساب‌هایی در محدودهٔ کاربر که مقدار ذخیره‌شده‌شان با قواعد امروز نمی‌خواند — تیپ/ردهٔ بیرون از فهرست سازمان، و برای ایران استان یا کد پستی نامعتبر (T-583)؛ فقط خواندن، به ترتیب نام
+      x-permission: crm.account.view
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/AccountProblem' } }
+        '400': { $ref: '#/components/responses/Validation' }
+
   /contacts/{id}/timeline:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -7565,6 +7585,16 @@ components:
         city: { type: [string, 'null'], maxLength: 100 }
         postal_code: { type: [string, 'null'], maxLength: 20, description: 'برای IR ده رقم؛ رقم فارسی/عربی، فاصله و خط تیره پذیرفته و یکسان‌سازی می‌شود' }
         address_line: { type: [string, 'null'], maxLength: 300 }
+    AccountProblem:
+      type: object
+      required: [account_id, problems]
+      properties:
+        account_id: { type: string, format: uuid }
+        name: { type: string }
+        problems:
+          type: array
+          description: 'همان کدهای 422 تغییر حساب؛ مشکل فیلدی که سیاست فیلد برای کاربر پنهان یا ماسک می‌کند نمی‌آید'
+          items: { type: string, enum: [UNKNOWN_CUSTOMER_TYPE, UNKNOWN_TIER, INVALID_PROVINCE, INVALID_POSTAL_CODE] }
     Choice:
       type: object
       required: [key, label]

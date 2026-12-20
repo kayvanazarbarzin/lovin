@@ -16,6 +16,7 @@ import { dealRoutes } from './deal-routes.ts';
 import { groupMemberRoutes } from './group-member-routes.ts';
 import { groupRoutes } from './group-routes.ts';
 import { mergeRoutes } from './merge-routes.ts';
+import { accountProblemRoutes } from './account-problems.ts';
 import { accountChoiceRoutes } from './accounts.ts';
 import { assigneeRoute } from './assignees.ts';
 import { leadMergeHistoryRoute } from './lead-merges.ts';
@@ -217,6 +218,7 @@ export function crmRoutes(options: CrmOptions): FastifyPluginAsyncZod {
     await app.register(dealRoutes(options));
     await app.register(recordRoutes(options));
     await app.register(accountChoiceRoutes(options));
+    await app.register(accountProblemRoutes(options));
     await app.register(timelineRoutes(options));
     await app.register(reportRoutes(options));
     await app.register(groupRoutes(options));

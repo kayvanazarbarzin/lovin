@@ -1,8 +1,10 @@
 // T-537 in a real browser against real Keycloak and real Corteza, with the account projection and
 // the group consumer running: a sales manager builds a rule group (province = Tehran), previews
 // the two matching accounts, saves it and sees the worker fill its members; the account list then
-// filters by the group. A manual group takes an account by hand and gives it back. axe finds
-// nothing on the list, the editor and the group page.
+// filters by the group. A manual group takes an account by hand and gives it back. T-583: an
+// account whose stored province is outside the list shows on the accounts-to-fix page and leaves
+// it once its province is emptied (T-581). axe finds nothing on the list, the editor, the group
+// page and the accounts-to-fix page.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -40,6 +42,7 @@ let valkey: Awaited<ReturnType<typeof startValkey>>;
 let web: ChildProcess;
 let base: string;
 let org: Organization;
+let owner: { subject: string; id: string };
 const manager: RealmUser = { username: 'manager1', password: randomBytes(12).toString('hex') };
 const ACCOUNTS = [
   { name: 'پارس داده', province: 'tehran' },
@@ -92,6 +95,7 @@ test.beforeAll(async () => {
     role: 'sales_manager',
     team: org.teamA,
   });
+  owner = { subject, id: managerId };
   projector = startProjector({
     ...backend.repository,
     pool,
@@ -126,6 +130,20 @@ async function expectNoAxeViolations(page: Page) {
   await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.map((entry) => entry.id)).toEqual([]);
+}
+
+/** T-583: an account written past the rules, as before T-536 or through the pre-T-581 422 bug. */
+async function seedBadAccount(name: string) {
+  const access = await loadAccess(pool, {
+    kind: 'user',
+    groups: [],
+    subject: owner.subject,
+    tenantId: org.tenant,
+  });
+  const fields = { title: name, country: 'IR', province: 'تهران' };
+  const placed = { teamId: org.teamA, businessUnitId: org.unit, ownerUserId: owner.id };
+  if (!(await backend.repository.crm.create(access, 'account', fields, placed)))
+    throw new Error('account not created');
 }
 
 async function startGroup(page: Page, group: { name: string; key: string }) {
@@ -196,5 +214,38 @@ test('a manual group takes an account by hand and gives it back', async ({ page 
   await expect(page.getByText('حسابی در این فهرست نیست.')).toBeVisible();
   await page.goto(`${base}/crm/groups`);
   await expect(page.getByRole('row', { name: /مشتریان تهران/u })).toContainText('۲');
+  await expectNoAxeViolations(page);
+});
+
+test('an account with an out-of-list province is listed to fix and leaves once emptied', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await seedBadAccount('سپهر بازرگانی');
+  await signIn(page, `${base}/crm/accounts`, realm, manager);
+  await hydrated(page);
+  await page.getByRole('link', { name: 'حساب‌های نیازمند اصلاح' }).click();
+  await page.waitForURL(`${base}/crm/accounts/problems`);
+  const table = page.getByTestId('account-problems');
+  // The page reads the projection, which follows the CRM within a second or so.
+  await expect(async () => {
+    await page.reload();
+    await expect(table).toContainText('سپهر بازرگانی', { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(table).toContainText('برای ایران، استان را از فهرست انتخاب کنید.');
+  await expectNoAxeViolations(page);
+  await table.getByRole('link', { name: 'سپهر بازرگانی' }).click();
+  await page.waitForURL(/\/crm\/accounts\/[0-9a-f-]{36}$/u);
+  await hydrated(page);
+  const edit = page.getByRole('form', { name: 'ویرایش' });
+  await edit.getByLabel('استان', { exact: true }).selectOption({ label: 'انتخاب نشده' });
+  await edit.getByRole('button', { name: 'ذخیرهٔ تغییرات' }).click();
+  await expect(edit.getByRole('status')).toHaveText('تغییرات ذخیره شد.');
+  await expect(async () => {
+    await page.goto(`${base}/crm/accounts/problems`);
+    await expect(page.getByText('حسابی با دادهٔ نامعتبر پیدا نشد.')).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 30_000 });
   await expectNoAxeViolations(page);
 });

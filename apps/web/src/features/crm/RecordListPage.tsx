@@ -108,11 +108,18 @@ function ListHeader(props: { kind: CrmKind; canCreate: boolean; t: Translate }) 
   return (
     <header className="flex flex-wrap items-center justify-between gap-2">
       <h1 className="text-xl font-semibold">{t(`crm.${kind}.title`)}</h1>
-      {props.canCreate ? (
-        <a href={`/crm/${kind}/new`} className="text-brand-700 underline">
-          {t(`crm.${kind}.new`)}
-        </a>
-      ) : null}
+      <div className="flex flex-wrap gap-4">
+        {kind === 'accounts' ? (
+          <a href="/crm/accounts/problems" className="text-brand-700 underline">
+            {t('crm.accountProblems.title')}
+          </a>
+        ) : null}
+        {props.canCreate ? (
+          <a href={`/crm/${kind}/new`} className="text-brand-700 underline">
+            {t(`crm.${kind}.new`)}
+          </a>
+        ) : null}
+      </div>
     </header>
   );
 }
