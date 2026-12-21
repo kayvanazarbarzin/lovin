@@ -12,6 +12,7 @@ import { labelIn } from '@lavin/settings';
 import { userLocale } from '../orgs/index.ts';
 import { dealBoard } from './deal-board.ts';
 import { dealEditRoute } from './deal-edit.ts';
+import { ownerName } from './owner-name.ts';
 import { createDeal, moveDeal } from './deal-service.ts';
 import { deal, dealCreate, pipelinesAt, toDeal } from './deals.ts';
 import type { CrmOptions } from './options.ts';
@@ -28,6 +29,7 @@ const card = z.object({
   title: z.string(),
   amount: z.number().nullable(),
   owner_id: z.guid().nullable(),
+  owner_name: z.string().nullable(),
   stage_id: z.string(),
   pipeline_version: z.int(),
   allowed_targets: z.array(z.string()),
@@ -101,7 +103,9 @@ function readRoutes(options: CrmOptions): FastifyPluginAsyncZod {
             status: 404,
             action: 'crm.deal.view',
           });
-        return reply.header('etag', `"${record.revision}"`).send(toDeal(access, record));
+        const found = toDeal(access, record);
+        found.owner_name = await ownerName(options.pool, access.tenantId, found.owner_id);
+        return reply.header('etag', `"${record.revision}"`).send(found);
       },
     );
   };

@@ -1,6 +1,7 @@
 // @integration — SALE-005/006 (T-109): versioned pipelines, guarded deal moves and the deal board on
 // real Corteza and PostgreSQL; a deal names the lead it came from (T-329) and links only a contact
-// and an account its creator can see (T-577).
+// and an account its creator can see (T-577); a single deal, its board card and a single lead name
+// their owner (T-592).
 import { randomUUID } from 'node:crypto';
 import { startProjector } from '@lavin/crm-adapter';
 import { PIPELINES_KEY, type Pipeline } from '@lavin/settings';
@@ -270,4 +271,28 @@ it('T-577 links only a contact and an account its creator can see; any other id 
   const before = await creations();
   expect(await refused(sales, { account_id: randomUUID() })).toBe('UNKNOWN_ACCOUNT');
   expect(await creations()).toBe(before);
+});
+
+it('T-592 names the owner on GET /deals/{id}, the board card and GET /leads/{id}', async () => {
+  await pool.query("UPDATE orgs.user_profile SET display_name = 'مریم احمدی' WHERE id = $1", [
+    sales.id,
+  ]);
+  const deal = await createDeal('نام مسئول');
+  const read = await call(sales, `GET /deals/${String(deal['id'])}`);
+  expect(read.body).toMatchObject({ owner_id: sales.id, owner_name: 'مریم احمدی' });
+  expect(deal['owner_name']).toBeUndefined();
+  type Column = { deals: Json[] };
+  await expect
+    .poll(
+      async () => {
+        const board = (await call(sales, 'GET /deals/boards/b2b')).body;
+        const cards = (board['columns'] as Column[]).flatMap((column) => column.deals);
+        return cards.find((card) => card['id'] === deal['id']);
+      },
+      { timeout: 30_000 },
+    )
+    .toMatchObject({ owner_id: sales.id, owner_name: 'مریم احمدی' });
+  const lead = await call(sales, 'POST /leads', { company_name: 'نام مسئول', source: 'api' });
+  const shown = await call(sales, `GET /leads/${String(lead.body['id'])}`);
+  expect(shown.body).toMatchObject({ owner_id: sales.id, owner_name: 'مریم احمدی' });
 });

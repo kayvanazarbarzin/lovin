@@ -7280,6 +7280,7 @@ components:
         score: { type: integer, minimum: 0, maximum: 100 }
         score_override: { type: [integer, 'null'] }
         owner_id: { type: [string, 'null'], format: uuid }
+        owner_name: { type: [string, 'null'], description: 'نام نمایشی مسئول؛ فقط در GET /leads/{id} (T-592)' }
         team_id: { type: [string, 'null'], format: uuid }
         consent_id: { type: [string, 'null'], format: uuid }
         duplicate_candidates: { type: array, items: { type: object, properties: { id: { type: string }, confidence: { type: number } } } }
@@ -7833,6 +7834,7 @@ components:
         account_id: { type: [string, 'null'], format: uuid }
         lead_id: { type: [string, 'null'], format: uuid, description: لیدی که Deal از آن آمده (انتساب درآمد به کمپین، T-329) }
         owner_id: { type: [string, 'null'], format: uuid }
+        owner_name: { type: [string, 'null'], description: 'نام نمایشی مسئول؛ فقط در GET /deals/{id} (T-592)' }
         team_id: { type: [string, 'null'], format: uuid }
         version: { type: integer }
         created_at: { type: string, format: date-time }
@@ -7883,6 +7885,7 @@ components:
                     title: { type: string }
                     amount: { type: [number, 'null'], description: خالی وقتی مبلغ ثبت نشده یا field policy فیلد amount را برای کاربر پنهان یا ماسک کند (T-565) }
                     owner_id: { type: [string, 'null'], format: uuid }
+                    owner_name: { type: [string, 'null'], description: 'نام نمایشی مسئول (T-592)' }
                     stage_id: { type: string }
                     pipeline_version: { type: integer }
                     allowed_targets: { type: array, items: { type: string }, description: مراحل مجاز طبق نسخه Pipeline خود Deal (راهنمای UI) }

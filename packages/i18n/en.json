@@ -2082,6 +2082,7 @@
   "crm.deal.note": "Note",
   "crm.deal.ownerMe": "Me",
   "crm.deal.ownerOther": "Another user",
+  "crm.deal.ownerShort": "Owner: {name}",
   "crm.deal.problem.amount": "The amount must be a number with at most two decimals.",
   "crm.deal.problem.pipeline": "This pipeline is not published.",
   "crm.deal.problem.contact": "This contact was not found or you cannot see it.",

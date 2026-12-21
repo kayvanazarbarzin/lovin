@@ -13,6 +13,7 @@ interface Row {
   record_id: string;
   revision: number;
   owner_user_id: string | null;
+  owner_name: string | null;
   fields: Record<string, unknown>;
 }
 
@@ -36,7 +37,10 @@ async function scopedDeals(pool: Pool, access: Access, key: string) {
     firstParameter: 2,
   });
   const { rows } = await pool.query<Row>(
-    `SELECT d.record_id, d.revision, d.owner_user_id, d.fields FROM sale.crm_record d ${DEAL_TEAM_JOIN}
+    `SELECT d.record_id, d.revision, d.owner_user_id, owner.display_name AS owner_name, d.fields
+       FROM sale.crm_record d ${DEAL_TEAM_JOIN}
+       LEFT JOIN orgs.user_profile owner
+         ON owner.tenant_id = d.tenant_id AND owner.id = d.owner_user_id
       WHERE d.entity = 'deal' AND NOT d.deleted AND d.fields->>'pipeline_key' = $1 AND ${scope.text}
       ORDER BY d.changed_at DESC LIMIT 500`,
     [key, ...scope.values],
@@ -69,6 +73,7 @@ function card(access: Access, row: Row, pipeline: Pipeline | undefined) {
     title: typeof row.fields['title'] === 'string' ? row.fields['title'] : '',
     amount: typeof amount === 'number' ? amount : null,
     owner_id: row.owner_user_id,
+    owner_name: row.owner_name,
     stage_id: stage,
     pipeline_version: Number(row.fields['pipeline_version'] ?? 0),
     allowed_targets: pipeline?.transitions[stage] ?? [],

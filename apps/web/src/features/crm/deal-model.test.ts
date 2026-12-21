@@ -19,6 +19,7 @@ const card = (id: string, stage: string, extra: Partial<DealCard> = {}): DealCar
   title: `deal ${id}`,
   amount: null,
   owner_id: null,
+  owner_name: null,
   stage_id: stage,
   pipeline_version: 1,
   allowed_targets: [],

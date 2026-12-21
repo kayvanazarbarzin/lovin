@@ -33,6 +33,7 @@ export const dynamic = 'force-dynamic';
 
 function ownerLabel(lead: Lead, context: { meId?: string; people: Person[]; t: Translate }) {
   if (!lead.owner_id) return '—';
+  if (lead.owner_name) return lead.owner_name;
   const known = context.people.find((person) => person.id === lead.owner_id);
   if (known) return known.name;
   return lead.owner_id === context.meId

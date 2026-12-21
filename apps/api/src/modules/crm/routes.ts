@@ -26,6 +26,7 @@ import { scoreReasons } from './score-reasons.ts';
 import { timelineRoutes } from './timeline-routes.ts';
 import { accountVisible } from './assignment.ts';
 import type { CrmOptions } from './options.ts';
+import { ownerName } from './owner-name.ts';
 import { patchFields, toLead } from './lead.ts';
 import {
   idParams,
@@ -96,6 +97,7 @@ function readOneRoute(options: CrmOptions): FastifyPluginAsyncZod {
         if (!record) return notFound(options, request, reply, 'crm.lead.view');
         const found = toLead(access, record);
         found.duplicate_candidates = await duplicateCandidates(options.crm, access, record);
+        found.owner_name = await ownerName(options.pool, access.tenantId, found.owner_id);
         Object.assign(found, await scoreReasons(options.pool, access.tenantId, found));
         return reply.header('etag', `"${record.revision}"`).send(found);
       },

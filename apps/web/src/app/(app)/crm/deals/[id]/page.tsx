@@ -47,7 +47,8 @@ async function loadContext(session: Session, deal: Deal, view: { meId?: string; 
   const stage = board?.columns.find((column) => column.id === deal.stage_id);
   const owner = !deal.owner_id
     ? '—'
-    : view.t(deal.owner_id === view.meId ? 'crm.deal.ownerMe' : 'crm.deal.ownerOther');
+    : (deal.owner_name ??
+      view.t(deal.owner_id === view.meId ? 'crm.deal.ownerMe' : 'crm.deal.ownerOther'));
   const context: DealContext = {
     pipeline: board?.name ?? deal.pipeline_key,
     stage: stage?.name ?? deal.stage_id,

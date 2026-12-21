@@ -4,7 +4,8 @@
 // drops the stage the deal is on: the deal keeps its pinned version's moves and goes on with the
 // keyboard through its "move to" menu (the stage asks for a note). A deal on the new version is
 // lost with a reason that its page shows, and its title is edited there; the deal's own timeline
-// (T-579) lists the edit, the stage move with both stage names and the creation. axe finds nothing.
+// (T-579) lists the edit, the stage move with both stage names and the creation. The deal page and
+// its board card name the owner (T-592). axe finds nothing.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -188,6 +189,15 @@ async function openBoard(page: Page, dealId: string) {
   await hydrated(page);
 }
 
+/** The manager's display name as the profile holds it after sign-in. */
+async function ownerName() {
+  const { rows } = await pool.query<{ name: string }>(
+    'SELECT display_name AS name FROM orgs.user_profile WHERE id = $1',
+    [managerId],
+  );
+  return rows[0]?.name ?? '';
+}
+
 test('an illegal jump is refused with the guard reason and the card stays; a legal drag moves it', async ({
   page,
 }) => {
@@ -198,8 +208,11 @@ test('an illegal jump is refused with the guard reason and the card stays; a leg
   made.first = await createDeal(page, { title: 'سرور سازمانی', amount: '۱٬۲۵۰٬۰۰۰' });
   await expect(page.getByTestId('deal-stage')).toHaveText('جدید');
   await expect(page.locator('dl')).toContainText('۱٬۲۵۰٬۰۰۰');
+  const owner = await ownerName();
+  await expect(page.locator('dl')).toContainText(owner);
   await expectNoAxeViolations(page);
   await openBoard(page, made.first);
+  await expect(page.locator(`[data-deal-id="${made.first}"]`)).toContainText(`مسئول: ${owner}`);
   // The draggable part of the card (dnd-kit marks it), not its link or menu.
   const handle = () => page.locator(`[data-deal-id="${made.first}"] [aria-roledescription]`);
   await drag(page, handle(), column(page, 'proposal'));

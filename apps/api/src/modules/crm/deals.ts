@@ -69,6 +69,8 @@ export const deal = z.object({
   account_id: z.guid().nullable(),
   lead_id: z.guid().nullable(),
   owner_id: z.guid().nullable(),
+  /** The owner's display name, on GET /deals/{id} only (T-592). */
+  owner_name: z.string().nullable().optional(),
   team_id: z.guid().nullable(),
   version: z.int(),
   created_at: z.string(),

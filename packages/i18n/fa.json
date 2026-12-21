@@ -2082,6 +2082,7 @@
   "crm.deal.note": "یادداشت",
   "crm.deal.ownerMe": "من",
   "crm.deal.ownerOther": "کاربر دیگر",
+  "crm.deal.ownerShort": "مسئول: {name}",
   "crm.deal.problem.amount": "مبلغ باید عدد باشد و حداکثر دو رقم اعشار داشته باشد.",
   "crm.deal.problem.pipeline": "این پایپ‌لاین منتشر نشده است.",
   "crm.deal.problem.contact": "این مخاطب پیدا نشد یا به آن دسترسی ندارید.",

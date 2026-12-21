@@ -55,6 +55,8 @@ export interface Lead {
   score: number;
   score_override: number | null;
   owner_id: string | null;
+  /** The owner's display name, on GET /leads/{id} (T-592). */
+  owner_name?: string | null;
   /** The customer's account (T-538): group rules that place the lead read its groups. */
   account_id?: string | null;
   duplicate_candidates: { id: string; confidence: number }[];

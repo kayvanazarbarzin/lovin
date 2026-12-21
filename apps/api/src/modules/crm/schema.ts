@@ -27,6 +27,8 @@ export const lead = z.object({
   score: z.int().min(0).max(100),
   score_override: z.int().nullable(),
   owner_id: z.guid().nullable(),
+  /** The owner's display name, on GET /leads/{id} only (T-592). */
+  owner_name: z.string().nullable().optional(),
   team_id: z.guid().nullable(),
   consent_id: z.guid().nullable(),
   duplicate_candidates: z.array(z.object({ id: z.string(), confidence: z.number() })),

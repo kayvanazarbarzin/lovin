@@ -9,6 +9,8 @@ export interface DealCard {
   title: string;
   amount: number | null;
   owner_id: string | null;
+  /** The owner's display name (T-592). */
+  owner_name: string | null;
   stage_id: string;
   pipeline_version: number;
   allowed_targets: string[];
@@ -43,6 +45,8 @@ export interface Deal {
   contact_id: string | null;
   account_id: string | null;
   owner_id: string | null;
+  /** The owner's display name, on GET /deals/{id} (T-592). */
+  owner_name?: string | null;
   version: number;
   created_at: string;
 }

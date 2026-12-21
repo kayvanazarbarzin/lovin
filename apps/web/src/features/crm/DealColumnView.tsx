@@ -1,7 +1,8 @@
 'use client';
 // One stage of the deal board and its cards (T-541). A card is dragged by its title area (pointer,
 // or keyboard through dnd-kit); next to it, a link to the deal and a "move to" menu of the stages
-// the deal's own pipeline version allows, so a move works with the keyboard alone.
+// the deal's own pipeline version allows, so a move works with the keyboard alone. A card names its
+// owner (T-592).
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { formatNumber } from '@lavin/i18n';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
@@ -43,9 +44,31 @@ function MoveMenu({ card, stages, disabled, onMove }: CardProps) {
   );
 }
 
-function Card(props: CardProps) {
+/** What the card shows: title, amount when visible, owner's name (T-592). */
+function CardFacts({ card }: { card: DealCard }) {
   const t = useT();
   const locale = useLocale();
+  return (
+    <>
+      <p className="text-sm font-medium text-ink">
+        <bdi>{card.title}</bdi>
+      </p>
+      {card.amount === null ? null : (
+        <p className="text-xs text-muted">
+          {t('crm.deal.amountShort', { amount: formatNumber(card.amount, locale) })}
+        </p>
+      )}
+      {card.owner_name ? (
+        <p className="text-xs text-muted">
+          <bdi>{t('crm.deal.ownerShort', { name: card.owner_name })}</bdi>
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+function Card(props: CardProps) {
+  const t = useT();
   const { card, disabled } = props;
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: card.id,
@@ -65,14 +88,7 @@ function Card(props: CardProps) {
         {...attributes}
         {...listeners}
       >
-        <p className="text-sm font-medium text-ink">
-          <bdi>{card.title}</bdi>
-        </p>
-        {card.amount === null ? null : (
-          <p className="text-xs text-muted">
-            {t('crm.deal.amountShort', { amount: formatNumber(card.amount, locale) })}
-          </p>
-        )}
+        <CardFacts card={card} />
       </div>
       <a href={`/crm/deals/${card.id}`} className="text-xs text-brand-700 underline">
         {t('crm.deal.open', { title: card.title })}
