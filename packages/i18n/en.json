@@ -2029,6 +2029,7 @@
   "crm.lead.assign.title": "Assignment",
   "crm.lead.assign.to": "Assign to",
   "crm.lead.assign.save": "Assign",
+  "crm.lead.assign.refused": "This lead cannot be given to this person: only people of your teams who may see the lead can own it.",
   "crm.lead.ownerMe": "Me",
   "crm.lead.ownerOther": "Another user",
   "crm.lead.duplicates.title": "Possible duplicate",

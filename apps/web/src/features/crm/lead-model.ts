@@ -1,7 +1,7 @@
 // Lead pages (T-540): the API's lead shape, the list filters read from the address, and the checks
 // the server actions run before forwarding. Statuses and sources mirror `@lavin/settings` (a unit
 // test compares them); the API validates again.
-import { toLatinDigits } from '@lavin/i18n';
+import { toLatinDigits, type MessageKey } from '@lavin/i18n';
 
 export const LEAD_STATUSES = [
   'new',
@@ -31,6 +31,14 @@ export const OVERRIDE_REASONS = [
   'data_correction',
   'review_complete',
 ] as const;
+
+/** API problem codes of the lead page's changes; `UNKNOWN_ASSIGNEE` since T-584. */
+export const LEAD_PROBLEMS: Readonly<Record<string, MessageKey>> = {
+  VERSION_CONFLICT: 'crm.problem.stale',
+  VALIDATION_FAILED: 'crm.problem.invalid',
+  UNKNOWN_ACCOUNT: 'crm.deal.problem.account',
+  UNKNOWN_ASSIGNEE: 'crm.lead.assign.refused',
+};
 
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
 export type LeadSource = (typeof LEAD_SOURCES)[number];

@@ -25,9 +25,13 @@ export async function loadMerges(session: Session, id: string) {
   return (await readJson<{ items: LeadMerge[] }>(session, `/leads/${id}/merges`))?.items ?? [];
 }
 
-/** People a lead can be handed to; empty without `crm.lead.assign`. */
-export async function loadAssignees(session: Session) {
-  return (await readJson<{ items: Person[] }>(session, '/crm/assignees'))?.items ?? [];
+/**
+ * People a lead can be handed to; empty without `crm.lead.assign`. With `leadId` only those who
+ * may read that lead once they own it (T-584).
+ */
+export async function loadAssignees(session: Session, leadId?: string) {
+  const path = leadId ? `/crm/assignees?lead_id=${encodeURIComponent(leadId)}` : '/crm/assignees';
+  return (await readJson<{ items: Person[] }>(session, path))?.items ?? [];
 }
 
 /** The duplicate candidates the caller can open (at most five), with their confidence. */

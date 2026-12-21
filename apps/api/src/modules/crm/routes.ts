@@ -18,7 +18,7 @@ import { groupRoutes } from './group-routes.ts';
 import { mergeRoutes } from './merge-routes.ts';
 import { accountProblemRoutes } from './account-problems.ts';
 import { accountChoiceRoutes } from './accounts.ts';
-import { assigneeRoute } from './assignees.ts';
+import { assigneeRefused, assigneeRoute } from './assignees.ts';
 import { leadMergeHistoryRoute } from './lead-merges.ts';
 import { recordRoutes } from './record-routes.ts';
 import { reportRoutes } from './report-routes.ts';
@@ -178,6 +178,8 @@ function patchRoute(options: CrmOptions): FastifyPluginAsyncZod {
         });
       const recordId = recordIdOf(access.tenantId, 'lead', request.params.id);
       if (!recordId) return notFound(options, request, reply, 'crm.lead.edit');
+      if (ownerId && (await assigneeRefused(options, access, { recordId, ownerId })))
+        return sendProblem(request, reply, { status: 422, code: 'UNKNOWN_ASSIGNEE' });
       const { account_id: accountId } = request.body;
       if (accountId && !(await accountVisible(options.crm, access, accountId)))
         return sendProblem(request, reply, { status: 422, code: 'UNKNOWN_ACCOUNT' });

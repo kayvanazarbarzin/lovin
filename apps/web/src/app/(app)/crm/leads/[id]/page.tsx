@@ -66,7 +66,7 @@ export default async function LeadPage(props: { params: Promise<{ id: string }> 
   const [candidates, merges, people, accounts] = await Promise.all([
     loadCandidates(session, lead),
     loadMerges(session, id),
-    canAssign ? loadAssignees(session) : [],
+    canAssign ? loadAssignees(session, id) : [],
     canAccounts ? accountOptions(session, lead.account_id ?? undefined) : null,
   ]);
   const account = accounts?.find((option) => option.value === lead.account_id);

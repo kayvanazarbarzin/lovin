@@ -665,6 +665,7 @@ paths:
         '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Lead' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { description: "UNKNOWN_ACCOUNT; UNKNOWN_ASSIGNEE — owner_id is not an active person of the teams the caller's crm.lead.assign grant covers, or would not have this lead in their crm.lead.view scope as its owner (T-584); nothing is written" }
 
   /leads/{id}/merge:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
@@ -736,6 +737,8 @@ paths:
       tags: [crm]
       summary: کاربران فعالِ تیم‌هایی که مجوز واگذاری کاربر پوشش می‌دهد — برای انتخاب مالک Lead (T-540)
       x-permission: crm.lead.assign
+      parameters:
+        - { name: lead_id, in: query, required: false, schema: { type: string, format: uuid }, description: "T-584: only the people who, as this lead's owner, would have it in their crm.lead.view scope (direct role bindings and the groups of their last sync or login); without it the list is not filtered" }
       responses:
         '200':
           description: OK
@@ -753,7 +756,9 @@ paths:
                       properties:
                         id: { type: string, format: uuid }
                         name: { type: string }
+        '400': { $ref: '#/components/responses/Validation' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /leads/merges/{id}/rollback:
     parameters: [ { $ref: '#/components/parameters/Id' } ]

@@ -1,9 +1,9 @@
 'use client';
 // What can be done on a lead's page (T-540): change its status, override the score with a reason
-// (audited by the API) and, with `crm.lead.assign`, hand it to someone in the caller's teams. Each
-// change carries the version the page holds; someone else's save in between is a conflict message.
+// (audited by the API) and, with `crm.lead.assign`, hand it to someone in the caller's teams who
+// may read it (T-584; the API refuses anyone else with UNKNOWN_ASSIGNEE). Each change carries the
+// version the page holds; someone else's save in between is a conflict message.
 // The customer's account (T-538) can be set or changed here; the API cannot clear it.
-import type { MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -12,6 +12,7 @@ import { problemKey } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import {
+  LEAD_PROBLEMS,
   LEAD_STATUSES,
   OVERRIDE_REASONS,
   readOverride,
@@ -24,12 +25,6 @@ import { Notice, type Message } from './Notice.tsx';
 import type { Option } from './RecordForm.tsx';
 import { RecordPicker } from './RecordPicker.tsx';
 
-const CODES: Readonly<Record<string, MessageKey>> = {
-  VERSION_CONFLICT: 'crm.problem.stale',
-  VALIDATION_FAILED: 'crm.problem.invalid',
-  UNKNOWN_ACCOUNT: 'crm.deal.problem.account',
-};
-
 function useChange(lead: Lead) {
   const router = useRouter();
   const [version, setVersion] = useState(lead.version);
@@ -39,7 +34,7 @@ function useChange(lead: Lead) {
     setBusy(true);
     const outcome = await changeLead({ id: lead.id, version }, change);
     setBusy(false);
-    if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
+    if (!outcome.ok) return setMessage({ key: problemKey(LEAD_PROBLEMS, outcome), error: true });
     setVersion(outcome.value.version);
     setMessage({ key: 'crm.saved', error: false });
     router.refresh();

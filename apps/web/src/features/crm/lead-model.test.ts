@@ -1,7 +1,9 @@
 import { LEAD_SOURCES as API_SOURCES, LEAD_STATUSES as API_STATUSES } from '@lavin/settings';
 import { describe, expect, it } from 'vitest';
+import { problemKey } from '../../lib/problems.ts';
 import {
   differing,
+  LEAD_PROBLEMS,
   LEAD_SOURCES,
   LEAD_STATUSES,
   leadInput,
@@ -76,5 +78,17 @@ describe('lead page model (T-540)', () => {
         { full_name: 'رضا', phone: '+989121234568', email: 'r@x.ir' },
       ),
     ).toEqual(['phone', 'email']);
+  });
+});
+
+describe('T-584: a refused assignee', () => {
+  it('shows its own message; other failures keep theirs', () => {
+    expect(problemKey(LEAD_PROBLEMS, { status: 422, code: 'UNKNOWN_ASSIGNEE' })).toBe(
+      'crm.lead.assign.refused',
+    );
+    expect(problemKey(LEAD_PROBLEMS, { status: 412, code: 'VERSION_CONFLICT' })).toBe(
+      'crm.problem.stale',
+    );
+    expect(problemKey(LEAD_PROBLEMS, { status: 404, code: 'NOT_FOUND' })).toBe('common.notFound');
   });
 });

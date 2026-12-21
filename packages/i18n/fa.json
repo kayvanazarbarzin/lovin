@@ -2029,6 +2029,7 @@
   "crm.lead.assign.title": "واگذاری",
   "crm.lead.assign.to": "واگذاری به",
   "crm.lead.assign.save": "واگذار کن",
+  "crm.lead.assign.refused": "این سرنخ را نمی‌توان به این فرد سپرد؛ فقط افراد تیم‌های شما که حق دیدن این سرنخ را دارند مسئول آن می‌شوند.",
   "crm.lead.ownerMe": "من",
   "crm.lead.ownerOther": "کاربر دیگر",
   "crm.lead.duplicates.title": "ممکن است تکراری باشد",
