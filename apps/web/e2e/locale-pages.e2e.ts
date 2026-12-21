@@ -14,7 +14,14 @@ import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startApi, startDatabase } from './support/api-stack.ts';
-import { breakGlassSubject, signIn, startValkey, startWeb, stopWeb } from './support/web-stack.ts';
+import {
+  breakGlassSubject,
+  goto,
+  signIn,
+  startValkey,
+  startWeb,
+  stopWeb,
+} from './support/web-stack.ts';
 
 disableRyukOnWindows();
 let realm: RealmStack;
@@ -104,7 +111,7 @@ const INTERFACE =
   'nav a, main h1, main h2, main h3, main th, main label, main button, main legend, main option';
 
 async function expectPage(page: Page, path: string, heading: MessageKey | null, locale: Locale) {
-  await page.goto(`${base}${path}`);
+  await goto(page, `${base}${path}`);
   await page.waitForLoadState('networkidle');
   await expect(page.locator('html')).toHaveAttribute('lang', locale);
   await expect(page.locator('html')).toHaveAttribute('dir', locale === 'fa' ? 'rtl' : 'ltr');

@@ -177,14 +177,16 @@ test('a rule group previews, saves, fills its members and filters the account li
   await expect(preview.getByRole('listitem')).toHaveText(['آریا صنعت', 'پارس داده']);
   await expectNoAxeViolations(page);
   await saveGroup(page);
-  // The worker applies the new group; the page shows the members once it has.
+  // The worker applies the new group; the page shows the members once it has. An account's own
+  // change event can add it to the group before the group's event records the computed version,
+  // so the «updating» notice may still be there when the first member shows (T-586).
   await expect(async () => {
     await page.reload();
     await expect(membersTable(page)).toContainText('پارس داده', { timeout: 2_000 });
+    await expect(page.getByText('در حال به‌روزرسانی')).toHaveCount(0, { timeout: 2_000 });
   }).toPass({ timeout: 60_000 });
   await expect(membersTable(page)).toContainText('آریا صنعت');
   await expect(membersTable(page)).not.toContainText('شیراز تجارت');
-  await expect(page.getByText('در حال به‌روزرسانی')).toHaveCount(0);
   await expectNoAxeViolations(page);
   await page.goto(`${base}/crm/accounts`);
   await page.getByLabel('گروه مشتری', { exact: true }).selectOption({ label: 'مشتریان تهران' });

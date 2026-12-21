@@ -164,9 +164,21 @@ export async function createRealmUser(realm: RealmStack, user: RealmUser) {
   return userId(realm, user.username);
 }
 
+/** `page.goto`, tried again when Chromium drops the navigation because the host's addresses
+ * changed: on a CI runner the other worker's containers add and remove Docker networks (T-586). */
+export async function goto(page: Page, url: string) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await page.goto(url);
+    } catch (error) {
+      if (attempt >= 3 || !String(error).includes('net::ERR_NETWORK_CHANGED')) throw error;
+    }
+  }
+}
+
 /** Opens `url`, signs in at Keycloak (break-glass unless `user`) and waits to be back on `url`. */
 export async function signIn(page: Page, url: string, realm: RealmStack, user?: RealmUser) {
-  await page.goto(url);
+  await goto(page, url);
   await expect(page).toHaveURL(/\/realms\/lavin\/protocol\/openid-connect\/auth/u, {
     timeout: 90_000,
   });
