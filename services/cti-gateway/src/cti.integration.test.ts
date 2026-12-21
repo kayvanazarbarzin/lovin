@@ -13,6 +13,7 @@ import {
   freePort,
   MIGRATIONS_DIR,
   startLavinDatabase,
+  startOnFreePorts,
   withClient,
   type LavinDatabase,
 } from '@lavin/test-kit';
@@ -45,13 +46,15 @@ const errors: string[] = [];
 
 async function startPbx(name: Name) {
   const secret = randomBytes(18).toString('base64url');
-  containers[name] = await new GenericContainer(IMAGE)
-    .withNetwork(network)
-    .withNetworkAliases(`pbx-${name}`)
-    .withEnvironment({ AMI_EVENTS_SECRET: secret })
-    .withExposedPorts({ container: 5038, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
-    .start();
+  containers[name] = await startOnFreePorts(async () =>
+    new GenericContainer(IMAGE)
+      .withNetwork(network)
+      .withNetworkAliases(`pbx-${name}`)
+      .withEnvironment({ AMI_EVENTS_SECRET: secret })
+      .withExposedPorts({ container: 5038, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
+      .start(),
+  );
   const credential = JSON.stringify({ username: 'lavin-events', secret });
   await storeSecret(pool, kek, { tenantId: tenant, name: `cti.pbx_${name}_ami` }, credential);
 }

@@ -11,6 +11,7 @@ import {
   freePort,
   MIGRATIONS_DIR,
   startLavinDatabase,
+  startOnFreePorts,
   withClient,
   type LavinDatabase,
 } from '@lavin/test-kit';
@@ -110,13 +111,15 @@ beforeAll(async () => {
     .withNetworkAliases('sipp')
     .withCommand(['sipp'])
     .start();
-  pbx = await new GenericContainer(IMAGE)
-    .withNetwork(network)
-    .withNetworkAliases('pbx')
-    .withEnvironment({ AMI_EVENTS_SECRET: secrets.events, AMI_CONTROL_SECRET: secrets.control })
-    .withExposedPorts({ container: 5038, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
-    .start();
+  pbx = await startOnFreePorts(async () =>
+    new GenericContainer(IMAGE)
+      .withNetwork(network)
+      .withNetworkAliases('pbx')
+      .withEnvironment({ AMI_EVENTS_SECRET: secrets.events, AMI_CONTROL_SECRET: secrets.control })
+      .withExposedPorts({ container: 5038, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
+      .start(),
+  );
   await sleep(3_000); // PJSIP finishes loading just after "Asterisk Ready".
   await seed();
   // The phone on 101 rings and never answers; every SIP message it gets goes to TRACE.

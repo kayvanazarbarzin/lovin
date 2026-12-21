@@ -17,6 +17,7 @@ import {
   startGreenMail,
   startLavinDatabase,
   startObservability,
+  startOnFreePorts,
   type LavinDatabase,
   type StartedGreenMail,
   type StartedObservability,
@@ -49,11 +50,13 @@ let kekDir: string;
 let tenant: string;
 
 async function startNats() {
-  return new GenericContainer(NATS_IMAGE)
-    .withCommand(['-js', '--user', 'lavin', '--pass', natsPassword])
-    .withExposedPorts({ container: 4222, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
-    .start();
+  return startOnFreePorts(async () =>
+    new GenericContainer(NATS_IMAGE)
+      .withCommand(['-js', '--user', 'lavin', '--pass', natsPassword])
+      .withExposedPorts({ container: 4222, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
+      .start(),
+  );
 }
 
 async function seed() {

@@ -6,6 +6,7 @@ import {
   freePort,
   MIGRATIONS_DIR,
   startLavinDatabase,
+  startOnFreePorts,
   withClient,
   type LavinDatabase,
 } from '@lavin/test-kit';
@@ -48,11 +49,13 @@ async function preparePostgres(): Promise<void> {
 }
 
 async function prepareNats(): Promise<void> {
-  natsContainer = await new GenericContainer(NATS_IMAGE)
-    .withCommand(['-js'])
-    .withExposedPorts({ container: 4222, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
-    .start();
+  natsContainer = await startOnFreePorts(async () =>
+    new GenericContainer(NATS_IMAGE)
+      .withCommand(['-js'])
+      .withExposedPorts({ container: 4222, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
+      .start(),
+  );
   bus = await connectEventBus({
     servers: `${natsContainer.getHost()}:${natsContainer.getMappedPort(4222)}`,
   });

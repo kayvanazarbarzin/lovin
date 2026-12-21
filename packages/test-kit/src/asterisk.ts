@@ -4,7 +4,7 @@
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { GenericContainer, Wait } from 'testcontainers';
-import { freePort } from './docker.ts';
+import { freePort, startOnFreePorts } from './docker.ts';
 import { MIGRATIONS_DIR } from './postgres.ts';
 
 export const ASTERISK_TEST_IMAGE = 'lavin-asterisk:test';
@@ -22,11 +22,13 @@ export async function startTestPbx(): Promise<StartedTestPbx> {
   await GenericContainer.fromDockerfile(context).build(ASTERISK_TEST_IMAGE, { deleteOnExit: false });
   const events = { username: 'lavin-events', secret: randomBytes(18).toString('base64url') };
   const control = { username: 'lavin-control', secret: randomBytes(18).toString('base64url') };
-  const container = await new GenericContainer(ASTERISK_TEST_IMAGE)
-    .withEnvironment({ AMI_EVENTS_SECRET: events.secret, AMI_CONTROL_SECRET: control.secret })
-    .withExposedPorts({ container: 5038, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
-    .start();
+  const container = await startOnFreePorts(async () =>
+    new GenericContainer(ASTERISK_TEST_IMAGE)
+      .withEnvironment({ AMI_EVENTS_SECRET: events.secret, AMI_CONTROL_SECRET: control.secret })
+      .withExposedPorts({ container: 5038, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
+      .start(),
+  );
   return {
     host: container.getHost(),
     port: container.getMappedPort(5038),

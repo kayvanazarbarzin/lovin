@@ -10,7 +10,7 @@ import {
 } from '@lavin/events';
 import { startProjector } from '@lavin/crm-adapter';
 import { LEAD_SCORING_KEY } from '@lavin/settings';
-import { createPerson, disableRyukOnWindows, freePort } from '@lavin/test-kit';
+import { createPerson, disableRyukOnWindows, freePort, startOnFreePorts } from '@lavin/test-kit';
 import { GenericContainer, Wait } from 'testcontainers';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { leadScoringConsumer } from './index.ts';
@@ -27,11 +27,13 @@ const definition = leadScoringConsumer(tenant, projection.crm);
 const path = '/admin/settings/' + LEAD_SCORING_KEY;
 
 async function startScoring() {
-  const nats = await new GenericContainer(NATS_IMAGE)
-    .withCommand(['-js'])
-    .withExposedPorts({ container: 4222, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
-    .start();
+  const nats = await startOnFreePorts(async () =>
+    new GenericContainer(NATS_IMAGE)
+      .withCommand(['-js'])
+      .withExposedPorts({ container: 4222, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
+      .start(),
+  );
   const bus = await connectEventBus({ servers: `${nats.getHost()}:${nats.getMappedPort(4222)}` });
   const consumer = await consume({ ...definition, bus, pool });
   const relay = await startRelay({ pool, publish: jetStreamPublisher(bus.js) });

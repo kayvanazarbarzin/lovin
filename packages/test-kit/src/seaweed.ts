@@ -2,7 +2,7 @@
 // one identity, same command as the compose service `seaweedfs`.
 import { randomBytes } from 'node:crypto';
 import { GenericContainer, Wait } from 'testcontainers';
-import { freePort } from './docker.ts';
+import { freePort, startOnFreePorts } from './docker.ts';
 
 export const SEAWEED_IMAGE =
   'chrislusf/seaweedfs:4.54@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15';
@@ -25,14 +25,16 @@ export interface StartedSeaweed {
 export async function startSeaweed(): Promise<StartedSeaweed> {
   const accessKeyId = randomBytes(12).toString('hex');
   const secretAccessKey = randomBytes(24).toString('hex');
-  const container = await new GenericContainer(SEAWEED_IMAGE)
-    .withEntrypoint(['sh', '-c'])
-    .withCommand([SEAWEED_COMMAND])
-    .withEnvironment({ S3_ACCESS_KEY: accessKeyId, S3_SECRET_KEY: secretAccessKey })
-    .withExposedPorts({ container: 8333, host: await freePort() })
-    // Unsigned requests answer 403 once the S3 gateway is up with its identities.
-    .withWaitStrategy(Wait.forHttp('/', 8333).forStatusCode(403))
-    .start();
+  const container = await startOnFreePorts(async () =>
+    new GenericContainer(SEAWEED_IMAGE)
+      .withEntrypoint(['sh', '-c'])
+      .withCommand([SEAWEED_COMMAND])
+      .withEnvironment({ S3_ACCESS_KEY: accessKeyId, S3_SECRET_KEY: secretAccessKey })
+      .withExposedPorts({ container: 8333, host: await freePort() })
+      // Unsigned requests answer 403 once the S3 gateway is up with its identities.
+      .withWaitStrategy(Wait.forHttp('/', 8333).forStatusCode(403))
+      .start(),
+  );
   return {
     endpoint: `http://${container.getHost()}:${container.getMappedPort(8333)}`,
     accessKeyId,

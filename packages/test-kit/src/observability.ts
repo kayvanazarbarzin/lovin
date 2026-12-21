@@ -12,7 +12,7 @@ import {
   type StartedNetwork,
   type StartedTestContainer,
 } from 'testcontainers';
-import { freePort } from './docker.ts';
+import { freePort, startOnFreePorts } from './docker.ts';
 
 const COMPOSE_DIR = resolve(import.meta.dirname, '../../../infra/compose');
 const COLLECTOR_IMAGE =
@@ -59,68 +59,76 @@ export interface StartedObservability {
 }
 
 async function collector(network: StartedNetwork) {
-  return new GenericContainer(COLLECTOR_IMAGE)
-    .withNetwork(network)
-    .withNetworkAliases('otel-collector')
-    .withCopyContentToContainer([{ content: COLLECTOR_CONFIG, target: '/etc/otelcol/test.yaml' }])
-    .withCommand(['--config=/etc/otelcol/test.yaml'])
-    .withExposedPorts({ container: 4318, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Everything is ready/))
-    .start();
+  return startOnFreePorts(async () =>
+    new GenericContainer(COLLECTOR_IMAGE)
+      .withNetwork(network)
+      .withNetworkAliases('otel-collector')
+      .withCopyContentToContainer([{ content: COLLECTOR_CONFIG, target: '/etc/otelcol/test.yaml' }])
+      .withCommand(['--config=/etc/otelcol/test.yaml'])
+      .withExposedPorts({ container: 4318, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Everything is ready/))
+      .start(),
+  );
 }
 
 async function prometheus(network: StartedNetwork) {
-  return new GenericContainer(PROMETHEUS_IMAGE)
-    .withNetwork(network)
-    .withNetworkAliases('prometheus')
-    .withCopyFilesToContainer([
-      {
-        source: resolve(COMPOSE_DIR, 'otel/prometheus.yml'),
-        target: '/etc/prometheus/prometheus.yml',
-      },
-    ])
-    .withCopyDirectoriesToContainer([
-      { source: resolve(COMPOSE_DIR, 'otel/rules'), target: '/etc/prometheus/rules' },
-    ])
-    .withExposedPorts({ container: 9090, host: await freePort() })
-    .withWaitStrategy(Wait.forHttp('/-/ready', 9090))
-    .start();
+  return startOnFreePorts(async () =>
+    new GenericContainer(PROMETHEUS_IMAGE)
+      .withNetwork(network)
+      .withNetworkAliases('prometheus')
+      .withCopyFilesToContainer([
+        {
+          source: resolve(COMPOSE_DIR, 'otel/prometheus.yml'),
+          target: '/etc/prometheus/prometheus.yml',
+        },
+      ])
+      .withCopyDirectoriesToContainer([
+        { source: resolve(COMPOSE_DIR, 'otel/rules'), target: '/etc/prometheus/rules' },
+      ])
+      .withExposedPorts({ container: 9090, host: await freePort() })
+      .withWaitStrategy(Wait.forHttp('/-/ready', 9090))
+      .start(),
+  );
 }
 
 async function alertmanager(network: StartedNetwork, options: ObservabilityOptions) {
   const repoConfig = await readFile(resolve(COMPOSE_DIR, 'alertmanager/alertmanager.yml'), 'utf8');
   if (!repoConfig.includes(REPO_WEBHOOK)) throw new Error('alertmanager.yml: webhook URL moved');
-  return new GenericContainer(ALERTMANAGER_IMAGE)
-    .withNetwork(network)
-    .withNetworkAliases('alertmanager')
-    .withExtraHosts([{ host: 'host.docker.internal', ipAddress: 'host-gateway' }])
-    .withCopyContentToContainer([
-      {
-        content: repoConfig.replace(REPO_WEBHOOK, options.webhookUrl),
-        target: '/etc/alertmanager/alertmanager.yml',
-      },
-      { content: options.token, target: '/run/secrets/alert_webhook_token' },
-    ])
-    .withCommand(['--config.file=/etc/alertmanager/alertmanager.yml', '--storage.path=/tmp/am'])
-    .withExposedPorts({ container: 9093, host: await freePort() })
-    .withWaitStrategy(Wait.forHttp('/-/ready', 9093))
-    .start();
+  return startOnFreePorts(async () =>
+    new GenericContainer(ALERTMANAGER_IMAGE)
+      .withNetwork(network)
+      .withNetworkAliases('alertmanager')
+      .withExtraHosts([{ host: 'host.docker.internal', ipAddress: 'host-gateway' }])
+      .withCopyContentToContainer([
+        {
+          content: repoConfig.replace(REPO_WEBHOOK, options.webhookUrl),
+          target: '/etc/alertmanager/alertmanager.yml',
+        },
+        { content: options.token, target: '/run/secrets/alert_webhook_token' },
+      ])
+      .withCommand(['--config.file=/etc/alertmanager/alertmanager.yml', '--storage.path=/tmp/am'])
+      .withExposedPorts({ container: 9093, host: await freePort() })
+      .withWaitStrategy(Wait.forHttp('/-/ready', 9093))
+      .start(),
+  );
 }
 
 async function perses(network: StartedNetwork) {
-  return new GenericContainer(PERSES_IMAGE)
-    .withNetwork(network)
-    .withCopyFilesToContainer([
-      { source: resolve(COMPOSE_DIR, 'perses/config.yaml'), target: '/etc/perses/config.yaml' },
-    ])
-    .withCopyDirectoriesToContainer([
-      { source: resolve(COMPOSE_DIR, 'perses/provisioning'), target: '/etc/perses/provisioning' },
-    ])
-    .withTmpFs({ '/perses': 'rw,mode=1777' })
-    .withCommand(['--config=/etc/perses/config.yaml', '--log.level=warning'])
-    .withExposedPorts({ container: 8080, host: await freePort() })
-    .withWaitStrategy(Wait.forHttp('/api/v1/health', 8080))
-    .start();
+  return startOnFreePorts(async () =>
+    new GenericContainer(PERSES_IMAGE)
+      .withNetwork(network)
+      .withCopyFilesToContainer([
+        { source: resolve(COMPOSE_DIR, 'perses/config.yaml'), target: '/etc/perses/config.yaml' },
+      ])
+      .withCopyDirectoriesToContainer([
+        { source: resolve(COMPOSE_DIR, 'perses/provisioning'), target: '/etc/perses/provisioning' },
+      ])
+      .withTmpFs({ '/perses': 'rw,mode=1777' })
+      .withCommand(['--config=/etc/perses/config.yaml', '--log.level=warning'])
+      .withExposedPorts({ container: 8080, host: await freePort() })
+      .withWaitStrategy(Wait.forHttp('/api/v1/health', 8080))
+      .start(),
+  );
 }
 
 const url = (container: StartedTestContainer, port: number) =>

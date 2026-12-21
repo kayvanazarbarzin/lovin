@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { freePort } from '@lavin/test-kit';
+import { freePort, startOnFreePorts } from '@lavin/test-kit';
 import {
   GenericContainer,
   Network,
@@ -35,13 +35,15 @@ export async function startTestPbx(): Promise<TestPbx> {
     .withNetworkAliases('sipp')
     .withCommand(['sipp'])
     .start();
-  const pbx = await new GenericContainer(IMAGE)
-    .withNetwork(network)
-    .withNetworkAliases('pbx')
-    .withEnvironment({ AMI_EVENTS_SECRET: secrets.events, AMI_CONTROL_SECRET: secrets.control })
-    .withExposedPorts({ container: 5038, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
-    .start();
+  const pbx = await startOnFreePorts(async () =>
+    new GenericContainer(IMAGE)
+      .withNetwork(network)
+      .withNetworkAliases('pbx')
+      .withEnvironment({ AMI_EVENTS_SECRET: secrets.events, AMI_CONTROL_SECRET: secrets.control })
+      .withExposedPorts({ container: 5038, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
+      .start(),
+  );
   await sleep(3_000); // PJSIP finishes loading just after "Asterisk Ready".
   return {
     network,

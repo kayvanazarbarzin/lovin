@@ -15,6 +15,7 @@ import {
   GREENMAIL_PASSWORD,
   startGreenMail,
   startLavinDatabase,
+  startOnFreePorts,
   type LavinDatabase,
   type StartedGreenMail,
 } from '@lavin/test-kit';
@@ -43,11 +44,13 @@ let worker: Worker | undefined;
 let kekDir: string;
 
 async function startNats() {
-  return new GenericContainer(NATS_IMAGE)
-    .withCommand(['-js', '--user', 'lavin', '--pass', natsPassword])
-    .withExposedPorts({ container: 4222, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
-    .start();
+  return startOnFreePorts(async () =>
+    new GenericContainer(NATS_IMAGE)
+      .withCommand(['-js', '--user', 'lavin', '--pass', natsPassword])
+      .withExposedPorts({ container: 4222, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
+      .start(),
+  );
 }
 
 beforeAll(async () => {

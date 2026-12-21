@@ -16,6 +16,7 @@ import {
   freePort,
   MIGRATIONS_DIR,
   startLavinDatabase,
+  startOnFreePorts,
   withClient,
   type LavinDatabase,
 } from '@lavin/test-kit';
@@ -57,11 +58,13 @@ let bus: EventBus;
 let roleId: string;
 
 async function startValkey(): Promise<void> {
-  valkeyContainer = await new GenericContainer(VALKEY_IMAGE)
-    .withCommand(['valkey-server', '--requirepass', valkeyPassword])
-    .withExposedPorts({ container: 6379, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
-    .start();
+  valkeyContainer = await startOnFreePorts(async () =>
+    new GenericContainer(VALKEY_IMAGE)
+      .withCommand(['valkey-server', '--requirepass', valkeyPassword])
+      .withExposedPorts({ container: 6379, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
+      .start(),
+  );
   valkey = new Redis({
     host: valkeyContainer.getHost(),
     port: valkeyContainer.getMappedPort(6379),
@@ -73,11 +76,13 @@ async function startValkey(): Promise<void> {
 }
 
 async function startNats(): Promise<void> {
-  natsContainer = await new GenericContainer(NATS_IMAGE)
-    .withCommand(['-js'])
-    .withExposedPorts({ container: 4222, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
-    .start();
+  natsContainer = await startOnFreePorts(async () =>
+    new GenericContainer(NATS_IMAGE)
+      .withCommand(['-js'])
+      .withExposedPorts({ container: 4222, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
+      .start(),
+  );
   bus = await connectEventBus({
     servers: `${natsContainer.getHost()}:${natsContainer.getMappedPort(4222)}`,
   });

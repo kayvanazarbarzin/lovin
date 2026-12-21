@@ -16,6 +16,7 @@ import {
   freePort,
   startGreenMail,
   startLavinDatabase,
+  startOnFreePorts,
   startValkey,
   type LavinDatabase,
   type StartedGreenMail,
@@ -80,11 +81,13 @@ async function startRubika() {
 }
 
 async function startNats() {
-  return new GenericContainer(NATS_IMAGE)
-    .withCommand(['-js', '--user', 'lavin', '--pass', natsPassword])
-    .withExposedPorts({ container: 4222, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
-    .start();
+  return startOnFreePorts(async () =>
+    new GenericContainer(NATS_IMAGE)
+      .withCommand(['-js', '--user', 'lavin', '--pass', natsPassword])
+      .withExposedPorts({ container: 4222, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
+      .start(),
+  );
 }
 
 async function addRubikaAccount(tenant: string) {

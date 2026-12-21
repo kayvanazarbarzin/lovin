@@ -5,7 +5,7 @@
 // lets go without one, the fallback number (also 7100).
 import { setTimeout as sleep } from 'node:timers/promises';
 import { resolve } from 'node:path';
-import { freePort } from '@lavin/test-kit';
+import { freePort, startOnFreePorts } from '@lavin/test-kit';
 import { GenericContainer, Wait } from 'testcontainers';
 import { amiSecrets, type AmiPbx, type BotPbx } from './pbx.ts';
 
@@ -20,19 +20,21 @@ export async function startVoiceEdge(pbx: BotPbx, botPort: number): Promise<Voic
   const context = resolve(import.meta.dirname, '../../../../infra/compose/voice-edge');
   await GenericContainer.fromDockerfile(context).build(IMAGE, { deleteOnExit: false });
   const secrets = amiSecrets();
-  const edge = await new GenericContainer(IMAGE)
-    .withNetwork(pbx.network)
-    .withNetworkAliases('voice-edge')
-    .withEnvironment({
-      AMI_EVENTS_SECRET: secrets.events,
-      AMI_CONTROL_SECRET: secrets.control,
-      PBX_ADDRESS: 'pbx',
-      PBX_FALLBACK_EXTENSION: '7100',
-      VOICE_BOT_ADDRESS: `host.testcontainers.internal:${botPort}`,
-    })
-    .withExposedPorts({ container: 5038, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
-    .start();
+  const edge = await startOnFreePorts(async () =>
+    new GenericContainer(IMAGE)
+      .withNetwork(pbx.network)
+      .withNetworkAliases('voice-edge')
+      .withEnvironment({
+        AMI_EVENTS_SECRET: secrets.events,
+        AMI_CONTROL_SECRET: secrets.control,
+        PBX_ADDRESS: 'pbx',
+        PBX_FALLBACK_EXTENSION: '7100',
+        VOICE_BOT_ADDRESS: `host.testcontainers.internal:${botPort}`,
+      })
+      .withExposedPorts({ container: 5038, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
+      .start(),
+  );
   await sleep(3_000); // PJSIP finishes loading just after "Asterisk Ready".
   return {
     pbx: edge,

@@ -3,7 +3,7 @@
 // mailbox. Logins (SMTP AUTH and IMAP) are the full address with password `secret`. `inbox` reads a
 // mailbox through GreenMail's REST API, so tests need no IMAP client.
 import { GenericContainer, Wait, type StartedNetwork } from 'testcontainers';
-import { freePort } from './docker.ts';
+import { freePort, startOnFreePorts } from './docker.ts';
 
 export const GREENMAIL_IMAGE =
   'greenmail/standalone:2.1.15@sha256:309ba544ea482e5d4265d09921cdab07c8dad2cc4481d715c9b8ff5d3f0a149f';
@@ -19,30 +19,33 @@ export interface StartedGreenMail {
   stop(): Promise<void>;
 }
 
-async function startContainer(users: string[], options: GreenMailOptions) {
-  const logins = users.map((address) => address.replace('@', `:${GREENMAIL_PASSWORD}@`));
-  let image = new GenericContainer(GREENMAIL_IMAGE);
-  if (options.network)
-    image = image.withNetwork(options.network).withNetworkAliases(options.alias ?? 'mail');
-  return image
-    .withEnvironment({
-      GREENMAIL_OPTS: [
-        '-Dgreenmail.setup.test.smtp',
-        '-Dgreenmail.setup.test.imap',
-        '-Dgreenmail.setup.test.pop3',
-        '-Dgreenmail.hostname=0.0.0.0',
-        `-Dgreenmail.users=${logins.join(',')}`,
-        '-Dgreenmail.users.login=email',
-      ].join(' '),
-    })
-    .withExposedPorts(
-      { container: 3025, host: await freePort() },
-      { container: 3143, host: await freePort() },
-      { container: 3110, host: await freePort() },
-      { container: 8080, host: await freePort() },
-    )
-    .withWaitStrategy(Wait.forLogMessage(/Starting GreenMail API server/))
-    .start();
+function startContainer(users: string[], options: GreenMailOptions) {
+  // A new builder per attempt: withExposedPorts() adds to the bindings a builder already has.
+  return startOnFreePorts(async () => {
+    const logins = users.map((address) => address.replace('@', `:${GREENMAIL_PASSWORD}@`));
+    let image = new GenericContainer(GREENMAIL_IMAGE);
+    if (options.network)
+      image = image.withNetwork(options.network).withNetworkAliases(options.alias ?? 'mail');
+    return image
+      .withEnvironment({
+        GREENMAIL_OPTS: [
+          '-Dgreenmail.setup.test.smtp',
+          '-Dgreenmail.setup.test.imap',
+          '-Dgreenmail.setup.test.pop3',
+          '-Dgreenmail.hostname=0.0.0.0',
+          `-Dgreenmail.users=${logins.join(',')}`,
+          '-Dgreenmail.users.login=email',
+        ].join(' '),
+      })
+      .withExposedPorts(
+        { container: 3025, host: await freePort() },
+        { container: 3143, host: await freePort() },
+        { container: 3110, host: await freePort() },
+        { container: 8080, host: await freePort() },
+      )
+      .withWaitStrategy(Wait.forLogMessage(/Starting GreenMail API server/))
+      .start();
+  });
 }
 
 interface GreenMailOptions {

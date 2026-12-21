@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { asteriskAmiDriver } from '@lavin/cti-gateway';
-import { freePort } from '@lavin/test-kit';
+import { freePort, startOnFreePorts } from '@lavin/test-kit';
 import {
   GenericContainer,
   Network,
@@ -32,6 +32,8 @@ export interface AmiPbx {
   contexts: { inbound: string; outbound: string };
 }
 
+type AmiSecrets = ReturnType<typeof amiSecrets>;
+
 export const amiSecrets = () => ({ events: randomBytes(18).toString('base64url'), control: randomBytes(18).toString('base64url') });
 
 export interface BotPbx extends AmiPbx {
@@ -40,6 +42,22 @@ export interface BotPbx extends AmiPbx {
   /** Sends the caller to agent 101 (AMI Redirect by the channel's unique id); the PoC only. */
   handoff(request: HandoffRequest): Promise<void>;
   stop(): Promise<void>;
+}
+
+function startPbx(network: StartedNetwork, secrets: AmiSecrets, botPort: number) {
+  return startOnFreePorts(async () =>
+    new GenericContainer(IMAGE)
+      .withNetwork(network)
+      .withNetworkAliases('pbx')
+      .withEnvironment({
+        AMI_EVENTS_SECRET: secrets.events,
+        AMI_CONTROL_SECRET: secrets.control,
+        VOICE_BOT_ADDRESS: `host.testcontainers.internal:${botPort}`,
+      })
+      .withExposedPorts({ container: 5038, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
+      .start(),
+  );
 }
 
 /** The PBX reaches the bot listening on `botPort` of this host. */
@@ -51,17 +69,7 @@ export async function startBotPbx(botPort: number): Promise<BotPbx> {
   const secrets = amiSecrets();
   // root: SIPp's play_pcap_audio sends from a raw socket.
   const sipp = await new GenericContainer(IMAGE).withNetwork(network).withNetworkAliases('sipp').withUser('root').withCommand(['sipp']).start();
-  const pbx = await new GenericContainer(IMAGE)
-    .withNetwork(network)
-    .withNetworkAliases('pbx')
-    .withEnvironment({
-      AMI_EVENTS_SECRET: secrets.events,
-      AMI_CONTROL_SECRET: secrets.control,
-      VOICE_BOT_ADDRESS: `host.testcontainers.internal:${botPort}`,
-    })
-    .withExposedPorts({ container: 5038, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Asterisk Ready/))
-    .start();
+  const pbx = await startPbx(network, secrets, botPort);
   await sleep(3_000); // PJSIP finishes loading just after "Asterisk Ready".
   const control = { host: pbx.getHost(), port: pbx.getMappedPort(5038), username: 'lavin-control', secret: secrets.control };
   const driver = asteriskAmiDriver({ events: control, control });

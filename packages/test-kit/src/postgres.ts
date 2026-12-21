@@ -5,7 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import pg from 'pg';
-import { freePort } from './docker.ts';
+import { freePort, startOnFreePorts } from './docker.ts';
 
 export const POSTGRES_IMAGE =
   'pgvector/pgvector:0.8.7-pg16@sha256:484e838076e04939d27d3e176e91c86eea96236126023be8d3059761122e579f';
@@ -21,12 +21,14 @@ export interface LavinDatabase {
 export async function startLavinDatabase(
   customize: (container: PostgreSqlContainer) => PostgreSqlContainer = (container) => container,
 ): Promise<LavinDatabase> {
-  const container = await customize(
-    new PostgreSqlContainer(POSTGRES_IMAGE).withExposedPorts({
-      container: 5432,
-      host: await freePort(),
-    }),
-  ).start();
+  const container = await startOnFreePorts(async () =>
+    customize(
+      new PostgreSqlContainer(POSTGRES_IMAGE).withExposedPorts({
+        container: 5432,
+        host: await freePort(),
+      }),
+    ).start(),
+  );
   settleBeforeStop(container);
   const passwords = { migrator: secret(), app: secret() };
   await withClient({ connectionString: container.getConnectionUri() }, async (admin) => {

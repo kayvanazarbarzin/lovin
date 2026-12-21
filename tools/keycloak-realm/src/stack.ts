@@ -2,7 +2,7 @@
 // the realm in infra/keycloak/realm is applied by keycloak-config-cli exactly as compose does.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
-import { freePort } from '@lavin/test-kit';
+import { freePort, startOnFreePorts } from '@lavin/test-kit';
 import { keycloakDirectory } from '../../../packages/http/src/index.ts';
 import {
   GenericContainer,
@@ -162,7 +162,7 @@ async function sambaContainer(
 }
 
 async function startKeycloak(network: StartedNetwork, caPem: string, adminPassword: string) {
-  return (
+  return startOnFreePorts(async () =>
     new GenericContainer(KEYCLOAK_IMAGE)
       .withNetwork(network)
       .withNetworkAliases('keycloak')
@@ -182,7 +182,7 @@ async function startKeycloak(network: StartedNetwork, caPem: string, adminPasswo
       .withExposedPorts({ container: 8080, host: await freePort() })
       .withWaitStrategy(Wait.forLogMessage(/started in/))
       .withStartupTimeout(STARTUP_MS)
-      .start()
+      .start(),
   );
 }
 

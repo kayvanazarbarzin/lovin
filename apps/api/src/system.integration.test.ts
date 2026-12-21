@@ -14,6 +14,7 @@ import {
   createTestIssuer,
   disableRyukOnWindows,
   freePort,
+  startOnFreePorts,
   type LavinDatabase,
   type TestPerson,
 } from '@lavin/test-kit';
@@ -110,11 +111,13 @@ async function startApp(startedAt: Date) {
 }
 
 async function startEvents() {
-  nats = await new GenericContainer(NATS_IMAGE)
-    .withCommand(['-js'])
-    .withExposedPorts({ container: 4222, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
-    .start();
+  nats = await startOnFreePorts(async () =>
+    new GenericContainer(NATS_IMAGE)
+      .withCommand(['-js'])
+      .withExposedPorts({ container: 4222, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
+      .start(),
+  );
   const bus = await connectEventBus({ servers: `${nats.getHost()}:${nats.getMappedPort(4222)}` });
   await applyLogLevel(pool, app.log);
   const consumer = await consume({

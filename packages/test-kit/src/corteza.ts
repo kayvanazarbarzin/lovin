@@ -9,7 +9,7 @@ import {
   type StartedNetwork,
   type StartedTestContainer,
 } from 'testcontainers';
-import { freePort } from './docker.ts';
+import { freePort, startOnFreePorts } from './docker.ts';
 
 const CORTEZA =
   'cortezaproject/corteza:2024.9.10@sha256:03624fb33b18b6375b33c27a04ee01e2a9ae363c7592e9c86669125722733bb0';
@@ -31,19 +31,21 @@ async function cli(corteza: StartedTestContainer, args: string[]) {
 }
 
 async function startServer(network: StartedNetwork, password: string) {
-  return new GenericContainer(CORTEZA)
-    .withNetwork(network)
-    .withEnvironment({
-      DB_DSN: `postgres://postgres:${password}@corteza-db:5432/corteza?sslmode=disable`,
-      DOMAIN: 'localhost',
-      HTTP_WEBAPP_ENABLED: 'false',
-      ACTIONLOG_ENABLED: 'false',
-      AUTH_JWT_SECRET: randomBytes(32).toString('hex'),
-    })
-    .withExposedPorts({ container: 80, host: await freePort() })
-    .withWaitStrategy(Wait.forHttp('/healthcheck', 80).forStatusCode(200))
-    .withStartupTimeout(240_000)
-    .start();
+  return startOnFreePorts(async () =>
+    new GenericContainer(CORTEZA)
+      .withNetwork(network)
+      .withEnvironment({
+        DB_DSN: `postgres://postgres:${password}@corteza-db:5432/corteza?sslmode=disable`,
+        DOMAIN: 'localhost',
+        HTTP_WEBAPP_ENABLED: 'false',
+        ACTIONLOG_ENABLED: 'false',
+        AUTH_JWT_SECRET: randomBytes(32).toString('hex'),
+      })
+      .withExposedPorts({ container: 80, host: await freePort() })
+      .withWaitStrategy(Wait.forHttp('/healthcheck', 80).forStatusCode(200))
+      .withStartupTimeout(240_000)
+      .start(),
+  );
 }
 
 /** A super-admin service user and a 12 h JWT minted by the Corteza CLI. */

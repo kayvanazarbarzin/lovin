@@ -4,7 +4,7 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, openSync, writeFileSync } from 'node:fs';
-import { freePort } from '@lavin/test-kit';
+import { freePort, startOnFreePorts } from '@lavin/test-kit';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { GenericContainer, Wait } from 'testcontainers';
 import type { RealmStack } from '../../../../tools/keycloak-realm/src/stack.ts';
@@ -14,11 +14,13 @@ const VALKEY =
 
 export async function startValkey() {
   const password = randomBytes(24).toString('hex');
-  const container = await new GenericContainer(VALKEY)
-    .withCommand(['valkey-server', '--requirepass', password])
-    .withExposedPorts({ container: 6379, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
-    .start();
+  const container = await startOnFreePorts(async () =>
+    new GenericContainer(VALKEY)
+      .withCommand(['valkey-server', '--requirepass', password])
+      .withExposedPorts({ container: 6379, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
+      .start(),
+  );
   return {
     container,
     host: container.getHost(),

@@ -4,7 +4,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, openSync } from 'node:fs';
-import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
+import { disableRyukOnWindows, freePort, startOnFreePorts } from '@lavin/test-kit';
 import { expect, test, type Page } from '@playwright/test';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
@@ -22,11 +22,13 @@ test.describe.configure({ mode: 'serial' });
 
 async function startValkey() {
   const password = randomBytes(24).toString('hex');
-  valkey = await new GenericContainer(VALKEY)
-    .withCommand(['valkey-server', '--requirepass', password])
-    .withExposedPorts({ container: 6379, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
-    .start();
+  valkey = await startOnFreePorts(async () =>
+    new GenericContainer(VALKEY)
+      .withCommand(['valkey-server', '--requirepass', password])
+      .withExposedPorts({ container: 6379, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
+      .start(),
+  );
   return { host: valkey.getHost(), port: valkey.getMappedPort(6379), password };
 }
 

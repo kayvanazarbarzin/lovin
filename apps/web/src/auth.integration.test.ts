@@ -3,7 +3,7 @@
 // Browser-side checks (document.cookie/storage) need Playwright, not approved yet.
 import { randomBytes } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
-import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
+import { disableRyukOnWindows, freePort, startOnFreePorts } from '@lavin/test-kit';
 import { Redis } from 'ioredis';
 import { createRemoteJWKSet } from 'jose';
 import * as oidc from 'openid-client';
@@ -57,11 +57,13 @@ async function startBackchannelEndpoint(): Promise<number> {
 
 async function startValkey() {
   const password = randomBytes(24).toString('hex');
-  valkey = await new GenericContainer(VALKEY)
-    .withCommand(['valkey-server', '--requirepass', password])
-    .withExposedPorts({ container: 6379, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
-    .start();
+  valkey = await startOnFreePorts(async () =>
+    new GenericContainer(VALKEY)
+      .withCommand(['valkey-server', '--requirepass', password])
+      .withExposedPorts({ container: 6379, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
+      .start(),
+  );
   redis = new Redis({ host: valkey.getHost(), port: valkey.getMappedPort(6379), password });
 }
 

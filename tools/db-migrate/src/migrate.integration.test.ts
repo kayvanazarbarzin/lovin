@@ -4,7 +4,7 @@ import { appendFile, cp, mkdtemp, readdir } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
+import { disableRyukOnWindows, freePort, startOnFreePorts } from '@lavin/test-kit';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from './index.ts';
@@ -54,9 +54,11 @@ async function bootstrap(): Promise<void> {
 }
 
 beforeAll(async () => {
-  container = await new PostgreSqlContainer(IMAGE)
-    .withExposedPorts({ container: 5432, host: await freePort() })
-    .start();
+  container = await startOnFreePorts(async () =>
+    new PostgreSqlContainer(IMAGE)
+      .withExposedPorts({ container: 5432, host: await freePort() })
+      .start(),
+  );
   await bootstrap();
 }, 180_000);
 

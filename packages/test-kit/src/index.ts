@@ -1,4 +1,4 @@
-export { disableRyukOnWindows, freePort } from './docker.ts';
+export { disableRyukOnWindows, freePort, startOnFreePorts } from './docker.ts';
 export {
   createPerson,
   createTestIssuer,

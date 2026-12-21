@@ -8,6 +8,7 @@ import {
   freePort,
   MIGRATIONS_DIR,
   startLavinDatabase,
+  startOnFreePorts,
   withClient,
   type LavinDatabase,
 } from '@lavin/test-kit';
@@ -40,11 +41,13 @@ let tenant: string;
 
 async function startCache() {
   const password = randomBytes(24).toString('hex');
-  cacheContainer = await new GenericContainer(VALKEY)
-    .withCommand(['valkey-server', '--requirepass', password])
-    .withExposedPorts({ container: 6379, host: await freePort() })
-    .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
-    .start();
+  cacheContainer = await startOnFreePorts(async () =>
+    new GenericContainer(VALKEY)
+      .withCommand(['valkey-server', '--requirepass', password])
+      .withExposedPorts({ container: 6379, host: await freePort() })
+      .withWaitStrategy(Wait.forLogMessage(/Ready to accept connections/))
+      .start(),
+  );
   cache = new Redis({
     host: cacheContainer.getHost(),
     port: cacheContainer.getMappedPort(6379),

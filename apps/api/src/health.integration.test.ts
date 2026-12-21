@@ -2,7 +2,7 @@
 import { emptyAccess } from '@lavin/authz';
 import { connect, type NatsConnection } from '@nats-io/transport-node';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
+import { disableRyukOnWindows, freePort, startOnFreePorts } from '@lavin/test-kit';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
@@ -26,14 +26,18 @@ let app: FastifyInstance;
 
 beforeAll(async () => {
   [postgres, natsServer] = await Promise.all([
-    new PostgreSqlContainer(PG_IMAGE)
-      .withExposedPorts({ container: 5432, host: await freePort() })
-      .start(),
-    new GenericContainer(NATS_IMAGE)
-      .withCommand(['-js'])
-      .withExposedPorts({ container: 4222, host: await freePort() })
-      .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
-      .start(),
+    startOnFreePorts(async () =>
+      new PostgreSqlContainer(PG_IMAGE)
+        .withExposedPorts({ container: 5432, host: await freePort() })
+        .start(),
+    ),
+    startOnFreePorts(async () =>
+      new GenericContainer(NATS_IMAGE)
+        .withCommand(['-js'])
+        .withExposedPorts({ container: 4222, host: await freePort() })
+        .withWaitStrategy(Wait.forLogMessage(/Server is ready/))
+        .start(),
+    ),
   ]);
   pool = new pg.Pool({
     connectionString: postgres.getConnectionUri(),
