@@ -1,11 +1,14 @@
 // One contact (T-539): its fields, the 360 timeline (calls, cases, messages, deals, tasks,
-// meetings — each item in its own source's scope) and, with the edit grant, the edit form.
+// meetings — each item in its own source's scope) and, with the edit grant, the edit form. With
+// `cti.call.dial` the caller can schedule a call to the contact's phone (T-585).
 // Outside the caller's scope the API answers 404 and the page shows "forbidden".
 import { notFound } from 'next/navigation';
 import { accountOptions, loadRecord, loadTimeline } from '../../../../../features/crm/load.ts';
 import type { CrmRecord } from '../../../../../features/crm/model.ts';
 import { RecordFields, RecordHeader, Timeline } from '../../../../../features/crm/RecordDetail.tsx';
 import { RecordForm } from '../../../../../features/crm/RecordForm.tsx';
+import { knownNumber } from '../../../../../features/cti/schedule-call-model.ts';
+import { ScheduleCall } from '../../../../../features/cti/ScheduleCall.tsx';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import type { Session } from '../../../../../lib/auth/store.ts';
 import { UUID } from '../../../../../lib/api-call.ts';
@@ -35,6 +38,7 @@ export default async function ContactPage(props: {
   const [record, me] = await Promise.all([loadRecord(session, 'contacts', id), loadMe()]);
   if (!record) return <Forbidden title="crm.contacts.title" />;
   const canEdit = allows(me?.permissions ?? {}, 'crm.contact.edit');
+  const canDial = allows(me?.permissions ?? {}, 'cti.call.dial');
   const [account, timeline, accounts] = await Promise.all([
     linkedAccount(session, record),
     loadTimeline(session, id, typeof cursor === 'string' ? cursor : undefined),
@@ -48,6 +52,9 @@ export default async function ContactPage(props: {
       <RecordHeader kind="contacts" record={record} t={t} />
       <RecordFields kind="contacts" record={record} account={account} t={t} locale={locale} />
       <Timeline items={timeline?.items ?? []} next={next} t={t} locale={locale} />
+      {canDial ? (
+        <ScheduleCall number={knownNumber(record.phone)} related={{ type: 'contact', id }} />
+      ) : null}
       {canEdit ? (
         <RecordForm kind="contacts" record={record} {...(accounts ? { accounts } : {})} />
       ) : null}

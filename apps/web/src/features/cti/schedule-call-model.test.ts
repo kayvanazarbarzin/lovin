@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { problemKey } from '../../lib/problems.ts';
+import {
+  knownNumber,
+  phoneNumber,
+  SCHEDULE_PROBLEMS,
+  scheduleBody,
+} from './schedule-call-model.ts';
+
+const CONTACT = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const related = { type: 'contact', id: CONTACT } as const;
+/** Any instant of 1405-12-29 in Tehran, as the date picker gives it. */
+const ESFAND_29 = '2027-03-20T12:00:00.000Z';
+const NOW = Date.parse('2027-03-19T00:00:00.000Z');
+const DAY = 24 * 3600 * 1000;
+
+describe('scheduled call form', () => {
+  it('turns a Persian number, a Jalali day and a Tehran time into the API body', () => {
+    const form = { number: '۰۹۱۲ (۱۲۳) ۴۵-۶۷', day: ESFAND_29, time: '10:30' };
+    expect(scheduleBody(form, related, NOW)).toEqual({
+      ok: true,
+      body: {
+        to: '09121234567',
+        at: '2027-03-20T07:00:00.000Z',
+        related_type: 'contact',
+        related_id: CONTACT,
+      },
+    });
+  });
+
+  it('keeps a leading plus, star and hash like the API', () => {
+    expect(phoneNumber(' +98 21-8888 ')).toBe('+98218888');
+    expect(phoneNumber('*101#')).toBe('*101#');
+  });
+
+  it('does not start the form with a masked phone', () => {
+    expect(knownNumber('۰۹۱۲۱۲۳۴۵۶۷')).toBe('۰۹۱۲۱۲۳۴۵۶۷');
+    expect(knownNumber('*******4567')).toBeNull();
+    expect(knownNumber(undefined)).toBeNull();
+  });
+
+  it('refuses a bad number, a missing day or time, a past time and a time 30 days ahead', () => {
+    const good = { number: '101', day: ESFAND_29, time: '10:30' };
+    const check = (change: Partial<typeof good>, now = NOW) =>
+      scheduleBody({ ...good, ...change }, related, now);
+    expect(check({ number: '' })).toEqual({ ok: false, problem: 'cti.schedule.problem.number' });
+    expect(check({ number: '1' }).ok).toBe(false);
+    expect(check({ number: '0912abc' }).ok).toBe(false);
+    expect(check({ number: `${'1'.repeat(20)}${' '.repeat(50)}` }).ok).toBe(false);
+    expect(check({ day: '' })).toEqual({ ok: false, problem: 'cti.schedule.problem.when' });
+    expect(check({ time: '25:00' })).toEqual({ ok: false, problem: 'cti.schedule.problem.when' });
+    const after = Date.parse('2027-03-20T07:00:00.000Z');
+    expect(check({}, after)).toEqual({ ok: false, problem: 'cti.schedule.problem.past' });
+    const tooEarly = Date.parse('2027-03-20T07:00:00.000Z') - 30 * DAY;
+    expect(check({}, tooEarly)).toEqual({ ok: false, problem: 'cti.schedule.problem.tooFar' });
+    expect(check({}, tooEarly + 1).ok).toBe(true);
+  });
+
+  it('names the refusals of the API', () => {
+    const conflict = { status: 409, code: 'NO_EXTENSION' };
+    expect(problemKey(SCHEDULE_PROBLEMS, conflict)).toBe('cti.schedule.problem.noExtension');
+    const off = { status: 404, code: 'FEATURE_DISABLED' };
+    expect(problemKey(SCHEDULE_PROBLEMS, off)).toBe('cti.schedule.problem.off');
+    expect(problemKey(SCHEDULE_PROBLEMS, { status: 403, code: 'X' })).toBe('common.forbidden');
+  });
+});
