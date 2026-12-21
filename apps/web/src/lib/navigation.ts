@@ -26,6 +26,7 @@ export const NAVIGATION: readonly NavigationItem[] = [
   { href: '/sales/erp-writes', label: 'nav.erpWrites', permission: 'sales.erp_write.approve' },
   { href: '/ai/chat', label: 'nav.aiChat', permission: 'ai.chat.use' },
   { href: '/knowledge', label: 'nav.knowledge', permission: 'ai.knowledge.view' },
+  { href: '/cti/scheduled', label: 'cti.scheduled.mine', permission: 'cti.call.dial' },
   { href: '/cti/supervisor', label: 'cti.supervisor.title', permission: 'cti.supervise.monitor' },
   { href: '/cti/transcripts', label: 'callTranscript.title', permission: 'cti.recording.view' },
   { href: '/meetings', label: 'meeting.title', permission: 'meeting.room.join' },

@@ -5,6 +5,7 @@
 // a second click on the same form is the same request and the phone rings once.
 import { formatDate } from '@lavin/i18n';
 import { Button, Input, JalaliDatePicker } from '@lavin/ui';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { scheduleCall } from '../../app/(app)/cti/schedule-actions.ts';
 import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
@@ -24,6 +25,7 @@ interface Props {
 function useSchedule(props: Props) {
   const t = useT();
   const locale = useLocale();
+  const router = useRouter();
   const [form, setForm] = useState<ScheduleForm>({
     number: props.number ?? '',
     day: '',
@@ -45,6 +47,7 @@ function useSchedule(props: Props) {
     if (!outcome.ok) return setNotice({ kind: 'alert', key: outcome.problem });
     const when = formatDate(new Date(outcome.at), { locale, withTime: true });
     setNotice({ kind: 'status', text: t('cti.schedule.done', { number: outcome.to, when }) });
+    router.refresh(); // the list of booked calls under the form (T-591)
   }
   return { form, change, notice, busy, submit };
 }

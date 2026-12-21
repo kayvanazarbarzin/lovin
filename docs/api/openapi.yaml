@@ -2370,6 +2370,19 @@ paths:
         '409': { description: 'NO_EXTENSION (کاربر extension ندارد) یا IDEMPOTENCY_KEY_REUSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /cti/calls/scheduled:
+    get:
+      tags: [cti]
+      summary: تماس‌های زمان‌بندی‌شدهٔ خود کاربر (T-591)
+      description: >-
+        فقط تماس‌هایی که خود کاربر ثبت کرده است: همهٔ تماس‌های در انتظار (requested) و تماس‌هایی که در ۷ روز گذشته
+        سررسید داشته‌اند، به ترتیب زمان؛ حداکثر ۲۰۰ مورد. با related_type و related_id (هر دو با هم) فقط تماس‌های یک رکورد.
+      x-permission: cti.call.dial
+      x-feature: feature.cti.queues
+      parameters:
+        - { name: related_type, in: query, schema: { type: string } }
+        - { name: related_id, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/ScheduledCall' } } } } } } }
     post:
       tags: [cti]
       summary: تماس زمان‌بندی‌شده از extension خود کاربر؛ همان درخواست click-to-call با due_at (T-520، CTI-007)
@@ -2394,6 +2407,21 @@ paths:
       responses:
         '202': { description: ثبت شد, content: { application/json: { schema: { $ref: '#/components/schemas/DialRequest' } } } }
         '409': { description: 'NO_EXTENSION یا IDEMPOTENCY_KEY_REUSED', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /cti/calls/scheduled/{id}/cancel:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    post:
+      tags: [cti]
+      summary: لغو تماس زمان‌بندی‌شده‌ای که خود کاربر ثبت کرده (requested → cancelled؛ T-591)
+      description: >-
+        تماس کاربر دیگر یا تماس بی‌زمان (click-to-call) پیدا نمی‌شود (404). تماسی که cti-gateway برداشته یا تمام شده
+        لغو نمی‌شود (409 INVALID_TRANSITION).
+      x-permission: cti.call.dial
+      x-feature: feature.cti.queues
+      responses:
+        '200': { description: لغو شد, content: { application/json: { schema: { $ref: '#/components/schemas/ScheduledCall' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: INVALID_TRANSITION (دیگر در انتظار نیست), content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
   /cti/calls/active:
     get:
@@ -9170,8 +9198,18 @@ components:
       required: [id, status]
       properties:
         id: { type: string, format: uuid }
-        status: { type: string, enum: [requested, dialing, sent, failed, expired] }
+        status: { type: string, enum: [requested, dialing, sent, failed, expired, cancelled] }
         due_at: { type: string, format: date-time, nullable: true, description: فقط تماس زمان‌بندی‌شده }
+    ScheduledCall:
+      type: object
+      required: [id, number, status, due_at, related_type, related_id]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        status: { type: string, enum: [requested, dialing, sent, failed, expired, cancelled] }
+        due_at: { type: string, format: date-time }
+        related_type: { type: string, nullable: true }
+        related_id: { type: string, nullable: true }
     ActiveCall:
       type: object
       required: [id, direction, extension, agent_user_id, agent_name, started_at, answered_at]

@@ -33,6 +33,7 @@ const RESOURCES: [prefix: string, params: Record<string, string>][] = [
   ['/inbox/conversations/{id}', { id: 'conversation' }],
   ['/cti/connections/{id}', { id: 'ctiConnection' }],
   ['/cti/agents/{id}', { id: 'member' }],
+  ['/cti/calls/scheduled/{id}', { id: 'scheduledCall' }],
   ['/cti/calls/{id}', { id: 'call' }],
   ['/cti/recordings/{id}', { id: 'recording' }],
   ['/cti/transcripts/{id}', { id: 'callTranscript' }],

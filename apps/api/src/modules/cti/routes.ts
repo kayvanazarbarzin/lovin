@@ -19,6 +19,7 @@ import { handoffRoutes, handoffTurn } from './handoff-routes.ts';
 import { monitorRoutes } from './monitor-routes.ts';
 import { queueRoutes } from './queue-routes.ts';
 import { recordingRoutes, type RecordingDeps } from './recordings.ts';
+import { scheduledCallRoutes } from './scheduled-calls.ts';
 import { streamScreenPops } from './stream.ts';
 
 const call = z.object({
@@ -113,6 +114,7 @@ export function ctiRoutes(options: CtiOptions): FastifyPluginAsyncZod {
     });
     await app.register(extensionRoutes(options));
     await app.register(dialRoutes(options));
+    await app.register(scheduledCallRoutes(options));
     await app.register(queueRoutes(options));
     await app.register(monitorRoutes(options));
     await app.register(handoffRoutes(options));

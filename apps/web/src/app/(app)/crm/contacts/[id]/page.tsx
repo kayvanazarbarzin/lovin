@@ -8,7 +8,7 @@ import type { CrmRecord } from '../../../../../features/crm/model.ts';
 import { RecordFields, RecordHeader, Timeline } from '../../../../../features/crm/RecordDetail.tsx';
 import { RecordForm } from '../../../../../features/crm/RecordForm.tsx';
 import { knownNumber } from '../../../../../features/cti/schedule-call-model.ts';
-import { ScheduleCall } from '../../../../../features/cti/ScheduleCall.tsx';
+import { ScheduleCallPanel } from '../../../../../features/cti/ScheduleCallPanel.tsx';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import type { Session } from '../../../../../lib/auth/store.ts';
 import { UUID } from '../../../../../lib/api-call.ts';
@@ -53,7 +53,11 @@ export default async function ContactPage(props: {
       <RecordFields kind="contacts" record={record} account={account} t={t} locale={locale} />
       <Timeline items={timeline?.items ?? []} next={next} t={t} locale={locale} />
       {canDial ? (
-        <ScheduleCall number={knownNumber(record.phone)} related={{ type: 'contact', id }} />
+        <ScheduleCallPanel
+          session={session}
+          number={knownNumber(record.phone)}
+          related={{ type: 'contact', id }}
+        />
       ) : null}
       {canEdit ? (
         <RecordForm kind="contacts" record={record} {...(accounts ? { accounts } : {})} />

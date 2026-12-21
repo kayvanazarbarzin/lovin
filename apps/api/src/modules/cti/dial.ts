@@ -3,6 +3,7 @@
 // it through the connection's control account. One row per (user, Idempotency-Key), so a retried
 // request returns the first request and the phone rings once. POST /cti/calls/scheduled (T-520,
 // behind `feature.cti.queues`) is the same request with `due_at`: the gateway dials it once then.
+// Its booker lists and cancels it through scheduled-calls.ts (T-591).
 import { randomUUID } from 'node:crypto';
 import type { Access } from '@lavin/authz';
 import { normalizePersian } from '@lavin/i18n';
@@ -40,7 +41,7 @@ const scheduledBody = body.extend({
 });
 const accepted = z.object({
   id: z.guid(),
-  status: z.enum(['requested', 'dialing', 'sent', 'failed', 'expired']),
+  status: z.enum(['requested', 'dialing', 'sent', 'failed', 'expired', 'cancelled']),
   due_at: z.string().nullable().optional(),
 });
 type Accepted = z.infer<typeof accepted>;

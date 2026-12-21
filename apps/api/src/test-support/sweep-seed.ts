@@ -7,6 +7,7 @@ import { recordAggregateId } from '@lavin/crm-adapter';
 import { rubricSchema } from '@lavin/eval-service';
 import type pg from 'pg';
 import { type Add, type Ids, inserter, type Victim } from './sweep-insert.ts';
+import { seedCalls } from './sweep-seed-calls.ts';
 import { seedContent } from './sweep-seed-content.ts';
 
 export async function seedVictim(db: pg.Pool, victim: Victim): Promise<Ids> {
@@ -16,7 +17,7 @@ export async function seedVictim(db: pg.Pool, victim: Victim): Promise<Ids> {
   Object.assign(ids, await seedChannels(add, victim));
   Object.assign(
     ids,
-    await seedCalls(add),
+    await seedCalls(add, victim),
     await seedCrm(add, victim),
     await seedMeeting(add, victim),
   );
@@ -112,45 +113,6 @@ async function seedChannels(add: Add, victim: Victim): Promise<Ids> {
       status: 'delivered',
     }),
   };
-}
-
-async function seedCalls(add: Add): Promise<Ids> {
-  const ctiConnection = await add('call.pbx_connection', {
-    name: 'مرکز',
-    host: 'pbx.example',
-    port: 5038,
-  });
-  const call = await add('call.call', {
-    connection_id: ctiConnection,
-    linkedid: 'sweep.1',
-    direction: 'inbound',
-    started_at: new Date(),
-  });
-  const recording = await add('call.recording', {
-    call_id: call,
-    storage: 'pbx',
-    locator: 'sweep.wav',
-    retain_until: new Date(Date.now() + 86_400_000),
-  });
-  const callTranscript = await add('call.transcript', {
-    recording_id: recording,
-    call_id: call,
-    status: 'review',
-    current_version: 1,
-  });
-  const segments = JSON.stringify([{ start: 0, end: 1, text: 'سلام' }]);
-  const version = { transcript_id: callTranscript, number: 1, segments, origin: 'stt' };
-  await add('call.transcript_version', version, 'transcript_id');
-  const callAnalysis = await add('call.analysis', {
-    transcript_id: callTranscript,
-    call_id: call,
-    status: 'done',
-    transcript_version: 1,
-    summary: 'احوال‌پرسی',
-    sentiment: 'neutral',
-    complaint: true,
-  });
-  return { ctiConnection, call, recording, callTranscript, callAnalysis };
 }
 
 async function seedCrm(add: Add, victim: Victim): Promise<Ids> {
