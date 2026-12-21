@@ -4,6 +4,10 @@ The AI gateway hands jobs over as directories under STT_JOBS_DIR: `audio.wav` (P
 16 kHz), then `job.json`. The runner takes a job by creating `taken` exclusively, transcribes it
 and writes `result.json` atomically. One job at a time, oldest first; the model is loaded once from
 STT_MODEL_DIR (mounted read-only, never downloaded here). Logs carry no audio or text.
+
+Decoding keeps faster-whisper's temperature fallback: a segment whose beam-search text looks wrong
+(repetitive or unlikely) is decoded again by sampling. The sampler is seeded before every job
+(T-590), so the same audio always gives the same text, here and in the CI WER check.
 """
 import json
 import math
@@ -14,6 +18,7 @@ import types
 import wave
 from pathlib import Path
 
+import ctranslate2
 import numpy as np
 
 # faster-whisper imports PyAV (which bundles linked FFmpeg libraries) only to decode files. The
@@ -30,6 +35,7 @@ DEVICE = os.environ.get('STT_DEVICE', 'cpu')
 COMPUTE_TYPE = os.environ.get('STT_COMPUTE_TYPE', 'int8')
 # T-532: the voice bot waits on every turn, so it scans more often (STT_POLL_SECONDS=0.02).
 POLL_SECONDS = float(os.environ.get('STT_POLL_SECONDS', '0.25'))
+SAMPLING_SEED = 1
 
 
 class BadAudio(Exception):
@@ -54,6 +60,7 @@ def read_samples(path: Path) -> np.ndarray:
 
 def transcribe(model: WhisperModel, samples: np.ndarray) -> list:
     """Segments in order; a start never goes before the previous end, so times only grow."""
+    ctranslate2.set_random_seed(SAMPLING_SEED)
     segments, _ = model.transcribe(samples, language='fa', beam_size=5)
     result, previous_end = [], 0.0
     for segment in segments:

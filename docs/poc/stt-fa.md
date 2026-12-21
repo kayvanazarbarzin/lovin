@@ -14,7 +14,7 @@
 ## Setup
 
 - **Host:** Intel Core i7-12700H (14 cores, 20 threads), 32 GB RAM, Windows 11. CPU only, 8 threads.
-- **Engine:** faster-whisper 1.2.1, CTranslate2 4.9.2 and PyAV 19.1. Decoding: int8, beam 5, language `fa`, no VAD and no prompt.
+- **Engine:** faster-whisper 1.2.1, CTranslate2 4.9.2 and PyAV 19.1. Decoding: int8, beam 5, language `fa`, no VAD and no prompt; faster-whisper's temperature fallback (sampling when the beam-search text looks repetitive or unlikely) stays on, with the sampler seeded before every job since T-590, so the same audio gives the same text and the WER check no longer drifts between runs.
 - **Audio decoder:** the script decodes the audio itself. faster-whisper's `decode_audio` passes `metadata_errors`, an argument that PyAV 19 removed.
 - **Normalisation:** applied to both the reference and the model output before scoring:
   - ي and ى → ی, ك → ک, ة → ه, أ and إ → ا, ؤ → و;
