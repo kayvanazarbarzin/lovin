@@ -99,7 +99,7 @@ async function intakeLead(options: CrmOptions, access: Access, input: LeadCreate
   };
   const fields = { ...createFields(input), consent_id: consentId };
   const placement = input.account_id
-    ? await placementFor(options.pool, access.tenantId, input.account_id)
+    ? await placementFor(options.pool, access.tenantId, input.account_id, 'lead')
     : null;
   if (!placement) return options.crm.create(access, 'lead', fields, owner);
   const placed = placementAccess(access.tenantId, 'lead', placement);

@@ -170,7 +170,7 @@ export async function createDeal(
   };
   const fields = newDealFields(input, { pipeline, version: published.version });
   const placement = input.account_id
-    ? await placementFor(options.pool, access.tenantId, input.account_id)
+    ? await placementFor(options.pool, access.tenantId, input.account_id, 'deal')
     : null;
   const creator = placement ? placementAccess(access.tenantId, 'deal', placement) : access;
   const record = await options.crm.create(creator, 'deal', fields, placement ?? owner);

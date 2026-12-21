@@ -37,7 +37,10 @@ export function scopeQuery(access: Access, permission: string): string | null {
   return clauses.length ? `${tenant} AND ((${clauses.join(') OR (')}))` : null;
 }
 
-function restrictionAllows(restriction: Restriction, access: Access, record: CrmRecord): boolean {
+/** What a scope check reads of a record: where it sits and who owns it. */
+export type RecordSeat = Pick<CrmRecord, 'tenantId' | 'teamId' | 'businessUnitId' | 'ownerUserId'>;
+
+function restrictionAllows(restriction: Restriction, access: Access, record: RecordSeat): boolean {
   if (restriction.scope === 'team')
     return record.teamId !== null && restriction.ids.includes(record.teamId);
   if (restriction.scope === 'business_unit')
@@ -45,7 +48,7 @@ function restrictionAllows(restriction: Restriction, access: Access, record: Crm
   return access.userId !== null && record.ownerUserId === access.userId;
 }
 
-export function inScope(access: Access, permission: string, record: CrmRecord): boolean {
+export function inScope(access: Access, permission: string, record: RecordSeat): boolean {
   if (record.tenantId !== access.tenantId) return false;
   return (grantsOf(access, permission) ?? []).some((grant) =>
     grant.every((restriction) => restrictionAllows(restriction, access, record)),

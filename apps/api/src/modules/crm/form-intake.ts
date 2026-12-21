@@ -1,6 +1,7 @@
 // Lead intake from a public lead form (T-321, SALE-001): the same Corteza write, idempotency and
 // `lead.created.v1` as POST /leads, without a signed-in user. The system acts with one grant
-// (create leads in the campaign's business unit); the lead goes to the campaign's owner and team.
+// (create leads in the campaign's business unit); the lead goes to the campaign's owner and team,
+// or only to the team when that owner may not read it, e.g. disabled since (T-587).
 // Consent is recorded per address the person gave (email → channel email, phone → sms) with the
 // form's consent text as evidence, so later marketing on that channel can rely on it.
 import type { Access } from '@lavin/authz';
@@ -10,6 +11,7 @@ import { recordCreation } from './intake.ts';
 import { recordLeadConsent } from './lead-consent.ts';
 import { createFields, toLead } from './lead.ts';
 import type { CrmOptions } from './options.ts';
+import { profileMayOwn } from './owner-check.ts';
 import type { LeadCreate } from './schema.ts';
 
 export interface FormLead {
@@ -40,6 +42,14 @@ function formAccess(input: FormLead): Access {
   };
 }
 
+/** The campaign's owner and team, without the owner when they may not read the lead. */
+async function formOwner(pool: Pool, input: FormLead) {
+  const { owner } = input;
+  const seat = { tenantId: input.tenantId, ...owner };
+  const keeps = await profileMayOwn(pool, 'crm.lead.view', seat, owner.ownerUserId);
+  return keeps ? owner : { ...owner, ownerUserId: '' };
+}
+
 /** One consent row per address (none given → one row for the form itself); the first id. */
 function recordFormConsent(pool: Pool, input: FormLead) {
   const evidence = { lead_form_id: input.form.id, consent_text: input.form.consentText };
@@ -58,7 +68,8 @@ async function createRecord(options: CrmOptions, input: FormLead, access: Access
   };
   const consentId = await recordFormConsent(options.pool, input);
   const fields = { ...createFields(lead), consent_id: consentId };
-  const record = await options.crm.create(access, 'lead', fields, input.owner);
+  const owner = await formOwner(options.pool, input);
+  const record = await options.crm.create(access, 'lead', fields, owner);
   if (!record) throw new Error('lead form grant does not cover its own business unit');
   return record;
 }

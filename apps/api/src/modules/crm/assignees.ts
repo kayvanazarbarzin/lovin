@@ -1,15 +1,15 @@
 // GET /crm/assignees (T-540): who a lead can be handed to — active people in the teams that the
 // caller's `crm.lead.assign` grant covers (team, business unit or the whole tenant; an own-only
 // grant gives just the caller). With `lead_id` (T-584) only those who, as that lead's owner, would
-// have it in their `crm.lead.view` scope; their Access is loaded as a background job's is, from
-// their direct bindings and the groups of their last sync or login. Without it the list is not
-// filtered: meeting participants use it too. PATCH /leads/{id} checks `owner_id` the same way.
-import { loadAccess, scopeFilter, type Access } from '@lavin/authz';
-import { inScope, recordIdOf, type CrmRecord } from '@lavin/crm-adapter';
+// have it in their `crm.lead.view` scope (`owner-check.ts`). Without it the list is not filtered:
+// meeting participants use it too. PATCH /leads/{id} checks `owner_id` the same way.
+import { scopeFilter, type Access } from '@lavin/authz';
+import { recordIdOf, type CrmRecord } from '@lavin/crm-adapter';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { sendDenied } from '../../deny.ts';
 import type { CrmOptions } from './options.ts';
+import { mayOwn } from './owner-check.ts';
 
 type Person = { id: string; name: string; subject: string };
 
@@ -43,19 +43,10 @@ async function assignable(options: CrmOptions, access: Access, only?: string) {
   return rows;
 }
 
-/** Whether `person`, once the lead's owner, would have it in their `crm.lead.view` scope. */
-async function mayRead(options: CrmOptions, lead: CrmRecord, person: Person) {
-  const access = await loadAccess(options.pool, {
-    kind: 'user',
-    tenantId: lead.tenantId,
-    subject: person.subject,
-    groups: [],
-  });
-  return inScope(access, 'crm.lead.view', { ...lead, ownerUserId: person.id });
-}
-
 async function readers(options: CrmOptions, lead: CrmRecord, people: Person[]) {
-  const allowed = await Promise.all(people.map((person) => mayRead(options, lead, person)));
+  const allowed = await Promise.all(
+    people.map((person) => mayOwn(options.pool, 'crm.lead.view', lead, person)),
+  );
   return people.filter((_, index) => allowed[index]);
 }
 

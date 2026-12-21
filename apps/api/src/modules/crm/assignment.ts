@@ -3,13 +3,21 @@
 // decides its team, and its owner when the rule names one (else it waits in the team's queue).
 // The record is then created under a grant limited to that team: the rule, approved by a second
 // admin, decides where it goes, not the creator's scope. A later reassignment by someone with the
-// assign grant wins.
+// assign grant wins. The rule's owner must be able to read what they get (T-587): the setting test
+// refuses one who cannot read that team's leads and deals, and one who lost that right since (or
+// was disabled) is left out, so the record waits in the team's queue.
 import type { Access } from '@lavin/authz';
 import { recordIdOf, type CrmRepository } from '@lavin/crm-adapter';
-import { activeVersion, ASSIGNMENT_RULES_KEY, assignmentRulesSchema } from '@lavin/settings';
+import {
+  activeVersion,
+  ASSIGNMENT_RULES_KEY,
+  assignmentRulesSchema,
+  type AssignmentRule,
+} from '@lavin/settings';
 import type { Pool } from 'pg';
 import { groupsOf } from './group-accounts.ts';
 import { missingGroups } from './group-lookup.ts';
+import { profileMayOwn, type Seat } from './owner-check.ts';
 
 export interface Placement {
   group: string;
@@ -24,27 +32,35 @@ async function activeRules(pool: Pool, tenantId: string) {
   return parsed.success ? parsed.data.rules : [];
 }
 
+/** The rule team's seat; null when the team is gone. */
+async function teamSeat(pool: Pool, tenantId: string, teamId: string): Promise<Seat | null> {
+  const { rows } = await pool.query<{ business_unit_id: string | null }>(
+    'SELECT business_unit_id FROM orgs.team WHERE tenant_id = $1 AND id = $2',
+    [tenantId, teamId],
+  );
+  return rows[0] ? { tenantId, teamId, businessUnitId: rows[0].business_unit_id } : null;
+}
+
 /** Where a new record for the account goes by the rules; null when no rule takes it. */
 export async function placementFor(
   pool: Pool,
   tenantId: string,
   accountId: string,
+  entity: 'lead' | 'deal',
 ): Promise<Placement | null> {
   const rules = await activeRules(pool, tenantId);
   if (!rules.length) return null;
   const groups = new Set(await groupsOf(pool, tenantId, accountId));
   const rule = rules.find((item) => groups.has(item.group));
-  if (!rule) return null;
-  const { rows } = await pool.query<{ business_unit_id: string | null }>(
-    'SELECT business_unit_id FROM orgs.team WHERE tenant_id = $1 AND id = $2',
-    [tenantId, rule.team_id],
-  );
-  if (!rows[0]) return null;
+  const seat = rule ? await teamSeat(pool, tenantId, rule.team_id) : null;
+  if (!rule || !seat) return null;
+  const owner = rule.owner_user_id ?? '';
+  const keeps = owner !== '' && (await profileMayOwn(pool, `crm.${entity}.view`, seat, owner));
   return {
     group: rule.group,
     teamId: rule.team_id,
-    ownerUserId: rule.owner_user_id ?? '',
-    businessUnitId: rows[0].business_unit_id,
+    ownerUserId: keeps ? owner : '',
+    businessUnitId: seat.businessUnitId,
   };
 }
 
@@ -89,6 +105,19 @@ export function assignmentRulesTest(pool: Pool) {
     );
     if (rows[0]?.teams) return { ok: false as const, reason: 'unknown_team' };
     if (rows[0]?.owners) return { ok: false as const, reason: 'owner_not_in_team' };
+    if (await ownerCannotRead(pool, input.tenantId, rules))
+      return { ok: false as const, reason: 'owner_cannot_read' };
     return { ok: true as const };
   };
+}
+
+/** Whether some rule's owner could not read a lead or deal the rule puts in its team. */
+async function ownerCannotRead(pool: Pool, tenantId: string, rules: AssignmentRule[]) {
+  for (const rule of rules) {
+    const seat = rule.owner_user_id ? await teamSeat(pool, tenantId, rule.team_id) : null;
+    if (!rule.owner_user_id || !seat) continue;
+    for (const permission of ['crm.lead.view', 'crm.deal.view'])
+      if (!(await profileMayOwn(pool, permission, seat, rule.owner_user_id))) return true;
+  }
+  return false;
 }
