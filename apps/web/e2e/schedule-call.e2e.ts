@@ -2,8 +2,10 @@
 // PBX), with `feature.cti.queues` on. A support supervisor with extension 101 opens a contact whose
 // phone was typed with Persian digits: the form starts with it, a time yesterday is refused on the
 // page and nothing is written, and tomorrow 10:30 Tehran is booked once although the button is
-// double-clicked. On a case page the number is typed and the booking points at the case. A viewer
-// of the same contact, without `cti.call.dial`, has no form. axe finds nothing on either page.
+// double-clicked. On a case page without a contact the number is typed and the booking points at
+// the case; a case linked to the contact shows it as a link and starts the form with its phone
+// (T-588). A viewer of the same contact, without `cti.call.dial`, has no form. axe finds nothing on
+// either page.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -44,8 +46,9 @@ let base: string;
 let org: Organization;
 const supervisor: RealmUser = { username: 'super1', password: randomBytes(12).toString('hex') };
 const viewer: RealmUser = { username: 'viewer1', password: randomBytes(12).toString('hex') };
-const contact = { name: 'نسرین کاظمی', phone: '۰۹۱۲ ۱۲۳ ۴۵۶۷', id: '' };
+const contact = { name: 'نسرین کاظمی', phone: '۰۹۱۲ ۱۲۳ ۴۵۶۷', id: '', ref: '' };
 const caseId = randomUUID();
+const linkedCaseId = randomUUID();
 const DAY = 24 * 3600 * 1000;
 
 test.describe.configure({ mode: 'serial' });
@@ -90,6 +93,7 @@ async function seedContact() {
   const record = await backend.repository.crm.create(access, 'contact', fields, owner);
   if (!record) throw new Error('contact not created');
   contact.id = recordAggregateId(org.tenant, 'contact', record.id);
+  contact.ref = record.id;
 }
 
 test.beforeAll(async () => {
@@ -122,6 +126,12 @@ test.beforeAll(async () => {
     `INSERT INTO care.ticket (id, tenant_id, title, source, status, team_id, business_unit_id)
      VALUES ($1, $2, 'قطعی سرویس', 'phone', 'new', $3, $4)`,
     [caseId, org.tenant, org.teamA, org.unit],
+  );
+  await pool.query(
+    `INSERT INTO care.ticket (id, tenant_id, title, source, status, team_id, business_unit_id,
+                              crm_contact_id)
+     VALUES ($1, $2, 'پیگیری قرارداد', 'phone', 'new', $3, $4, $5)`,
+    [linkedCaseId, org.tenant, org.teamA, org.unit, contact.ref],
   );
   const name = 'schedule-call';
   web = await startWeb({ port, base, realm, cache: valkey, apiUrl: backend.api.url, name });
@@ -230,6 +240,18 @@ test('books a call back from a case with a typed number', async ({ page }) => {
     related_id: caseId,
     due_at: tomorrow.due,
   });
+  await expectNoAxeViolations(page);
+});
+
+test("links the case's contact and starts the form with its phone", async ({ page }) => {
+  test.setTimeout(180_000);
+  await signIn(page, `${base}/support/cases/${linkedCaseId}`, realm, supervisor);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('پیگیری قرارداد');
+  const link = page.getByRole('link', { name: contact.name });
+  await expect(link).toHaveAttribute('href', `/crm/contacts/${contact.id}`);
+  await untilHydrated(page.getByRole('button', { name: 'زمان‌بندی', exact: true }));
+  const form = page.getByRole('form', { name: 'زمان‌بندی تماس' });
+  await expect(form.getByLabel('شماره', { exact: true })).toHaveValue(contact.phone);
   await expectNoAxeViolations(page);
 });
 

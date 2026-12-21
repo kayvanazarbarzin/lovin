@@ -34,6 +34,8 @@ export interface Case {
   source: (typeof SOURCES)[number];
   source_ref: string | null;
   crm_contact_id: string | null;
+  /** The contact's Lavin id (T-588), for the contact page and API. */
+  contact_id: string | null;
   team_id: string | null;
   assignee_id: string | null;
   consent_id: string | null;

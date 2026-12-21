@@ -1,7 +1,8 @@
 // Parts of the case page (T-550): its header and fields — status, severity, source, assignee, SLA
 // due (red once passed on an open case), consent and recording references, and the resolution of
 // a closed case. Times are shown in the user's calendar, stored as UTC by the API. A caller who may
-// hear call recordings gets the player instead of the recording's id (T-571).
+// hear call recordings gets the player instead of the recording's id (T-571). The case's contact
+// links to the contact page when the caller may read it (T-588).
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi } from '@lavin/ui';
 import type { ReactNode } from 'react';
@@ -49,6 +50,18 @@ export interface RecordingAccess {
   download: boolean;
 }
 
+/** The case's contact, when it has one the caller may read. */
+export type CaseContact = { id: string; name: string } | null;
+
+function ContactLink({ contact }: { contact: CaseContact }) {
+  if (!contact) return <>—</>;
+  return (
+    <a href={`/crm/contacts/${contact.id}`} className="text-brand-700 underline">
+      <bdi>{contact.name}</bdi>
+    </a>
+  );
+}
+
 function Recording({ id, access }: { id: string | null; access: RecordingAccess }) {
   if (!id || !access.play) return reference(id);
   return <RecordingPlayer id={id} canDownload={access.download} />;
@@ -58,6 +71,7 @@ export function CaseFields(props: {
   item: Case;
   assignee: string;
   recording: RecordingAccess;
+  contact: CaseContact;
   t: Translate;
   locale: Locale;
 }) {
@@ -70,6 +84,9 @@ export function CaseFields(props: {
         {item.severity ? t(`support.case.severity.${item.severity}`) : '—'}
       </Row>
       <Row label={t('support.case.source')}>{t(`support.case.source.${item.source}`)}</Row>
+      <Row label={t('support.case.contact')}>
+        <ContactLink contact={props.contact} />
+      </Row>
       <Row label={t('support.case.assignee')}>{props.assignee}</Row>
       <Row label={t('support.case.slaDue')}>
         <SlaDue item={item} t={t} locale={locale} />

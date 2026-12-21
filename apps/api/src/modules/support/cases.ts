@@ -1,8 +1,10 @@
 // Case read model and lifecycle rules (E09.F1, T-120). Statuses: new → assigned (process start or
 // assignment) → investigating/responded (process work) → awaiting_supervisor (SLA escalation) →
 // closed. Every row is read inside the caller's scope for the permission at hand; out of scope
-// looks exactly like a missing case.
+// looks exactly like a missing case. `contact_id` (T-588) is the Lavin id of the contact whose
+// Corteza ref the case holds, so the case page can link it; the contact API checks its own scope.
 import { scopeFilter, type Access } from '@lavin/authz';
+import { recordAggregateId } from '@lavin/crm-adapter';
 import type { ClientBase, Pool } from 'pg';
 import { z } from 'zod';
 import { cursorAt, encodeCursor, type TimeCursor } from '../../time-cursor.ts';
@@ -26,6 +28,7 @@ export const caseView = z.object({
   source: z.string(),
   source_ref: z.string().nullable(),
   crm_contact_id: z.string().nullable(),
+  contact_id: z.guid().nullable(),
   team_id: z.guid().nullable(),
   assignee_id: z.guid().nullable(),
   consent_id: z.guid().nullable(),
@@ -40,7 +43,8 @@ export const caseView = z.object({
 export type CaseView = z.infer<typeof caseView>;
 
 type Instant = 'sla_due_at' | 'created_at' | 'closed_at';
-type CaseRow = Omit<CaseView, 'number' | 'version' | Instant> & {
+type CaseRow = Omit<CaseView, 'number' | 'version' | 'contact_id' | Instant> & {
+  tenant_id: string;
   number: string;
   version: string;
   sla_due_at: Date | null;
@@ -51,7 +55,7 @@ type CaseRow = Omit<CaseView, 'number' | 'version' | Instant> & {
 
 export type CasePermission = 'support.case.view' | 'support.case.assign' | 'support.case.close';
 
-const COLUMNS = `id, number, title, status, severity, source, source_ref, crm_contact_id, team_id,
+const COLUMNS = `id, tenant_id, number, title, status, severity, source, source_ref, crm_contact_id, team_id,
   assignee_id, consent_id, recording_id, resolution, sla_due_at, version, created_at, closed_at,
   process_instance_id`;
 
@@ -80,10 +84,20 @@ export async function findCase(
   return rows[0];
 }
 
+/** The contact's Lavin id; null without a contact or for a ref that is not a Corteza record id. */
+function contactIdOf(tenantId: string, crmContactId: string | null) {
+  try {
+    return crmContactId ? recordAggregateId(tenantId, 'contact', crmContactId) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function toCaseView(row: CaseRow): CaseView {
-  const { process_instance_id: _engine, ...rest } = row;
+  const { process_instance_id: _engine, tenant_id: tenantId, ...rest } = row;
   return {
     ...rest,
+    contact_id: contactIdOf(tenantId, row.crm_contact_id),
     number: Number(row.number),
     version: Number(row.version),
     sla_due_at: row.sla_due_at?.toISOString() ?? null,

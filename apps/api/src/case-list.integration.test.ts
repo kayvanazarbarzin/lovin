@@ -2,11 +2,13 @@
 // only the caller's scope (an agent their own cases, a supervisor their team's, another team's
 // supervisor only theirs), pages newest first with a cursor and filters by status; a role without
 // support.case.view gets 403 and a forged cursor 400. The `sla.due` job keeps the due instant it
-// computes on the case, and the case API returns it.
+// computes on the case, and the case API returns it. T-588: a case holding a contact's Corteza ref
+// gives that contact's Lavin id as `contact_id`; no ref or a ref that is not a record id gives null.
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
+import { recordAggregateId } from '@lavin/crm-adapter';
 import {
   createPerson,
   createTestIssuer,
@@ -150,5 +152,23 @@ describe('GET /cases (T-550)', () => {
     const listed = (await call(org.people.agent, 'GET', '/cases')).body.items ?? [];
     const due = Object.fromEntries(listed.map((item) => [item.id, item.sla_due_at]));
     expect(due).toMatchObject({ [cases.a2]: slaDueAt, [cases.a3]: null });
+  });
+
+  it("gives the Lavin id of the case's contact (T-588)", async () => {
+    const contactOf = async (crmContactId: string) => {
+      const body = { title: 'تماس مشتری', source: 'phone', crm_contact_id: crmContactId };
+      const created = await call(org.people.agent, 'POST', '/cases', body);
+      expect(created.status).toBe(201);
+      const id = String(created.body['id']);
+      const read = await call(org.people.agent, 'GET', `/cases/${id}`);
+      const listed = (await call(org.people.agent, 'GET', '/cases')).body.items ?? [];
+      const item = listed.find((entry) => entry.id === id) as Record<string, unknown> | undefined;
+      return [read.body['contact_id'], item?.['contact_id']];
+    };
+    const lavinId = recordAggregateId(tenant, 'contact', '123456789');
+    expect(await contactOf('123456789')).toEqual([lavinId, lavinId]);
+    expect(await contactOf('not-a-record')).toEqual([null, null]);
+    const plain = await call(org.people.agent, 'GET', `/cases/${cases.a2}`);
+    expect(plain.body).toMatchObject({ crm_contact_id: null, contact_id: null });
   });
 });

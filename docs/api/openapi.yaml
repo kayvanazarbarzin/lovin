@@ -9208,6 +9208,7 @@ components:
         source: { type: string }
         source_ref: { type: [string, 'null'] }
         crm_contact_id: { type: [string, 'null'] }
+        contact_id: { type: [string, 'null'], format: uuid, description: 'شناسهٔ لاوینِ مخاطبی که crm_contact_id به آن اشاره دارد (برای GET /contacts/{id})؛ بدون مخاطب یا با ارجاعی که شناسهٔ رکورد Corteza نیست null (T-588)' }
         team_id: { type: [string, 'null'], format: uuid }
         assignee_id: { type: [string, 'null'], format: uuid }
         consent_id: { type: [string, 'null'], format: uuid }
