@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   monthName,
   periodLabel,
+  QUOTA_PROBLEMS,
+  territoryChoices,
   typedNumber,
   validPeriod,
   validQuota,
@@ -39,5 +41,26 @@ describe('quota model', () => {
     expect(validTerritory({ name: 'تهران', group_ids: [id] })).toBe(true);
     expect(validTerritory({ name: ' ', group_ids: [id] })).toBe(false);
     expect(validTerritory({ name: 'تهران', group_ids: [id, id] })).toBe(false);
+  });
+
+  it("offers the group list plus the edited territory's own groups once", () => {
+    const other = '00000000-0000-4000-8000-000000000002';
+    const groups = [{ id, name: 'تهران' }];
+    expect(territoryChoices(groups, null)).toEqual(groups);
+    const territory = {
+      id: other,
+      name: 'قلمرو',
+      version: 1,
+      groups: [
+        { id, key: 'tehran', name: 'تهران' },
+        { id: other, key: 'karaj', name: 'کرج' },
+      ],
+    };
+    expect(territoryChoices(groups, territory)).toEqual([...groups, { id: other, name: 'کرج' }]);
+    expect(territoryChoices([], territory).map((group) => group.name)).toEqual(['تهران', 'کرج']);
+  });
+
+  it('names a stale version in words', () => {
+    expect(QUOTA_PROBLEMS.VERSION_CONFLICT).toBe('quota.problem.stale');
   });
 });

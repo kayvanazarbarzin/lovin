@@ -2,6 +2,7 @@
 // `feature.sales.forecast` on: an administrator makes a territory from a customer group, gives the
 // team a monthly quota and the territory a quarterly one (both labelled in Jalali), is refused an
 // overlapping quota and the deletion of a territory that still has a quota. axe finds nothing.
+// T-594: the administrator renames the territory and adds a group; a stale version is refused.
 import type { ChildProcess } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { quotaRoutes } from '@lavin/api';
@@ -25,7 +26,7 @@ let base: string;
 
 test.describe.configure({ mode: 'serial' });
 
-/** The break-glass user as super_admin, one customer group and the feature flag on. */
+/** The break-glass user as super_admin, two customer groups and the feature flag on. */
 async function seed() {
   const org = await seedOrganization(pool, realm.secrets.tenantId);
   const { rows } = await pool.query<{ id: string }>(
@@ -41,7 +42,7 @@ async function seed() {
   );
   await pool.query(
     `INSERT INTO sale.customer_group (tenant_id, key, name, kind)
-     VALUES ($1, 'tehran', 'مشتریان تهران', 'manual')`,
+     VALUES ($1, 'tehran', 'مشتریان تهران', 'manual'), ($1, 'karaj', 'مشتریان کرج', 'manual')`,
     [org.tenant],
   );
   await syncDefinitions(pool, CATALOG);
@@ -133,4 +134,48 @@ test('territories and quotas with Jalali periods, overlaps refused', async ({ pa
   await expect(page.getByText('این قلمرو سهمیهٔ فعال دارد و حذف نمی‌شود.')).toBeVisible();
   await page.getByRole('button', { name: 'حذف تیم: تیم الف' }).click();
   await expect(page.getByRole('cell', { name: 'مهر ۱۴۰۵', exact: true })).toHaveCount(0);
+});
+
+test('a territory is renamed and given another group; a stale version is refused', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/admin/settings/quotas`, realm);
+  await page.goto(`${base}/admin/settings/quotas?year=1405`);
+  await page.waitForLoadState('networkidle');
+
+  await page.getByRole('button', { name: 'ویرایش قلمرو تهران' }).click();
+  const form = page.getByRole('form', { name: 'ویرایش قلمرو قلمرو تهران' });
+  await expect(form.getByLabel('نام قلمرو')).toHaveValue('قلمرو تهران');
+  await expect(form.getByLabel('مشتریان تهران')).toBeChecked();
+  await expect(form.getByLabel('مشتریان کرج')).not.toBeChecked();
+  await expectNoAxeViolations(page);
+  await form.getByLabel('نام قلمرو').fill('قلمرو تهران بزرگ');
+  await form.getByLabel('مشتریان کرج').check();
+  await form.getByRole('button', { name: 'ذخیره' }).click();
+
+  const fresh = page.getByRole('form', { name: 'قلمرو تازه' });
+  await expect(fresh.getByRole('status')).toHaveText('قلمرو ذخیره شد.');
+  await expect(page.getByRole('cell', { name: 'قلمرو تهران بزرگ', exact: true })).toBeVisible();
+  const groups = page.getByRole('cell', { name: 'مشتریان تهران، مشتریان کرج', exact: true });
+  await expect(groups).toBeVisible();
+  // The territory's quarterly quota names its owner from the territory as it is now.
+  await expect(
+    page.getByRole('cell', { name: 'قلمرو: قلمرو تهران بزرگ', exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole('button', { name: 'ویرایش قلمرو تهران بزرگ' }).click();
+  const again = page.getByRole('form', { name: 'ویرایش قلمرو قلمرو تهران بزرگ' });
+  await pool.query(
+    `UPDATE sale.territory SET version = version + 1 WHERE name = 'قلمرو تهران بزرگ'`,
+  );
+  await again.getByLabel('نام قلمرو').fill('قلمرو غرب');
+  await again.getByRole('button', { name: 'ذخیره' }).click();
+  await expect(again.getByRole('alert')).toHaveText(
+    'این مورد در این فاصله تغییر کرده است. صفحه را دوباره باز کنید و دوباره تلاش کنید.',
+  );
+  await again.getByRole('button', { name: 'انصراف' }).click();
+  await expect(fresh.getByLabel('نام قلمرو')).toHaveValue('');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('cell', { name: 'قلمرو غرب', exact: true })).toHaveCount(0);
 });

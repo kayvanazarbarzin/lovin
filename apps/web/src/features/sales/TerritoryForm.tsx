@@ -1,15 +1,20 @@
 'use client';
-// New territory (T-503): a name and one or more customer groups; and the delete button of a
-// territory or quota row. The API decides; a refusal is shown in words next to the control.
+// New or edited territory (T-503, T-594): a name and one or more customer groups; and the delete
+// button of a territory or quota row. The API decides; a refusal is shown in words next to the
+// control.
 import type { MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useId, useState, type ReactNode } from 'react';
-import { createTerritory, removeItem } from '../../app/(app)/admin/settings/quotas/actions.ts';
+import {
+  createTerritory,
+  removeItem,
+  updateTerritory,
+} from '../../app/(app)/admin/settings/quotas/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
 import { problemKey } from '../../lib/problems.ts';
 import { Notice, type Message } from '../crm/Notice.tsx';
 import { useT } from '../shell/LocaleProvider.tsx';
-import { QUOTA_PROBLEMS } from './quota-model.ts';
+import { QUOTA_PROBLEMS, type GroupChoice, type Territory } from './quota-model.ts';
 
 /** Runs one server action at a time and keeps its outcome line (`done` on success, if given). */
 export function useAction() {
@@ -23,24 +28,28 @@ export function useAction() {
     else setMessage(done ? { key: done, error: false } : null);
     return result.ok;
   }
-  return { message, busy, run };
+  return { message, busy, run, clear: () => setMessage(null) };
 }
+
+export type Action = ReturnType<typeof useAction>;
 
 export function FormFrame(props: {
   title: string;
   submit: string;
   busy: boolean;
   message: Message;
-  onSubmit: () => void;
+  onSubmit: (form: HTMLFormElement) => void;
+  onCancel?: (() => void) | undefined;
   children: ReactNode;
 }) {
+  const t = useT();
   const heading = useId();
   return (
     <form
       aria-labelledby={heading}
       onSubmit={(event) => {
         event.preventDefault();
-        props.onSubmit();
+        props.onSubmit(event.currentTarget);
       }}
       className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >
@@ -48,68 +57,96 @@ export function FormFrame(props: {
         {props.title}
       </h3>
       {props.children}
-      <div>
+      <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={props.busy}>
           {props.submit}
         </Button>
+        {props.onCancel ? (
+          <Button type="button" variant="secondary" onClick={props.onCancel}>
+            {t('common.cancel')}
+          </Button>
+        ) : null}
       </div>
       <Notice message={props.message} />
     </form>
   );
 }
 
-function GroupChoices(props: {
-  groups: { id: string; name: string }[];
-  chosen: string[];
-  onChange: (chosen: string[]) => void;
-}) {
+/** Uncontrolled inputs, read on submit, so a new key starts them afresh. */
+function TerritoryFields(props: { groups: GroupChoice[]; editing: Territory | null }) {
   const t = useT();
-  const toggle = (id: string, on: boolean) =>
-    props.onChange(on ? [...props.chosen, id] : props.chosen.filter((item) => item !== id));
+  const chosen = new Set(props.editing?.groups.map((group) => group.id));
   return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="text-sm font-medium text-ink">{t('quota.territory.groups')}</legend>
-      {props.groups.map((group) => (
-        <label key={group.id} className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={props.chosen.includes(group.id)}
-            onChange={(event) => toggle(group.id, event.target.checked)}
-          />
-          {group.name}
-        </label>
-      ))}
-    </fieldset>
+    <>
+      <Input
+        label={t('quota.territory.name')}
+        name="name"
+        defaultValue={props.editing?.name ?? ''}
+        maxLength={120}
+        required
+      />
+      <fieldset className="flex flex-col gap-1">
+        <legend className="text-sm font-medium text-ink">{t('quota.territory.groups')}</legend>
+        {props.groups.map((group) => (
+          <label key={group.id} className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              name="group"
+              value={group.id}
+              defaultChecked={chosen.has(group.id)}
+            />
+            {group.name}
+          </label>
+        ))}
+      </fieldset>
+    </>
   );
 }
 
-export function TerritoryForm({ groups }: { groups: { id: string; name: string }[] }) {
+/** The create or edit call for the values in the form. */
+function territorySave(form: HTMLFormElement, editing: Territory | null) {
+  const data = new FormData(form);
+  const input = {
+    name: String(data.get('name') ?? ''),
+    group_ids: data.getAll('group').map(String),
+  };
+  return editing
+    ? () => updateTerritory({ id: editing.id, version: editing.version }, input)
+    : () => createTerritory(input);
+}
+
+export function TerritoryForm(props: {
+  groups: GroupChoice[];
+  editing: Territory | null;
+  action: Action;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
   const t = useT();
-  const [name, setName] = useState('');
-  const [chosen, setChosen] = useState<string[]>([]);
-  const { message, busy, run } = useAction();
-  async function submit() {
-    const action = () => createTerritory({ name, group_ids: chosen });
-    if (!(await run(action, 'quota.territory.created'))) return;
-    setName('');
-    setChosen([]);
+  const { editing, action } = props;
+  const [saves, setSaves] = useState(0);
+  async function submit(form: HTMLFormElement) {
+    const done = editing ? 'quota.territory.saved' : 'quota.territory.created';
+    if (!(await action.run(territorySave(form, editing), done))) return;
+    setSaves((count) => count + 1);
+    props.onDone();
   }
   return (
     <FormFrame
-      title={t('quota.territory.new')}
-      submit={t('quota.territory.create')}
-      busy={busy}
-      message={message}
-      onSubmit={() => void submit()}
+      title={
+        editing ? t('quota.territory.editing', { name: editing.name }) : t('quota.territory.new')
+      }
+      submit={editing ? t('common.save') : t('quota.territory.create')}
+      busy={action.busy}
+      message={action.message}
+      onSubmit={(form) => void submit(form)}
+      onCancel={editing ? props.onCancel : undefined}
     >
-      <Input
-        label={t('quota.territory.name')}
-        value={name}
-        maxLength={120}
-        required
-        onChange={(event) => setName(event.target.value)}
+      <TerritoryFields
+        key={`${editing?.id ?? 'new'}-${saves}`}
+        groups={props.groups}
+        editing={editing}
       />
-      <GroupChoices groups={groups} chosen={chosen} onChange={setChosen} />
     </FormFrame>
   );
 }

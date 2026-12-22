@@ -26,6 +26,11 @@ export interface Territory {
   version: number;
 }
 
+export interface GroupChoice {
+  id: string;
+  name: string;
+}
+
 export interface Quota {
   id: string;
   owner_type: OwnerType;
@@ -62,6 +67,7 @@ export const QUOTA_PROBLEMS: Readonly<Record<string, MessageKey>> = {
   TERRITORY_NAME_TAKEN: 'quota.problem.nameTaken',
   TERRITORY_IN_USE: 'quota.problem.inUse',
   UNKNOWN_GROUP: 'quota.problem.unknownGroup',
+  VERSION_CONFLICT: 'quota.problem.stale',
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -95,6 +101,17 @@ export function validQuota(input: QuotaInput) {
     input.target_amount > 0 &&
     input.target_amount <= 1e15
   );
+}
+
+/**
+ * The groups a territory form offers: the caller's group list, plus the edited territory's own
+ * groups the list lacks (a manager without `crm.group.view` has no list but may still rename).
+ */
+export function territoryChoices(groups: GroupChoice[], editing: Territory | null) {
+  const own = (editing?.groups ?? []).filter(
+    (group) => !groups.some((item) => item.id === group.id),
+  );
+  return [...groups, ...own.map((group) => ({ id: group.id, name: group.name }))];
 }
 
 export function validTerritory(input: { name: string; group_ids: string[] }) {

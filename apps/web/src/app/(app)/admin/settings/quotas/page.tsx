@@ -1,10 +1,10 @@
 // Sales quotas and territories (T-503, SALE-010): territories (sets of customer groups) and the
-// quotas of one Jalali year inside the user's team scope; making and deleting follow
-// `sales.quota.manage`. While the tenant's `feature.sales.forecast` flag is off the page says so.
+// quotas of one Jalali year inside the user's team scope; making, editing territories (T-594) and
+// deleting follow `sales.quota.manage`. While the tenant's `feature.sales.forecast` flag is off the page says so.
 import { jalaliOf, type Locale, type Translate } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { QuotaForm } from '../../../../../features/sales/QuotaForm.tsx';
-import { loadQuotaPage, type QuotaPageData } from '../../../../../features/sales/quota-load.ts';
+import { loadQuotaPage } from '../../../../../features/sales/quota-load.ts';
 import {
   amountText,
   periodLabel,
@@ -12,7 +12,8 @@ import {
   yearText,
   type Quota,
 } from '../../../../../features/sales/quota-model.ts';
-import { RemoveButton, TerritoryForm } from '../../../../../features/sales/TerritoryForm.tsx';
+import { TerritoryAdmin } from '../../../../../features/sales/TerritoryAdmin.tsx';
+import { RemoveButton } from '../../../../../features/sales/TerritoryForm.tsx';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import { getLocale, getT } from '../../../../../lib/locale.ts';
 import { loadMe } from '../../../../../lib/me.ts';
@@ -21,42 +22,6 @@ import { requireSession } from '../../../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
 const cell = 'p-2 text-start align-top';
-
-function TerritoryTable(props: { data: QuotaPageData; t: Translate; manage: boolean }) {
-  const { data, t } = props;
-  if (!data.territories.length) return <p className="text-sm">{t('quota.territory.empty')}</p>;
-  return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="border-b border-line">
-          <th className={cell}>{t('quota.territory.name')}</th>
-          <th className={cell}>{t('quota.territory.groups')}</th>
-          {props.manage ? <th className={cell}>{t('quota.actions')}</th> : null}
-        </tr>
-      </thead>
-      <tbody>
-        {data.territories.map((territory) => (
-          <tr key={territory.id} className="border-b border-line">
-            <td className={cell}>{territory.name}</td>
-            <td className={cell}>
-              {territory.groups.map((group) => group.name).join(t('common.listSeparator'))}
-            </td>
-            {props.manage ? (
-              <td className={cell}>
-                <RemoveButton
-                  kind="territories"
-                  id={territory.id}
-                  version={territory.version}
-                  name={territory.name}
-                />
-              </td>
-            ) : null}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
 
 function QuotaRow(props: { quota: Quota; t: Translate; locale: Locale; manage: boolean }) {
   const { quota, t, locale } = props;
@@ -148,11 +113,7 @@ export default async function QuotasPage(props: { searchParams: Promise<{ year?:
             <h2 id="territories" className="text-lg font-semibold">
               {t('quota.territories')}
             </h2>
-            <TerritoryTable data={data} t={t} manage={manage} />
-            {manage && data.groups.length ? <TerritoryForm groups={data.groups} /> : null}
-            {manage && !data.groups.length ? (
-              <p className="text-sm text-muted">{t('quota.territory.noGroups')}</p>
-            ) : null}
+            <TerritoryAdmin territories={data.territories} groups={data.groups} manage={manage} />
           </section>
           <section className="flex flex-col gap-3" aria-labelledby="quotas">
             <h2 id="quotas" className="text-lg font-semibold">

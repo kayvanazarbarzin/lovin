@@ -28,6 +28,22 @@ export async function createTerritory(input: {
   return refreshed(callApi('/sales/territories', post(input)));
 }
 
+/** Renames a territory or replaces its groups at the version the page showed (stale → 412). */
+export async function updateTerritory(
+  target: { id: string; version: number },
+  input: { name: string; group_ids: string[] },
+): Promise<Outcome<Territory>> {
+  const shaped = UUID.test(target.id) && Number.isSafeInteger(target.version);
+  if (!shaped || !validTerritory(input)) return invalid;
+  return refreshed(
+    callApi(`/sales/territories/${target.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'if-match': `"${target.version}"` },
+      body: JSON.stringify(input),
+    }),
+  );
+}
+
 export async function createQuota(input: QuotaInput): Promise<Outcome<Quota>> {
   if (!validQuota(input)) return invalid;
   return refreshed(callApi('/sales/quotas', post(input)));
