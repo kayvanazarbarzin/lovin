@@ -2,8 +2,10 @@
 // (each with its `source`). A marketing intake (web form, website or chat, or with campaign/UTM
 // data) needs a consent record. With an Idempotency-Key, the key is claimed before the Corteza
 // write, so retries and concurrent duplicates create one lead.
+// The creator owns a lead that no assignment rule places only when they may read it (T-595): a
+// role that enters leads but cannot see them (e.g. `cti_operator`) leaves it in its team.
 import type { Access } from '@lavin/authz';
-import { recordIdOf } from '@lavin/crm-adapter';
+import { inScope, recordIdOf } from '@lavin/crm-adapter';
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
@@ -92,11 +94,12 @@ async function intakeLead(options: CrmOptions, access: Access, input: LeadCreate
       })
     : undefined;
   const teamId = access.teamIds[0] ?? null;
-  const owner = {
-    teamId,
-    ownerUserId: access.userId ?? '',
-    businessUnitId: await businessUnitOf(options.pool, access, teamId),
-  };
+  const seat = { teamId, businessUnitId: await businessUnitOf(options.pool, access, teamId) };
+  const creator = access.userId ?? '';
+  const reads =
+    creator !== '' &&
+    inScope(access, 'crm.lead.view', { tenantId: access.tenantId, ...seat, ownerUserId: creator });
+  const owner = { ...seat, ownerUserId: reads ? creator : '' };
   const fields = { ...createFields(input), consent_id: consentId };
   const placement = input.account_id
     ? await placementFor(options.pool, access.tenantId, input.account_id, 'lead')

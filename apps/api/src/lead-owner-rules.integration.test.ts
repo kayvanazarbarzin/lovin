@@ -3,7 +3,8 @@
 // migrated Lavin DB with the real permission matrix: the setting test refuses a rule owner whose
 // lead grant is bound to another team; a rule owner disabled after approval is left out, so the
 // next lead and deal wait in the rule's team; a form lead whose campaign owner is disabled has no
-// owner but keeps the team.
+// owner but keeps the team. T-595: a lead entered by a role that cannot read leads (`cti_operator`)
+// has no owner and waits in the creator's team; a sales agent still owns the lead they enter.
 import { randomUUID } from 'node:crypto';
 import { activeVersion, ASSIGNMENT_RULES_KEY, PIPELINES_KEY } from '@lavin/settings';
 import { createPerson, disableRyukOnWindows, type TestPerson } from '@lavin/test-kit';
@@ -44,6 +45,8 @@ const leftMarketer = await person('marketing_manager', {
   type: 'business_unit',
   id: businessUnitId,
 });
+const callCenter = await person('cti_operator');
+const seller = await person('sales_agent');
 const disable = (who: TestPerson) =>
   pool.query("UPDATE orgs.user_profile SET status = 'disabled' WHERE id = $1", [who.id]);
 
@@ -129,5 +132,18 @@ describe('T-587 owners set by assignment rules and lead forms', () => {
     expect(await formLead(marketer)).toMatchObject({ team_id: teamA, owner_id: marketer.id });
     await disable(leftMarketer);
     expect(await formLead(leftMarketer)).toMatchObject({ team_id: teamA, owner_id: null });
+  });
+});
+
+describe('T-595 the creator owns a lead only when they may read it', () => {
+  it('a call-center operator leaves the lead in the team, a sales agent owns theirs', async () => {
+    const entered = await call(callCenter, 'POST /leads', { full_name: 'تماس', source: 'phone' });
+    expect([entered.status, entered.body]).toMatchObject([201, { team_id: teamA, owner_id: null }]);
+    const seen = await call(manager, `GET /leads/${String(entered.body['id'])}`);
+    expect([seen.status, seen.body]).toMatchObject([200, { team_id: teamA, owner_id: null }]);
+    const own = await call(seller, 'POST /leads', { full_name: 'فروش', source: 'manual' });
+    expect([own.status, own.body]).toMatchObject([201, { team_id: teamA, owner_id: seller.id }]);
+    const mine = await call(seller, `GET /leads/${String(own.body['id'])}`);
+    expect(mine.status).toBe(200);
   });
 });
