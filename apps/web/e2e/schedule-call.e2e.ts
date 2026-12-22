@@ -5,8 +5,9 @@
 // double-clicked. On a case page without a contact the number is typed and the booking points at
 // the case; a case linked to the contact shows it as a link and starts the form with its phone
 // (T-588). The booked call is listed under the form and cancelled there, and «my scheduled calls»
-// lists both calls with the record each came from (T-591). A viewer of the same contact, without
-// `cti.call.dial`, has no form and no list. axe finds nothing on any of these pages.
+// lists both calls with the record each came from (T-591). «Call now» on the contact page asks for
+// one call to its phone at once although double-clicked (T-600). A viewer of the same contact,
+// without `cti.call.dial`, has no form and no list. axe finds nothing on any of these pages.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -190,12 +191,12 @@ const dialRequests = async () =>
       extension: string;
       related_type: string;
       related_id: string;
-      due_at: Date;
+      due_at: Date | null;
     }>(
       `SELECT number, extension, related_type, related_id, due_at
          FROM call.dial_request ORDER BY requested_at`,
     )
-  ).rows.map((row) => ({ ...row, due_at: row.due_at.toISOString() }));
+  ).rows.map((row) => ({ ...row, due_at: row.due_at?.toISOString() ?? null }));
 
 test('books a call to the contact once, after refusing a time in the past', async ({ page }) => {
   test.setTimeout(300_000);
@@ -293,12 +294,31 @@ test('lists my scheduled calls with the record each was booked from', async ({ p
   await expectNoAxeViolations(page);
 });
 
+test('calls the contact now, once although double-clicked', async ({ page }) => {
+  test.setTimeout(180_000);
+  await signIn(page, `${base}/crm/contacts/${contact.id}`, realm, supervisor);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(contact.name);
+  const form = page.getByRole('form', { name: 'تماس فوری' });
+  const submit = form.getByRole('button', { name: 'تماس بگیر' });
+  await untilHydrated(submit);
+  await expect(form.getByLabel('شماره', { exact: true })).toHaveValue(contact.phone);
+  await submit.dblclick();
+  const done = 'درخواست تماس با 09121234567 ثبت شد؛ تلفن داخلی شما به‌زودی زنگ می‌خورد.';
+  await expect(form.getByText(done)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const now = (await dialRequests()).filter((row) => row.due_at === null);
+  const own = { number: '09121234567', extension: '101', related_id: contact.id };
+  expect(now).toEqual([{ ...own, related_type: 'contact', due_at: null }]);
+  await expectNoAxeViolations(page);
+});
+
 test('shows no form to a viewer of the contact without cti.call.dial', async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page, `${base}/crm/contacts/${contact.id}`, realm, viewer);
   const heading = page.getByRole('heading', { level: 1 });
   await expect(heading).toHaveText(contact.name, { timeout: 60_000 });
   await expect(page.getByRole('form', { name: 'زمان‌بندی تماس' })).toHaveCount(0);
+  await expect(page.getByRole('form', { name: 'تماس فوری' })).toHaveCount(0);
   await expect(callList(page)).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'تماس‌های زمان‌بندی‌شدهٔ من' })).toHaveCount(0);
   await page.goto(`${base}/cti/scheduled`);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { problemKey } from '../../lib/problems.ts';
 import {
+  DIAL_PROBLEMS,
+  dialBody,
   knownNumber,
   phoneNumber,
   SCHEDULE_PROBLEMS,
@@ -62,5 +64,31 @@ describe('scheduled call form', () => {
     const off = { status: 404, code: 'FEATURE_DISABLED' };
     expect(problemKey(SCHEDULE_PROBLEMS, off)).toBe('cti.schedule.problem.off');
     expect(problemKey(SCHEDULE_PROBLEMS, { status: 403, code: 'X' })).toBe('common.forbidden');
+  });
+});
+
+describe('T-600: call now', () => {
+  it('sends the number as the API reads it, with the record it is called from', () => {
+    expect(dialBody('۰۲۱-۸۸۸۸ ۱۲۳۴', { type: 'case', id: CONTACT })).toEqual({
+      ok: true,
+      body: { to: '02188881234', related_type: 'case', related_id: CONTACT },
+    });
+    expect(dialBody('+98 912 123 4567', related)).toMatchObject({ body: { to: '+989121234567' } });
+  });
+
+  it('refuses what the API would refuse, with the scheduled form\'s words', () => {
+    for (const number of ['', '1', 'abc', '۰'.repeat(33), `0912${' '.repeat(61)}`]) {
+      expect(dialBody(number, related)).toEqual({
+        ok: false,
+        problem: 'cti.schedule.problem.number',
+      });
+    }
+    expect(problemKey(DIAL_PROBLEMS, { status: 409, code: 'NO_EXTENSION' })).toBe(
+      'cti.schedule.problem.noExtension',
+    );
+    expect(problemKey(DIAL_PROBLEMS, { status: 400, code: 'VALIDATION_FAILED' })).toBe(
+      'cti.dial.problem.invalid',
+    );
+    expect(problemKey(DIAL_PROBLEMS, { status: 403, code: 'X' })).toBe('common.forbidden');
   });
 });

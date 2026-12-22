@@ -1,6 +1,7 @@
 // The scheduled-call form on the contact and case pages (T-585): the number as the API reads it, the
 // Tehran day and time as an instant, and the rules of POST /cti/calls/scheduled (a future time within
 // 30 days). The server action runs the same check again with its own clock; the API decides last.
+// The call-now form (T-600) shares the number rule: POST /cti/calls/dial has no time.
 import { normalizePersian, type MessageKey } from '@lavin/i18n';
 import { atTime } from '../marketing/campaign-model.ts';
 
@@ -17,14 +18,18 @@ export interface ScheduleForm {
   time: string;
 }
 
-export interface ScheduleBody {
+export interface DialBody {
   to: string;
-  at: string;
   related_type: RelatedType;
   related_id: string;
 }
 
-export type Checked = { ok: true; body: ScheduleBody } | { ok: false; problem: MessageKey };
+export interface ScheduleBody extends DialBody {
+  at: string;
+}
+
+type Problem = { ok: false; problem: MessageKey };
+export type Checked = { ok: true; body: ScheduleBody } | Problem;
 
 export const RELATED_TYPES: readonly RelatedType[] = ['contact', 'case'];
 export const DEFAULT_TIME = '10:00';
@@ -38,6 +43,11 @@ export const SCHEDULE_PROBLEMS = {
   VALIDATION_FAILED: 'cti.schedule.problem.invalid',
 } as const satisfies Record<string, MessageKey>;
 
+export const DIAL_PROBLEMS = {
+  NO_EXTENSION: 'cti.schedule.problem.noExtension',
+  VALIDATION_FAILED: 'cti.dial.problem.invalid',
+} as const satisfies Record<string, MessageKey>;
+
 /** The number as the API normalizes it: Latin digits, without spaces, brackets, dots or dashes. */
 export function phoneNumber(value: string) {
   return normalizePersian(value).replace(/[\s().-]/gu, '');
@@ -48,15 +58,22 @@ export function knownNumber(phone: string | null | undefined) {
   return phone && !phone.includes('*') ? phone : null;
 }
 
-export function scheduleBody(form: ScheduleForm, related: Related, now = Date.now()): Checked {
-  const to = phoneNumber(form.number);
-  if (form.number.length > MAX_INPUT || !NUMBER.test(to)) {
+/** POST /cti/calls/dial (T-600): the number and the record it is called from. */
+export function dialBody(number: string, related: Related): { ok: true; body: DialBody } | Problem {
+  const to = phoneNumber(number);
+  if (number.length > MAX_INPUT || !NUMBER.test(to)) {
     return { ok: false, problem: 'cti.schedule.problem.number' };
   }
+  return { ok: true, body: { to, related_type: related.type, related_id: related.id } };
+}
+
+export function scheduleBody(form: ScheduleForm, related: Related, now = Date.now()): Checked {
+  const dial = dialBody(form.number, related);
+  if (!dial.ok) return dial;
   const at = form.day ? atTime(form.day, form.time) : null;
   if (!at) return { ok: false, problem: 'cti.schedule.problem.when' };
   const due = Date.parse(at);
   if (due <= now) return { ok: false, problem: 'cti.schedule.problem.past' };
   if (due >= now + MAX_AHEAD_MS) return { ok: false, problem: 'cti.schedule.problem.tooFar' };
-  return { ok: true, body: { to, at, related_type: related.type, related_id: related.id } };
+  return { ok: true, body: { ...dial.body, at } };
 }
