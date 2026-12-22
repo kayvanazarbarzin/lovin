@@ -19,6 +19,7 @@ import { mergeRoutes } from './merge-routes.ts';
 import { accountProblemRoutes } from './account-problems.ts';
 import { accountChoiceRoutes } from './accounts.ts';
 import { assigneeRefused, assigneeRoute } from './assignees.ts';
+import { withAccountNames } from './lead-accounts.ts';
 import { leadMergeHistoryRoute } from './lead-merges.ts';
 import { recordRoutes } from './record-routes.ts';
 import { reportRoutes } from './report-routes.ts';
@@ -85,8 +86,9 @@ function listRoute(options: CrmOptions): FastifyPluginAsyncZod {
           ...(q ? { text: q } : {}),
           ...(cursor ? { cursor } : {}),
         });
+        const leads = result.items.map((record) => toLead(access, record));
         return {
-          items: result.items.map((record) => toLead(access, record)),
+          items: await withAccountNames(options.pool, access, leads),
           next_cursor: result.nextCursor,
         };
       },

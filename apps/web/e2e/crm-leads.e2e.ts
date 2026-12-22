@@ -7,7 +7,8 @@
 // the second lead (T-593): Arabic letters and outer spaces are normalized by the API, and the page
 // header and the list show the new name. T-596: the manager links the first lead to a new account,
 // follows the account page's link to that account's leads, sees the account column, and clears
-// the filter. axe finds nothing.
+// the filter. T-599: the column's name comes with the list, from the account projection, which a
+// projector keeps up here as the worker does. axe finds nothing.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -18,6 +19,7 @@ import {
   settingRef,
   syncDefinitions,
 } from '@lavin/settings';
+import { startProjector } from '@lavin/crm-adapter';
 import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
 import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
@@ -44,6 +46,7 @@ let realm: RealmStack;
 let database: Awaited<ReturnType<typeof startDatabase>>;
 let pool: pg.Pool;
 let backend: Awaited<ReturnType<typeof startCrmApi>>;
+let projector: ReturnType<typeof startProjector> | undefined;
 let valkey: Awaited<ReturnType<typeof startValkey>>;
 let web: ChildProcess;
 let base: string;
@@ -104,12 +107,20 @@ test.beforeAll(async () => {
     team: org.teamA,
   });
   await activateScoring();
+  projector = startProjector({
+    ...backend.repository,
+    pool,
+    tenantId: org.tenant,
+    entities: ['account'],
+    intervalMs: 300,
+  });
   const name = 'crm-leads';
   web = await startWeb({ port, base, realm, cache: valkey, apiUrl: backend.api.url, name });
 });
 
 test.afterAll(async () => {
   stopWeb(web);
+  await projector?.stop();
   await backend?.api.app.close();
   await pool?.end();
   await Promise.all([

@@ -19,18 +19,19 @@ export function loadLeads(session: Session, filter: LeadFilter & { ownerId?: str
 }
 
 /**
- * Names of the accounts the caller may open, by id (T-596): one read per distinct account; an
- * account outside the caller's scope is left out. Call only with `crm.account.view`.
+ * The name of the account a list is filtered by (T-596): a listed lead of it carries the name when
+ * the caller may see it (T-599); with no such lead on the page, one read of the account, as opening
+ * it would (only for callers with `crm.account.view`). '' when the caller may not see it.
  */
-export async function loadAccountNames(session: Session, ids: (string | null | undefined)[]) {
-  const distinct = [...new Set(ids.filter((id): id is string => Boolean(id)))];
-  const records = await Promise.all(distinct.map((id) => loadRecord(session, 'accounts', id)));
-  const names = new Map<string, string>();
-  distinct.forEach((id, index) => {
-    const name = records[index]?.name;
-    if (name) names.set(id, name);
-  });
-  return names;
+export async function filteredAccountName(
+  session: Session,
+  leads: Lead[],
+  accountId: string,
+  canView: boolean,
+) {
+  const listed = leads.find((lead) => lead.account_id === accountId);
+  if (listed || !canView) return listed?.account_name ?? '';
+  return (await loadRecord(session, 'accounts', accountId))?.name ?? '';
 }
 
 export function loadLead(session: Session, id: string) {

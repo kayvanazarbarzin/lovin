@@ -18,8 +18,11 @@ export const lead = z.object({
   phone: z.string().optional(),
   email: z.string().optional(),
   company_name: z.string().optional(),
-  /** The customer account the lead belongs to (T-538); decides group-based assignment. */
-  account_id: z.guid().nullable(),
+  /** The customer account the lead belongs to (T-538); decides group-based assignment. Absent when
+   * a `crm.contact` policy hides it, as the contract has it (a list with such a lead was a 500). */
+  account_id: z.guid().nullable().optional(),
+  /** GET /leads only (T-599): the account's name, when the caller may view that account. */
+  account_name: z.string().optional(),
   status: z.enum(LEAD_STATUSES),
   source: z.enum(SOURCES),
   campaign_id: z.guid().nullable(),

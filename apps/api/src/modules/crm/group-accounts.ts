@@ -16,11 +16,12 @@ const SCOPE_COLUMNS = {
   assignee: 'r.owner_user_id',
   owner: 'r.owner_user_id',
 };
-const NAME = "coalesce(r.fields->>'title', '')";
-const LIVE = "r.tenant_id = $1 AND r.entity = 'account' AND NOT r.deleted";
-const TEAM_JOIN = 'LEFT JOIN orgs.team t ON t.id = r.team_id';
+// Also read by the lead list's account names (`lead-accounts.ts`, T-599).
+export const NAME = "coalesce(r.fields->>'title', '')";
+export const LIVE = "r.tenant_id = $1 AND r.entity = 'account' AND NOT r.deleted";
+export const TEAM_JOIN = 'LEFT JOIN orgs.team t ON t.id = r.team_id';
 
-function accountScope(access: Access, first: number) {
+export function accountScope(access: Access, first: number) {
   return scopeFilter(access, 'crm.account.view', { columns: SCOPE_COLUMNS, firstParameter: first });
 }
 

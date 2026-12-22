@@ -1,7 +1,7 @@
 // The lead list (T-540): search, "mine only", status and source filters and paging, all inside the
 // caller's scope (the API filters). The score column shows the manual override when there is one.
-// T-596: the account column names the lead's account when the caller may open it; `?account=`
-// lists one account's leads.
+// T-596: `?account=` lists one account's leads. T-599: the account column shows the name the API
+// gives with each lead (only for an account the caller may view), so the page reads no account.
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi } from '@lavin/ui';
 import { getLocale, getT } from '../../lib/locale.ts';
@@ -9,7 +9,7 @@ import { loadMe } from '../../lib/me.ts';
 import { allows } from '../../lib/navigation.ts';
 import { requireSession } from '../../lib/session.ts';
 import { Forbidden } from '../shell/Forbidden.tsx';
-import { loadAccountNames, loadLeads } from './lead-load.ts';
+import { filteredAccountName, loadLeads } from './lead-load.ts';
 import {
   LEAD_SOURCES,
   LEAD_STATUSES,
@@ -88,15 +88,12 @@ const HEADS = [
   'score',
   'created_at',
 ] as const;
-type Names = Map<string, string>;
-
-function AccountCell({ id, names }: { id: string | null | undefined; names: Names }) {
-  const name = id ? names.get(id) : undefined;
-  if (!id || !name) return <td className="p-2" />;
+function AccountCell({ lead }: { lead: Lead }) {
+  if (!lead.account_id || !lead.account_name) return <td className="p-2" />;
   return (
     <td className="p-2">
-      <a href={`/crm/accounts/${id}`} className="text-brand-700 underline">
-        <bdi>{name}</bdi>
+      <a href={`/crm/accounts/${lead.account_id}`} className="text-brand-700 underline">
+        <bdi>{lead.account_name}</bdi>
       </a>
     </td>
   );
@@ -104,12 +101,11 @@ function AccountCell({ id, names }: { id: string | null | undefined; names: Name
 
 interface TableProps {
   leads: Lead[];
-  names: Names;
   t: Translate;
   locale: Locale;
 }
 
-function LeadRow({ lead, names, t, locale }: Omit<TableProps, 'leads'> & { lead: Lead }) {
+function LeadRow({ lead, t, locale }: Omit<TableProps, 'leads'> & { lead: Lead }) {
   return (
     <tr className="border-b border-line">
       <td className="p-2">
@@ -120,7 +116,7 @@ function LeadRow({ lead, names, t, locale }: Omit<TableProps, 'leads'> & { lead:
       <td className="p-2">
         <Bidi dir="ltr">{lead.phone ?? ''}</Bidi>
       </td>
-      <AccountCell id={lead.account_id} names={names} />
+      <AccountCell lead={lead} />
       <td className="p-2">{t(`crm.leadStatus.${lead.status}`)}</td>
       <td className="p-2">{t(`crm.leadSource.${lead.source}`)}</td>
       <td className="p-2">{formatNumber(shownScore(lead), locale)}</td>
@@ -129,7 +125,7 @@ function LeadRow({ lead, names, t, locale }: Omit<TableProps, 'leads'> & { lead:
   );
 }
 
-function LeadTable({ leads, names, t, locale }: TableProps) {
+function LeadTable({ leads, t, locale }: TableProps) {
   if (leads.length === 0) return <p className="text-sm text-muted">{t('crm.leads.none')}</p>;
   return (
     <table className="w-full text-sm">
@@ -145,17 +141,17 @@ function LeadTable({ leads, names, t, locale }: TableProps) {
       </thead>
       <tbody>
         {leads.map((lead) => (
-          <LeadRow key={lead.id} lead={lead} names={names} t={t} locale={locale} />
+          <LeadRow key={lead.id} lead={lead} t={t} locale={locale} />
         ))}
       </tbody>
     </table>
   );
 }
 
-function AccountLine(props: { filter: LeadFilter; names: Names; t: Translate }) {
+function AccountLine(props: { filter: LeadFilter; name: string; t: Translate }) {
   const { filter, t } = props;
   if (!filter.accountId) return null;
-  const name = props.names.get(filter.accountId) ?? '—';
+  const name = props.name || '—';
   return (
     <p className="flex gap-3 text-sm">
       <span>{t('crm.leads.accountFilter', { name })}</span>
@@ -174,12 +170,10 @@ export async function LeadListPage({ search }: { search: Search }) {
   const ownerId = filter.mine ? me?.id : undefined;
   const page = await loadLeads(session, { ...filter, ...(ownerId ? { ownerId } : {}) });
   if (!page) return <Forbidden title="crm.leads.title" />;
-  const names = allows(me?.permissions ?? {}, 'crm.account.view')
-    ? await loadAccountNames(session, [
-        filter.accountId,
-        ...page.items.map((lead) => lead.account_id),
-      ])
-    : new Map<string, string>();
+  const canView = allows(me?.permissions ?? {}, 'crm.account.view');
+  const accountName = filter.accountId
+    ? await filteredAccountName(session, page.items, filter.accountId, canView)
+    : '';
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -191,8 +185,8 @@ export async function LeadListPage({ search }: { search: Search }) {
         ) : null}
       </header>
       <LeadSearch filter={filter} t={t} />
-      <AccountLine filter={filter} names={names} t={t} />
-      <LeadTable leads={page.items} names={names} t={t} locale={locale} />
+      <AccountLine filter={filter} name={accountName} t={t} />
+      <LeadTable leads={page.items} t={t} locale={locale} />
       {page.next_cursor ? (
         <a
           href={leadListHref(filter, page.next_cursor)}

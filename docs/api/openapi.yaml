@@ -7274,6 +7274,7 @@ components:
         email: { type: string, format: email }
         company_name: { type: string }
         account_id: { type: [string, 'null'], format: uuid, description: حساب مشتری سرنخ؛ تخصیص بر پایهٔ گروه مشتری از آن خوانده می‌شود (T-538) }
+        account_name: { type: string, description: 'نام حساب سرنخ؛ فقط در GET /leads و فقط برای حسابی که کاربر اجازهٔ دیدنش را دارد، طبق سیاست فیلد crm.account (T-599)' }
         status: { $ref: '#/components/schemas/LeadStatus' }
         source: { $ref: '#/components/schemas/Source' }
         campaign_id: { type: [string, 'null'], format: uuid }

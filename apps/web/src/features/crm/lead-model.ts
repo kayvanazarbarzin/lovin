@@ -59,6 +59,8 @@ export interface Lead {
   owner_name?: string | null;
   /** The customer's account (T-538): group rules that place the lead read its groups. */
   account_id?: string | null;
+  /** On the list only (T-599): the account's name when the caller may view that account. */
+  account_name?: string;
   duplicate_candidates: { id: string; confidence: number }[];
   score_base?: number | null;
   score_reasons?: { field: 'source' | 'status'; equals: string; points: number }[];
