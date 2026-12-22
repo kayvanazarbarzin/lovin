@@ -5,6 +5,10 @@ Jobs arrive as directories under TTS_JOBS_DIR holding `job.json`
 creating `taken` exclusively, writes `audio.wav` (PCM16 mono at `rate`), then `result.json`
 atomically. Voices are the subdirectories of TTS_MODEL_DIR (mounted read-only, never downloaded
 here) with `model.onnx` + `model.onnx.json`; all load once at start. Logs carry no text or audio.
+
+The voices draw noise (`noise_scale`, `noise_w`) from onnxruntime's random operators, which take
+their seed once, when a session is made. It is fixed before the voices load (T-598), so a fresh
+runner gives the same audio for the same jobs in the same order, here and in the CI CER check.
 """
 import json
 import os
@@ -12,6 +16,8 @@ import sys
 import time
 import wave
 from pathlib import Path
+
+import onnxruntime
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # `python -I` leaves this folder out
 from voice import BadText, Voice, to_pcm16
@@ -22,6 +28,7 @@ THREADS = int(os.environ.get('TTS_THREADS', '2'))
 # A live call waits on every sentence, so the idle scan is short; a directory listing is cheap.
 POLL_SECONDS = float(os.environ.get('TTS_POLL_SECONDS', '0.02'))
 MAX_TEXT = 1000
+SYNTHESIS_SEED = 1
 RATES = (8000, 16000, 22050)
 
 
@@ -31,6 +38,7 @@ def log(level: str, msg: str, **fields):
 
 def load_voices() -> dict:
     folders = sorted(path for path in MODEL_DIR.iterdir() if (path / 'model.onnx').is_file())
+    onnxruntime.set_seed(SYNTHESIS_SEED)
     return {folder.name: Voice(folder, THREADS) for folder in folders}
 
 
