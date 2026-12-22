@@ -1890,6 +1890,8 @@
   "crm.field.account_id": "Account",
   "crm.lead.account.title": "Lead's customer account",
   "crm.lead.account.save": "Save account",
+  "crm.lead.name.title": "Lead's name",
+  "crm.lead.name.save": "Save name",
   "crm.field.created_at": "Created",
   "crm.search": "Search by name",
   "crm.searchButton": "Search",

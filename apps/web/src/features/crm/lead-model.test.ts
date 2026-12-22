@@ -9,10 +9,12 @@ import {
   leadInput,
   leadListHref,
   leadPatch,
+  maskedName,
   readLeadSearch,
   readOverride,
   shownScore,
   validEntry,
+  validName,
 } from './lead-model.ts';
 
 describe('lead page model (T-540)', () => {
@@ -90,5 +92,27 @@ describe('T-584: a refused assignee', () => {
       'crm.problem.stale',
     );
     expect(problemKey(LEAD_PROBLEMS, { status: 404, code: 'NOT_FOUND' })).toBe('common.notFound');
+  });
+});
+
+describe('T-593: renaming a lead', () => {
+  it('sends the trimmed name as full_name', () => {
+    expect(leadPatch({ kind: 'name', fullName: '  سارا کریمی ' })).toEqual({
+      full_name: 'سارا کریمی',
+    });
+  });
+
+  it('takes 1–200 characters after trimming', () => {
+    expect(validName('سارا')).toBe(true);
+    expect(validName('   ')).toBe(false);
+    expect(validName('ب'.repeat(200))).toBe(true);
+    expect(validName('ب'.repeat(201))).toBe(false);
+  });
+
+  it('offers no edit for a name the field policy masked', () => {
+    expect(maskedName({ full_name: '*****' })).toBe(true);
+    expect(maskedName({ full_name: '******کریمی' })).toBe(true);
+    expect(maskedName({ full_name: 'سارا کریمی' })).toBe(false);
+    expect(maskedName({})).toBe(false);
   });
 });

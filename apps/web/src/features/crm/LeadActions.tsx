@@ -4,6 +4,7 @@
 // may read it (T-584; the API refuses anyone else with UNKNOWN_ASSIGNEE). Each change carries the
 // version the page holds; someone else's save in between is a conflict message.
 // The customer's account (T-538) can be set or changed here; the API cannot clear it.
+// The name (T-593) can be changed too, unless the field policy masks it for the caller.
 import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -14,8 +15,10 @@ import { SelectField } from '../shell/SelectField.tsx';
 import {
   LEAD_PROBLEMS,
   LEAD_STATUSES,
+  maskedName,
   OVERRIDE_REASONS,
   readOverride,
+  validName,
   type Lead,
   type LeadChange,
   type OverrideReason,
@@ -54,6 +57,26 @@ function Part(props: { title: string; onSubmit: () => void; children: ReactNode 
     >
       {props.children}
     </form>
+  );
+}
+
+function NamePart(props: { lead: Lead; apply: (change: LeadChange) => void; busy: boolean }) {
+  const t = useT();
+  const saved = props.lead.full_name ?? '';
+  const [fullName, setFullName] = useState(saved);
+  const changed = fullName.trim() !== saved;
+  return (
+    <Part title={t('crm.lead.name.title')} onSubmit={() => props.apply({ kind: 'name', fullName })}>
+      <Input
+        label={t('crm.field.full_name')}
+        value={fullName}
+        maxLength={200}
+        onChange={(event) => setFullName(event.target.value)}
+      />
+      <Button type="submit" disabled={props.busy || !changed || !validName(fullName)}>
+        {t('crm.lead.name.save')}
+      </Button>
+    </Part>
   );
 }
 
@@ -192,6 +215,10 @@ export function LeadActions(props: ActionsProps) {
       <h2 id="lead-actions" className="font-semibold">
         {t('crm.lead.actions')}
       </h2>
+      {maskedName(props.lead) ? null : (
+        // Keyed by the saved name: after a save the form starts again from the API's normalized name.
+        <NamePart key={props.lead.full_name ?? ''} lead={props.lead} apply={run} busy={busy} />
+      )}
       <StatusPart lead={props.lead} apply={run} busy={busy} />
       <OverridePart
         lead={props.lead}

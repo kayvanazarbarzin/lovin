@@ -1890,6 +1890,8 @@
   "crm.field.account_id": "حساب",
   "crm.lead.account.title": "حساب مشتری سرنخ",
   "crm.lead.account.save": "ثبت حساب",
+  "crm.lead.name.title": "نام سرنخ",
+  "crm.lead.name.save": "ذخیرهٔ نام",
   "crm.field.created_at": "تاریخ ایجاد",
   "crm.search": "جست‌وجو در نام",
   "crm.searchButton": "جست‌وجو",

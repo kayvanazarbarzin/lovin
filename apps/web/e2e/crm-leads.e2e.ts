@@ -3,7 +3,9 @@
 // warning with a link to the first, is merged into it and the merge is rolled back from the
 // history. On the first lead the score reasons come from the active rules, a manual override
 // changes the shown score and is audited, the lead is assigned to an agent and its status changes.
-// The agent then sees that lead but gets the forbidden page on the merge page. axe finds nothing.
+// The agent then sees that lead but gets the forbidden page on the merge page. The manager renames
+// the second lead (T-593): Arabic letters and outer spaces are normalized by the API, and the page
+// header and the list show the new name. axe finds nothing.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -219,4 +221,25 @@ test('a sales agent sees the lead assigned to them but cannot merge', async ({ p
   await page.goto(`${base}/crm/leads/${made.kept}/merge?with=${made.duplicate}`);
   await expect(page.getByTestId('forbidden')).toHaveText('به این بخش دسترسی ندارید.');
   await expectNoAxeViolations(page);
+});
+
+test('a manager renames a lead and the page and the list show the new name', async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/crm/leads/${made.duplicate}`, realm, manager);
+  await hydrated(page);
+  const form = page.getByRole('form', { name: 'نام سرنخ' });
+  const save = form.getByRole('button', { name: 'ذخیرهٔ نام' });
+  await expect(form.getByLabel('نام و نام خانوادگی', { exact: true })).toHaveValue('مریم احمدی');
+  await expect(save).toBeDisabled();
+  await form.getByLabel('نام و نام خانوادگی', { exact: true }).fill(' سارا كريمي ');
+  await save.click();
+  await expect(page.getByRole('status')).toHaveText('تغییرات ذخیره شد.');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('سارا کریمی');
+  await expect(form.getByLabel('نام و نام خانوادگی', { exact: true })).toHaveValue('سارا کریمی');
+  await expectNoAxeViolations(page);
+  await page.goto(`${base}/crm/leads`);
+  await expect(page.getByRole('link', { name: 'سارا کریمی' })).toHaveAttribute(
+    'href',
+    `/crm/leads/${made.duplicate}`,
+  );
 });

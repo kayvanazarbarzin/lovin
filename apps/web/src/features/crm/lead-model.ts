@@ -164,6 +164,7 @@ export type LeadChange =
   | { kind: 'status'; status: LeadStatus }
   | { kind: 'owner'; ownerId: string }
   | { kind: 'account'; accountId: string }
+  | { kind: 'name'; fullName: string }
   | { kind: 'override'; score: number | null; reason: OverrideReason };
 
 /** The merge-patch body of one change on the lead page. */
@@ -171,7 +172,22 @@ export function leadPatch(change: LeadChange): Record<string, unknown> {
   if (change.kind === 'status') return { status: change.status };
   if (change.kind === 'owner') return { owner_id: change.ownerId };
   if (change.kind === 'account') return { account_id: change.accountId };
+  if (change.kind === 'name') return { full_name: change.fullName.trim() };
   return { score_override: change.score, score_override_reason: change.reason };
+}
+
+/** A name the API takes: 1–200 characters after trimming (it normalizes the rest). */
+export function validName(text: string): boolean {
+  const name = text.trim();
+  return name.length > 0 && name.length <= 200;
+}
+
+/**
+ * The field policy's mask turns a value into stars (keeping at most its last 4 characters), so a
+ * masked name starts with `*`. Saving it would overwrite the real name, so the page offers no edit.
+ */
+export function maskedName(lead: Pick<Lead, 'full_name'>): boolean {
+  return lead.full_name?.startsWith('*') ?? false;
 }
 
 /** The override typed on the page: empty clears it; otherwise a whole number 0…100. */
