@@ -616,6 +616,7 @@ paths:
         - { name: source, in: query, schema: { $ref: '#/components/schemas/Source' } }
         - { name: campaign_id, in: query, schema: { type: string, format: uuid } }
         - { name: owner_id, in: query, schema: { type: string, format: uuid } }
+        - { name: account_id, in: query, description: سرنخ‌های یک حساب (T-596)؛ اگر سیاست فیلد حساب سرنخ را برای کاربر پنهان کند 403, schema: { type: string, format: uuid } }
       responses:
         '200':
           description: OK

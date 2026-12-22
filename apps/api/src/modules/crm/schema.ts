@@ -96,6 +96,8 @@ export const listQuery = z.strictObject({
   source: z.enum(SOURCES).optional(),
   campaign_id: z.guid().optional(),
   owner_id: z.guid().optional(),
+  /** One account's leads (T-596). */
+  account_id: z.guid().optional(),
 });
 
 export const page = z.object({ items: z.array(lead), next_cursor: z.string().nullable() });

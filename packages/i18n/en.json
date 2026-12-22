@@ -1987,6 +1987,8 @@
   "crm.leads.create": "Add a lead",
   "crm.leads.none": "No leads found.",
   "crm.leads.back": "Back to leads",
+  "crm.leads.accountFilter": "Leads of “{name}”",
+  "crm.leads.ofAccount": "This account's leads",
   "crm.field.full_name": "Full name",
   "crm.field.company_name": "Company",
   "crm.field.status": "Status",

@@ -1987,6 +1987,8 @@
   "crm.leads.create": "ثبت سرنخ",
   "crm.leads.none": "سرنخی پیدا نشد.",
   "crm.leads.back": "بازگشت به سرنخ‌ها",
+  "crm.leads.accountFilter": "سرنخ‌های حساب «{name}»",
+  "crm.leads.ofAccount": "سرنخ‌های این حساب",
   "crm.field.full_name": "نام و نام خانوادگی",
   "crm.field.company_name": "شرکت",
   "crm.field.status": "وضعیت",

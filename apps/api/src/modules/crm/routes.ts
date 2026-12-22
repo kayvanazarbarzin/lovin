@@ -54,19 +54,29 @@ const notFound = (
   action: string,
 ) => sendDenied(options.audit, request, reply, { status: 404, action });
 
+/** Leads share the contact field policies (`toLead`); a hidden or masked `account_id` must not be
+ * found out through the list filter (T-596). */
+const hidesAccount = (access: Access) =>
+  Object.hasOwn(access.redactions['crm.contact'] ?? {}, 'account_id');
+
 function listRoute(options: CrmOptions): FastifyPluginAsyncZod {
   return async (app) => {
     const view = { permission: 'crm.lead.view' as const };
     app.get(
       '/leads',
       { config: view, schema: { tags: ['crm'], querystring: listQuery, response: { 200: page } } },
-      async (request) => {
+      async (request, reply) => {
         const access = request.access as Access;
-        const { cursor, limit, sort, q, status, source, campaign_id, owner_id } = request.query;
+        const { cursor, limit, sort, q, status, source, campaign_id, owner_id, account_id } =
+          request.query;
+        if (account_id && hidesAccount(access))
+          return sendDenied(options.audit, request, reply, {
+            status: 403,
+            action: 'crm.lead.view',
+          });
+        const exact = { status, source, campaign_id, owner_user_id: owner_id, account_id };
         const filters = Object.fromEntries(
-          Object.entries({ status, source, campaign_id, owner_user_id: owner_id }).filter(
-            ([, value]) => value,
-          ),
+          Object.entries(exact).filter(([, value]) => value),
         ) as Record<string, string>;
         const result = await options.crm.list(access, 'lead', {
           filters,

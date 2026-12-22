@@ -102,11 +102,14 @@ const one = (value: string | string[] | undefined) => (typeof value === 'string'
 export function readLeadSearch(search: Search) {
   const status = one(search['status']);
   const source = one(search['source']);
+  const account = one(search['account']);
   return {
     q: one(search['q']).trim().slice(0, 100),
     mine: one(search['mine']) === '1',
     status: isStatus(status) ? status : undefined,
     source: isSource(source) ? source : undefined,
+    /** One account's leads (T-596); empty: every account. */
+    accountId: UUID_TEXT.test(account) ? account : '',
     cursor: one(search['cursor']),
   };
 }
@@ -119,6 +122,7 @@ export function leadListHref(filter: LeadFilter, cursor?: string | null) {
   if (filter.mine) params.set('mine', '1');
   if (filter.status) params.set('status', filter.status);
   if (filter.source) params.set('source', filter.source);
+  if (filter.accountId) params.set('account', filter.accountId);
   const query = params.toString();
   return query ? `/crm/leads?${query}` : '/crm/leads';
 }

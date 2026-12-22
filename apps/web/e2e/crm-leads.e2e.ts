@@ -5,7 +5,9 @@
 // changes the shown score and is audited, the lead is assigned to an agent and its status changes.
 // The agent then sees that lead but gets the forbidden page on the merge page. The manager renames
 // the second lead (T-593): Arabic letters and outer spaces are normalized by the API, and the page
-// header and the list show the new name. axe finds nothing.
+// header and the list show the new name. T-596: the manager links the first lead to a new account,
+// follows the account page's link to that account's leads, sees the account column, and clears
+// the filter. axe finds nothing.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -33,6 +35,7 @@ import {
   startValkey,
   startWeb,
   stopWeb,
+  untilHydrated,
   type RealmUser,
 } from './support/web-stack.ts';
 
@@ -242,4 +245,36 @@ test('a manager renames a lead and the page and the list show the new name', asy
     'href',
     `/crm/leads/${made.duplicate}`,
   );
+});
+
+test("the account page lists the account's leads with the account column", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/crm/accounts`, realm, manager);
+  await page.getByRole('link', { name: 'حساب جدید' }).click();
+  await page.waitForURL(`${base}/crm/accounts/new`);
+  await untilHydrated(page.getByRole('button', { name: 'ایجاد', exact: true }));
+  await page.getByLabel('نام', { exact: true }).fill('آریا صنعت');
+  await page.getByRole('button', { name: 'ایجاد', exact: true }).click();
+  await page.waitForURL(/\/crm\/accounts\/[0-9a-f-]{36}$/u, { timeout: 60_000 });
+  const accountId = idOf(page);
+  await page.goto(`${base}/crm/leads/${made.kept}`);
+  await hydrated(page);
+  const form = page.getByRole('form', { name: 'حساب مشتری سرنخ' });
+  await form.getByLabel('حساب', { exact: true }).selectOption({ label: 'آریا صنعت' });
+  await form.getByRole('button', { name: 'ثبت حساب' }).click();
+  await expect(page.getByRole('status')).toHaveText('تغییرات ذخیره شد.');
+  await page.goto(`${base}/crm/accounts/${accountId}`);
+  await page.getByRole('link', { name: 'سرنخ‌های این حساب' }).click();
+  await page.waitForURL(`${base}/crm/leads?account=${accountId}`);
+  await expect(page.getByText('سرنخ‌های حساب «آریا صنعت»')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'مریم احمدی' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'سارا کریمی' })).toHaveCount(0);
+  await expect(page.getByRole('cell').getByRole('link', { name: 'آریا صنعت' })).toHaveAttribute(
+    'href',
+    `/crm/accounts/${accountId}`,
+  );
+  await expectNoAxeViolations(page);
+  await page.getByRole('link', { name: 'حذف فیلتر' }).click();
+  await page.waitForURL(`${base}/crm/leads`);
+  await expect(page.getByRole('link', { name: 'سارا کریمی' })).toBeVisible();
 });

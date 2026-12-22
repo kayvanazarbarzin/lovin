@@ -116,3 +116,21 @@ describe('T-593: renaming a lead', () => {
     expect(maskedName({})).toBe(false);
   });
 });
+
+describe("T-596: one account's leads", () => {
+  const account = '0b5c3a52-8f1e-4c1d-9a7e-2d4b6f8a1c3e';
+
+  it('reads only a uuid as the account and keeps it on the next page', () => {
+    expect(readLeadSearch({ account: 'north' }).accountId).toBe('');
+    const filter = readLeadSearch({ account, status: 'new' });
+    expect(filter.accountId).toBe(account);
+    expect(leadListHref(filter, 'c2')).toBe(`/crm/leads?cursor=c2&status=new&account=${account}`);
+  });
+
+  it('clearing the account keeps the other filters', () => {
+    const filter = readLeadSearch({ account, q: 'علی' });
+    expect(leadListHref({ ...filter, accountId: '' })).toBe(
+      `/crm/leads?q=${encodeURIComponent('علی')}`,
+    );
+  });
+});
