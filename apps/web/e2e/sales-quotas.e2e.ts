@@ -3,12 +3,14 @@
 // team a monthly quota and the territory a quarterly one (both labelled in Jalali), is refused an
 // overlapping quota and the deletion of a territory that still has a quota. axe finds nothing.
 // T-594: the administrator renames the territory and adds a group; a stale version is refused.
+// T-597: the administrator moves a quota to another month with a new amount; an overlapping period
+// and a stale version are refused in words.
 import type { ChildProcess } from 'node:child_process';
 import AxeBuilder from '@axe-core/playwright';
 import { quotaRoutes } from '@lavin/api';
 import { CATALOG, syncDefinitions } from '@lavin/settings';
 import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startDatabase } from './support/api-stack.ts';
@@ -178,4 +180,71 @@ test('a territory is renamed and given another group; a stale version is refused
   await expect(fresh.getByLabel('نام قلمرو')).toHaveValue('');
   await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('cell', { name: 'قلمرو غرب', exact: true })).toHaveCount(0);
+});
+
+/** The quota row of a Jalali period, as the table shows it. */
+const quotaRow = (page: Page, period: string) =>
+  page.getByRole('row', { name: new RegExp(period, 'u') });
+
+async function editTeamQuota(page: Page, period: string) {
+  await quotaRow(page, period).getByRole('button', { name: 'ویرایش تیم: تیم الف' }).click();
+  return page.getByRole('form', { name: 'ویرایش سهمیهٔ تیم: تیم الف' });
+}
+
+async function choosePeriod(form: Locator, kind: string, number: string) {
+  await form.getByLabel('نوع دوره').selectOption({ label: kind });
+  await form.getByLabel(kind, { exact: true }).selectOption({ label: number });
+}
+
+/** A version bumped behind the page's back: the next save carries a stale If-Match. */
+async function staleSaveRefused(page: Page) {
+  const stale = await editTeamQuota(page, 'دی ۱۴۰۵');
+  await pool.query(
+    `UPDATE sale.quota SET version = version + 1 WHERE period_kind = 'month' AND period_number = 10`,
+  );
+  await stale.getByLabel('مبلغ هدف (ریال)').fill('۱٬۰۰۰');
+  await stale.getByRole('button', { name: 'ذخیره' }).click();
+  await expect(stale.getByRole('alert')).toHaveText(
+    'این مورد در این فاصله تغییر کرده است. صفحه را دوباره باز کنید و دوباره تلاش کنید.',
+  );
+  await stale.getByRole('button', { name: 'انصراف' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+}
+
+test("a quota's period and amount are edited; an overlap and a stale version are refused", async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/admin/settings/quotas`, realm);
+  await page.goto(`${base}/admin/settings/quotas?year=1405`);
+  await page.waitForLoadState('networkidle');
+  await addQuota(page, { type: 'تیم', owner: 'تیم الف', period: ['ماه', 'آبان'] });
+  await expect(page.getByRole('cell', { name: 'آبان ۱۴۰۵', exact: true })).toBeVisible();
+  await addQuota(page, { type: 'تیم', owner: 'تیم الف', period: ['ماه', 'دی'] });
+  await expect(page.getByRole('cell', { name: 'دی ۱۴۰۵', exact: true })).toBeVisible();
+
+  const form = await editTeamQuota(page, 'آبان ۱۴۰۵');
+  await expect(form.getByLabel('نوع دوره')).toHaveValue('month');
+  await expect(form.getByLabel('ماه', { exact: true })).toHaveValue('8');
+  await expect(form.getByLabel('مبلغ هدف (ریال)')).toHaveValue('5000000000');
+  // The owner and the responsible team stay: the API changes only the period and the amount.
+  await expect(form.getByLabel('نوع صاحب سهمیه')).toHaveCount(0);
+  await expectNoAxeViolations(page);
+  await choosePeriod(form, 'ماه', 'آذر');
+  await form.getByLabel('مبلغ هدف (ریال)').fill('۷٬۵۰۰٬۰۰۰٬۰۰۰');
+  await form.getByRole('button', { name: 'ذخیره' }).click();
+  const fresh = page.getByRole('form', { name: 'سهمیهٔ تازه' });
+  await expect(fresh.getByRole('status')).toHaveText('سهمیه ذخیره شد.');
+  await expect(quotaRow(page, 'آذر ۱۴۰۵')).toContainText('۷٬۵۰۰٬۰۰۰٬۰۰۰');
+  await expect(page.getByRole('cell', { name: 'آبان ۱۴۰۵', exact: true })).toHaveCount(0);
+
+  // The winter quarter holds دی, which the team already has.
+  const overlap = await editTeamQuota(page, 'آذر ۱۴۰۵');
+  await choosePeriod(overlap, 'فصل', 'فصل ۴');
+  await overlap.getByRole('button', { name: 'ذخیره' }).click();
+  await expect(overlap.getByRole('alert')).toHaveText(
+    'این صاحب در همین بازهٔ زمانی سهمیهٔ دیگری دارد.',
+  );
+  await overlap.getByRole('button', { name: 'انصراف' }).click();
+  await staleSaveRefused(page);
 });

@@ -1,38 +1,34 @@
 'use client';
 // New quota (T-503): the owner (a team, one of its users, a territory or a customer group), the
-// responsible team, a Jalali month or quarter and the target amount in rials. The choices come
+// responsible team, a Jalali month or quarter and the target amount in rials. An edited quota
+// (T-597) keeps its owner and team and changes only the period and the amount. The choices come
 // from the API; it checks the team scope, the owner and overlapping quotas again.
 import { Input } from '@lavin/ui';
 import { useState } from 'react';
-import { createQuota } from '../../app/(app)/admin/settings/quotas/actions.ts';
+import { createQuota, updateQuota } from '../../app/(app)/admin/settings/quotas/actions.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import {
   monthName,
   OWNER_TYPES,
+  ownerLabel,
+  quotaDraft,
+  quotaPatch,
   typedNumber,
   type OwnerType,
   type PeriodKind,
+  type Quota,
+  type QuotaDraft as Draft,
   type QuotaInput,
   type QuotaTeam,
 } from './quota-model.ts';
-import { FormFrame, useAction } from './TerritoryForm.tsx';
+import { FormFrame, type Action } from './TerritoryForm.tsx';
 
 type Option = { value: string; label: string };
 export interface QuotaChoices {
   teams: QuotaTeam[];
   territories: { id: string; name: string }[];
   groups: { id: string; name: string }[];
-}
-
-interface Draft {
-  ownerType: OwnerType;
-  ownerId: string;
-  teamId: string;
-  kind: PeriodKind;
-  number: string;
-  year: string;
-  amount: string;
 }
 
 const toOptions = (items: { id: string; name: string }[]): Option[] =>
@@ -133,33 +129,59 @@ function OwnerFields(props: {
   );
 }
 
-export function QuotaForm(props: { choices: QuotaChoices; year: number }) {
+const blankDraft = (year: string): Draft => ({
+  ownerType: 'team',
+  ownerId: '',
+  teamId: '',
+  kind: 'month',
+  number: '1',
+  year,
+  amount: '',
+});
+
+/** The create or edit call for the form's values, with its success line. */
+function quotaSave(draft: Draft, editing: Quota | null) {
+  if (!editing) return { call: () => createQuota(inputOf(draft)), done: 'quota.created' } as const;
+  const target = { id: editing.id, version: editing.version };
+  return { call: () => updateQuota(target, quotaPatch(draft)), done: 'quota.saved' } as const;
+}
+
+interface QuotaFormProps {
+  choices: QuotaChoices;
+  year: number;
+  editing: Quota | null;
+  action: Action;
+  onDone: () => void;
+  onCancel: () => void;
+}
+
+/**
+ * The quota form; the parent keys it by the edited quota, so a switch starts it afresh. A save of
+ * an edit hands back to the parent (`onDone`), a new quota leaves the form empty for the next one.
+ */
+export function QuotaForm(props: QuotaFormProps) {
   const t = useT();
-  const blank: Draft = {
-    ownerType: 'team',
-    ownerId: '',
-    teamId: '',
-    kind: 'month',
-    number: '1',
-    year: String(props.year),
-    amount: '',
-  };
-  const [draft, setDraft] = useState<Draft>(blank);
-  const { message, busy, run } = useAction();
+  const { editing, action } = props;
+  const [draft, setDraft] = useState(() =>
+    editing ? quotaDraft(editing) : blankDraft(String(props.year)),
+  );
   const change = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }));
   async function submit() {
-    if (await run(() => createQuota(inputOf(draft)), 'quota.created'))
-      setDraft({ ...blank, year: draft.year });
+    const save = quotaSave(draft, editing);
+    if (!(await action.run(save.call, save.done))) return;
+    if (editing) props.onDone();
+    else setDraft(blankDraft(draft.year));
   }
   return (
     <FormFrame
-      title={t('quota.new')}
-      submit={t('quota.create')}
-      busy={busy}
-      message={message}
+      title={editing ? t('quota.editing', { name: ownerLabel(editing, t) }) : t('quota.new')}
+      submit={editing ? t('common.save') : t('quota.create')}
+      busy={action.busy}
+      message={action.message}
       onSubmit={() => void submit()}
+      onCancel={editing ? props.onCancel : undefined}
     >
-      <OwnerFields draft={draft} choices={props.choices} change={change} />
+      {editing ? null : <OwnerFields draft={draft} choices={props.choices} change={change} />}
       <PeriodFields draft={draft} change={change} />
       <Input
         label={t('quota.target')}

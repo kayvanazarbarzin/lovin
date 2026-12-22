@@ -2,12 +2,16 @@ import { translator } from '@lavin/i18n';
 import { describe, expect, it } from 'vitest';
 import {
   monthName,
+  ownerLabel,
   periodLabel,
   QUOTA_PROBLEMS,
+  quotaDraft,
+  quotaPatch,
   territoryChoices,
   typedNumber,
   validPeriod,
   validQuota,
+  validQuotaPatch,
   validTerritory,
 } from './quota-model.ts';
 
@@ -58,6 +62,30 @@ describe('quota model', () => {
     };
     expect(territoryChoices(groups, territory)).toEqual([...groups, { id: other, name: 'کرج' }]);
     expect(territoryChoices([], territory).map((group) => group.name)).toEqual(['تهران', 'کرج']);
+  });
+
+  it("starts an edit with the quota's own period and amount and sends only those", () => {
+    const quota = {
+      id,
+      owner_type: 'territory' as const,
+      owner_id: id,
+      owner_name: 'قلمرو تهران',
+      team_id: id,
+      team_name: 'فروش',
+      period: { kind: 'quarter' as const, year: 1405, number: 3 },
+      target_amount: 2_500_000,
+      currency: 'IRR',
+      version: 4,
+    };
+    const draft = quotaDraft(quota);
+    expect(draft).toMatchObject({ kind: 'quarter', number: '3', year: '1405', amount: '2500000' });
+    const patch = quotaPatch({ ...draft, kind: 'month', number: '8', amount: '۳٬۰۰۰٬۰۰۰' });
+    expect(patch).toEqual({ period: { kind: 'month', year: 1405, number: 8 }, target_amount: 3e6 });
+    expect(validQuotaPatch(patch)).toBe(true);
+    expect(validQuotaPatch(quotaPatch({ ...draft, amount: '' }))).toBe(false);
+    expect(validQuotaPatch(quotaPatch({ ...draft, year: '۹۹' }))).toBe(false);
+    expect(ownerLabel(quota, translator('fa'))).toBe('قلمرو: قلمرو تهران');
+    expect(ownerLabel({ ...quota, owner_name: null }, translator('fa'))).toBe('قلمرو: —');
   });
 
   it('names a stale version in words', () => {

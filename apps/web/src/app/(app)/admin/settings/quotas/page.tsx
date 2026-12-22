@@ -1,19 +1,13 @@
 // Sales quotas and territories (T-503, SALE-010): territories (sets of customer groups) and the
-// quotas of one Jalali year inside the user's team scope; making, editing territories (T-594) and
-// deleting follow `sales.quota.manage`. While the tenant's `feature.sales.forecast` flag is off the page says so.
+// quotas of one Jalali year inside the user's team scope; making, editing (territories T-594,
+// quotas T-597) and deleting follow `sales.quota.manage`. While the tenant's
+// `feature.sales.forecast` flag is off the page says so.
 import { jalaliOf, type Locale, type Translate } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
-import { QuotaForm } from '../../../../../features/sales/QuotaForm.tsx';
+import { QuotaAdmin } from '../../../../../features/sales/QuotaAdmin.tsx';
 import { loadQuotaPage } from '../../../../../features/sales/quota-load.ts';
-import {
-  amountText,
-  periodLabel,
-  typedNumber,
-  yearText,
-  type Quota,
-} from '../../../../../features/sales/quota-model.ts';
+import { typedNumber, yearText } from '../../../../../features/sales/quota-model.ts';
 import { TerritoryAdmin } from '../../../../../features/sales/TerritoryAdmin.tsx';
-import { RemoveButton } from '../../../../../features/sales/TerritoryForm.tsx';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import { getLocale, getT } from '../../../../../lib/locale.ts';
 import { loadMe } from '../../../../../lib/me.ts';
@@ -21,55 +15,6 @@ import { allows } from '../../../../../lib/navigation.ts';
 import { requireSession } from '../../../../../lib/session.ts';
 
 export const dynamic = 'force-dynamic';
-const cell = 'p-2 text-start align-top';
-
-function QuotaRow(props: { quota: Quota; t: Translate; locale: Locale; manage: boolean }) {
-  const { quota, t, locale } = props;
-  const owner = `${t(`quota.ownerType.${quota.owner_type}`)}: ${quota.owner_name ?? '—'}`;
-  const period = periodLabel(quota.period, t, locale);
-  return (
-    <tr className="border-b border-line">
-      <td className={cell}>{owner}</td>
-      <td className={cell}>{quota.team_name}</td>
-      <td className={cell}>{period}</td>
-      <td className={cell}>{amountText(quota.target_amount, quota.currency, locale)}</td>
-      {props.manage ? (
-        <td className={cell}>
-          <RemoveButton kind="quotas" id={quota.id} version={quota.version} name={owner} />
-        </td>
-      ) : null}
-    </tr>
-  );
-}
-
-function QuotaTable(props: { quotas: Quota[]; t: Translate; locale: Locale; manage: boolean }) {
-  const { t } = props;
-  if (!props.quotas.length) return <p className="text-sm">{t('quota.empty')}</p>;
-  return (
-    <table className="w-full text-sm">
-      <thead>
-        <tr className="border-b border-line">
-          <th className={cell}>{t('quota.owner')}</th>
-          <th className={cell}>{t('quota.team')}</th>
-          <th className={cell}>{t('quota.period')}</th>
-          <th className={cell}>{t('quota.target')}</th>
-          {props.manage ? <th className={cell}>{t('quota.actions')}</th> : null}
-        </tr>
-      </thead>
-      <tbody>
-        {props.quotas.map((quota) => (
-          <QuotaRow
-            key={quota.id}
-            quota={quota}
-            t={t}
-            locale={props.locale}
-            manage={props.manage}
-          />
-        ))}
-      </tbody>
-    </table>
-  );
-}
 
 function YearForm(props: { year: number; t: Translate; locale: Locale }) {
   const { t } = props;
@@ -120,8 +65,7 @@ export default async function QuotasPage(props: { searchParams: Promise<{ year?:
               {t('quota.quotas')}
             </h2>
             <YearForm year={year} t={t} locale={locale} />
-            <QuotaTable quotas={data.quotas} t={t} locale={locale} manage={manage} />
-            {manage ? <QuotaForm choices={data} year={year} /> : null}
+            <QuotaAdmin quotas={data.quotas} choices={data} year={year} manage={manage} />
           </section>
         </>
       )}

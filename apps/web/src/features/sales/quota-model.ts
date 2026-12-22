@@ -58,6 +58,23 @@ export interface QuotaInput {
   target_amount: number;
 }
 
+/** What `PATCH /sales/quotas/{id}` may change here: the owner and the team stay (T-597). */
+export interface QuotaPatch {
+  period: Period;
+  target_amount: number;
+}
+
+/** The quota form's fields as typed (selects hold strings). */
+export interface QuotaDraft {
+  ownerType: OwnerType;
+  ownerId: string;
+  teamId: string;
+  kind: PeriodKind;
+  number: string;
+  year: string;
+  amount: string;
+}
+
 /** API problem codes of the quota page → message keys. */
 export const QUOTA_PROBLEMS: Readonly<Record<string, MessageKey>> = {
   VALIDATION_FAILED: 'quota.problem.invalid',
@@ -90,6 +107,8 @@ export function validPeriod(period: Period) {
   );
 }
 
+const validAmount = (amount: number) => Number.isFinite(amount) && amount > 0 && amount <= 1e15;
+
 /** The shape the API accepts; it still checks the team scope, the owner and overlaps. */
 export function validQuota(input: QuotaInput) {
   return (
@@ -97,10 +116,35 @@ export function validQuota(input: QuotaInput) {
     UUID.test(input.owner_id) &&
     (input.team_id === undefined || UUID.test(input.team_id)) &&
     validPeriod(input.period) &&
-    Number.isFinite(input.target_amount) &&
-    input.target_amount > 0 &&
-    input.target_amount <= 1e15
+    validAmount(input.target_amount)
   );
+}
+
+export function validQuotaPatch(patch: QuotaPatch) {
+  return validPeriod(patch.period) && validAmount(patch.target_amount);
+}
+
+/** The form's starting values for an edited quota: its own period and amount. */
+export function quotaDraft(quota: Quota): QuotaDraft {
+  return {
+    ownerType: quota.owner_type,
+    ownerId: quota.owner_id,
+    teamId: quota.team_id,
+    kind: quota.period.kind,
+    number: String(quota.period.number),
+    year: String(quota.period.year),
+    amount: String(quota.target_amount),
+  };
+}
+
+export function quotaPatch(draft: QuotaDraft): QuotaPatch {
+  const period = { kind: draft.kind, year: typedNumber(draft.year), number: Number(draft.number) };
+  return { period, target_amount: typedNumber(draft.amount) };
+}
+
+/** "تیم: فروش تهران": the owner's kind and name, as the row, its buttons and the form name it. */
+export function ownerLabel(quota: Quota, t: Translate) {
+  return `${t(`quota.ownerType.${quota.owner_type}`)}: ${quota.owner_name ?? '—'}`;
 }
 
 /**

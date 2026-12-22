@@ -4,9 +4,11 @@
 import { revalidatePath } from 'next/cache';
 import {
   validQuota,
+  validQuotaPatch,
   validTerritory,
   type Quota,
   type QuotaInput,
+  type QuotaPatch,
   type Territory,
 } from '../../../../../features/sales/quota-model.ts';
 import { callApi, post, UUID, type Outcome } from '../../../../../lib/api-call.ts';
@@ -47,6 +49,24 @@ export async function updateTerritory(
 export async function createQuota(input: QuotaInput): Promise<Outcome<Quota>> {
   if (!validQuota(input)) return invalid;
   return refreshed(callApi('/sales/quotas', post(input)));
+}
+
+/** A quota's new period and amount at the version the page showed (stale → 412, overlap → 409). */
+export async function updateQuota(
+  target: { id: string; version: number },
+  patch: QuotaPatch,
+): Promise<Outcome<Quota>> {
+  const shaped = UUID.test(target.id) && Number.isSafeInteger(target.version);
+  if (!shaped || !validQuotaPatch(patch)) return invalid;
+  const { kind, year, number } = patch.period;
+  const body = { period: { kind, year, number }, target_amount: patch.target_amount };
+  return refreshed(
+    callApi(`/sales/quotas/${target.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'if-match': `"${target.version}"` },
+      body: JSON.stringify(body),
+    }),
+  );
 }
 
 export async function removeItem(
