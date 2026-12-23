@@ -124,7 +124,7 @@ export function asteriskAmiDriver(config: AsteriskAmiConfig): PbxDriver {
       if (ami) throw new Error('PBX events already subscribed');
       ami = subscribe(config, handlers);
     },
-    originate: ({ extension, number, context }) =>
+    originate: ({ extension, number, context, id }) =>
       control(config, {
         Action: 'Originate',
         Channel: `Local/${extension}@${context}`,
@@ -132,6 +132,8 @@ export function asteriskAmiDriver(config: AsteriskAmiConfig): PbxDriver {
         Context: context,
         Priority: '1',
         Async: 'true',
+        // The first channel's uniqueid is the call's linkedid (T-606).
+        ...(id ? { ChannelId: id } : {}),
       }),
     transfer: ({ channel, extension, context }) =>
       control(config, {

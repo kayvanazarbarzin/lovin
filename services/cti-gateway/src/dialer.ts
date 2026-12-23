@@ -5,7 +5,8 @@
 // the claim itself skips such a request too, so one that turns stale between the two statements
 // (or is written already stale) is never dialed.
 // A scheduled call (T-520) is the same row with `due_at`: it is claimed once that time has come, and
-// its TTL counts from then.
+// its TTL counts from then. The request id goes with the originate, so on Asterisk the call's
+// linkedid is the request id and the recorded call takes the request's record (T-606, `store.ts`).
 import type { Pool } from 'pg';
 import type { PbxDriver } from './driver.ts';
 
@@ -52,7 +53,7 @@ export async function dialPending(pool: Pool, drivers: Map<string, PbxDriver>) {
     if (!row) return;
     const driver = drivers.get(row.connection_id) as PbxDriver;
     const { extension, number, context } = row;
-    const error = await driver.originate({ extension, number, context }).then(
+    const error = await driver.originate({ extension, number, context, id: row.id }).then(
       () => undefined,
       (failure: unknown) => failure ?? new Error('failed'),
     );

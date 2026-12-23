@@ -128,7 +128,12 @@ async function run(link: Link, handlers: PbxEventHandlers) {
 
 function controls(link: Link): Pick<PbxDriver, 'originate' | 'transfer' | 'hangup'> {
   return {
-    originate: (body) => control(link, 'originate', { route: ADAPTER_ROUTES.pbxOriginate, body }),
+    // The adapter contract has no call id: the dial request id stays inside the gateway (T-606).
+    originate: ({ extension, number, context }) =>
+      control(link, 'originate', {
+        route: ADAPTER_ROUTES.pbxOriginate,
+        body: { extension, number, context },
+      }),
     transfer: (body) => control(link, 'transfer', { route: ADAPTER_ROUTES.pbxTransfer, body }),
     hangup: (body) => control(link, 'hangup', { route: ADAPTER_ROUTES.pbxHangup, body }),
   };

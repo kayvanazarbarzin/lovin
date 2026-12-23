@@ -1,6 +1,7 @@
 // @integration — T-216 click-to-call on an Asterisk 20 test PBX with a SIPp phone on extension 101:
 // a dial request is originated through the control account (`write=originate`) and the phone rings
-// exactly once even with two gateways polling the same requests; a stale request expires without
+// exactly once even with two gateways polling the same requests, and the recorded call has the
+// request id as its linkedid and the request's record (T-606); a stale request expires without
 // ringing; the read-only events account is refused Originate by the PBX itself.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
@@ -75,13 +76,13 @@ async function seed() {
   connectionId = rows[0]?.id ?? '';
 }
 
-/** The row the API writes for a click-to-call request. */
-async function requestDial(number: string, age = '0 seconds') {
+/** The row the API writes for a click-to-call request, made from `related` when given. */
+async function requestDial(number: string, age = '0 seconds', related?: [string, string]) {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO call.dial_request (tenant_id, requested_by, idempotency_key, connection_id,
-       extension, number, requested_at)
-     VALUES ($1, $2, $3, $4, '101', $5, now() - $6::interval) RETURNING id`,
-    [tenant, userId, randomUUID(), connectionId, number, age],
+       extension, number, requested_at, related_type, related_id)
+     VALUES ($1, $2, $3, $4, '101', $5, now() - $6::interval, $7, $8) RETURNING id`,
+    [tenant, userId, randomUUID(), connectionId, number, age, ...(related ?? [null, null])],
   );
   return rows[0]?.id ?? '';
 }
@@ -152,12 +153,18 @@ describe('click-to-call through the control account', () => {
     expect(await invites()).toBe(0);
   });
 
-  it('a request is originated once: the phone on 101 rings exactly once', async () => {
-    const id = await requestDial('09121234567');
+  it('a request is originated once: the phone rings once, the call keeps its record', async () => {
+    const dealId = randomUUID();
+    const id = await requestDial('09121234567', '0 seconds', ['deal', dealId]);
     await vi.waitFor(async () => expect(await status(id)).toBe('sent'), { timeout: 15_000 });
     await vi.waitFor(async () => expect(await invites()).toBe(1), { timeout: 15_000 });
     await sleep(3_000); // a second originate would ring again within this window
     expect(await invites()).toBe(1);
+    const call = await pool.query(
+      'SELECT related_type, related_id FROM call.call WHERE connection_id = $1 AND linkedid = $2',
+      [connectionId, id],
+    );
+    expect(call.rows).toEqual([{ related_type: 'deal', related_id: dealId }]);
   });
 
   it('the read-only events account cannot originate', async () => {

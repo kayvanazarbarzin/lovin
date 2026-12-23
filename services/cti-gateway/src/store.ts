@@ -1,12 +1,16 @@
 // Call state in `call.call` / `call.leg`. Every write is a guarded transition (insert-if-absent,
 // set-if-null), so a duplicated or replayed AMI event changes nothing and emits nothing; each real
 // transition writes one outbox event in the same transaction (AT-05, no duplicates after reconnect).
+// A call whose linkedid is a dial request of its connection (Asterisk, T-606) is born pointing at the
+// record the request was made from (`related_type/related_id`, set once like the follow-up's link).
 import { randomUUID } from 'node:crypto';
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { Pool, PoolClient } from 'pg';
 import type { CallEvent, ChannelSnapshot } from './calls.ts';
 import { bridgeLeg, dialLeg, END_DISPOSITION, endDial, type RingingLeg } from './legs.ts';
 import { recordSurvey } from './survey.ts';
+
+const UUID_TEXT = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 
 export interface Connection {
   id: string;
@@ -87,24 +91,30 @@ async function emitRinging(
   );
 }
 
+/** A new call; one born of a dial request takes the request's record (T-606). */
+const INSERT_CALL = `INSERT INTO call.call (tenant_id, connection_id, linkedid, direction, caller_number,
+     callee_number, started_at, related_type, related_id)
+   SELECT $1::uuid, $2::uuid, $3::text, $4::text, $5::text, $6::text, $7::timestamptz,
+          d.related_type, d.related_id
+     FROM (SELECT 1) AS one
+     LEFT JOIN call.dial_request d ON d.tenant_id = $1 AND d.connection_id = $2
+      AND d.id = (CASE WHEN $3 ~* '${UUID_TEXT}' THEN $3::uuid END)
+   ON CONFLICT (connection_id, linkedid) DO NOTHING
+   RETURNING id, version::int AS version`;
+
 async function ensureCall(tx: PoolClient, connection: Connection, channel: ChannelSnapshot) {
   const direction = connection.inboundContexts.includes(channel.context ?? '')
     ? 'inbound'
     : 'internal';
-  const inserted = await tx.query<CallRow>(
-    `INSERT INTO call.call (tenant_id, connection_id, linkedid, direction, caller_number, callee_number, started_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (connection_id, linkedid) DO NOTHING
-     RETURNING id, version::int AS version`,
-    [
-      connection.tenantId,
-      connection.id,
-      channel.linkedid,
-      direction,
-      channel.callerNumber,
-      channel.exten,
-      channel.at,
-    ],
-  );
+  const inserted = await tx.query<CallRow>(INSERT_CALL, [
+    connection.tenantId,
+    connection.id,
+    channel.linkedid,
+    direction,
+    channel.callerNumber,
+    channel.exten,
+    channel.at,
+  ]);
   const created = inserted.rows[0];
   if (created) {
     const payload = {

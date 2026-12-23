@@ -41,8 +41,15 @@ export type CallMonitor = (request: {
 export interface PbxDriver {
   /** Starts the event connection; one subscription per driver. */
   subscribeEvents(handlers: PbxEventHandlers): void;
-  /** Rings `extension` first, then dials `number` (needs the control account). */
-  originate(request: { extension: string; number: string; context: string }): Promise<void>;
+  /** Rings `extension` first, then dials `number` (needs the control account). `id`, the dial
+   * request's, becomes the call's linkedid where the PBX lets the caller name it (Asterisk), so the
+   * recorded call takes the request's record (T-606). */
+  originate(request: {
+    extension: string;
+    number: string;
+    context: string;
+    id?: string;
+  }): Promise<void>;
   transfer(request: { channel: string; extension: string; context: string }): Promise<void>;
   hangup(request: { channel: string }): Promise<void>;
   getQueueStatus(queue?: string): Promise<QueueStatus[]>;
