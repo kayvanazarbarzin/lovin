@@ -5,6 +5,7 @@ import {
   dialBody,
   knownNumber,
   phoneNumber,
+  RELATED_TYPES,
   SCHEDULE_PROBLEMS,
   scheduleBody,
 } from './schedule-call-model.ts';
@@ -76,7 +77,15 @@ describe('T-600: call now', () => {
     expect(dialBody('+98 912 123 4567', related)).toMatchObject({ body: { to: '+989121234567' } });
   });
 
-  it('refuses what the API would refuse, with the scheduled form\'s words', () => {
+  it('calls from a lead page too (T-602)', () => {
+    expect(RELATED_TYPES).toEqual(['contact', 'case', 'lead']);
+    expect(dialBody('09121234567', { type: 'lead', id: CONTACT })).toEqual({
+      ok: true,
+      body: { to: '09121234567', related_type: 'lead', related_id: CONTACT },
+    });
+  });
+
+  it("refuses what the API would refuse, with the scheduled form's words", () => {
     for (const number of ['', '1', 'abc', '۰'.repeat(33), `0912${' '.repeat(61)}`]) {
       expect(dialBody(number, related)).toEqual({
         ok: false,

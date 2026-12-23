@@ -1,12 +1,15 @@
 // T-576 in a real browser against real Keycloak and real Corteza: a sales manager enters a lead
 // with a company, opens «تبدیل به فرصت فروش» and converts it with the default new contact. The
 // deal opens with that contact (made from the lead's name, phone and e-mail), the deal names the
-// lead, the lead shows as converted and offers no second conversion. A marketing manager, who may
-// view the lead but not create deals, sees no conversion link and is refused on the page. axe
-// finds nothing on the lead, conversion and deal pages.
+// lead, the lead shows as converted and offers no second conversion. The manager, with extension
+// 101, calls the lead's phone now from the lead page: one call although double-clicked (T-602). A
+// marketing manager, who may view the lead but not create deals or call, sees no conversion link
+// and no call form, and is refused on the conversion page. axe finds nothing on the lead,
+// conversion and deal pages.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
+import { ctiRoutes } from '@lavin/api';
 import { loadAccess } from '@lavin/authz';
 import { recordIdOf } from '@lavin/crm-adapter';
 import {
@@ -54,6 +57,8 @@ const manager: RealmUser = { username: 'manager1', password: randomBytes(12).toS
 const marketer: RealmUser = { username: 'marketer1', password: randomBytes(12).toString('hex') };
 const made = { lead: '' };
 const UUID_PATH = '[0-9a-f-]{36}';
+/** The lead's phone as the API stores it (typed 09121234567). */
+const PHONE = '+989121234567';
 
 const pipeline: Pipeline = {
   key: 'b2b',
@@ -87,6 +92,20 @@ async function publishPipeline() {
   }
 }
 
+/** A connected PBX and extension 101 for the manager (T-602). */
+async function seedExtension() {
+  const connection = await pool.query<{ id: string }>(
+    `INSERT INTO call.pbx_connection (tenant_id, name, host, port, status)
+     VALUES ($1, 'PBX مرکزی', 'pbx.internal', 5038, 'connected') RETURNING id`,
+    [org.tenant],
+  );
+  await pool.query(
+    `INSERT INTO call.agent_extension (tenant_id, connection_id, extension, user_id)
+     VALUES ($1, $2, '101', $3)`,
+    [org.tenant, connection.rows[0]?.id, managerId],
+  );
+}
+
 test.beforeAll(async () => {
   test.setTimeout(900_000);
   const port = await freePort();
@@ -97,7 +116,9 @@ test.beforeAll(async () => {
     startDatabase(),
   ]);
   pool = new pg.Pool({ ...database.app, max: 4 });
-  backend = await startCrmApi(pool, realm.keycloakUrl);
+  backend = await startCrmApi(pool, realm.keycloakUrl, (deps) => [
+    ctiRoutes({ pool: deps.pool, audit: deps.audit }),
+  ]);
   org = await seedOrganization(pool, realm.secrets.tenantId);
   managerSubject = await createRealmUser(realm, manager);
   managerId = await addPerson(pool, org, {
@@ -113,6 +134,7 @@ test.beforeAll(async () => {
     team: org.teamA,
   });
   await publishPipeline();
+  await seedExtension();
   const name = 'lead-convert';
   web = await startWeb({ port, base, realm, cache: valkey, apiUrl: backend.api.url, name });
 });
@@ -203,6 +225,28 @@ test('a converted lead shows its status and offers no second conversion', async 
   await expect(page.getByRole('button', { name: 'تبدیل', exact: true })).toHaveCount(0);
 });
 
+test('a sales manager calls the lead now, once although double-clicked (T-602)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signIn(page, `${base}/crm/leads/${made.lead}`, realm, manager);
+  const form = page.getByRole('form', { name: 'تماس فوری' });
+  const submit = form.getByRole('button', { name: 'تماس بگیر' });
+  await untilHydrated(submit);
+  await expect(form.getByLabel('شماره', { exact: true })).toHaveValue(PHONE);
+  await expect(page.getByRole('form', { name: 'زمان‌بندی تماس' })).toBeVisible();
+  await submit.dblclick();
+  const done = `درخواست تماس با ${PHONE} ثبت شد؛ تلفن داخلی شما به‌زودی زنگ می‌خورد.`;
+  await expect(form.getByText(done)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const { rows } = await pool.query(
+    'SELECT number, extension, related_type, related_id, due_at FROM call.dial_request',
+  );
+  const lead = { related_type: 'lead', related_id: made.lead };
+  expect(rows).toEqual([{ number: PHONE, extension: '101', ...lead, due_at: null }]);
+  await expectNoAxeViolations(page);
+});
+
 test('a marketing manager sees the lead without a conversion link and is refused on the page', async ({
   page,
 }) => {
@@ -210,6 +254,7 @@ test('a marketing manager sees the lead without a conversion link and is refused
   await signIn(page, `${base}/crm/leads/${made.lead}`, realm, marketer);
   await expect(page.getByRole('heading', { name: 'سارا احمدی' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'تبدیل به فرصت فروش' })).toHaveCount(0);
+  await expect(page.getByRole('form', { name: 'تماس فوری' })).toHaveCount(0);
   await page.goto(`${base}/crm/leads/${made.lead}/convert`);
   await expect(page.getByTestId('forbidden')).toBeVisible();
 });

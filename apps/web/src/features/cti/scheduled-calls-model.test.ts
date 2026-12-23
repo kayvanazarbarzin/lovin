@@ -31,6 +31,10 @@ describe('scheduled calls', () => {
       label: 'cti.scheduled.contact',
     });
     expect(relatedLink(call('case', ID))?.href).toBe(`/support/cases/${ID}`);
+    expect(relatedLink(call('lead', ID))).toEqual({
+      href: `/crm/leads/${ID}`,
+      label: 'cti.scheduled.lead',
+    });
     expect(relatedLink(call('deal', ID))).toBeNull();
     expect(relatedLink(call('contact', '../../admin'))).toBeNull();
     expect(relatedLink(call(null, null))).toBeNull();

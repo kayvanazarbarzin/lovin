@@ -2803,6 +2803,7 @@
   "cti.scheduled.action": "کار",
   "cti.scheduled.contact": "مخاطب",
   "cti.scheduled.case": "پرونده",
+  "cti.scheduled.lead": "سرنخ",
   "cti.scheduled.cancel": "لغو",
   "cti.scheduled.cancelLabel": "لغو تماس با {number} در {when}",
   "cti.scheduled.cancelled": "تماس با {number} لغو شد.",

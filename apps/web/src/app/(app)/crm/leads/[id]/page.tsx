@@ -1,6 +1,7 @@
 // One lead (T-540): its fields, the score and why, duplicate candidates (open them, or merge with
 // `crm.lead.merge`), status / score / owner changes with the edit grants, the merge history and
-// (T-576) a link to convert it into a deal.
+// (T-576) a link to convert it into a deal. With `cti.call.dial` the caller can call the lead's phone
+// now or at a set time (T-602).
 // Outside the caller's scope the API answers 404 and the page shows "forbidden".
 import type { Translate } from '@lavin/i18n';
 import { notFound } from 'next/navigation';
@@ -19,10 +20,13 @@ import {
 } from '../../../../../features/crm/lead-load.ts';
 import type { Lead, Person } from '../../../../../features/crm/lead-model.ts';
 import { MergeHistory } from '../../../../../features/crm/MergeHistory.tsx';
+import { knownNumber } from '../../../../../features/cti/schedule-call-model.ts';
+import { ScheduleCallPanel } from '../../../../../features/cti/ScheduleCallPanel.tsx';
 import { MeetingsSection } from '../../../../../features/meetings/MeetingsSection.tsx';
 import { PluginSlot } from '../../../../../features/plugins/PluginSlot.tsx';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';
 import { UUID } from '../../../../../lib/api-call.ts';
+import type { Session } from '../../../../../lib/auth/store.ts';
 import { getLocale, getT } from '../../../../../lib/locale.ts';
 import { accountOptions } from '../../../../../features/crm/load.ts';
 import { loadMe } from '../../../../../lib/me.ts';
@@ -50,6 +54,19 @@ function ConvertLink(props: { lead: Lead; permissions: Permissions; t: Translate
     <a href={`/crm/leads/${lead.id}/convert`} className="self-start text-brand-700 underline">
       {t('crm.lead.convert.action')}
     </a>
+  );
+}
+
+/** Calling the lead's phone now or later; a masked phone leaves the number to type. */
+function LeadCalls(props: { session: Session; lead: Lead; permissions: Permissions }) {
+  if (!allows(props.permissions, 'cti.call.dial')) return null;
+  const related = { type: 'lead', id: props.lead.id } as const;
+  return (
+    <ScheduleCallPanel
+      session={props.session}
+      number={knownNumber(props.lead.phone)}
+      related={related}
+    />
   );
 }
 
@@ -83,6 +100,7 @@ export default async function LeadPage(props: { params: Promise<{ id: string }> 
       {allows(permissions, 'crm.lead.edit') ? (
         <LeadActions lead={lead} people={canAssign ? people : null} accounts={accounts} />
       ) : null}
+      <LeadCalls session={session} lead={lead} permissions={permissions} />
       <MeetingsSection session={session} related={{ type: 'lead', id }} />
       <MergeHistory merges={merges} canRollback={canMerge} />
       <PluginSlot slot="lead.panel" record={{ type: 'lead', id }} />

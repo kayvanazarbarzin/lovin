@@ -43,12 +43,15 @@ export function scheduledCallsPath(related?: Related): string {
   return `/cti/calls/scheduled?${query.toString()}`;
 }
 
-/** The page of the record a call was booked from: a contact or a case; others have no page. */
+/** The page of the record a call was booked from: a contact, a case or a lead (T-602); others have
+ * no page. */
 export function relatedLink(call: ScheduledCall): { href: string; label: MessageKey } | null {
   if (!call.related_id || !/^[0-9a-f-]{36}$/u.test(call.related_id)) return null;
   if (call.related_type === 'contact')
     return { href: `/crm/contacts/${call.related_id}`, label: 'cti.scheduled.contact' };
   if (call.related_type === 'case')
     return { href: `/support/cases/${call.related_id}`, label: 'cti.scheduled.case' };
+  if (call.related_type === 'lead')
+    return { href: `/crm/leads/${call.related_id}`, label: 'cti.scheduled.lead' };
   return null;
 }
