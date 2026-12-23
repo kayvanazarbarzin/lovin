@@ -77,11 +77,14 @@ describe('T-600: call now', () => {
     expect(dialBody('+98 912 123 4567', related)).toMatchObject({ body: { to: '+989121234567' } });
   });
 
-  it('calls from a lead page too (T-602)', () => {
-    expect(RELATED_TYPES).toEqual(['contact', 'case', 'lead']);
+  it('calls from a lead page (T-602) and a deal page (T-603) too', () => {
+    expect(RELATED_TYPES).toEqual(['contact', 'case', 'lead', 'deal']);
     expect(dialBody('09121234567', { type: 'lead', id: CONTACT })).toEqual({
       ok: true,
       body: { to: '09121234567', related_type: 'lead', related_id: CONTACT },
+    });
+    expect(dialBody('09121234567', { type: 'deal', id: CONTACT })).toMatchObject({
+      body: { related_type: 'deal', related_id: CONTACT },
     });
   });
 

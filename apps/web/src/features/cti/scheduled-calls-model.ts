@@ -1,7 +1,7 @@
 // The caller's scheduled calls (T-591): what GET /cti/calls/scheduled returns, the record each one
 // was booked from, and the texts for its status and for a refused cancel.
 import type { MessageKey } from '@lavin/i18n';
-import type { Related } from './schedule-call-model.ts';
+import type { Related, RelatedType } from './schedule-call-model.ts';
 
 export const CALL_STATUSES = [
   'requested',
@@ -43,15 +43,19 @@ export function scheduledCallsPath(related?: Related): string {
   return `/cti/calls/scheduled?${query.toString()}`;
 }
 
-/** The page of the record a call was booked from: a contact, a case or a lead (T-602); others have
- * no page. */
+const RECORD_PAGES: Readonly<Record<RelatedType, { path: string; label: MessageKey }>> = {
+  contact: { path: '/crm/contacts', label: 'cti.scheduled.contact' },
+  case: { path: '/support/cases', label: 'cti.scheduled.case' },
+  lead: { path: '/crm/leads', label: 'cti.scheduled.lead' },
+  deal: { path: '/crm/deals', label: 'cti.scheduled.deal' },
+};
+
+/** The page of the record a call was booked from: a contact, a case, a lead (T-602) or a deal
+ * (T-603); others have no page. */
 export function relatedLink(call: ScheduledCall): { href: string; label: MessageKey } | null {
   if (!call.related_id || !/^[0-9a-f-]{36}$/u.test(call.related_id)) return null;
-  if (call.related_type === 'contact')
-    return { href: `/crm/contacts/${call.related_id}`, label: 'cti.scheduled.contact' };
-  if (call.related_type === 'case')
-    return { href: `/support/cases/${call.related_id}`, label: 'cti.scheduled.case' };
-  if (call.related_type === 'lead')
-    return { href: `/crm/leads/${call.related_id}`, label: 'cti.scheduled.lead' };
-  return null;
+  const page = Object.hasOwn(RECORD_PAGES, call.related_type ?? '')
+    ? RECORD_PAGES[call.related_type as RelatedType]
+    : null;
+  return page ? { href: `${page.path}/${call.related_id}`, label: page.label } : null;
 }

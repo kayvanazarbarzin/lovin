@@ -2,11 +2,11 @@
 // Tehran day and time as an instant, and the rules of POST /cti/calls/scheduled (a future time within
 // 30 days). The server action runs the same check again with its own clock; the API decides last.
 // The call-now form (T-600) shares the number rule: POST /cti/calls/dial has no time. Both forms are
-// also on the lead page (T-602).
+// also on the lead page (T-602) and the deal page (T-603).
 import { normalizePersian, type MessageKey } from '@lavin/i18n';
 import { atTime } from '../marketing/campaign-model.ts';
 
-export type RelatedType = 'contact' | 'case' | 'lead';
+export type RelatedType = 'contact' | 'case' | 'lead' | 'deal';
 
 export interface Related {
   type: RelatedType;
@@ -32,7 +32,7 @@ export interface ScheduleBody extends DialBody {
 type Problem = { ok: false; problem: MessageKey };
 export type Checked = { ok: true; body: ScheduleBody } | Problem;
 
-export const RELATED_TYPES: readonly RelatedType[] = ['contact', 'case', 'lead'];
+export const RELATED_TYPES: readonly RelatedType[] = ['contact', 'case', 'lead', 'deal'];
 export const DEFAULT_TIME = '10:00';
 const NUMBER = /^\+?[0-9*#]{2,32}$/u;
 const MAX_INPUT = 64;

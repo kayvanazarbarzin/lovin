@@ -2804,6 +2804,7 @@
   "cti.scheduled.contact": "Contact",
   "cti.scheduled.case": "Case",
   "cti.scheduled.lead": "Lead",
+  "cti.scheduled.deal": "Deal",
   "cti.scheduled.cancel": "Cancel",
   "cti.scheduled.cancelLabel": "Cancel the call to {number} at {when}",
   "cti.scheduled.cancelled": "The call to {number} was cancelled.",

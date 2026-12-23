@@ -2,7 +2,8 @@
 // with a company, opens «تبدیل به فرصت فروش» and converts it with the default new contact. The
 // deal opens with that contact (made from the lead's name, phone and e-mail), the deal names the
 // lead, the lead shows as converted and offers no second conversion. The manager, with extension
-// 101, calls the lead's phone now from the lead page: one call although double-clicked (T-602). A
+// 101, calls the lead's phone now from the lead page: one call although double-clicked (T-602), and
+// the deal's contact from the deal page (T-603). A
 // marketing manager, who may view the lead but not create deals or call, sees no conversion link
 // and no call form, and is refused on the conversion page. axe finds nothing on the lead,
 // conversion and deal pages.
@@ -55,10 +56,11 @@ let managerId: string;
 let managerSubject: string;
 const manager: RealmUser = { username: 'manager1', password: randomBytes(12).toString('hex') };
 const marketer: RealmUser = { username: 'marketer1', password: randomBytes(12).toString('hex') };
-const made = { lead: '' };
+const made = { lead: '', deal: '' };
 const UUID_PATH = '[0-9a-f-]{36}';
 /** The lead's phone as the API stores it (typed 09121234567). */
 const PHONE = '+989121234567';
+const DONE = `درخواست تماس با ${PHONE} ثبت شد؛ تلفن داخلی شما به‌زودی زنگ می‌خورد.`;
 
 const pipeline: Pipeline = {
   key: 'b2b',
@@ -203,12 +205,12 @@ test('a sales manager converts a lead into a deal with a contact made from the l
   await page.getByLabel('مبلغ', { exact: true }).fill('۲۵۰٬۰۰۰');
   await convert.click();
   await page.waitForURL(new RegExp(`/crm/deals/${UUID_PATH}$`, 'u'), { timeout: 60_000 });
-  const dealId = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+  made.deal = new URL(page.url()).pathname.split('/').at(-1) ?? '';
   await expect(page.getByRole('heading', { name: 'پارس داده' })).toBeVisible();
   const contactLink = page.getByRole('link', { name: 'سارا احمدی' });
   await expect(contactLink).toBeVisible();
   await expectNoAxeViolations(page);
-  expect(await leadOfDeal(dealId)).toBe(made.lead);
+  expect(await leadOfDeal(made.deal)).toBe(made.lead);
   await contactLink.click();
   await page.waitForURL(new RegExp(`/crm/contacts/${UUID_PATH}$`, 'u'), { timeout: 60_000 });
   await expect(page.locator('main')).toContainText('sara@example.ir');
@@ -236,14 +238,30 @@ test('a sales manager calls the lead now, once although double-clicked (T-602)',
   await expect(form.getByLabel('شماره', { exact: true })).toHaveValue(PHONE);
   await expect(page.getByRole('form', { name: 'زمان‌بندی تماس' })).toBeVisible();
   await submit.dblclick();
-  const done = `درخواست تماس با ${PHONE} ثبت شد؛ تلفن داخلی شما به‌زودی زنگ می‌خورد.`;
-  await expect(form.getByText(done)).toBeVisible();
+  await expect(form.getByText(DONE)).toBeVisible();
   await page.waitForLoadState('networkidle');
   const { rows } = await pool.query(
     'SELECT number, extension, related_type, related_id, due_at FROM call.dial_request',
   );
   const lead = { related_type: 'lead', related_id: made.lead };
   expect(rows).toEqual([{ number: PHONE, extension: '101', ...lead, due_at: null }]);
+  await expectNoAxeViolations(page);
+});
+
+test("a sales manager calls the deal's contact from the deal page (T-603)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, `${base}/crm/deals/${made.deal}`, realm, manager);
+  const form = page.getByRole('form', { name: 'تماس فوری' });
+  const submit = form.getByRole('button', { name: 'تماس بگیر' });
+  await untilHydrated(submit);
+  await expect(form.getByLabel('شماره', { exact: true })).toHaveValue(PHONE);
+  await submit.click();
+  await expect(form.getByText(DONE)).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const { rows } = await pool.query(
+    `SELECT number, extension, related_id FROM call.dial_request WHERE related_type = 'deal'`,
+  );
+  expect(rows).toEqual([{ number: PHONE, extension: '101', related_id: made.deal }]);
   await expectNoAxeViolations(page);
 });
 
