@@ -4,10 +4,12 @@
 // clears it again; a Rubika target the worker handed over for manual posting shows its bundle text
 // and manual card, refuses a plain http evidence link and is published by an https one. A brand
 // approver sees the targets without any form. axe finds nothing on either page.
+// T-604: the manager (`marketing.analytics.view`) reads the Rubika target's metrics as the worker
+// stored them — known numbers with their source, unknown ones in words; the approver sees none.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
-import { channelRoutes, contentRoutes } from '@lavin/api';
+import { channelRoutes, contentRoutes, marketingRoutes } from '@lavin/api';
 import { fromJalali, jalaliOf, TEHRAN } from '@lavin/i18n';
 import { kekFromBytes } from '@lavin/settings';
 import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
@@ -134,6 +136,23 @@ async function seedManualHandoff(managerId: string) {
   );
 }
 
+/** What the worker's `content-metrics` loop stored for the Rubika target (T-327). */
+async function seedMetrics() {
+  const metrics = [
+    ['impressions', null, null, 'channel_statistics_unavailable'],
+    ['clicks', 42, 'short_link', null],
+    ['leads', 3, 'crm', null],
+    ['conversions', null, null, 'no_campaign'],
+  ] as const;
+  for (const [metric, value, source, reason] of metrics)
+    await pool.query(
+      `INSERT INTO mktg.content_metric (tenant_id, business_unit_id, publication_id, draft_id,
+         account_id, chat_id, published_at, metric, value, source, reason, fetched_at)
+       VALUES ($1, $2, $3, $4, $5, '@lavin_rubika', now() - interval '1 day', $6, $7, $8, $9, now())`,
+      [org.tenant, org.unit, ids.manual, ids.draft, ids.rubika, metric, value, source, reason],
+    );
+}
+
 async function seed() {
   org = await seedOrganization(pool, realm.secrets.tenantId);
   const person = async (user: RealmUser, role: string) =>
@@ -148,6 +167,7 @@ async function seed() {
   await seedDraft(managerId);
   await seedAccounts();
   await seedManualHandoff(managerId);
+  await seedMetrics();
 }
 
 test.beforeAll(async () => {
@@ -164,6 +184,7 @@ test.beforeAll(async () => {
   api = await startApi(pool, realm.keycloakUrl, (audit) => [
     contentRoutes({ pool, audit }),
     channelRoutes({ pool, audit, kek, publicUrl: 'https://channels.lavin.test' }),
+    marketingRoutes({ pool, audit, webUrl: base }),
   ]);
   await seed();
   web = await startWeb({ port, base, realm, cache: valkey, apiUrl: api.url, name: 'publications' });
@@ -267,12 +288,23 @@ async function recordManualEvidence(page: Page) {
   });
 }
 
+async function readMetrics(page: Page) {
+  const section = page.getByRole('region', { name: 'کارایی محتوا' });
+  const target = section.getByRole('row').filter({ hasText: '@lavin_rubika' });
+  await expect(target).toContainText('کانال روبیکا');
+  await expect(target.getByRole('cell', { name: /^۴۲\s*از لینک کوتاه، /u })).toBeVisible();
+  await expect(target.getByRole('cell', { name: /^۳\s*از سرنخ‌های ثبت‌شده، /u })).toBeVisible();
+  await expect(target).toContainText('نامعلوماین کانال آماری به لاوین نمی‌دهد.');
+  await expect(target).toContainText('نامعلوماین محتوا به کمپینی وصل نیست.');
+}
+
 test('a marketing manager adds, retimes and hands over publication targets', async ({ page }) => {
   test.setTimeout(300_000);
   await open(page, manager);
   await addBaleTarget(page);
   await retimeBaleTarget(page);
   await recordManualEvidence(page);
+  await readMetrics(page);
   await expectNoAxeViolations(page);
 });
 
@@ -284,5 +316,7 @@ test('a brand approver sees the targets without forms', async ({ page }) => {
   await expect(page.getByRole('group', { name: 'مقصد تازه' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'ذخیرهٔ زمان' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'ثبت مدرک انتشار' })).toHaveCount(0);
+  // No `marketing.analytics.view`: no metrics section (and no denied API call behind it).
+  await expect(page.getByRole('heading', { name: 'کارایی محتوا' })).toHaveCount(0);
   await expectNoAxeViolations(page);
 });
