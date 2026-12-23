@@ -3,7 +3,8 @@
 // deal opens with that contact (made from the lead's name, phone and e-mail), the deal names the
 // lead, the lead shows as converted and offers no second conversion. The manager, with extension
 // 101, calls the lead's phone now from the lead page: one call although double-clicked (T-602), and
-// the deal's contact from the deal page (T-603). A
+// the deal's contact from the deal page (T-603), which the deal's history then lists as a pending
+// call (T-605). A
 // marketing manager, who may view the lead but not create deals or call, sees no conversion link
 // and no call form, and is refused on the conversion page. axe finds nothing on the lead,
 // conversion and deal pages.
@@ -248,7 +249,9 @@ test('a sales manager calls the lead now, once although double-clicked (T-602)',
   await expectNoAxeViolations(page);
 });
 
-test("a sales manager calls the deal's contact from the deal page (T-603)", async ({ page }) => {
+test("a sales manager calls the deal's contact from the deal page and sees it in its history", async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   await signIn(page, `${base}/crm/deals/${made.deal}`, realm, manager);
   const form = page.getByRole('form', { name: 'تماس فوری' });
@@ -262,6 +265,9 @@ test("a sales manager calls the deal's contact from the deal page (T-603)", asyn
     `SELECT number, extension, related_id FROM call.dial_request WHERE related_type = 'deal'`,
   );
   expect(rows).toEqual([{ number: PHONE, extension: '101', related_id: made.deal }]);
+  await page.reload();
+  const history = page.getByTestId('deal-timeline').locator('li', { hasText: 'تماس' });
+  await expect(history).toContainText('در انتظار');
   await expectNoAxeViolations(page);
 });
 

@@ -1,6 +1,8 @@
 // What the deal page needs from an item of the deal's own timeline (T-579): the page it opens and
-// the labels of the fields an edit changed. Pure, so it is unit-tested.
+// the labels of the fields an edit changed, and the status text of a call asked for from the deal
+// page (T-605). Pure, so it is unit-tested.
 import type { MessageKey } from '@lavin/i18n';
+import { CALL_STATUSES, STATUS_KEYS, type CallStatus } from '../cti/scheduled-calls-model.ts';
 
 export const DEAL_TIMELINE_TYPES = [
   'created',
@@ -10,6 +12,7 @@ export const DEAL_TIMELINE_TYPES = [
   'contract',
   'meeting',
   'task',
+  'call',
 ] as const;
 export type DealTimelineType = (typeof DEAL_TIMELINE_TYPES)[number];
 
@@ -42,6 +45,12 @@ export function fieldLabels(fields: readonly string[] | undefined): MessageKey[]
     const key = FIELD_LABELS[name];
     return key ? [key] : [];
   });
+}
+
+/** The status text of a call item; a status the page does not know shows none. */
+export function callStatusKey(state: string | undefined): MessageKey | null {
+  const known = (CALL_STATUSES as readonly string[]).includes(state ?? '');
+  return known ? STATUS_KEYS[state as CallStatus] : null;
 }
 
 /** The web page of an item: a quote or contract opens under the deal; meetings and tasks have

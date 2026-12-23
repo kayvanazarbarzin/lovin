@@ -1955,6 +1955,7 @@
   "crm.dealTimeline.type.contract": "Contract",
   "crm.dealTimeline.type.meeting": "Meeting",
   "crm.dealTimeline.type.task": "Task",
+  "crm.dealTimeline.type.call": "Call",
   "crm.dealTimeline.stage": "From {from} to {to}",
   "crm.dealTimeline.fields": "Changed: {fields}",
   "crm.dealTimeline.version": "Version {version}",

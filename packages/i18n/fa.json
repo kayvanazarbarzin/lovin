@@ -1955,6 +1955,7 @@
   "crm.dealTimeline.type.contract": "قرارداد",
   "crm.dealTimeline.type.meeting": "جلسه",
   "crm.dealTimeline.type.task": "تسک",
+  "crm.dealTimeline.type.call": "تماس",
   "crm.dealTimeline.stage": "از {from} به {to}",
   "crm.dealTimeline.fields": "فیلدهای تغییرکرده: {fields}",
   "crm.dealTimeline.version": "نسخهٔ {version}",

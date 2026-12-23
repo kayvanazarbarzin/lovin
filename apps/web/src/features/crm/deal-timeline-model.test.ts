@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { fieldLabels, itemHref, olderHref, type DealTimelineItem } from './deal-timeline-model.ts';
+import {
+  callStatusKey,
+  fieldLabels,
+  itemHref,
+  olderHref,
+  type DealTimelineItem,
+} from './deal-timeline-model.ts';
 
 const DEAL = '11111111-1111-4111-8111-111111111111';
 const AT = '2026-12-20T10:00:00.000Z';
@@ -35,5 +41,14 @@ describe('deal timeline (T-579)', () => {
   it('pages back on the deal page itself', () => {
     expect(olderHref(DEAL, 'a+b/c')).toBe(`/crm/deals/${DEAL}?timeline=a%2Bb%2Fc`);
     expect(olderHref(DEAL, null)).toBeNull();
+  });
+
+  it('names the status of a call asked for from the deal page (T-605)', () => {
+    expect(callStatusKey('sent')).toBe('cti.scheduled.status.sent');
+    expect(callStatusKey('requested')).toBe('cti.scheduled.status.requested');
+    expect(callStatusKey('toString')).toBeNull();
+    expect(callStatusKey(undefined)).toBeNull();
+    const call: DealTimelineItem = { type: 'call', id: 'c1', at: AT, state: 'sent' };
+    expect(itemHref(DEAL, call)).toBeNull();
   });
 });

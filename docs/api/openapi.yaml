@@ -950,7 +950,7 @@ paths:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
       tags: [crm]
-      summary: تاریخچهٔ خود فرصت فروش (T-579) — ایجاد، تغییر مرحله، ویرایش، نسخه‌های پیش‌فاکتور/قرارداد، جلسه و تسک؛ تازه‌ترین اول، هر منبع با دسترسی خودش
+      summary: تاریخچهٔ خود فرصت فروش (T-579) — ایجاد، تغییر مرحله، ویرایش، نسخه‌های پیش‌فاکتور/قرارداد، جلسه، تسک و درخواست تماس از صفحهٔ فرصت (T-605، در دامنهٔ cti.call.dial بر درخواست‌کننده، بدون شماره)؛ تازه‌ترین اول، هر منبع با دسترسی خودش
       x-permission: crm.deal.view
       parameters:
         - $ref: '#/components/parameters/Cursor'
@@ -7808,16 +7808,16 @@ components:
       type: object
       required: [type, id, at]
       properties:
-        type: { type: string, enum: [created, stage, edited, quote, contract, meeting, task] }
+        type: { type: string, enum: [created, stage, edited, quote, contract, meeting, task, call] }
         id: { type: string }
-        at: { type: string, format: date-time }
+        at: { type: string, format: date-time, description: 'call: زمان تماس زمان‌بندی‌شده، وگرنه زمان درخواست' }
         summary: { type: string, description: 'created: نام Pipeline؛ quote/contract: عنوان سند؛ meeting/task: عنوان' }
         from: { type: string, description: 'stage: نام مرحلهٔ قبلی در نسخهٔ سنجاق‌شده، به زبان کاربر' }
         to: { type: string, description: 'stage: نام مرحلهٔ تازه' }
         fields: { type: array, items: { type: string }, description: 'edited: نام فیلدهای تغییرکرده' }
         version: { type: integer, description: 'quote/contract: شمارهٔ نسخه' }
-        state: { type: string, description: 'quote/contract: وضعیت نسخه' }
-        link: { type: string, description: 'مسیر API خود مورد: /sales/documents/{id}، /meetings/{id} یا /tasks/{id}؛ رویدادهای ممیزی ندارند' }
+        state: { type: string, description: 'quote/contract: وضعیت نسخه؛ call: requested | dialing | sent | failed | expired | cancelled' }
+        link: { type: string, description: 'مسیر API خود مورد: /sales/documents/{id}، /meetings/{id} یا /tasks/{id}؛ رویدادهای ممیزی و تماس ندارند' }
     Deal:
       type: object
       required: [id, stage_id, pipeline_key, pipeline_version, version, created_at]

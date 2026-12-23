@@ -1,9 +1,16 @@
 // The deal's own timeline on its page (T-579): creation, stage moves and edits from the audit,
-// quote and contract versions, meetings and tasks, newest first. The server filters every item by
+// quote and contract versions, meetings, tasks and calls asked for from the deal page (T-605, with
+// their status), newest first. The server filters every item by
 // its own source's permission and scope; older items page with the API cursor.
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { StateText } from './DealDocuments.tsx';
-import { fieldLabels, itemHref, olderHref, type DealTimelineItem } from './deal-timeline-model.ts';
+import {
+  callStatusKey,
+  fieldLabels,
+  itemHref,
+  olderHref,
+  type DealTimelineItem,
+} from './deal-timeline-model.ts';
 
 function Detail(props: { item: DealTimelineItem; t: Translate; locale: Locale }) {
   const { item, t } = props;
@@ -16,6 +23,10 @@ function Detail(props: { item: DealTimelineItem; t: Translate; locale: Locale })
     return labels.length > 0 ? (
       <span>{t('crm.dealTimeline.fields', { fields: labels.join('، ') })}</span>
     ) : null;
+  }
+  if (item.type === 'call') {
+    const status = callStatusKey(item.state);
+    return status ? <span className="text-muted">{t(status)}</span> : null;
   }
   if (item.version === undefined) return null;
   return (

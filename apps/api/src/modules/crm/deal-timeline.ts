@@ -2,7 +2,9 @@
 // creation, stage moves and edits come from the deal's successful audit rows (stage names from the
 // pinned pipeline version, in the reader's language); quote and contract versions only of the
 // documents the reader may view (as GET /deals/{id}/documents); meetings and tasks about the deal
-// within the reader's meeting and task scopes. The caller has already checked the deal is visible.
+// within the reader's meeting and task scopes; calls asked for from the deal page (T-605) within the
+// reader's `cti.call.dial` scope over the requester, as status and time only (no number: a phone the
+// contact's field policy masks stays masked). The caller has already checked the deal is visible.
 import { hasPermission, scopeFilter, type Access } from '@lavin/authz';
 import { recordAggregateId } from '@lavin/crm-adapter';
 import { labelIn, type LabelLocale, type Pipeline } from '@lavin/settings';
@@ -18,6 +20,7 @@ export const DEAL_TIMELINE_TYPES = [
   'contract',
   'meeting',
   'task',
+  'call',
 ] as const;
 type DealTimelineType = (typeof DEAL_TIMELINE_TYPES)[number];
 
@@ -205,8 +208,43 @@ const taskItems: Source = async (options, access, input) => {
   return titled('task', rows, '/tasks');
 };
 
+interface CallRow {
+  id: string;
+  at: Date;
+  state: string;
+}
+
+const callItems: Source = async (options, access, input) => {
+  const scope = scopeFilter(access, 'cti.call.dial', {
+    columns: {
+      tenant: 'd.tenant_id',
+      businessUnit: 'requester.business_unit_id',
+      team: 'requester_team.team_id',
+      assignee: 'd.requested_by',
+      owner: 'd.requested_by',
+    },
+    firstParameter: input.cursor ? 4 : 2,
+  });
+  const at = 'COALESCE(d.due_at, d.requested_at)';
+  const { rows } = await options.pool.query<CallRow>(
+    `SELECT DISTINCT d.id::text, ${at} AS at, d.status AS state FROM call.dial_request d
+       LEFT JOIN orgs.user_profile requester ON requester.id = d.requested_by
+       LEFT JOIN orgs.team_member requester_team ON requester_team.user_id = d.requested_by
+      WHERE d.related_type = 'deal' AND d.related_id = $1
+        ${cursorClause('d.id::text', at, input.cursor)} AND ${scope.text}
+      ORDER BY ${at} DESC, d.id::text DESC LIMIT ${input.limit + 1}`,
+    [...parameters(input.dealId, input.cursor), ...scope.values],
+  );
+  return rows.map((row) => ({
+    type: 'call',
+    id: row.id,
+    at: row.at.toISOString(),
+    state: row.state,
+  }));
+};
+
 export async function dealTimeline(options: CrmOptions, access: Access, input: DealTimelineQuery) {
-  const sources = [auditItems, documentItems, meetingItems, taskItems];
+  const sources = [auditItems, documentItems, meetingItems, taskItems, callItems];
   const pages = await Promise.all(sources.map((load) => load(options, access, input)));
   const all = pages.flat().sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
   return { items: all.slice(0, input.limit), hasMore: all.length > input.limit };
