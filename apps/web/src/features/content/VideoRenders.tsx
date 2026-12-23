@@ -118,7 +118,7 @@ export function VideoRenders(props: {
   const final = latest('compose');
   return (
     <section aria-label={t('video.renders')} className="flex flex-col gap-3">
-      <h2 className="font-semibold">{t('video.renders')}</h2>
+      <h2>{t('video.renders')}</h2>
       {props.canEdit ? (
         <RenderButtons blocked={waiting || props.dirty} dirty={props.dirty} onQueue={queue} />
       ) : null}

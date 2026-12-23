@@ -24,7 +24,7 @@ function CloseButton({ locale }: { locale: Locale }) {
         className="absolute end-3 top-3"
         aria-label={t('common.close', {}, locale)}
       >
-        ×
+        <span aria-hidden>×</span>
       </Button>
     </RadixDialog.Close>
   );
@@ -46,7 +46,7 @@ export function Dialog({
         <RadixDialog.Content
           dir={direction(locale)}
           {...(description ? {} : { 'aria-describedby': undefined })}
-          className="fixed inset-0 m-auto h-fit max-h-[85vh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-control bg-surface p-6 shadow-xl"
+          className="fixed inset-0 m-auto h-fit max-h-[85vh] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-control bg-surface p-6 shadow-xl"
         >
           <RadixDialog.Title className="pe-8 text-lg font-semibold text-ink">
             {title}

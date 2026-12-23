@@ -1,6 +1,6 @@
 'use client';
 // Swimlane grouping, card filters and personal saved views (stored by the API per user).
-import { Button, Input, Select } from '@lavin/ui';
+import { Button, ConfirmButton, Input, Select } from '@lavin/ui';
 import { useState } from 'react';
 import { SWIMLANES, type SavedView, type Swimlane, type ViewFilters } from './board-model.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
@@ -18,6 +18,19 @@ export interface ToolbarProps {
 }
 
 const DEFAULT_VIEW = 'default';
+
+function DeleteView({ onDelete }: { onDelete: () => void }) {
+  const t = useT();
+  return (
+    <ConfirmButton
+      locale={useLocale()}
+      question={t('tasks.board.view.delete.question')}
+      consequence={t('tasks.board.view.delete.consequence')}
+      action={t('tasks.board.view.delete')}
+      onConfirm={onDelete}
+    />
+  );
+}
 
 function ViewControls(props: ToolbarProps) {
   const t = useT();
@@ -39,11 +52,7 @@ function ViewControls(props: ToolbarProps) {
         value={props.viewId || DEFAULT_VIEW}
         onValueChange={(id) => props.onView(id === DEFAULT_VIEW ? '' : id)}
       />
-      {props.viewId ? (
-        <Button variant="secondary" onClick={props.onDeleteView}>
-          {t('tasks.board.view.delete')}
-        </Button>
-      ) : null}
+      {props.viewId ? <DeleteView onDelete={props.onDeleteView} /> : null}
       <Input
         label={t('tasks.board.view.name')}
         value={name}

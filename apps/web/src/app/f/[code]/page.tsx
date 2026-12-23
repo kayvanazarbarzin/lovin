@@ -50,12 +50,7 @@ const jsonLd = (data: Record<string, unknown>) => JSON.stringify(data).replace(/
 
 function Block({ block }: { block: LandingBlock }) {
   const dir = block.dir === 'rtl' || block.dir === 'ltr' ? block.dir : 'auto';
-  if (block.type === 'heading')
-    return (
-      <h2 dir={dir} className="text-xl font-bold">
-        {block.text}
-      </h2>
-    );
+  if (block.type === 'heading') return <h2 dir={dir}>{block.text}</h2>;
   if (block.type === 'list')
     return (
       <ul dir={dir} className="list-disc ps-6">
@@ -87,13 +82,13 @@ export default async function LeadFormPage({ params, searchParams }: Props) {
       {form.seo ? <script type="application/ld+json">{jsonLd(form.seo.json_ld)}</script> : null}
       {form.landing ? (
         <article className="flex flex-col gap-3">
-          <h1 className="text-2xl font-bold">{form.landing.title}</h1>
+          <h1>{form.landing.title}</h1>
           {form.landing.blocks.map((block, index) => (
             <Block key={index} block={block} />
           ))}
         </article>
       ) : (
-        <h1 className="text-2xl font-bold">{form.title}</h1>
+        <h1>{form.title}</h1>
       )}
       <LeadFormView
         code={code}

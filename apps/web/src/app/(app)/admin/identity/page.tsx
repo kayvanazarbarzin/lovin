@@ -40,9 +40,7 @@ function settingColumns(t: Translate, locale: Locale): Column<Setting>[] {
 function BindPassword({ fingerprint, t }: { fingerprint: string | null; t: Translate }) {
   return (
     <section aria-labelledby="bind-password" className="flex flex-col gap-2">
-      <h2 id="bind-password" className="font-semibold">
-        {t('identity.password.title')}
-      </h2>
+      <h2 id="bind-password">{t('identity.password.title')}</h2>
       <p className="text-sm text-muted">{t('identity.password.hint')}</p>
       <p className="text-sm">
         {fingerprint ? (
@@ -73,7 +71,7 @@ export default async function IdentityPage() {
   const fingerprint = stored?.find((item) => item.name === BIND_PASSWORD)?.fingerprint ?? null;
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('identity.title')}</h1>
+      <h1>{t('identity.title')}</h1>
       <p className="text-sm text-muted">{t('identity.hint')}</p>
       <Table
         caption={t('identity.settings')}

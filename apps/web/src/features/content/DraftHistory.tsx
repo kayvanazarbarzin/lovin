@@ -67,7 +67,7 @@ function DiffResult({ diff }: { diff: DraftDiff }) {
   return (
     <div
       data-testid="draft-diff"
-      className="flex flex-col gap-1 rounded-control border border-line p-3"
+      className="flex flex-col gap-1 rounded-control border border-line bg-surface p-3"
     >
       {diff.blocks.map((item, index) => (
         <DiffBlock key={index} item={item} />
@@ -113,7 +113,7 @@ export function DraftHistory(props: DraftHistoryProps) {
   const locale = useLocale();
   return (
     <section aria-label={t('draft.history')} className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t('draft.history')}</h2>
+      <h2>{t('draft.history')}</h2>
       <ul className="flex flex-col gap-2">
         {props.versions.map((version) => (
           <li key={version.number} className="flex flex-wrap items-center gap-2 text-sm">

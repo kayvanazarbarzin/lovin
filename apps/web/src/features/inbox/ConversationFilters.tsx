@@ -1,5 +1,6 @@
 // Inbox filters as a plain GET form: the server reads them from the URL, so they work before
 // hydration and survive a reload.
+import { Button } from '@lavin/ui';
 import { getT } from '../../lib/locale.ts';
 import { HANDLED_BY, PROVIDERS, type InboxFilters } from './inbox-model.ts';
 
@@ -56,12 +57,9 @@ export async function ConversationFilters({ filters }: { filters: InboxFilters }
         <input type="checkbox" name="breached" value="true" defaultChecked={filters.breached} />
         {t('inbox.filter.breached')}
       </label>
-      <button
-        type="submit"
-        className="h-10 rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-      >
+      <Button type="submit" variant="secondary">
         {t('inbox.filter.apply')}
-      </button>
+      </Button>
     </form>
   );
 }

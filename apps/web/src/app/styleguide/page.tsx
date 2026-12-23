@@ -57,9 +57,7 @@ async function SampleCard() {
       className="rounded-control border border-line bg-surface p-6"
       aria-labelledby="card-title"
     >
-      <h2 id="card-title" className="font-semibold">
-        {t('styleguide.card.title')}
-      </h2>
+      <h2 id="card-title">{t('styleguide.card.title')}</h2>
       <p className="mt-2">
         سفارش ۱۲۳ از{' '}
         <Bidi dir="ltr">
@@ -120,7 +118,7 @@ export default async function StyleGuide() {
   const t = await getT();
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 p-8">
-      <h1 className="text-xl font-semibold">{t('styleguide.title')}</h1>
+      <h1>{t('styleguide.title')}</h1>
       <p className="text-muted">{t('styleguide.intro')}</p>
       <SampleTable />
       <SampleCard />

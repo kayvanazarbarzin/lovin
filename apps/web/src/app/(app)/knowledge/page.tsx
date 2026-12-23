@@ -19,7 +19,7 @@ export default async function KnowledgePage() {
   const permissions = me?.permissions ?? {};
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('knowledge.title')}</h1>
+      <h1>{t('knowledge.title')}</h1>
       <KnowledgeView
         documents={documents}
         csrf={session.csrf}

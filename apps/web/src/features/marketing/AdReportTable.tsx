@@ -2,6 +2,7 @@
 // figure shows its data-quality label (an estimated or hand-typed figure is marked so) and its
 // formula as a tooltip. A dash is an unknown figure (no rows), never zero.
 import type { Locale, Translate } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import { figureText } from '../sales/forecast-model.ts';
 import {
   visibleKeys,
@@ -63,15 +64,15 @@ function CampaignTable(props: Common & { campaign: AdCampaignReport }) {
   const id = `ads-${campaign.campaign_id}`;
   return (
     <section className="flex flex-col gap-2" aria-labelledby={id}>
-      <h3 id={id} className="font-semibold" dir="auto">
+      <h3 id={id} dir="auto">
         {campaign.name} <span className="text-sm text-muted">({campaign.currency})</span>
       </h3>
-      <table className="w-full text-sm">
+      <DataTable>
         <thead>
           <tr className="border-b border-line">
-            <th className={cell}>{t('ads.col.channel')}</th>
+            <th scope="col">{t('ads.col.channel')}</th>
             {props.keys.map((key) => (
-              <th key={key} className={cell}>
+              <th scope="col" key={key}>
                 {t(`ads.col.${key}`)}
               </th>
             ))}
@@ -88,7 +89,7 @@ function CampaignTable(props: Common & { campaign: AdCampaignReport }) {
           ))}
           <FigureRow {...props} name={t('ads.total')} figures={campaign.total} total />
         </tbody>
-      </table>
+      </DataTable>
     </section>
   );
 }

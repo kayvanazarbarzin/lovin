@@ -48,7 +48,7 @@ export default async function BrandsPage({
   ]);
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('brand.title')}</h1>
+      <h1>{t('brand.title')}</h1>
       <BrandsView
         key={brand?.id}
         brands={brands}

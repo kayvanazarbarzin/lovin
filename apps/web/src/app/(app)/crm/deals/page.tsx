@@ -1,6 +1,7 @@
 // The deal kanban (T-541): pick a published pipeline (`?pipeline=`, else the first), then its board
 // with the deals in the caller's scope. Moves need `crm.deal.transition`; the API checks each one.
 import type { Translate } from '@lavin/i18n';
+import { Button } from '@lavin/ui';
 import { DealBoardView } from '../../../../features/crm/DealBoardView.tsx';
 import { loadDealBoard, loadPipelines } from '../../../../features/crm/deal-load.ts';
 import type { PipelineItem } from '../../../../features/crm/deal-model.ts';
@@ -33,9 +34,9 @@ function PipelinePicker(props: { pipelines: PipelineItem[]; chosen: string; t: T
           ))}
         </select>
       </div>
-      <button type="submit" className="rounded-control border border-line px-3 py-2 text-sm">
+      <Button type="submit" variant="secondary">
         {t('crm.deal.showBoard')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -54,7 +55,7 @@ export default async function DealsPage(props: {
   return (
     <main className="flex flex-col gap-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{board?.name ?? t('crm.deals.title')}</h1>
+        <h1>{board?.name ?? t('crm.deals.title')}</h1>
         {allows(permissions, 'crm.deal.create') && chosen ? (
           <a href={`/crm/deals/new?pipeline=${chosen}`} className="text-brand-700 underline">
             {t('crm.deals.new')}

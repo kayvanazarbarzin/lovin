@@ -64,7 +64,7 @@ export function TouchpointItem(props: TouchpointItemProps) {
   return (
     <li
       data-testid="touchpoint"
-      className="flex flex-col gap-2 rounded-control border border-line p-3"
+      className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3"
     >
       <p className="font-semibold">
         {t(channelKey(touchpoint.channel))} ·{' '}

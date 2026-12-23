@@ -106,7 +106,7 @@ function BrandHeader(props: { brand: Brand; canManage: boolean; steps: Steps }) 
   const { busy, run } = props.steps;
   return (
     <>
-      <h2 className="text-lg font-semibold">{brand.name}</h2>
+      <h2>{brand.name}</h2>
       {props.canManage ? (
         <RenameBrandForm
           key={brand.version}

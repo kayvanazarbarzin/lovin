@@ -36,9 +36,9 @@ export function NotificationItem({ item }: { item: Notification }) {
   const unread = item.read_at === null;
   const frame = unread ? 'border-brand-600 bg-surface' : 'border-line';
   return (
-    <li className={`flex flex-col gap-2 rounded-card border p-4 ${frame}`}>
+    <li className={`flex flex-col gap-2 rounded-control border p-4 ${frame}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-semibold">
+        <h2>
           {unread ? (
             <span className="me-2 text-sm text-brand-700">{t('notifications.unread')}</span>
           ) : null}

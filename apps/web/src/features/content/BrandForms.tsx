@@ -27,7 +27,7 @@ export function CreateBrandForm(props: {
         if (ready) props.onCreate(unitId, name.trim());
       }}
     >
-      <h2 className="font-semibold">{t('brand.create.title')}</h2>
+      <h2>{t('brand.create.title')}</h2>
       <SelectField
         label={t('brand.create.unit')}
         value={unitId}

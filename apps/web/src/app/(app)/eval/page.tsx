@@ -22,7 +22,7 @@ export default async function EvalPage() {
     : [];
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('eval.title')}</h1>
+      <h1>{t('eval.title')}</h1>
       <SuitesView suites={suites} units={offered} />
     </main>
   );

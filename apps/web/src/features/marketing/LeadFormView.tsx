@@ -47,13 +47,16 @@ export function LeadFormView({ code, idempotencyKey, utm, form }: Props) {
   });
   if (state.status === 'sent')
     return (
-      <p role="status" className="rounded-card bg-surface p-4 text-ink">
+      <p role="status" className="rounded-control border border-line bg-surface p-4 text-ink">
         {t('leadForm.thanks')}
       </p>
     );
   return (
-    <form action={action} className="flex flex-col gap-4 rounded-card bg-surface p-4">
-      <h2 className="text-lg font-semibold">{form.title}</h2>
+    <form
+      action={action}
+      className="flex flex-col gap-4 rounded-control border border-line bg-surface p-4"
+    >
+      <h2>{form.title}</h2>
       <input type="hidden" name="code" value={code} />
       <input type="hidden" name="key" value={idempotencyKey} />
       <input type="hidden" name="utm" value={JSON.stringify(utm)} />

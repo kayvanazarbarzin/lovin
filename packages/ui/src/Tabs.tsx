@@ -27,13 +27,16 @@ export function Tabs({ label, tabs, locale = 'fa', defaultValue, ...state }: Tab
       defaultValue={defaultValue ?? tabs[0]?.value}
       {...state}
     >
-      <RadixTabs.List aria-label={label} className="flex gap-1 border-b border-line">
+      <RadixTabs.List
+        aria-label={label}
+        className="flex gap-1 overflow-x-auto border-b border-line"
+      >
         {tabs.map((tab) => (
           <RadixTabs.Trigger
             key={tab.value}
             value={tab.value}
             className={cx(
-              '-mb-px border-b-2 border-transparent px-4 py-2 text-sm text-muted',
+              '-mb-px border-b-2 border-transparent px-4 py-2 text-sm whitespace-nowrap text-muted hover:text-ink',
               'data-[state=active]:border-brand-600 data-[state=active]:text-ink',
               FOCUS,
             )}

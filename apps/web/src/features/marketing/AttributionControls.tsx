@@ -2,6 +2,7 @@
 // and the note on what attribution can and cannot see (T-506): people are known from their leads
 // and the campaign messages sent to their contact; anonymous clicks and other devices are not.
 import type { Translate } from '@lavin/i18n';
+import { Button } from '@lavin/ui';
 import { ALL_MODELS, BASIC_MODELS, type AttributionModel } from './attribution-model.ts';
 
 export function ModelPicker(props: { model: AttributionModel; multiTouch: boolean; t: Translate }) {
@@ -23,9 +24,9 @@ export function ModelPicker(props: { model: AttributionModel; multiTouch: boolea
           ))}
         </select>
       </label>
-      <button type="submit" className="h-10 rounded-control border border-line px-3 text-sm">
+      <Button type="submit" variant="secondary">
         {t('attribution.apply')}
-      </button>
+      </Button>
     </form>
   );
 }

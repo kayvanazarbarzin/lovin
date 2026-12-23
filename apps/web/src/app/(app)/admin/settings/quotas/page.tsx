@@ -49,21 +49,17 @@ export default async function QuotasPage(props: { searchParams: Promise<{ year?:
   const data = await loadQuotaPage(session, { year, manage, groups });
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('quota.title')}</h1>
+      <h1>{t('quota.title')}</h1>
       {data === 'disabled' || !data ? (
         <p role="status">{t(data ? 'quota.disabled' : 'common.error')}</p>
       ) : (
         <>
           <section className="flex flex-col gap-3" aria-labelledby="territories">
-            <h2 id="territories" className="text-lg font-semibold">
-              {t('quota.territories')}
-            </h2>
+            <h2 id="territories">{t('quota.territories')}</h2>
             <TerritoryAdmin territories={data.territories} groups={data.groups} manage={manage} />
           </section>
           <section className="flex flex-col gap-3" aria-labelledby="quotas">
-            <h2 id="quotas" className="text-lg font-semibold">
-              {t('quota.quotas')}
-            </h2>
+            <h2 id="quotas">{t('quota.quotas')}</h2>
             <YearForm year={year} t={t} locale={locale} />
             <QuotaAdmin quotas={data.quotas} choices={data} year={year} manage={manage} />
           </section>

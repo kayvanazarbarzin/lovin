@@ -36,7 +36,7 @@ async function FlagOff() {
   const t = await getT();
   return (
     <main className="flex flex-col gap-2 p-6">
-      <h1 className="text-xl font-semibold">{t('cti.queues.title')}</h1>
+      <h1>{t('cti.queues.title')}</h1>
       <p>
         {t('cti.queues.off')}{' '}
         <a className="text-brand-700 underline" href={`/admin/settings/${FLAG}`}>
@@ -66,7 +66,7 @@ export default async function QueuesAdminPage() {
   return (
     <main className="flex max-w-6xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{t('cti.queues.title')}</h1>
+        <h1>{t('cti.queues.title')}</h1>
         <p className="text-sm text-muted">{t('cti.queues.intro')}</p>
       </header>
       <QueueAdmin queues={queueList} connections={choices} />

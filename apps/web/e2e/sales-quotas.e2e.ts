@@ -15,7 +15,14 @@ import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startDatabase } from './support/api-stack.ts';
 import { seedOrganization, startCrmApi } from './support/crm-stack.ts';
-import { breakGlassSubject, signIn, startValkey, startWeb, stopWeb } from './support/web-stack.ts';
+import {
+  breakGlassSubject,
+  confirmAction,
+  signIn,
+  startValkey,
+  startWeb,
+  stopWeb,
+} from './support/web-stack.ts';
 
 disableRyukOnWindows();
 let realm: RealmStack;
@@ -133,8 +140,10 @@ test('territories and quotas with Jalali periods, overlaps refused', async ({ pa
     'این صاحب در همین بازهٔ زمانی سهمیهٔ دیگری دارد.',
   );
   await page.getByRole('button', { name: 'حذف قلمرو تهران' }).click();
+  await confirmAction(page, 'حذف قلمرو تهران');
   await expect(page.getByText('این قلمرو سهمیهٔ فعال دارد و حذف نمی‌شود.')).toBeVisible();
   await page.getByRole('button', { name: 'حذف تیم: تیم الف' }).click();
+  await confirmAction(page, 'حذف تیم: تیم الف');
   await expect(page.getByRole('cell', { name: 'مهر ۱۴۰۵', exact: true })).toHaveCount(0);
 });
 

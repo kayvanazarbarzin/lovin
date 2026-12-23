@@ -73,7 +73,7 @@ function RuleRow({ rule, number, choices, update, remove }: RowProps) {
   const members = choices.teams.find((team) => team.id === rule.team_id)?.members ?? [];
   const { owner_user_id: owner, ...placement } = rule;
   return (
-    <fieldset className="flex flex-wrap items-end gap-3 rounded-control border border-line p-3">
+    <fieldset className="flex flex-wrap items-end gap-3 rounded-control border border-line bg-surface p-3">
       <legend className="px-1 text-sm">{t('settings.assignment.rule', { number })}</legend>
       <GroupSelect
         label={t('settings.assignment.group')}

@@ -29,7 +29,7 @@ export default async function VideoProjectPage({ params }: { params: Promise<{ i
   if (!project.ok || !renders.ok || !assets.ok) throw new Error(`video project: ${project.status}`);
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('video.editor')}</h1>
+      <h1>{t('video.editor')}</h1>
       <a className="text-sm underline" href="/content/videos">
         {t('video.back')}
       </a>

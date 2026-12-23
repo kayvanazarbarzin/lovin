@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { activeHref, visibleNavigation } from './navigation.ts';
+import { NAVIGATION } from './navigation-items.ts';
+import { activeHref, groupedNavigation, visibleNavigation } from './navigation.ts';
 
 const hrefs = (permissions: Record<string, string>) =>
   visibleNavigation(permissions).map((item) => item.href);
@@ -103,5 +104,16 @@ describe('permission-aware navigation', () => {
     expect(activeHref(items, '/admin/settings/org.locale')).toBe('/admin/settings');
     expect(activeHref(items, '/')).toBe('/');
     expect(activeHref(items, '/admin/settingsx')).toBeUndefined();
+  });
+
+  it('every link but home and notifications is in one group; empty groups are left out (T-607)', () => {
+    expect(NAVIGATION.filter((item) => !item.group).map((item) => item.href)).toEqual([
+      '/',
+      '/notifications',
+    ]);
+    const all = groupedNavigation([...NAVIGATION]).flatMap((entry) => entry.items);
+    expect(all).toHaveLength(NAVIGATION.length - 2);
+    const agent = visibleNavigation({ 'crm.deal.view': 'own', 'channels.message.view': 'own' });
+    expect(groupedNavigation(agent).map((entry) => entry.group)).toEqual(['sales', 'contact']);
   });
 });

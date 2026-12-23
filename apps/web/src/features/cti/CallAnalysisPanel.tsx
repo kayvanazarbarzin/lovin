@@ -102,11 +102,9 @@ export function CallAnalysisPanel({ analysis }: { analysis: CallAnalysis }) {
   return (
     <section
       aria-labelledby="call-analysis"
-      className="flex flex-col gap-2 rounded-control border border-line p-3"
+      className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3"
     >
-      <h2 id="call-analysis" className="font-semibold">
-        {t('callAnalysis.title')}
-      </h2>
+      <h2 id="call-analysis">{t('callAnalysis.title')}</h2>
       {analysis.status === 'done' ? <Labels analysis={analysis} /> : <p>{t(waiting)}</p>}
       <Decision analysis={analysis} />
     </section>

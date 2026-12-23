@@ -53,7 +53,10 @@ function Duplicates({ items }: { items: IdeaDuplicate[] }) {
   const t = useT();
   if (items.length === 0) return null;
   return (
-    <div data-testid="idea-duplicates" className="rounded-control border border-line p-3">
+    <div
+      data-testid="idea-duplicates"
+      className="rounded-control border border-line bg-surface p-3"
+    >
       <p className="font-medium">{t('idea.duplicates')}</p>
       <ul className="list-disc ps-5">
         {items.map((item) => (

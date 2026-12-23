@@ -1,5 +1,7 @@
+import { translator } from '@lavin/i18n';
+import { CATALOG } from '@lavin/settings';
 import { describe, expect, it } from 'vitest';
-import { displayValue, draftOf, parseDraft } from './value.ts';
+import { displayValue, draftOf, groupTitle, parseDraft } from './value.ts';
 
 describe('setting editor values', () => {
   it('parses each value type from form text', () => {
@@ -23,6 +25,14 @@ describe('setting editor values', () => {
     expect(draftOf({ value_type: 'int', value: 5 })).toBe('5');
     expect(draftOf({ value_type: 'url', value: null })).toBe('');
     expect(draftOf({ value_type: 'secret_ref', value: 'hmac:abc' })).toBe('');
+  });
+
+  it('has a title for every group of the catalog and keeps an unknown one', () => {
+    const t = translator('fa');
+    const names = new Set(CATALOG.map((item) => item.key.split('.')[0] ?? ''));
+    expect([...names].filter((name) => groupTitle(name, t) === name)).toEqual([]);
+    expect(groupTitle('org', t)).toBe('سازمان');
+    expect(groupTitle('acme', t)).toBe('acme');
   });
 
   it('shortens long values for tables', () => {

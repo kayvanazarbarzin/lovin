@@ -104,7 +104,7 @@ function Grid(props: {
     timeZone: props.timeZone,
   });
   return (
-    <table className="w-full table-fixed border-collapse">
+    <table className="w-full table-fixed border-collapse bg-surface">
       <thead>
         <tr>
           {(props.weeks[0] ?? []).map((day) => (

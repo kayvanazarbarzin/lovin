@@ -3,6 +3,7 @@
 // of `marketing.analytics.view`: per target its impressions, clicks, leads and conversions as the
 // worker last read them. A known number names its source and time; an unknown one says why.
 import { formatDate, formatNumber } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import {
   METRIC_KEYS,
@@ -78,20 +79,18 @@ export function DraftMetrics(props: {
   const nameOf = useTargetName(props.publications, props.accounts);
   return (
     <section aria-labelledby="draft-metrics" className="flex flex-col gap-3">
-      <h2 id="draft-metrics" className="text-lg font-semibold">
-        {t('contentMetrics.title')}
-      </h2>
+      <h2 id="draft-metrics">{t('contentMetrics.title')}</h2>
       <p className="text-sm text-muted">{t('contentMetrics.refresh')}</p>
       {props.items.length === 0 ? (
         <p className="text-sm text-muted">{t('contentMetrics.empty')}</p>
       ) : (
-        <table className="w-full text-sm">
+        <DataTable>
           <thead>
             <tr className="border-b border-line">
-              <th className={cell}>{t('contentMetrics.target')}</th>
-              <th className={cell}>{t('contentMetrics.publishedAt')}</th>
+              <th scope="col">{t('contentMetrics.target')}</th>
+              <th scope="col">{t('contentMetrics.publishedAt')}</th>
               {METRIC_KEYS.map((key) => (
-                <th key={key} className={cell}>
+                <th scope="col" key={key}>
                   {t(`contentMetrics.metric.${key}`)}
                 </th>
               ))}
@@ -102,7 +101,7 @@ export function DraftMetrics(props: {
               <TargetRow key={item.publication_id} item={item} name={nameOf(item)} />
             ))}
           </tbody>
-        </table>
+        </DataTable>
       )}
     </section>
   );

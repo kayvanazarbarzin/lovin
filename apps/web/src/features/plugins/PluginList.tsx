@@ -2,7 +2,7 @@
 // Installed plugins (T-545, ADR-012 §4): what each one declares, this organization's switch, the
 // request waiting for a second admin, and the form that asks to enable one with chosen permissions.
 import { formatDate } from '@lavin/i18n';
-import { Bidi, Button } from '@lavin/ui';
+import { Bidi, Button, ConfirmButton } from '@lavin/ui';
 import { useId, useState } from 'react';
 import {
   decideEnable,
@@ -69,6 +69,7 @@ function Facts({ plugin }: { plugin: PluginView }) {
 
 function Switch({ plugin, choices, busy, run }: Part) {
   const t = useT();
+  const locale = useLocale();
   const scopeName = useScopeName(choices);
   const state = plugin.tenant;
   if (!state?.enabled) return <p className="text-sm font-medium">{t('plugins.state.disabled')}</p>;
@@ -88,16 +89,17 @@ function Switch({ plugin, choices, busy, run }: Part) {
       </p>
       <p>{t('plugins.granted')}:</p>
       <Keys keys={state.permissions} />
-      <Button
+      <ConfirmButton
+        locale={locale}
         size="sm"
-        variant="secondary"
         className="self-start"
         disabled={busy}
         aria-label={t('plugins.disableNamed', { name: plugin.name })}
-        onClick={disable}
-      >
-        {t('plugins.disable')}
-      </Button>
+        question={t('plugins.disable.question', { name: plugin.name })}
+        consequence={t('plugins.disable.consequence')}
+        action={t('plugins.disable')}
+        onConfirm={disable}
+      />
     </div>
   );
 }
@@ -114,7 +116,7 @@ function PendingRequest(props: Part & { requester: string }) {
   const when = formatDate(new Date(request.created_at), { withTime: true, locale });
   return (
     <div className="flex flex-col gap-2 rounded-control border border-warning-600 p-3 text-sm">
-      <h3 className="font-semibold">{t('plugins.pending')}</h3>
+      <h3>{t('plugins.pending')}</h3>
       <p>
         {scopeName(request)} · {t('plugins.requestedBy')}: <bdi>{props.requester}</bdi> · {when}
       </p>
@@ -192,7 +194,7 @@ function EnableForm({ plugin, choices, busy, run }: Part) {
   };
   const submit = () => run(() => requestEnable(plugin.id, grant), doneMessage);
   return (
-    <fieldset className="flex flex-col gap-3 rounded-control border border-line p-3">
+    <fieldset className="flex flex-col gap-3 rounded-control border border-line bg-surface p-3">
       <legend className="px-1 text-sm font-semibold">
         {t('plugins.enableTitle', { name: plugin.name })}
       </legend>
@@ -214,9 +216,9 @@ function PluginCard(props: Part & { requester: string }) {
   return (
     <section
       aria-labelledby={heading}
-      className="flex flex-col gap-3 rounded-control border border-line p-4"
+      className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >
-      <h2 id={heading} className="font-semibold">
+      <h2 id={heading}>
         {plugin.name} <Bidi dir="ltr">({plugin.id})</Bidi>
       </h2>
       <Facts plugin={plugin} />

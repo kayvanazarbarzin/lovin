@@ -2,7 +2,7 @@
 // AD group → role mappings (T-347): list, add, remove, and approve or reject a mapping to a role
 // with a sensitive permission (a second admin decides; the API enforces it).
 import { formatDate, type MessageKey } from '@lavin/i18n';
-import { Bidi, Button, Input, Table, type Column } from '@lavin/ui';
+import { Bidi, Button, type Column, ConfirmButton, Input, Table } from '@lavin/ui';
 import { useId, useState } from 'react';
 import {
   addMapping,
@@ -32,6 +32,7 @@ const doneMessage = (status: string) => DONE[status] ?? 'groups.done.applied';
 
 function useColumns({ view, busy, run }: Part): Column<GroupMapping>[] {
   const t = useT();
+  const locale = useLocale();
   const describe = useDescribe(view.choices);
   const remove = (row: GroupMapping) =>
     run(
@@ -50,15 +51,16 @@ function useColumns({ view, busy, run }: Part): Column<GroupMapping>[] {
       key: 'remove',
       header: t('users.actions'),
       cell: (row) => (
-        <Button
+        <ConfirmButton
+          locale={locale}
           size="sm"
-          variant="secondary"
           disabled={busy}
           aria-label={t('groups.remove', { group: row.group_ref })}
-          onClick={() => remove(row)}
-        >
-          {t('users.remove')}
-        </Button>
+          question={t('groups.remove.question', { group: row.group_ref })}
+          consequence={t('groups.remove.consequence')}
+          action={t('users.remove')}
+          onConfirm={() => remove(row)}
+        />
       ),
     },
   ];
@@ -108,9 +110,7 @@ function PendingMappings(props: Part & { names: Record<string, string> }) {
       aria-labelledby="pending-mappings"
       className="flex flex-col gap-2 rounded-control border border-warning-600 p-4"
     >
-      <h2 id="pending-mappings" className="font-semibold">
-        {t('groups.pending')}
-      </h2>
+      <h2 id="pending-mappings">{t('groups.pending')}</h2>
       <ul className="flex flex-col gap-3 text-sm">
         {pending.map((request) => (
           <PendingItem

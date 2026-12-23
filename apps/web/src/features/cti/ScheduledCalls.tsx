@@ -2,7 +2,7 @@
 // The caller's scheduled calls (T-591): time, number, status and, on the personal page, the record
 // each was booked from. A call still waiting has «لغو»; after a cancel the page reads the list again.
 import { formatDate, type MessageKey } from '@lavin/i18n';
-import { Button } from '@lavin/ui';
+import { Bidi, ConfirmButton, DataTable } from '@lavin/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -50,8 +50,8 @@ function CallRow(props: {
   return (
     <tr>
       <td>{when}</td>
-      <td dir="ltr" className="text-start font-mono">
-        {call.number}
+      <td className="font-mono">
+        <Bidi dir="ltr">{call.number}</Bidi>
       </td>
       <td>{t(STATUS_KEYS[call.status])}</td>
       {props.showRelated ? (
@@ -59,15 +59,18 @@ function CallRow(props: {
       ) : null}
       <td>
         {call.status === 'requested' ? (
-          <Button
-            variant="secondary"
+          <ConfirmButton
+            locale={locale}
             size="sm"
             disabled={props.busy}
             aria-label={t('cti.scheduled.cancelLabel', { number: call.number, when })}
-            onClick={props.onCancel}
+            question={t('cti.scheduled.cancel.question', { number: call.number })}
+            consequence={t('cti.scheduled.cancel.consequence', { when })}
+            action={t('cti.scheduled.cancel.action')}
+            onConfirm={props.onCancel}
           >
             {t('cti.scheduled.cancel')}
-          </Button>
+          </ConfirmButton>
         ) : null}
       </td>
     </tr>
@@ -89,12 +92,12 @@ function CallTable({ calls, showRelated, busy, onCancel }: TableProps) {
   const t = useT();
   const columns = showRelated ? [...COLUMNS, 'cti.scheduled.record' as const] : COLUMNS;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t('cti.scheduled.title')}</caption>
       <thead>
         <tr>
           {columns.map((key) => (
-            <th key={key} scope="col" className="text-start">
+            <th key={key} scope="col">
               {t(key)}
             </th>
           ))}
@@ -114,7 +117,7 @@ function CallTable({ calls, showRelated, busy, onCancel }: TableProps) {
           />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -123,9 +126,7 @@ export function ScheduledCalls({ calls, showRelated = false }: Props) {
   const { notice, busy, cancel } = useCancel();
   return (
     <section aria-labelledby="scheduled-calls" className="flex flex-col gap-2">
-      <h2 id="scheduled-calls" className="text-lg font-semibold">
-        {t('cti.scheduled.title')}
-      </h2>
+      <h2 id="scheduled-calls">{t('cti.scheduled.title')}</h2>
       {calls.length === 0 ? (
         <p className="text-sm">{t('cti.scheduled.empty')}</p>
       ) : (

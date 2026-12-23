@@ -20,7 +20,7 @@ export default async function QualityPage() {
   if (drift.status === 404) {
     return (
       <main className="p-6">
-        <h1 className="text-xl font-semibold">{t('eval.quality.title')}</h1>
+        <h1>{t('eval.quality.title')}</h1>
         <p>{t('eval.quality.off')}</p>
       </main>
     );
@@ -29,7 +29,7 @@ export default async function QualityPage() {
   const usageList = usage.ok ? ((await usage.json()) as { items: Usage[] }).items : null;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('eval.quality.title')}</h1>
+      <h1>{t('eval.quality.title')}</h1>
       <p className="text-sm">{t('eval.quality.intro')}</p>
       <QualityView
         drift={(await drift.json()) as Drift}

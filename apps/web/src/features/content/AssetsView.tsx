@@ -2,7 +2,7 @@
 // Asset library (T-314): filter by tag/kind/title (a plain GET form, so the URL is shareable), upload
 // for holders of `content.asset.upload`, and the asset list with download and delete.
 import { formatDate } from '@lavin/i18n';
-import { Button, Input } from '@lavin/ui';
+import { Bidi, Button, ConfirmButton, DataTable, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { assetLink, removeAsset } from '../../app/(app)/content/assets/actions.ts';
@@ -74,17 +74,15 @@ function AssetRow({ asset, canDelete, busy, onDownload, onDelete }: RowProps) {
   return (
     <tr data-testid="asset-row" className="border-t border-line align-top">
       <td className="p-2 font-medium">{asset.title}</td>
-      <td className="p-2">{t(`asset.kind.${asset.kind}`)}</td>
-      <td className="p-2" data-testid="asset-tags">
-        {asset.tags.join(t('common.listSeparator'))}
+      <td>{t(`asset.kind.${asset.kind}`)}</td>
+      <td data-testid="asset-tags">{asset.tags.join(t('common.listSeparator'))}</td>
+      <td>
+        <Bidi dir="ltr">{ratioLabel(asset.file, locale)}</Bidi>
       </td>
-      <td className="p-2" dir="ltr">
-        {ratioLabel(asset.file, locale)}
+      <td>
+        <Bidi dir="ltr">{sizeLabel(asset.file?.size_bytes, locale)}</Bidi>
       </td>
-      <td className="p-2" dir="ltr">
-        {sizeLabel(asset.file?.size_bytes, locale)}
-      </td>
-      <td className="p-2">
+      <td>
         <Licence asset={asset} />
       </td>
       <td className="flex gap-2 p-2">
@@ -97,9 +95,14 @@ function AssetRow({ asset, canDelete, busy, onDownload, onDelete }: RowProps) {
           </a>
         ) : null}
         {canDelete ? (
-          <Button variant="danger" disabled={busy} onClick={() => onDelete(asset)}>
-            {t('asset.delete')}
-          </Button>
+          <ConfirmButton
+            locale={locale}
+            disabled={busy}
+            question={t('asset.delete.question', { title: asset.title })}
+            consequence={t('asset.delete.consequence')}
+            action={t('asset.delete')}
+            onConfirm={() => onDelete(asset)}
+          />
         ) : null}
       </td>
     </tr>
@@ -119,12 +122,12 @@ function AssetTable(props: Omit<RowProps, 'asset'> & { assets: Asset[] }) {
     'asset.actions',
   ] as const;
   return (
-    <table className="w-full text-start text-sm">
+    <DataTable>
       <caption className="sr-only">{t('asset.title')}</caption>
       <thead>
         <tr>
           {headings.map((key) => (
-            <th key={key} scope="col" className="p-2 text-start font-semibold">
+            <th key={key} scope="col">
               {t(key)}
             </th>
           ))}
@@ -135,7 +138,7 @@ function AssetTable(props: Omit<RowProps, 'asset'> & { assets: Asset[] }) {
           <AssetRow key={asset.id} {...props} asset={asset} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 

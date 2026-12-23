@@ -19,7 +19,7 @@ export default async function SupervisorPage() {
   if (calls.status === 404) {
     return (
       <main className="p-6">
-        <h1 className="text-xl font-semibold">{t('cti.supervisor.title')}</h1>
+        <h1>{t('cti.supervisor.title')}</h1>
         <p>{t('cti.supervisor.off')}</p>
       </main>
     );
@@ -29,7 +29,7 @@ export default async function SupervisorPage() {
   const queueList = queues.ok ? ((await queues.json()) as { items: CallQueue[] }).items : null;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('cti.supervisor.title')}</h1>
+      <h1>{t('cti.supervisor.title')}</h1>
       <p className="text-sm">{t('cti.supervisor.intro')}</p>
       <SupervisorView calls={callList} queues={queueList} />
     </main>

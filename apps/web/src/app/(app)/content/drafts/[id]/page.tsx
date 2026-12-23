@@ -117,9 +117,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   const can = abilities(permissions, draft, me?.id);
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold" dir="auto">
-        {draft.title}
-      </h1>
+      <h1 dir="auto">{draft.title}</h1>
       <ScriptTools draft={draft} video={can.video} images={images} />
       <DraftBrandguard checks={guard} />
       <DraftView {...{ draft, versions, comments, images, can }} userId={me?.id} />

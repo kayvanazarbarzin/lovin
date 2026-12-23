@@ -1,10 +1,10 @@
 'use client';
 // Members of a unit (their home unit) or a team (T-348): add with the user picker, mark team leads,
 // remove. Shown read-only without `iam.user.update`; the API checks every change.
-import { Bidi, Button, Table, type Column } from '@lavin/ui';
+import { Bidi, type Column, ConfirmButton, Table } from '@lavin/ui';
 import { useState } from 'react';
 import { removeMember, setMember } from '../../app/(app)/admin/organization/actions.ts';
-import { useT } from '../shell/LocaleProvider.tsx';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { ActionStatus } from '../users/ActionStatus.tsx';
 import { UserPicker } from '../users/UserPicker.tsx';
 import type { Member, MemberKind } from './model.ts';
@@ -39,16 +39,18 @@ function LeadBox({ row, props, busy, run }: Cell) {
 
 function RemoveButton({ row, props, busy, run }: Cell) {
   const t = useT();
+  const locale = useLocale();
   return (
-    <Button
+    <ConfirmButton
+      locale={locale}
       size="sm"
-      variant="secondary"
       disabled={busy}
       aria-label={t('organization.removeMember', { name: row.display_name })}
-      onClick={() => run(() => removeMember(props.kind, props.id, row.user_id), DONE)}
-    >
-      {t('users.remove')}
-    </Button>
+      question={t('organization.removeMember.question', { name: row.display_name })}
+      consequence={t('organization.removeMember.consequence')}
+      action={t('users.remove')}
+      onConfirm={() => run(() => removeMember(props.kind, props.id, row.user_id), DONE)}
+    />
   );
 }
 
@@ -89,7 +91,7 @@ function AddMember({ props, run }: { props: Props; run: Run }) {
   const add = (userId: string) =>
     run(() => setMember(props.kind, props.id, { userId, isLead: lead }), DONE);
   return (
-    <div className="flex flex-col gap-2 rounded-control border border-line p-4">
+    <div className="flex flex-col gap-2 rounded-control border border-line bg-surface p-4">
       <UserPicker onPick={(user) => add(user.id)} />
       {props.kind === 'team' ? (
         <label className="flex items-center gap-2 text-sm">

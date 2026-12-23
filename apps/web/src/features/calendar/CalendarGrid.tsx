@@ -33,7 +33,7 @@ function DayCell({ day, items, busy }: DayProps) {
       aria-current={day.isToday ? 'date' : undefined}
       className={[
         'h-28 border border-line p-1 align-top',
-        day.inMonth ? '' : 'bg-subtle text-muted',
+        day.inMonth ? 'bg-surface' : 'bg-subtle text-muted',
         isOver ? 'outline-2 outline-brand-600' : '',
       ].join(' ')}
     >

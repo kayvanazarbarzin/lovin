@@ -65,9 +65,7 @@ export function BackupStatus({
 }) {
   return (
     <section aria-labelledby="backup" className="flex flex-col gap-2">
-      <h2 id="backup" className="font-semibold">
-        {t('system.backup.title')}
-      </h2>
+      <h2 id="backup">{t('system.backup.title')}</h2>
       {view.enabled ? (
         <p className="text-sm text-muted">
           {t('system.backup.target')} <Bidi dir="ltr">{view.target}</Bidi>

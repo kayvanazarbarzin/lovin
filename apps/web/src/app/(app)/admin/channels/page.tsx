@@ -32,7 +32,7 @@ export default async function ChannelsAdminPage() {
     const key = response.status === 403 ? 'common.forbidden' : 'common.error';
     return (
       <main className="flex flex-col gap-2 p-6">
-        <h1 className="text-xl font-semibold">{t('channels.admin.title')}</h1>
+        <h1>{t('channels.admin.title')}</h1>
         <p role="alert" className="text-danger-600">
           {t(key)}
         </p>
@@ -45,7 +45,7 @@ export default async function ChannelsAdminPage() {
   return (
     <main className="flex max-w-7xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{t('channels.admin.title')}</h1>
+        <h1>{t('channels.admin.title')}</h1>
         <p className="text-sm text-muted">{t('channels.admin.intro')}</p>
       </header>
       <AccountsAdmin

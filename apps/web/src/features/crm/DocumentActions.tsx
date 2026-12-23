@@ -46,9 +46,7 @@ export function Decision({ target }: { target: DocumentTarget }) {
   };
   return (
     <section aria-labelledby="decision-title" className="flex flex-col gap-2">
-      <h2 id="decision-title" className="font-semibold">
-        {t('crm.document.decideTitle')}
-      </h2>
+      <h2 id="decision-title">{t('crm.document.decideTitle')}</h2>
       <div className="flex gap-2">
         <Button disabled={busy} onClick={() => void decide(true)}>
           {t('crm.document.approve')}
@@ -107,9 +105,7 @@ export function CustomerLink({ target, issued }: { target: DocumentTarget; issue
   };
   return (
     <section aria-labelledby="link-title" className="flex flex-col gap-2">
-      <h2 id="link-title" className="font-semibold">
-        {t('crm.document.link')}
-      </h2>
+      <h2 id="link-title">{t('crm.document.link')}</h2>
       <div>
         <Button disabled={busy} onClick={() => void send()}>
           {issued ? t('crm.document.showLink') : t('crm.document.send')}

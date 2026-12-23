@@ -43,7 +43,7 @@ export function CaseClose({ item }: { item: Pick<Case, 'id' | 'version'> }) {
         void submit();
       }}
     >
-      <h2 className="text-lg font-semibold">{t('support.case.closeTitle')}</h2>
+      <h2>{t('support.case.closeTitle')}</h2>
       <TextArea
         label={t('support.case.resolution')}
         value={resolution}

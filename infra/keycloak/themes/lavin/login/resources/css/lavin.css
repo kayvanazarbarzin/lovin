@@ -1,6 +1,35 @@
 /* Lavin login: Persian first, right-to-left. Logical properties only (AGENTS.md §6). */
+@font-face {
+  font-family: Vazirmatn;
+  /* The application's font (packages/ui/src/fonts); the login page is served by Keycloak alone. */
+  src: url('../fonts/Vazirmatn-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   --keycloak-card-top-color: #0f766e;
+}
+
+/* The application's brand colour (packages/ui/src/styles.css) on buttons, links and focus. */
+:root:not(.pf-v5-theme-dark) {
+  --pf-v5-global--primary-color--100: #0f766e;
+  --pf-v5-global--primary-color--dark-100: #0f766e;
+  --pf-v5-global--primary-color--200: #115e59;
+  --pf-v5-global--link--Color: #0f766e;
+  --pf-v5-global--link--Color--hover: #115e59;
+  --pf-v5-global--active-color--100: #0f766e;
+}
+
+/* Keycloak follows the system's dark mode; there the links need a lighter shade. */
+:root.pf-v5-theme-dark {
+  --pf-v5-global--primary-color--100: #2dd4bf;
+  --pf-v5-global--primary-color--dark-100: #0f766e;
+  --pf-v5-global--primary-color--light-100: #2dd4bf;
+  --pf-v5-global--primary-color--200: #115e59;
+  --pf-v5-global--primary-color--300: #0f766e;
+  --pf-v5-global--link--Color: #2dd4bf;
+  --pf-v5-global--link--Color--hover: #5eead4;
 }
 
 /* Keycloak sets dir="rtl" for fa; lang covers pages rendered before the locale is known. */
@@ -9,6 +38,7 @@ html[lang='fa'] {
 }
 
 html[lang='fa'] body,
+html[lang='fa'] h1,
 html[lang='fa'] input,
 html[lang='fa'] button {
   font-family: Vazirmatn, Tahoma, 'Segoe UI', sans-serif;

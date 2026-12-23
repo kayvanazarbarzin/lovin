@@ -108,10 +108,10 @@ function ItemCard(props: { runId: string; item: QueueItem; judges: Judge[] }) {
     .join(t('common.listSeparator'));
   return (
     <li
-      className="flex flex-col gap-2 rounded-control border border-line p-4"
+      className="flex flex-col gap-2 rounded-control border border-line bg-surface p-4"
       data-testid="label-item"
     >
-      <h2 className="font-semibold">
+      <h2>
         <bdi dir="ltr">{item.case_key}</bdi>
       </h2>
       <dl className="grid gap-1 text-sm md:grid-cols-[10rem_1fr]">

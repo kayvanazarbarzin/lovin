@@ -111,9 +111,7 @@ export function SettingHistory({ entries, names = {}, ...rights }: Props) {
   );
   return (
     <section aria-labelledby="history-title" className="flex flex-col gap-3">
-      <h2 id="history-title" className="text-lg font-semibold">
-        {t('settings.history.title')}
-      </h2>
+      <h2 id="history-title">{t('settings.history.title')}</h2>
       <Table
         caption={t('settings.history.title')}
         rows={entries}

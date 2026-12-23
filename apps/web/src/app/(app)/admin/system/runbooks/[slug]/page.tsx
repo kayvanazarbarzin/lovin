@@ -29,7 +29,7 @@ export default async function RunbookPage({ params }: { params: Promise<{ slug: 
       <Link href="/admin/system" className="text-sm underline">
         {t('system.runbooks.back')}
       </Link>
-      <h1 className="text-xl font-semibold">{t(runbookTitle(slug))}</h1>
+      <h1>{t(runbookTitle(slug))}</h1>
       {text === null ? (
         <p role="alert" className="text-danger-600">
           {t('system.runbooks.missing', { path: runbookPath(slug) })}

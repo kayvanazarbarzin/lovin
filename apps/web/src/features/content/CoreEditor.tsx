@@ -17,6 +17,7 @@ import {
   type FieldKey,
 } from './brand-model.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
+import { useUnsavedWarning } from '../shell/useUnsaved.ts';
 
 export interface CoreEditorProps {
   initial: CoreForm;
@@ -74,6 +75,7 @@ export function CoreEditor(props: CoreEditorProps) {
   const [form, setForm] = useState(props.initial);
   const [invalid, setInvalid] = useState<FieldKey | null>(null);
   const changed = FIELDS.some((field) => form[field] !== props.initial[field]);
+  useUnsavedWarning(changed);
   return (
     <form
       aria-label={t('brand.core.editor')}
@@ -85,7 +87,7 @@ export function CoreEditor(props: CoreEditorProps) {
         if (parsed.ok) props.onSave(form);
       }}
     >
-      <h2 className="font-semibold">{t('brand.core.editor')}</h2>
+      <h2>{t('brand.core.editor')}</h2>
       <p className="text-sm text-muted">{sourceText(props.sourceNumber, t)}</p>
       <Fields
         form={form}

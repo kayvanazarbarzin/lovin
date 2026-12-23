@@ -29,9 +29,7 @@ export async function MeetingsSection(props: {
   return (
     <section aria-labelledby="meetings-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="meetings-heading" className="text-lg font-semibold">
-          {t('meeting.section')}
-        </h2>
+        <h2 id="meetings-heading">{t('meeting.section')}</h2>
         {canJoin ? (
           <Link className="text-sm underline" href="/meetings">
             {t('meeting.all')}

@@ -58,11 +58,11 @@ function Toolbar({ mode, anchor, now }: Omit<EditorialCalendarProps, 'data'>) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       {links.map(([date, key]) => (
-        <a key={key} href={hrefOf(mode, date)} className={link}>
+        <a key={key} href={hrefOf(mode, date)} className={`${link} bg-surface hover:bg-subtle`}>
           {t(key)}
         </a>
       ))}
-      <h2 className="mx-2 text-base font-semibold" data-testid="calendar-month">
+      <h2 className="mx-2" data-testid="calendar-month">
         {month}
       </h2>
       <nav aria-label={t('calendar.views')} className="ms-auto flex gap-1">
@@ -71,7 +71,7 @@ function Toolbar({ mode, anchor, now }: Omit<EditorialCalendarProps, 'data'>) {
             key={option}
             href={hrefOf(option, anchor)}
             aria-current={option === mode ? 'page' : undefined}
-            className={`${link} ${option === mode ? 'bg-brand-600 text-white' : ''}`}
+            className={`${link} ${option === mode ? 'bg-brand-600 text-white' : 'bg-surface hover:bg-subtle'}`}
           >
             {t(option === 'kanban' ? 'calendar.kanban' : `calendar.${option}`)}
           </a>
@@ -101,9 +101,7 @@ function Unscheduled({ items, busy }: { items: CalendarItem[]; busy: boolean }) 
       className="flex flex-col gap-1"
       data-testid="unscheduled"
     >
-      <h2 id="unscheduled" className="text-base font-semibold">
-        {t('calendar.unscheduled')}
-      </h2>
+      <h2 id="unscheduled">{t('calendar.unscheduled')}</h2>
       <p className="text-sm text-muted">{t('calendar.unscheduledHint')}</p>
       {items.length === 0 ? (
         <p className="text-sm">{t('calendar.unscheduledEmpty')}</p>

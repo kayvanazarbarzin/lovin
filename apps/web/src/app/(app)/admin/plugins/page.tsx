@@ -23,7 +23,7 @@ export default async function PluginsPage() {
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{t('plugins.title')}</h1>
+        <h1>{t('plugins.title')}</h1>
         <p className="text-sm text-muted">{t('plugins.intro')}</p>
       </header>
       <PluginList view={view} names={names} />

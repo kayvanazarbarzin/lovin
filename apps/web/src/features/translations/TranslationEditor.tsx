@@ -16,7 +16,7 @@ function Heading({ editing }: { editing: Editing }) {
   const placeholders = placeholdersOf(text.default).map((name) => `{${name}}`);
   return (
     <>
-      <h2 id="translation-editor" className="font-semibold">
+      <h2 id="translation-editor">
         {t('translations.editTitle', { language: t(`translations.${locale}`) })}{' '}
         <Bidi dir="ltr">{key}</Bidi>
       </h2>

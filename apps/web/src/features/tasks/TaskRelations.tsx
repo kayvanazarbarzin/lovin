@@ -20,9 +20,7 @@ export function TaskSubtasks(props: {
   const t = useT();
   return (
     <section aria-labelledby="task-subtasks" className="flex flex-col gap-3">
-      <h2 id="task-subtasks" className="font-semibold">
-        {t('tasks.subtasks.title')}
-      </h2>
+      <h2 id="task-subtasks">{t('tasks.subtasks.title')}</h2>
       {props.subtasks.length ? (
         <ul className="flex flex-col gap-1 text-sm">
           {props.subtasks.map((task) => (
@@ -121,9 +119,7 @@ export function TaskDependencies(props: {
   const t = useT();
   return (
     <section aria-labelledby="task-dependencies" className="flex flex-col gap-3">
-      <h2 id="task-dependencies" className="font-semibold">
-        {t('tasks.dependencies.title')}
-      </h2>
+      <h2 id="task-dependencies">{t('tasks.dependencies.title')}</h2>
       <p className="text-sm text-muted">{t('tasks.dependencies.hint')}</p>
       {props.items.length ? (
         <ul className="flex flex-col gap-2 text-sm">

@@ -34,7 +34,7 @@ export default async function NurturePage() {
     : null;
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('nurture.title')}</h1>
+      <h1>{t('nurture.title')}</h1>
       {programs ? (
         <>
           <NurtureList programs={programs} t={t} />

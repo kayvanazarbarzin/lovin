@@ -29,17 +29,13 @@ export default async function NurtureProgramPage(props: { params: Promise<{ id: 
   const canEdit = allows(permissions, 'marketing.campaign.edit');
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold" dir="auto">
-        {program.name}
-      </h1>
+      <h1 dir="auto">{program.name}</h1>
       <p className="text-sm">
         <NurtureSummary program={program} t={t} />
       </p>
       {canEdit ? <NurtureStatus id={program.id} status={program.status} /> : null}
       <section className="flex flex-col gap-3" aria-labelledby="nurture-steps">
-        <h2 id="nurture-steps" className="text-lg font-semibold">
-          {t('nurture.steps')}
-        </h2>
+        <h2 id="nurture-steps">{t('nurture.steps')}</h2>
         <p className="text-sm">{t('nurture.versionNote')}</p>
         {canEdit ? (
           <NurtureEditor

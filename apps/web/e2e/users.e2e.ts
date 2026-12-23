@@ -12,7 +12,14 @@ import { expect, test } from '@playwright/test';
 import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startApi, startDatabase } from './support/api-stack.ts';
-import { breakGlassSubject, signIn, startValkey, startWeb, stopWeb } from './support/web-stack.ts';
+import {
+  breakGlassSubject,
+  confirmAction,
+  signIn,
+  startValkey,
+  startWeb,
+  stopWeb,
+} from './support/web-stack.ts';
 
 disableRyukOnWindows();
 let realm: RealmStack;
@@ -113,6 +120,7 @@ test('users: create and disable a local account, map an AD group', async ({ page
   expect(accountPage.violations.map((entry) => entry.id)).toEqual([]);
 
   await page.getByRole('button', { name: 'غیرفعال کردن حساب' }).click();
+  await confirmAction(page, 'غیرفعال کردن حساب');
   await expect(page.getByText('حساب غیرفعال شد و همهٔ نشست‌هایش بسته شد.')).toBeVisible();
   const profile = await pool.query<{ source: string; status: string }>(
     "SELECT source::text, status::text FROM orgs.user_profile WHERE username = 'e2e.local'",

@@ -51,11 +51,9 @@ export default async function RoiPage(props: { searchParams: Promise<{ model?: s
   const multi = model !== 'first_touch' && model !== 'last_touch';
   return (
     <main className="flex max-w-6xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('roi.title')}</h1>
+      <h1>{t('roi.title')}</h1>
       <section className="flex flex-col gap-3" aria-labelledby="roi-report">
-        <h2 id="roi-report" className="text-lg font-semibold">
-          {t(`attribution.model.${model}`)}
-        </h2>
+        <h2 id="roi-report">{t(`attribution.model.${model}`)}</h2>
         <ModelPicker model={model} multiTouch={credits !== null} t={t} />
         <p className="text-sm">
           {t(multi ? 'roi.note.multi' : 'roi.note.basic', {

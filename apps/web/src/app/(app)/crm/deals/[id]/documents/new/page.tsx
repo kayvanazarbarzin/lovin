@@ -30,7 +30,7 @@ export default async function NewDocumentPage(props: { params: Promise<{ id: str
         <a href={`/crm/deals/${id}`} className="text-sm text-brand-700 underline">
           {t('crm.documents.back')}
         </a>
-        <h1 className="text-xl font-semibold">
+        <h1>
           <bdi>{deal.title ?? '—'}</bdi>
         </h1>
       </header>

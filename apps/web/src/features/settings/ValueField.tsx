@@ -36,6 +36,7 @@ function JsonField({ setting, draft, onChange, error, disabled }: Props) {
       <textarea
         id={id}
         dir="ltr"
+        spellCheck={false}
         rows={12}
         value={draft}
         onChange={(event) => onChange(event.target.value)}

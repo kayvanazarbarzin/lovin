@@ -22,7 +22,7 @@ export default async function GroupMappingsPage() {
         <a href="/admin/users" className="text-sm text-brand-700 underline">
           {t('users.back')}
         </a>
-        <h1 className="text-xl font-semibold">{t('groups.title')}</h1>
+        <h1>{t('groups.title')}</h1>
         <p className="text-sm text-muted">{t('groups.intro')}</p>
       </header>
       <GroupMappings view={view} names={names} />

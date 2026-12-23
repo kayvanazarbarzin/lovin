@@ -1,6 +1,7 @@
 // Filters of the lead cohort page (T-507): first and last Jalali month of the period, team and
 // territory — a plain GET form, so the choice is in the URL and the page works without script.
 import type { Locale, Translate } from '@lavin/i18n';
+import { Button } from '@lavin/ui';
 import { monthLabel } from './CohortTable.tsx';
 import { recentMonths, type CohortReport, type CohortSelection } from './cohort-model.ts';
 
@@ -56,9 +57,9 @@ export function CohortFilters(props: {
         value={selection.territory ?? ''}
         options={named(options.territories)}
       />
-      <button type="submit" className="h-10 rounded-control border border-line px-3 text-sm">
+      <Button type="submit" variant="secondary">
         {t('cohort.filter.apply')}
-      </button>
+      </Button>
     </form>
   );
 }

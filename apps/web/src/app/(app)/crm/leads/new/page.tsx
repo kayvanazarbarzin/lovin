@@ -22,7 +22,7 @@ export default async function NewLeadPage() {
         <a href="/crm/leads" className="text-sm text-brand-700 underline">
           {t('crm.leads.back')}
         </a>
-        <h1 className="text-xl font-semibold">{t('crm.leads.new')}</h1>
+        <h1>{t('crm.leads.new')}</h1>
       </header>
       <LeadEntryForm accounts={accounts} />
     </main>

@@ -75,6 +75,7 @@ function DefinitionField(props: { value: string; onChange: (value: string) => vo
       <textarea
         id={id}
         dir="ltr"
+        spellCheck={false}
         rows={14}
         maxLength={20000}
         aria-describedby={`${id}-hint`}
@@ -183,7 +184,7 @@ export function AdConnectorsAdmin({ items }: { items: AdConnectorItem[] }) {
     <ul className="flex flex-col gap-6">
       {items.map((item) => (
         <li key={item.id} className="flex flex-col gap-3" data-account={item.external_id}>
-          <h2 className="text-lg font-semibold">
+          <h2>
             {item.name}{' '}
             <span dir="ltr" className="text-sm font-normal text-muted">
               {item.platform} · {item.external_id} · {item.currency}

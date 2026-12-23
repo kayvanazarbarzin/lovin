@@ -1,6 +1,7 @@
 'use client';
 // RAG diagnostics (T-408, EVL-006) and judge/human agreement (T-409, EVL-007) of a run (T-410).
 import { formatNumber, type Locale } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import type { Agreement, Diagnostics } from './eval-model.ts';
 import { evalProblemText } from './problems.ts';
@@ -22,7 +23,7 @@ function DiagnosticsPanel({ result }: { result: DiagnosticsResult }) {
   if (!result.ok) return <p>{evalProblemText(result, t)}</p>;
   const { value } = result;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="text-start font-semibold">
         {t('eval.diagnostics.summary', {
           diagnosed: value.diagnosed,
@@ -31,21 +32,21 @@ function DiagnosticsPanel({ result }: { result: DiagnosticsResult }) {
       </caption>
       <thead>
         <tr className="border-b border-line">
-          <th className="p-2 text-start">{t('eval.diagnostics.label')}</th>
-          <th className="p-2 text-start">{t('eval.diagnostics.count')}</th>
-          <th className="p-2 text-start">{t('eval.diagnostics.rootCause')}</th>
+          <th scope="col">{t('eval.diagnostics.label')}</th>
+          <th scope="col">{t('eval.diagnostics.count')}</th>
+          <th scope="col">{t('eval.diagnostics.rootCause')}</th>
         </tr>
       </thead>
       <tbody>
         {DIAGNOSTIC_LABELS.map((label) => (
           <tr key={label} className="border-b border-line">
-            <td className="p-2">{t(`eval.diagnostic.${label}`)}</td>
-            <td className="p-2">{formatNumber(value.counts[label] ?? 0, locale)}</td>
-            <td className="p-2">{formatNumber(value.root_causes[label] ?? 0, locale)}</td>
+            <td>{t(`eval.diagnostic.${label}`)}</td>
+            <td>{formatNumber(value.counts[label] ?? 0, locale)}</td>
+            <td>{formatNumber(value.root_causes[label] ?? 0, locale)}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -57,31 +58,31 @@ function AgreementPanel({ agreement }: { agreement: Agreement }) {
   const locale = useLocale();
   if (agreement.judges.length === 0) return <p>{t('eval.agreement.none')}</p>;
   return (
-    <table className="w-full text-sm" data-testid="run-agreement">
+    <DataTable data-testid="run-agreement">
       <caption className="text-start font-semibold">{t('eval.agreement.title')}</caption>
       <thead>
         <tr className="border-b border-line">
-          <th className="p-2 text-start">{t('eval.gate.judge')}</th>
-          <th className="p-2 text-start">{t('eval.agreement.pairs')}</th>
-          <th className="p-2 text-start">{t('eval.agreement.rate')}</th>
-          <th className="p-2 text-start">{t('eval.agreement.kappa')}</th>
-          <th className="p-2 text-start">{t('eval.agreement.disagreements')}</th>
+          <th scope="col">{t('eval.gate.judge')}</th>
+          <th scope="col">{t('eval.agreement.pairs')}</th>
+          <th scope="col">{t('eval.agreement.rate')}</th>
+          <th scope="col">{t('eval.agreement.kappa')}</th>
+          <th scope="col">{t('eval.agreement.disagreements')}</th>
         </tr>
       </thead>
       <tbody>
         {agreement.judges.map((row) => (
           <tr key={row.judge} className="border-b border-line">
-            <td className="p-2">{t(`eval.judge.${row.judge}`)}</td>
-            <td className="p-2">{formatNumber(row.pairs, locale)}</td>
-            <td className="p-2">{ratio(row.agreement, locale)}</td>
-            <td className="p-2">{ratio(row.kappa, locale)}</td>
-            <td className="p-2">
+            <td>{t(`eval.judge.${row.judge}`)}</td>
+            <td>{formatNumber(row.pairs, locale)}</td>
+            <td>{ratio(row.agreement, locale)}</td>
+            <td>{ratio(row.kappa, locale)}</td>
+            <td>
               <bdi dir="ltr">{row.disagreements.map((item) => item.case_key).join(', ')}</bdi>
             </td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -92,9 +93,7 @@ export function RunInsights(props: {
   const t = useT();
   return (
     <section className="flex flex-col gap-3" aria-labelledby="eval-insights">
-      <h2 id="eval-insights" className="text-lg font-semibold">
-        {t('eval.diagnostics.title')}
-      </h2>
+      <h2 id="eval-insights">{t('eval.diagnostics.title')}</h2>
       <DiagnosticsPanel result={props.diagnostics} />
       {props.agreement ? <AgreementPanel agreement={props.agreement} /> : null}
     </section>

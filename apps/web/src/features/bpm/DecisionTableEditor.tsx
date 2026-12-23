@@ -13,7 +13,7 @@ import {
   type DecisionTable,
   type ValueType,
 } from '@lavin/bpmn';
-import { Button, Input, Select } from '@lavin/ui';
+import { Button, DataTable, Input, Select } from '@lavin/ui';
 import { useDecisionTable, type DecisionTableState } from './useDecisionTable.ts';
 import { WorkflowActions } from './WorkflowActions.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
@@ -95,16 +95,21 @@ function Toolbar({ state }: { state: DecisionTableState }) {
   return (
     <div className="flex flex-wrap items-end gap-2">
       <Settings state={state} />
-      <Button size="sm" onClick={() => state.addColumn('inputs')}>
+      <Button size="sm" variant="secondary" onClick={() => state.addColumn('inputs')}>
         {t('bpm.decisions.addInput')}
       </Button>
-      <Button size="sm" onClick={() => state.addColumn('outputs')}>
+      <Button size="sm" variant="secondary" onClick={() => state.addColumn('outputs')}>
         {t('bpm.decisions.addOutput')}
       </Button>
-      <Button size="sm" onClick={state.addRule}>
+      <Button size="sm" variant="secondary" onClick={state.addRule}>
         {t('bpm.decisions.addRule')}
       </Button>
-      <Button size="sm" disabled={state.problems.length > 0} onClick={() => download(state.table)}>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={state.problems.length > 0}
+        onClick={() => download(state.table)}
+      >
         {t('bpm.decisions.download')}
       </Button>
     </div>
@@ -209,6 +214,8 @@ function Cell({ state, groups, rule, side, column, value }: CellProps) {
   return (
     <input
       dir="ltr"
+      autoComplete="off"
+      spellCheck={false}
       className={`${CELL} font-mono`}
       aria-label={label}
       value={value}
@@ -249,28 +256,26 @@ function Grid({ state, groups }: Props) {
   const t = useT();
   const { table } = state;
   return (
-    <div className="overflow-x-auto rounded-control border border-line">
-      <table className="w-full text-start">
-        <caption className="sr-only">{table.name}</caption>
-        <thead>
-          <tr>
-            <th scope="col" className="p-1">
-              #
-            </th>
-            {table.inputs.map((input, index) => (
-              <ColumnHeader key={input.id} state={state} side="inputs" index={index} />
-            ))}
-            {table.outputs.map((output, index) => (
-              <ColumnHeader key={output.id} state={state} side="outputs" index={index} />
-            ))}
-            <th scope="col" className="p-1">
-              <span className="sr-only">{t('bpm.decisions.ruleActions')}</span>
-            </th>
-          </tr>
-        </thead>
-        <Rules state={state} groups={groups} />
-      </table>
-    </div>
+    <DataTable>
+      <caption className="sr-only">{table.name}</caption>
+      <thead>
+        <tr>
+          <th scope="col" className="p-1">
+            #
+          </th>
+          {table.inputs.map((input, index) => (
+            <ColumnHeader key={input.id} state={state} side="inputs" index={index} />
+          ))}
+          {table.outputs.map((output, index) => (
+            <ColumnHeader key={output.id} state={state} side="outputs" index={index} />
+          ))}
+          <th scope="col" className="p-1">
+            <span className="sr-only">{t('bpm.decisions.ruleActions')}</span>
+          </th>
+        </tr>
+      </thead>
+      <Rules state={state} groups={groups} />
+    </DataTable>
   );
 }
 
@@ -286,6 +291,7 @@ export function DecisionTableEditor({ canSubmit, groups }: { canSubmit: boolean;
           key: state.key,
           kind: 'dmn',
           xml: () => toDmnXml(table),
+          design: table,
           samples: samplesOf(table),
         }}
         setKey={state.setKey}
@@ -293,7 +299,7 @@ export function DecisionTableEditor({ canSubmit, groups }: { canSubmit: boolean;
         hasProblems={state.problems.length > 0}
       />
       <Grid state={state} groups={groups} />
-      <p className="text-sm text-ink-muted">{t('bpm.decisions.cellHint')}</p>
+      <p className="text-sm text-muted">{t('bpm.decisions.cellHint')}</p>
       {state.problems.length ? (
         <ul role="alert" className="list-disc ps-6 text-sm text-danger-600">
           {state.problems.map((problem) => (

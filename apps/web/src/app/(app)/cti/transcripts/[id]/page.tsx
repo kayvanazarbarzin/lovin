@@ -34,9 +34,7 @@ async function RecordingSection({ id }: { id: string }) {
   const canDownload = allows(me?.permissions ?? {}, 'cti.recording.download');
   return (
     <section aria-labelledby="call-recording" className="flex flex-col gap-2">
-      <h2 id="call-recording" className="text-lg font-semibold">
-        {t('callRecording.title')}
-      </h2>
+      <h2 id="call-recording">{t('callRecording.title')}</h2>
       <RecordingPlayer id={id} canDownload={canDownload} />
     </section>
   );
@@ -56,7 +54,7 @@ export default async function CallTranscriptPage({ params }: { params: Promise<{
   const analysis = await analysisOf(session, transcript.call_id);
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('callTranscript.one')}</h1>
+      <h1>{t('callTranscript.one')}</h1>
       <p className="text-sm">
         {t('callTranscript.summary', {
           started,

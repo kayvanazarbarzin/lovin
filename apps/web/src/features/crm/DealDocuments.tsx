@@ -1,6 +1,7 @@
 // The quotes and contracts of a deal on its page (T-542): the latest version of each with its
 // approval state, newest first, and a link to make one with a create grant.
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import { stateKey, type SalesDocument } from './document-model.ts';
 
 export function StateText({ state, t }: { state: string; t: Translate }) {
@@ -17,7 +18,7 @@ function DocumentRow(props: {
   const { document, t, locale } = props;
   return (
     <tr className="border-b border-line">
-      <td className="p-2">
+      <td>
         <a
           href={`/crm/deals/${props.dealId}/documents/${document.id}`}
           className="text-brand-700 underline"
@@ -25,12 +26,12 @@ function DocumentRow(props: {
           <bdi>{document.title}</bdi>
         </a>
       </td>
-      <td className="p-2">{t(`sale.template.${document.template_key}`)}</td>
-      <td className="p-2">{formatNumber(document.version, locale)}</td>
-      <td className="p-2" data-testid="document-state">
+      <td>{t(`sale.template.${document.template_key}`)}</td>
+      <td>{formatNumber(document.version, locale)}</td>
+      <td data-testid="document-state">
         <StateText state={document.state} t={t} />
       </td>
-      <td className="p-2">{formatDate(new Date(document.created_at), { locale })}</td>
+      <td>{formatDate(new Date(document.created_at), { locale })}</td>
     </tr>
   );
 }
@@ -53,12 +54,12 @@ function DocumentTable(props: {
   if (props.documents.length === 0)
     return <p className="text-sm text-muted">{t('crm.documents.none')}</p>;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t('crm.documents.title')}</caption>
       <thead>
         <tr className="border-b border-line">
           {HEADS.map((key) => (
-            <th key={key} className="p-2 text-start">
+            <th scope="col" key={key}>
               {t(key)}
             </th>
           ))}
@@ -69,7 +70,7 @@ function DocumentTable(props: {
           <DocumentRow key={document.id} {...props} document={document} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -87,9 +88,7 @@ export function DealDocuments(props: {
   return (
     <section aria-labelledby="documents-title" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="documents-title" className="font-semibold">
-          {t('crm.documents.title')}
-        </h2>
+        <h2 id="documents-title">{t('crm.documents.title')}</h2>
         {canCreate ? (
           <a
             href={`/crm/deals/${props.dealId}/documents/new`}

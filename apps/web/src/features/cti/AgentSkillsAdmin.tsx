@@ -36,6 +36,8 @@ function SkillLine(props: {
         <input
           id={id}
           dir="ltr"
+          autoComplete="off"
+          spellCheck={false}
           className="h-10 w-48 rounded-control border border-line bg-surface px-3 font-mono text-sm"
           value={props.row.skill}
           onChange={(event) => props.onChange({ ...props.row, skill: event.target.value })}
@@ -128,7 +130,7 @@ function SkillEditor({ agent }: { agent: NamedAgent }) {
   if (rows === null) return <p aria-live="polite">{t('cti.queues.skills.loading')}</p>;
   if (rows === 'error') return <p role="alert">{t('common.error')}</p>;
   return (
-    <fieldset className="flex flex-col gap-3 rounded-control border border-line p-3">
+    <fieldset className="flex flex-col gap-3 rounded-control border border-line bg-surface p-3">
       <legend className="px-1 text-sm font-semibold">
         {t('cti.queues.skills.legend', { name: agent.name })}
       </legend>
@@ -169,9 +171,7 @@ export function AgentSkillsAdmin({ agents }: { agents: NamedAgent[] }) {
   const t = useT();
   return (
     <section aria-labelledby="agents" className="flex flex-col gap-2">
-      <h2 id="agents" className="text-lg font-semibold">
-        {t('cti.queues.agents')}
-      </h2>
+      <h2 id="agents">{t('cti.queues.agents')}</h2>
       <p className="text-sm text-muted">{t('cti.queues.agents.intro')}</p>
       {agents.length === 0 ? (
         <p>{t('cti.queues.agents.empty')}</p>

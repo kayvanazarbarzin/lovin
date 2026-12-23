@@ -51,7 +51,7 @@ function Cell(props: {
   const month = monthLabel(selection.month ?? '', locale);
   return (
     <section className="flex flex-col gap-3" aria-labelledby="cohort-cell">
-      <h2 id="cohort-cell" className="text-lg font-semibold">
+      <h2 id="cohort-cell">
         {t('cohort.drill.title', { month })}
         {selection.offset === null
           ? null
@@ -84,7 +84,7 @@ export default async function CohortPage(props: { searchParams: Promise<Search> 
   };
   return (
     <main className="flex flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('cohort.title')}</h1>
+      <h1>{t('cohort.title')}</h1>
       {ready ? (
         <>
           <CohortFilters selection={selection} options={report.options} t={t} locale={locale} />

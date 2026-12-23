@@ -12,6 +12,7 @@ import { createDeal, editDeal } from '../../app/(app)/crm/deals/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
 import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
+import { useUnsavedValue } from '../shell/useUnsaved.ts';
 import {
   dayOf,
   dealBody,
@@ -48,7 +49,7 @@ function useSave(props: Props) {
   const [base, setBase] = useState(props.deal);
   const [message, setMessage] = useState<Message>(null);
   const [busy, setBusy] = useState(false);
-  async function save(entry: DealEntry, pipelineKey: string) {
+  async function save(entry: DealEntry, pipelineKey: string, markSaved: () => void) {
     const amount = readAmount(entry.amount, toLatinDigits);
     if (amount === 'invalid') return setMessage({ key: 'crm.deal.problem.amount', error: true });
     const body = dealBody(entry, amount, base);
@@ -61,6 +62,7 @@ function useSave(props: Props) {
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     if (!base) return router.push(`/crm/deals/${outcome.value.id}`);
+    markSaved();
     setBase(outcome.value);
     setMessage({ key: 'crm.saved', error: false });
     router.refresh();
@@ -165,6 +167,7 @@ export function DealForm(props: Props) {
   const [pipelineKey, setPipelineKey] = useState(
     props.pipelineKey ?? props.pipelines[0]?.key ?? '',
   );
+  const markSaved = useUnsavedValue(entry);
   const { save, message, busy, editing } = useSave(props);
   const change = (name: keyof DealEntry, value: string) =>
     setEntry((current) => ({ ...current, [name]: value }));
@@ -175,10 +178,10 @@ export function DealForm(props: Props) {
       className="flex max-w-xl flex-col gap-3 rounded-control border border-line bg-surface p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        void save(entry, pipelineKey);
+        void save(entry, pipelineKey, markSaved);
       }}
     >
-      <h2 className="font-semibold">{title}</h2>
+      <h2>{title}</h2>
       {editing ? null : (
         <SelectField
           label={t('crm.deal.pipeline')}

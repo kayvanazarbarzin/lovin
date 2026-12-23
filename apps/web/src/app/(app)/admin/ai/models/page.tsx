@@ -87,7 +87,7 @@ export default async function AiModelsPage() {
   const settings = (await response.json()) as Setting[];
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('ai.models.title')}</h1>
+      <h1>{t('ai.models.title')}</h1>
       <p className="text-sm text-muted">{t('ai.models.hint')}</p>
       <Table
         caption={t('ai.models.current')}
@@ -96,7 +96,7 @@ export default async function AiModelsPage() {
         columns={modelColumns(t)}
         locale={locale}
       />
-      <h2 className="font-semibold">{t('ai.models.settings')}</h2>
+      <h2>{t('ai.models.settings')}</h2>
       <Table
         caption={t('ai.models.settings')}
         rows={settings}

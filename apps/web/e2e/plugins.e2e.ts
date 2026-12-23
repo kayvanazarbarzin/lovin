@@ -11,7 +11,14 @@ import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startApi, startDatabase } from './support/api-stack.ts';
-import { breakGlassSubject, signIn, startValkey, startWeb, stopWeb } from './support/web-stack.ts';
+import {
+  breakGlassSubject,
+  confirmAction,
+  signIn,
+  startValkey,
+  startWeb,
+  stopWeb,
+} from './support/web-stack.ts';
 
 disableRyukOnWindows();
 const PLUGIN = 'acme.lead-sync';
@@ -112,6 +119,7 @@ test('plugins: approve, disable and ask again from the page', async ({ page }) =
   await expect(page.getByLabel('crm.lead.edit')).toBeChecked(); // the form starts from the grant
 
   await page.getByRole('button', { name: 'غیرفعال کردن همگام‌سازی سرنخ' }).click();
+  await confirmAction(page, 'غیرفعال کردن');
   await expect(page.getByText('افزونه غیرفعال شد و دسترسی‌اش بسته شد.')).toBeVisible();
   expect(await pluginSwitch()).toEqual([
     { enabled: false, permissions: ['crm.lead.view', 'crm.lead.edit'] },

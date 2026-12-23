@@ -28,13 +28,15 @@ import {
   type Organization,
 } from './support/crm-stack.ts';
 import {
+  confirmAction,
+  openNavGroup,
   createRealmUser,
+  type RealmUser,
   signIn,
   startValkey,
   startWeb,
   stopWeb,
   untilHydrated,
-  type RealmUser,
 } from './support/web-stack.ts';
 
 disableRyukOnWindows();
@@ -231,6 +233,7 @@ test('books a call to the contact once, after refusing a time in the past', asyn
   await expect(row).toContainText('در انتظار');
   await expectNoAxeViolations(page);
   await row.getByRole('button', { name: /^لغو تماس با 09121234567 در / }).click();
+  await confirmAction(page, 'لغو تماس');
   await expect(page.getByText('تماس با 09121234567 لغو شد.')).toBeVisible();
   await expect(row).toContainText('لغو شد');
   await expect(row.getByRole('button')).toHaveCount(0);
@@ -276,6 +279,7 @@ test("links the case's contact and starts the form with its phone", async ({ pag
 test('lists my scheduled calls with the record each was booked from', async ({ page }) => {
   test.setTimeout(180_000);
   await signIn(page, `${base}/`, realm, supervisor);
+  await openNavGroup(page, 'گفتگو و تماس');
   await page.getByRole('link', { name: 'تماس‌های زمان‌بندی‌شدهٔ من' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('تماس‌های زمان‌بندی‌شدهٔ من');
   const rows = callList(page).getByRole('row');

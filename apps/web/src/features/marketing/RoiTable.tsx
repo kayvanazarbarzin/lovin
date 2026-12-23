@@ -2,6 +2,7 @@
 // won deals no campaign can be credited with). A dash is an unknown figure, never zero; rates show
 // as percentages (the API sends fractions); each computed figure keeps its formula as a tooltip.
 import type { Locale, Translate } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import { figureText, percentText } from '../sales/forecast-model.ts';
 import { roiColumns, type RoiColumn, type RoiFigure, type RoiReport } from './attribution-model.ts';
 
@@ -45,13 +46,13 @@ export function RoiTable(props: { report: RoiReport; t: Translate; locale: Local
   const columns = roiColumns(report);
   const unknown: Partial<Record<RoiColumn, RoiFigure>> = report.unknown;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t('roi.title')}</caption>
       <thead>
         <tr className="border-b border-line">
-          <th className={cell}>{t('roi.col.campaign')}</th>
+          <th scope="col">{t('roi.col.campaign')}</th>
           {columns.map((column) => (
-            <th key={column} className={cell}>
+            <th scope="col" key={column}>
               {t(`roi.col.${column}`)}
             </th>
           ))}
@@ -70,6 +71,6 @@ export function RoiTable(props: { report: RoiReport; t: Translate; locale: Local
         ))}
         <UnknownRow columns={columns} unknown={unknown} t={t} locale={locale} />
       </tbody>
-    </table>
+    </DataTable>
   );
 }

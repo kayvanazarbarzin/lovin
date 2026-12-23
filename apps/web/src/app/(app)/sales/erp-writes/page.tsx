@@ -50,7 +50,7 @@ export default async function ErpWritesPage(props: {
   const response = await apiFetch(session, `/sales/erp-writes?status=${status}`);
   const header = (
     <header className="flex flex-col gap-1">
-      <h1 className="text-xl font-semibold">{t('erpWrite.approvals')}</h1>
+      <h1>{t('erpWrite.approvals')}</h1>
       <p className="text-sm text-muted">{t('erpWrite.approvalsIntro')}</p>
     </header>
   );

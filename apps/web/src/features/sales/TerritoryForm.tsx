@@ -3,7 +3,7 @@
 // button of a territory or quota row. The API decides; a refusal is shown in words next to the
 // control.
 import type { MessageKey } from '@lavin/i18n';
-import { Button, Input } from '@lavin/ui';
+import { Button, ConfirmButton, Input } from '@lavin/ui';
 import { useId, useState, type ReactNode } from 'react';
 import {
   createTerritory,
@@ -13,7 +13,7 @@ import {
 import type { Outcome } from '../../lib/api-call.ts';
 import { problemKey } from '../../lib/problems.ts';
 import { Notice, type Message } from '../crm/Notice.tsx';
-import { useT } from '../shell/LocaleProvider.tsx';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { QUOTA_PROBLEMS, type GroupChoice, type Territory } from './quota-model.ts';
 
 /** Runs one server action at a time and keeps its outcome line (`done` on success, if given). */
@@ -53,9 +53,7 @@ export function FormFrame(props: {
       }}
       className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >
-      <h3 id={heading} className="font-semibold">
-        {props.title}
-      </h3>
+      <h3 id={heading}>{props.title}</h3>
       {props.children}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" disabled={props.busy}>
@@ -158,18 +156,20 @@ export function RemoveButton(props: {
   name: string;
 }) {
   const t = useT();
+  const locale = useLocale();
   const { message, busy, run } = useAction();
   const target = { id: props.id, version: props.version };
   return (
     <div className="flex flex-col gap-1">
-      <Button
-        variant="secondary"
+      <ConfirmButton
+        locale={locale}
         size="sm"
         disabled={busy}
-        onClick={() => void run(() => removeItem(props.kind, target))}
-      >
-        {t('quota.remove', { name: props.name })}
-      </Button>
+        question={t('quota.remove.question', { name: props.name })}
+        consequence={t('quota.remove.consequence')}
+        action={t('quota.remove', { name: props.name })}
+        onConfirm={() => void run(() => removeItem(props.kind, target))}
+      />
       <Notice message={message} />
     </div>
   );

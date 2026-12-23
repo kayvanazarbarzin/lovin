@@ -77,7 +77,7 @@ function Decision({ card, onDone }: { card: DecisionCard; onDone: () => void }) 
   return (
     <li
       data-testid="decision-card"
-      className="flex flex-col gap-2 rounded-control border border-line p-3"
+      className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3"
     >
       <p className="font-semibold" dir="auto">
         {card.title}
@@ -129,9 +129,7 @@ export function ApprovalPanel(props: ApprovalPanelProps) {
   const t = useT();
   return (
     <section className="flex flex-col gap-3" aria-labelledby="approval-heading">
-      <h2 id="approval-heading" className="text-lg font-semibold">
-        {t('marketing.approval.title')}
-      </h2>
+      <h2 id="approval-heading">{t('marketing.approval.title')}</h2>
       {props.decisions.length > 0 ? (
         <ul className="flex flex-col gap-2" aria-label={t('marketing.approval.open')}>
           {props.decisions.map((card) => (
@@ -141,7 +139,7 @@ export function ApprovalPanel(props: ApprovalPanelProps) {
       ) : (
         <p>{t('marketing.approval.none')}</p>
       )}
-      <h3 className="font-semibold">{t('marketing.history.title')}</h3>
+      <h3>{t('marketing.history.title')}</h3>
       <History steps={props.steps} userId={props.userId} />
     </section>
   );

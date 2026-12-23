@@ -83,9 +83,7 @@ function Velocity({ data, t, locale }: SectionProps) {
   ];
   return (
     <section aria-labelledby="velocity" className="flex flex-col gap-2">
-      <h2 id="velocity" className="text-base font-semibold">
-        {t('analytics.velocity')}
-      </h2>
+      <h2 id="velocity">{t('analytics.velocity')}</h2>
       <Table
         caption={t('analytics.velocity')}
         locale={locale}
@@ -115,9 +113,7 @@ function LossReasons({ data, t, locale }: SectionProps) {
   const reasons = data.win_loss.reasons;
   return (
     <section aria-labelledby="win-loss" className="flex flex-col gap-2">
-      <h2 id="win-loss" className="text-base font-semibold">
-        {t('analytics.winLoss')}
-      </h2>
+      <h2 id="win-loss">{t('analytics.winLoss')}</h2>
       {reasons ? (
         <Table
           caption={t('analytics.reason')}

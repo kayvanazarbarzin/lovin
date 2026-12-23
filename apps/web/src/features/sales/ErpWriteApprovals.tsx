@@ -3,7 +3,7 @@
 // when it was asked; a sales manager approves it or rejects it with a reason. Their own requests
 // cannot be decided here (the API refuses them too: SELF_APPROVAL).
 import { formatDate, formatNumber } from '@lavin/i18n';
-import { Button } from '@lavin/ui';
+import { Button, DataTable } from '@lavin/ui';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { approveErpWrite, rejectErpWrite } from '../../app/(app)/sales/erp-writes/actions.ts';
@@ -30,15 +30,25 @@ function Lines({ write }: { write: ErpWrite }) {
   const locale = useLocale();
   const number = (value: number) => formatNumber(value, locale);
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t('erpWrite.lines', { title: write.title })}</caption>
       <thead>
         <tr className="text-start text-muted">
-          <th className="p-1 text-start">{t('dealLines.column.product')}</th>
-          <th className="p-1 text-start">{t('dealLines.column.quantity')}</th>
-          <th className="p-1 text-start">{t('dealLines.column.unitPrice')}</th>
-          <th className="p-1 text-start">{t('dealLines.column.discount')}</th>
-          <th className="p-1 text-start">{t('dealLines.column.net')}</th>
+          <th scope="col" className="p-1 text-start">
+            {t('dealLines.column.product')}
+          </th>
+          <th scope="col" className="p-1 text-start">
+            {t('dealLines.column.quantity')}
+          </th>
+          <th scope="col" className="p-1 text-start">
+            {t('dealLines.column.unitPrice')}
+          </th>
+          <th scope="col" className="p-1 text-start">
+            {t('dealLines.column.discount')}
+          </th>
+          <th scope="col" className="p-1 text-start">
+            {t('dealLines.column.net')}
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -52,7 +62,7 @@ function Lines({ write }: { write: ErpWrite }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -119,7 +129,7 @@ function Request({ write }: { write: ErpWrite }) {
       aria-labelledby={`erp-write-${write.id}`}
       className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >
-      <h2 id={`erp-write-${write.id}`} className="font-semibold">
+      <h2 id={`erp-write-${write.id}`}>
         <Link href={`/crm/deals/${write.deal_id}`} className="underline">
           {write.title}
         </Link>

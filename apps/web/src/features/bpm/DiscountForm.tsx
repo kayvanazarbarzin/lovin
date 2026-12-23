@@ -23,10 +23,10 @@ interface Props {
 function RouteSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const t = useT();
   return (
-    <label>
-      {t('discount.route')}{' '}
+    <label className="flex flex-col gap-1 text-sm font-medium">
+      {t('discount.route')}
       <select
-        className="border rounded-control p-2"
+        className="h-10 rounded-control border border-line bg-surface px-3 text-sm"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -104,7 +104,11 @@ function BandFields({ bands, change, locked, groups }: BandEditor & { groups: Gr
         />
       ))}
       {bands.length > 1 && (
-        <Button onClick={() => change([...bands.slice(0, -1), blank(), ...bands.slice(-1)])}>
+        <Button
+          variant="secondary"
+          className="justify-self-start"
+          onClick={() => change([...bands.slice(0, -1), blank(), ...bands.slice(-1)])}
+        >
           {t('bpm.decisions.addRule')}
         </Button>
       )}

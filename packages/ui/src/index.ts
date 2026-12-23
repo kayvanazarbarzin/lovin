@@ -15,11 +15,12 @@ export {
   type CalendarView,
   type WeekStart,
 } from './calendar-model.ts';
+export { ConfirmButton, type ConfirmButtonProps } from './ConfirmButton.tsx';
 export { Dialog, type DialogProps } from './Dialog.tsx';
 export { Input, type InputProps } from './Input.tsx';
 export { JalaliDatePicker, type JalaliDatePickerProps } from './JalaliDatePicker.tsx';
 export { Select, type SelectOption, type SelectProps } from './Select.tsx';
-export { Table, type Column, type TableProps } from './Table.tsx';
+export { DataTable, Table, type Column, type TableProps } from './Table.tsx';
 export {
   problemFieldErrors,
   readTaskForm,

@@ -72,9 +72,7 @@ export function DraftBrandguard({ checks }: { checks: BrandguardCheck[] }) {
   const t = useT();
   return (
     <section aria-labelledby="draft-brandguard" className="flex flex-col gap-2">
-      <h2 id="draft-brandguard" className="text-lg font-semibold">
-        {t('brandguard.title')}
-      </h2>
+      <h2 id="draft-brandguard">{t('brandguard.title')}</h2>
       {checks.length === 0 ? (
         <p className="text-sm text-muted">{t('brandguard.empty')}</p>
       ) : (

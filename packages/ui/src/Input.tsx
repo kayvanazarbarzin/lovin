@@ -8,7 +8,10 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
   id?: string;
 }
 
-/** Labelled text input; `dir="auto"` keeps an English entry (email, URL) left-to-right. */
+/**
+ * Labelled text input; `dir="auto"` keeps an English entry (email, URL) left-to-right. Password
+ * managers stay out unless a form asks for a token, and codes (`dir="ltr"`) are not spell-checked.
+ */
 export function Input({ label, hint, error, id, className, ...props }: InputProps) {
   const generated = useId();
   const inputId = id ?? generated;
@@ -23,6 +26,8 @@ export function Input({ label, hint, error, id, className, ...props }: InputProp
       <input
         id={inputId}
         dir="auto"
+        autoComplete="off"
+        spellCheck={props.dir === 'ltr' ? false : undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         className={cx(

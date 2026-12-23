@@ -68,6 +68,7 @@ function DefinitionField(props: { value: string; onChange: (value: string) => vo
       <textarea
         id={id}
         dir="ltr"
+        spellCheck={false}
         rows={18}
         maxLength={40000}
         aria-describedby={`${id}-hint`}

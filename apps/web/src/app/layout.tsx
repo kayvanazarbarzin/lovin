@@ -1,5 +1,5 @@
 import { direction } from '@lavin/i18n';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { LocaleProvider } from '../features/shell/LocaleProvider.tsx';
 import { getLocale, getOverrides, getT, getWeekStart } from '../lib/locale.ts';
@@ -8,6 +8,9 @@ import './globals.css';
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT())('app.title') };
 }
+
+/** The browser's own bar takes the colour of the page header; the app has a light theme only. */
+export const viewport: Viewport = { themeColor: '#ffffff', colorScheme: 'light' };
 
 /**
  * `lang` and `dir` follow the signed-in user's language (T-342); signed out = Persian. Client

@@ -16,9 +16,7 @@ export function CampaignAttribution(props: {
   const { report, t, locale } = props;
   return (
     <section className="flex flex-col gap-3" aria-labelledby="campaign-attribution">
-      <h2 id="campaign-attribution" className="text-lg font-semibold">
-        {t('attribution.title')}
-      </h2>
+      <h2 id="campaign-attribution">{t('attribution.title')}</h2>
       <ModelPicker model={props.model} multiTouch t={t} />
       <div className="flex flex-wrap items-end gap-3">
         <p className="text-sm">{refreshedText(report, t, locale)}</p>

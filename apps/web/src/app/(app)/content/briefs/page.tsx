@@ -24,7 +24,7 @@ export default async function BriefsPage() {
   const units = brands.ok ? ((await brands.json()) as { items: Brand[] }).items : [];
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('brief.title')}</h1>
+      <h1>{t('brief.title')}</h1>
       <BriefsView
         briefs={briefs}
         brands={units}

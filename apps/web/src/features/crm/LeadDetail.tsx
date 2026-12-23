@@ -10,7 +10,7 @@ export function LeadHeader({ lead, t }: { lead: Lead; t: Translate }) {
       <a href="/crm/leads" className="text-sm text-brand-700 underline">
         {t('crm.leads.back')}
       </a>
-      <h1 className="text-xl font-semibold">
+      <h1>
         <bdi>{leadName(lead)}</bdi>
       </h1>
     </header>
@@ -99,9 +99,7 @@ function Reasons({ lead, t, locale }: { lead: Lead; t: Translate; locale: Locale
 export function ScorePanel({ lead, t, locale }: { lead: Lead; t: Translate; locale: Locale }) {
   return (
     <section aria-labelledby="score-title" className="flex max-w-xl flex-col gap-2">
-      <h2 id="score-title" className="font-semibold">
-        {t('crm.field.score')}
-      </h2>
+      <h2 id="score-title">{t('crm.field.score')}</h2>
       <p className="text-lg">
         {t('crm.lead.currentScore', { score: formatNumber(shownScore(lead), locale) })}
       </p>
@@ -169,9 +167,7 @@ export function DuplicateWarning(props: {
       aria-labelledby="duplicates-title"
       className="flex max-w-xl flex-col gap-2 rounded-control border border-brand-600 bg-subtle p-4"
     >
-      <h2 id="duplicates-title" className="font-semibold">
-        {t('crm.lead.duplicates.title')}
-      </h2>
+      <h2 id="duplicates-title">{t('crm.lead.duplicates.title')}</h2>
       <p className="text-sm">{t('crm.lead.duplicates.text')}</p>
       <ul className="flex flex-col gap-2 text-sm">
         {props.candidates.map((candidate) => (

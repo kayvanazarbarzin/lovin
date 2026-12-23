@@ -28,7 +28,7 @@ function Result(props: { title: MessageKey; testId: string; text: string }) {
   const t = useT();
   return (
     <section className="flex flex-col gap-1 rounded-control bg-subtle p-3 text-sm">
-      <h3 className="font-medium">{t(props.title)}</h3>
+      <h3>{t(props.title)}</h3>
       <p data-testid={props.testId} dir="auto" className="whitespace-pre-wrap">
         {props.text}
       </p>

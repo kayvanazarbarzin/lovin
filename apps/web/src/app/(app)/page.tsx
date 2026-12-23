@@ -11,7 +11,7 @@ export default async function Home() {
   const [me, t] = await Promise.all([loadMe(), getT()]);
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
-      <h1 className="text-xl font-semibold">{t('home.title')}</h1>
+      <h1>{t('home.title')}</h1>
       {me ? (
         <section className="rounded-control border border-line bg-surface p-6">
           <p className="text-lg">{t('home.greeting', { name: me.display_name ?? '' })}</p>

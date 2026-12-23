@@ -2,6 +2,7 @@
 // shares (a deal shared by two channels counts as parts), revenue shows only inside the financial
 // scope. The heading names when the credits were computed and with which window.
 import { formatDate, type Locale, type Translate } from '@lavin/i18n';
+import { Bidi, DataTable } from '@lavin/ui';
 import { figureText } from '../sales/forecast-model.ts';
 import type { AttributionCampaign, AttributionReport } from './attribution-model.ts';
 
@@ -25,15 +26,15 @@ function CreditRow(props: { row: Row; money: boolean; total: boolean; locale: Lo
       <th scope="row" className={cell} dir="auto">
         {row.name}
       </th>
-      <td className={cell} dir="ltr">
-        {figureText(row.deals, locale)}
+      <td className={cell}>
+        <Bidi dir="ltr">{figureText(row.deals, locale)}</Bidi>
       </td>
-      <td className={cell} dir="ltr">
-        {figureText(row.touches, locale)}
+      <td className={cell}>
+        <Bidi dir="ltr">{figureText(row.touches, locale)}</Bidi>
       </td>
       {props.money ? (
-        <td className={cell} dir="ltr">
-          {figureText(row.revenue ?? null, locale)}
+        <td className={cell}>
+          <Bidi dir="ltr">{figureText(row.revenue ?? null, locale)}</Bidi>
         </td>
       ) : null}
     </tr>
@@ -54,14 +55,14 @@ export function AttributionTable(props: {
     { ...campaign, name: t('ads.total') },
   ];
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t('attribution.title')}</caption>
       <thead>
         <tr className="border-b border-line">
-          <th className={cell}>{t('ads.col.channel')}</th>
-          <th className={cell}>{t('attribution.col.deals')}</th>
-          <th className={cell}>{t('attribution.col.touches')}</th>
-          {money ? <th className={cell}>{t('attribution.col.revenue')}</th> : null}
+          <th scope="col">{t('ads.col.channel')}</th>
+          <th scope="col">{t('attribution.col.deals')}</th>
+          <th scope="col">{t('attribution.col.touches')}</th>
+          {money ? <th scope="col">{t('attribution.col.revenue')}</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -75,6 +76,6 @@ export function AttributionTable(props: {
           />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }

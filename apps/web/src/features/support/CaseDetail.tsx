@@ -16,7 +16,7 @@ export function CaseHeader(props: { item: Case; t: Translate; locale: Locale }) 
       <a href="/support/cases" className="text-sm text-brand-700 underline">
         {t('support.case.back')}
       </a>
-      <h1 className="text-xl font-semibold">
+      <h1>
         {t('support.case.heading', { number: formatNumber(item.number, props.locale) })} —{' '}
         <bdi>{item.title}</bdi>
       </h1>

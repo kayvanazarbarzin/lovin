@@ -153,7 +153,7 @@ export function VideoItemFields(props: ItemProps) {
     type: t(`video.type.${props.item.type}`),
   });
   return (
-    <fieldset className="flex flex-col gap-3 rounded-control border border-line p-3">
+    <fieldset className="flex flex-col gap-3 rounded-control border border-line bg-surface p-3">
       <legend className="px-1 text-sm font-medium">{legend}</legend>
       <SourceField {...props} />
       <TimeFields {...props} />

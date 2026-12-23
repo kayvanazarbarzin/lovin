@@ -28,6 +28,7 @@ function TemplateField(props: { value: string; onChange: (value: string) => void
         id={id}
         name="sms_template"
         dir="ltr"
+        spellCheck={false}
         rows={12}
         maxLength={20000}
         aria-describedby={`${id}-hint`}

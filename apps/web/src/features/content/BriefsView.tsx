@@ -160,7 +160,7 @@ function BriefItem({ brief, brand }: { brief: Brief; brand: string }) {
   const locale = useLocale();
   const facts = [brief.channel, brief.format].filter(Boolean).join(' · ');
   return (
-    <li data-testid="brief-item" className="rounded-control border border-line p-3">
+    <li data-testid="brief-item" className="rounded-control border border-line bg-surface p-3">
       <p className="font-semibold" dir="auto">
         {brief.title}
       </p>

@@ -22,7 +22,7 @@ export default async function NewGroupPage() {
         <a href="/crm/groups" className="text-sm text-brand-700 underline">
           {t('crm.groups.back')}
         </a>
-        <h1 className="text-xl font-semibold">{t('crm.groups.new')}</h1>
+        <h1>{t('crm.groups.new')}</h1>
       </header>
       <GroupEditor lists={lists} />
     </main>

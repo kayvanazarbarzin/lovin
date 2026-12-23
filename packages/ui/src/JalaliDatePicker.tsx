@@ -69,6 +69,7 @@ function DateInput({ id, field, errorId }: { id: string; field: Field; errorId: 
     <input
       id={id}
       inputMode="numeric"
+      autoComplete="off"
       placeholder="۱۴۰۳/۰۱/۱۵"
       value={field.text}
       onChange={(event) => field.setText(event.target.value)}
@@ -101,7 +102,7 @@ export function JalaliDatePicker(props: JalaliDatePickerProps) {
         <Popover.Root>
           <Popover.Trigger asChild>
             <Button variant="secondary" aria-label={t('datepicker.open', {}, locale)}>
-              ▦
+              <span aria-hidden>▦</span>
             </Button>
           </Popover.Trigger>
           <MonthPanel

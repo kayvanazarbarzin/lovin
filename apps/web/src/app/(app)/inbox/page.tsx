@@ -82,7 +82,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const permissions = me?.permissions ?? {};
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('inbox.title')}</h1>
+      <h1>{t('inbox.title')}</h1>
       <ConversationFilters filters={filters} />
       <InboxView
         key={`${query}|${chosen.selected?.id ?? ''}`}

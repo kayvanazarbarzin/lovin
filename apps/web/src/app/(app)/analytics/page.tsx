@@ -52,7 +52,7 @@ export default async function AnalyticsPage({
   return (
     <main className="flex flex-col gap-6 p-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{t('analytics.title')}</h1>
+        <h1>{t('analytics.title')}</h1>
         <p className="text-sm text-muted" data-testid="period">
           {t('analytics.period', {
             from: formatDate(new Date(period.from), { locale }),

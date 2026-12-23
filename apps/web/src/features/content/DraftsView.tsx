@@ -91,7 +91,7 @@ function DraftItem({ draft, brand }: { draft: Draft; brand: string }) {
   const t = useT();
   const locale = useLocale();
   return (
-    <li data-testid="draft-item" className="rounded-control border border-line p-3">
+    <li data-testid="draft-item" className="rounded-control border border-line bg-surface p-3">
       <a href={`/content/drafts/${draft.id}`} className="font-semibold underline" dir="auto">
         {draft.title}
       </a>

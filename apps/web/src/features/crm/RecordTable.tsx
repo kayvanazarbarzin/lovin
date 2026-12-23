@@ -1,7 +1,7 @@
 // A table of accounts or contacts (T-539); the name opens the record. Fields the caller's field
 // policy hides are absent and show empty; masked values show as the API sends them.
 import { formatDate, type Locale, type Translate } from '@lavin/i18n';
-import { Bidi } from '@lavin/ui';
+import { Bidi, DataTable } from '@lavin/ui';
 import { LTR_FIELDS, type CrmKind, type CrmRecord, type FieldName, type Shown } from './model.ts';
 
 const COLUMNS: Readonly<Record<CrmKind, readonly FieldName[]>> = {
@@ -26,11 +26,11 @@ function Head({ kind, t }: { kind: CrmKind; t: Translate }) {
     <thead>
       <tr className="border-b border-line">
         {COLUMNS[kind].map((field) => (
-          <th key={field} className="p-2 text-start">
+          <th scope="col" key={field}>
             {t(`crm.field.${field}`)}
           </th>
         ))}
-        <th className="p-2 text-start">{t('crm.field.created_at')}</th>
+        <th scope="col">{t('crm.field.created_at')}</th>
       </tr>
     </thead>
   );
@@ -49,23 +49,21 @@ export function RecordTable(props: {
   const shown = props.shown ?? (() => ({}));
   if (records.length === 0) return <p className="text-sm text-muted">{t(`crm.${kind}.none`)}</p>;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{props.caption}</caption>
       <Head kind={kind} t={t} />
       <tbody>
         {records.map((record) => (
           <tr key={record.id} className="border-b border-line">
             {COLUMNS[kind].map((field) => (
-              <td key={field} className="p-2">
+              <td key={field}>
                 <Cell kind={kind} field={field} record={record} shown={shown(record)} />
               </td>
             ))}
-            <td className="p-2">
-              {formatDate(new Date(record.created_at), { locale: props.locale })}
-            </td>
+            <td>{formatDate(new Date(record.created_at), { locale: props.locale })}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }

@@ -15,7 +15,7 @@ export default async function ChatPage() {
   if (!me?.permissions['ai.chat.use']) return <Forbidden title="ai.chat.title" />;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('ai.chat.title')}</h1>
+      <h1>{t('ai.chat.title')}</h1>
       <p className="text-sm text-muted">{t('ai.chat.hint')}</p>
       <ChatView csrf={session.csrf} />
     </main>

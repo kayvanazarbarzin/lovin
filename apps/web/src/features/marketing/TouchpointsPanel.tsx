@@ -19,9 +19,7 @@ export function TouchpointsPanel({ campaign, data, canEdit, onDone }: Touchpoint
   const t = useT();
   return (
     <section className="flex flex-col gap-3" aria-labelledby="touchpoints-heading">
-      <h2 id="touchpoints-heading" className="text-lg font-semibold">
-        {t('marketing.touchpoint.list')}
-      </h2>
+      <h2 id="touchpoints-heading">{t('marketing.touchpoint.list')}</h2>
       {data.touchpoints.length === 0 ? (
         <p>{t('marketing.touchpoint.empty')}</p>
       ) : (

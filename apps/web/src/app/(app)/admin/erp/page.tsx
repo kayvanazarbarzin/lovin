@@ -23,7 +23,7 @@ export default async function ErpConnectorPage() {
   const response = await apiFetch(session, '/sales/erp-connector');
   const header = (
     <header className="flex flex-col gap-1">
-      <h1 className="text-xl font-semibold">{t('erpConnector.title')}</h1>
+      <h1>{t('erpConnector.title')}</h1>
       <p className="text-sm text-muted">{t('erpConnector.intro')}</p>
     </header>
   );

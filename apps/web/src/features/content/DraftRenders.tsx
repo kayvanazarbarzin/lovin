@@ -121,9 +121,7 @@ export function DraftRenders(props: DraftRendersProps) {
   const names = new Map(props.templates.map((template) => [template.id, template.name]));
   return (
     <section aria-labelledby="draft-renders" className="flex flex-col gap-3">
-      <h2 id="draft-renders" className="text-lg font-semibold">
-        {t('render.title')}
-      </h2>
+      <h2 id="draft-renders">{t('render.title')}</h2>
       <RenderRequest {...props} onNotice={setNotice} />
       <p role="status" aria-live="polite">
         {notice}

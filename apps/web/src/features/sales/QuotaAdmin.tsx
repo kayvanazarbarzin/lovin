@@ -2,7 +2,7 @@
 // The quotas of the quota page (T-503, T-597): the year's table and, for managers, one form that
 // makes a quota or edits the period and amount of the one picked with «ویرایش». A save returns
 // the form to «سهمیهٔ تازه».
-import { Button } from '@lavin/ui';
+import { Button, DataTable } from '@lavin/ui';
 import { useState } from 'react';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { QuotaForm, type QuotaChoices } from './QuotaForm.tsx';
@@ -40,14 +40,14 @@ function QuotaTable(props: { quotas: Quota[]; manage: boolean; onEdit: (id: stri
   const t = useT();
   if (!props.quotas.length) return <p className="text-sm">{t('quota.empty')}</p>;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <thead>
         <tr className="border-b border-line">
-          <th className={cell}>{t('quota.owner')}</th>
-          <th className={cell}>{t('quota.team')}</th>
-          <th className={cell}>{t('quota.period')}</th>
-          <th className={cell}>{t('quota.target')}</th>
-          {props.manage ? <th className={cell}>{t('quota.actions')}</th> : null}
+          <th scope="col">{t('quota.owner')}</th>
+          <th scope="col">{t('quota.team')}</th>
+          <th scope="col">{t('quota.period')}</th>
+          <th scope="col">{t('quota.target')}</th>
+          {props.manage ? <th scope="col">{t('quota.actions')}</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -60,7 +60,7 @@ function QuotaTable(props: { quotas: Quota[]; manage: boolean; onEdit: (id: stri
           />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 

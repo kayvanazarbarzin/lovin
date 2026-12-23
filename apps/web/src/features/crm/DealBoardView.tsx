@@ -42,12 +42,15 @@ function Filters(props: { filter: BoardFilter; onChange: (filter: BoardFilter) =
       <label className="flex flex-col gap-1 text-sm font-medium">
         {t('crm.search')}
         <input
+          type="search"
+          name="q"
+          autoComplete="off"
           value={filter.q}
           onChange={(event) => props.onChange({ ...filter, q: event.target.value })}
-          className="rounded-control border border-line p-2"
+          className="h-10 rounded-control border border-line px-3 text-sm"
         />
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex h-10 items-center gap-2 text-sm">
         <input
           type="checkbox"
           checked={filter.mine}

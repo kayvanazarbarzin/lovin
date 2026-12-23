@@ -15,6 +15,7 @@ import {
 import { problemKey } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
+import { useUnsavedValue } from '../shell/useUnsaved.ts';
 import {
   completeRule,
   GROUP_KINDS,
@@ -47,7 +48,7 @@ function useSave(group?: CustomerGroup) {
   const [base, setBase] = useState(group);
   const [message, setMessage] = useState<Message>(null);
   const [busy, setBusy] = useState(false);
-  async function save(entry: Entry) {
+  async function save(entry: Entry, markSaved: () => void) {
     const rule = ruleless(entry.kind) ? undefined : completeRule(entry.rule);
     if (!ruleless(entry.kind) && !rule?.any.length)
       return setMessage({ key: 'crm.group.problem.rule', error: true });
@@ -59,6 +60,7 @@ function useSave(group?: CustomerGroup) {
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     if (!base) return router.push(`/crm/groups/${outcome.value.id}`);
+    markSaved();
     setBase(outcome.value);
     setMessage({ key: 'crm.saved', error: false });
     router.refresh();
@@ -147,7 +149,7 @@ function RuleSection(props: {
   const t = useT();
   return (
     <section aria-label={t('crm.group.rule')} className="flex flex-col gap-3">
-      <h3 className="font-semibold">{t('crm.group.rule')}</h3>
+      <h3>{t('crm.group.rule')}</h3>
       <GroupRuleEditor rule={props.rule} lists={props.lists} onChange={props.onChange} />
       <Preview rule={props.rule} />
     </section>
@@ -163,6 +165,7 @@ export function GroupEditor(props: { group?: CustomerGroup; lists: Lists }) {
     kind: group?.kind ?? 'rule',
     rule: group?.rule.any.length ? group.rule : { any: [newSet()] },
   });
+  const markSaved = useUnsavedValue(entry);
   const { save, message, busy, editing } = useSave(group);
   const change = (next: Partial<Entry>) => setEntry((current) => ({ ...current, ...next }));
   const title = editing ? t('crm.group.edit') : t('crm.group.create');
@@ -172,10 +175,10 @@ export function GroupEditor(props: { group?: CustomerGroup; lists: Lists }) {
       className="flex flex-col gap-4 rounded-control border border-line bg-surface p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        void save(entry);
+        void save(entry, markSaved);
       }}
     >
-      <h2 className="font-semibold">{title}</h2>
+      <h2>{title}</h2>
       <HeadFields entry={entry} editing={editing} change={change} />
       {ruleless(entry.kind) ? null : (
         <RuleSection rule={entry.rule} lists={props.lists} onChange={(rule) => change({ rule })} />

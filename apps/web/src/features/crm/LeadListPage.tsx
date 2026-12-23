@@ -3,7 +3,7 @@
 // T-596: `?account=` lists one account's leads. T-599: the account column shows the name the API
 // gives with each lead (only for an account the caller may view), so the page reads no account.
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
-import { Bidi } from '@lavin/ui';
+import { Bidi, Button, DataTable } from '@lavin/ui';
 import { getLocale, getT } from '../../lib/locale.ts';
 import { loadMe } from '../../lib/me.ts';
 import { allows } from '../../lib/navigation.ts';
@@ -60,21 +60,23 @@ function LeadSearch({ filter, t }: { filter: LeadFilter; t: Translate }) {
       <label className="flex flex-col gap-1 text-sm font-medium">
         {t('crm.search')}
         <input
+          type="search"
           name="q"
+          autoComplete="off"
           defaultValue={filter.q}
-          className="rounded-control border border-line p-2"
+          className="h-10 rounded-control border border-line px-3 text-sm"
         />
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex h-10 items-center gap-2 text-sm">
         <input type="checkbox" name="mine" value="1" defaultChecked={filter.mine} />
         {t('crm.mine')}
       </label>
       <FilterSelect name="status" value={filter.status} options={LEAD_STATUSES} t={t} />
       <FilterSelect name="source" value={filter.source} options={LEAD_SOURCES} t={t} />
       {filter.accountId ? <input type="hidden" name="account" value={filter.accountId} /> : null}
-      <button type="submit" className="rounded-control border border-line px-3 py-2 text-sm">
+      <Button type="submit" variant="secondary">
         {t('crm.searchButton')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -89,9 +91,9 @@ const HEADS = [
   'created_at',
 ] as const;
 function AccountCell({ lead }: { lead: Lead }) {
-  if (!lead.account_id || !lead.account_name) return <td className="p-2" />;
+  if (!lead.account_id || !lead.account_name) return <td />;
   return (
-    <td className="p-2">
+    <td>
       <a href={`/crm/accounts/${lead.account_id}`} className="text-brand-700 underline">
         <bdi>{lead.account_name}</bdi>
       </a>
@@ -108,19 +110,19 @@ interface TableProps {
 function LeadRow({ lead, t, locale }: Omit<TableProps, 'leads'> & { lead: Lead }) {
   return (
     <tr className="border-b border-line">
-      <td className="p-2">
+      <td>
         <a href={`/crm/leads/${lead.id}`} className="text-brand-700 underline">
           <bdi>{leadName(lead)}</bdi>
         </a>
       </td>
-      <td className="p-2">
+      <td>
         <Bidi dir="ltr">{lead.phone ?? ''}</Bidi>
       </td>
       <AccountCell lead={lead} />
-      <td className="p-2">{t(`crm.leadStatus.${lead.status}`)}</td>
-      <td className="p-2">{t(`crm.leadSource.${lead.source}`)}</td>
-      <td className="p-2">{formatNumber(shownScore(lead), locale)}</td>
-      <td className="p-2">{formatDate(new Date(lead.created_at), { locale })}</td>
+      <td>{t(`crm.leadStatus.${lead.status}`)}</td>
+      <td>{t(`crm.leadSource.${lead.source}`)}</td>
+      <td>{formatNumber(shownScore(lead), locale)}</td>
+      <td>{formatDate(new Date(lead.created_at), { locale })}</td>
     </tr>
   );
 }
@@ -128,12 +130,12 @@ function LeadRow({ lead, t, locale }: Omit<TableProps, 'leads'> & { lead: Lead }
 function LeadTable({ leads, t, locale }: TableProps) {
   if (leads.length === 0) return <p className="text-sm text-muted">{t('crm.leads.none')}</p>;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t('crm.leads.title')}</caption>
       <thead>
         <tr className="border-b border-line">
           {HEADS.map((field) => (
-            <th key={field} className="p-2 text-start">
+            <th scope="col" key={field}>
               {t(`crm.field.${field}`)}
             </th>
           ))}
@@ -144,7 +146,7 @@ function LeadTable({ leads, t, locale }: TableProps) {
           <LeadRow key={lead.id} lead={lead} t={t} locale={locale} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -177,7 +179,7 @@ export async function LeadListPage({ search }: { search: Search }) {
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{t('crm.leads.title')}</h1>
+        <h1>{t('crm.leads.title')}</h1>
         {allows(me?.permissions ?? {}, 'crm.lead.create') ? (
           <a href="/crm/leads/new" className="text-brand-700 underline">
             {t('crm.leads.new')}

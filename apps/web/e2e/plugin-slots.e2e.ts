@@ -25,11 +25,12 @@ import {
 } from './support/crm-stack.ts';
 import {
   createRealmUser,
+  openNavGroup,
+  type RealmUser,
   signIn,
   startValkey,
   startWeb,
   stopWeb,
-  type RealmUser,
 } from './support/web-stack.ts';
 
 disableRyukOnWindows();
@@ -282,6 +283,7 @@ test('the nav entry opens the plugin’s own page', async ({ page }) => {
   test.setTimeout(120_000);
   await signIn(page, `${base}/crm/leads`, realm, manager);
   await hydrated(page);
+  await openNavGroup(page, 'افزونه‌ها');
   await page.getByRole('navigation').getByRole('link', { name: NAME }).click();
   await page.waitForURL(`${base}/plugins/${PLUGIN}`);
   await expect(page.getByRole('heading', { level: 1, name: NAME })).toBeVisible();

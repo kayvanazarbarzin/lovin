@@ -22,7 +22,7 @@ export function Choice(props: {
       </label>
       <select
         id={id}
-        className="rounded-control border border-line bg-surface p-2 text-sm"
+        className="h-10 rounded-control border border-line px-3 text-sm"
         value={props.value}
         onChange={(event) => props.onChange(event.target.value)}
       >
@@ -93,7 +93,7 @@ export function BindingAdder({ choices, disabled, onAdd, extraReady = true, ...s
     setTarget('');
   };
   return (
-    <fieldset className="flex flex-wrap items-end gap-3 rounded-control border border-line p-4">
+    <fieldset className="flex flex-wrap items-end gap-3 rounded-control border border-line bg-surface p-4">
       <legend className="px-1 text-sm font-semibold">{slot.legend ?? t('users.addTitle')}</legend>
       {slot.children}
       <Choice label={t('users.role')} value={roleId} onChange={setRoleId}>

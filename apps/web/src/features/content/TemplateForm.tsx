@@ -129,7 +129,7 @@ export function TemplateForm(props: TemplateFormProps) {
         if (ready) props.onSubmit(input);
       }}
     >
-      <h2 className="font-semibold">{t(title)}</h2>
+      <h2>{t(title)}</h2>
       {props.template ? null : (
         <CreateFields brands={props.brands} input={input} onChange={setInput} />
       )}

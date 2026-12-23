@@ -145,7 +145,7 @@ export function PublicationTargetForm(props: PublicationTargetFormProps) {
     router.refresh();
   };
   return (
-    <fieldset className="flex flex-col gap-3 rounded-control border border-line p-4">
+    <fieldset className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4">
       <legend className="px-1 text-sm font-medium">{t('publication.form.title')}</legend>
       <Fields {...props} form={form} set={set} />
       <div>

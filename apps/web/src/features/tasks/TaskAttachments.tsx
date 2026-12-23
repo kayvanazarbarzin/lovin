@@ -133,9 +133,7 @@ export function TaskAttachments(props: {
   const show = (text: string, failed: boolean) => setNotice({ text, failed });
   return (
     <section aria-labelledby="task-attachments" className="flex flex-col gap-3">
-      <h2 id="task-attachments" className="font-semibold">
-        {t('tasks.attachments.title')}
-      </h2>
+      <h2 id="task-attachments">{t('tasks.attachments.title')}</h2>
       {props.items.length ? (
         <ul className="flex flex-col gap-2">
           {props.items.map((item) => (

@@ -3,7 +3,7 @@
 // and rates; "not significant yet" until every arm has its sample; once stopped, the locked result
 // with each variant's difference from the baseline and its confidence interval. Editors start a
 // draft and stop a running experiment.
-import { Button } from '@lavin/ui';
+import { Button, DataTable } from '@lavin/ui';
 import { stepExperiment } from '../../app/(app)/marketing/experiment-actions.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { percent, stateOf, type Experiment } from './experiment-model.ts';
@@ -17,14 +17,14 @@ function Counts({ experiment }: { experiment: Experiment }) {
   const t = useT();
   const locale = useLocale();
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t('experiment.counts', { name: experiment.name })}</caption>
       <thead>
         <tr className="border-b border-line">
-          <th className={cell}>{t('experiment.col.variant')}</th>
-          <th className={cell}>{t('experiment.col.exposures')}</th>
-          <th className={cell}>{t(`experiment.col.conversions.${experiment.metric}`)}</th>
-          <th className={cell}>{t('experiment.col.rate')}</th>
+          <th scope="col">{t('experiment.col.variant')}</th>
+          <th scope="col">{t('experiment.col.exposures')}</th>
+          <th scope="col">{t(`experiment.col.conversions.${experiment.metric}`)}</th>
+          <th scope="col">{t('experiment.col.rate')}</th>
         </tr>
       </thead>
       <tbody>
@@ -40,7 +40,7 @@ function Counts({ experiment }: { experiment: Experiment }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -103,7 +103,7 @@ export function ExperimentCard(props: {
   const { experiment } = props;
   const state = stateOf(experiment);
   return (
-    <li className="flex flex-col gap-2 rounded-control border border-line p-3">
+    <li className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold" dir="auto">
           {experiment.name} — {t(`experiment.target.${experiment.target}`)}

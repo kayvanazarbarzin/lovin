@@ -72,7 +72,7 @@ export function TaskSummary(props: SummaryProps) {
           {t('tasks.page.backToBoard', { board: board.name })}
         </Link>
       ) : null}
-      <h1 className="text-xl font-semibold">
+      <h1>
         <bdi>{task.title}</bdi>
       </h1>
       {task.end_reason ? (

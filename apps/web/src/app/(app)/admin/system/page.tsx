@@ -83,9 +83,7 @@ function secretColumns(t: Translate, locale: Locale): Column<SecretRow>[] {
 function PendingRestart({ view, t, locale }: { view: SystemView; t: Translate; locale: Locale }) {
   return (
     <section aria-labelledby="pending-restart" className="flex flex-col gap-2">
-      <h2 id="pending-restart" className="font-semibold">
-        {t('system.restart.title')}
-      </h2>
+      <h2 id="pending-restart">{t('system.restart.title')}</h2>
       {view.pending_restart.length === 0 ? (
         <p className="text-muted">{t('system.restart.none')}</p>
       ) : (
@@ -137,9 +135,7 @@ interface SecretsProps {
 function Secrets({ loaded, t, locale }: SecretsProps) {
   return (
     <section aria-labelledby="secrets" className="flex flex-col gap-2">
-      <h2 id="secrets" className="font-semibold">
-        {t('system.secrets.title')}
-      </h2>
+      <h2 id="secrets">{t('system.secrets.title')}</h2>
       <p className="text-sm text-muted">{t('system.secrets.hint')}</p>
       {loaded.data ? (
         <Table
@@ -159,9 +155,7 @@ function Secrets({ loaded, t, locale }: SecretsProps) {
 function Runbooks({ t }: { t: Translate }) {
   return (
     <section aria-labelledby="runbooks" className="flex flex-col gap-2">
-      <h2 id="runbooks" className="font-semibold">
-        {t('system.runbooks.title')}
-      </h2>
+      <h2 id="runbooks">{t('system.runbooks.title')}</h2>
       <p className="text-sm text-muted">{t('system.runbooks.hint')}</p>
       <ul className="list-disc ps-6">
         {RUNBOOKS.map((slug) => (
@@ -186,7 +180,7 @@ export default async function SystemPage() {
   const view = system.data;
   return (
     <main className="flex flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('system.title')}</h1>
+      <h1>{t('system.title')}</h1>
       {view ? (
         <>
           <BaseUrlWarning view={view} t={t} />

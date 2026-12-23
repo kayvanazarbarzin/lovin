@@ -91,7 +91,7 @@ export function UploadForm(props: UploadFormProps) {
         void form.submit();
       }}
     >
-      <h2 className="font-semibold">{t('knowledge.upload.title')}</h2>
+      <h2>{t('knowledge.upload.title')}</h2>
       <FileField
         chosen={form.file !== null}
         onChoose={(chosen) => {

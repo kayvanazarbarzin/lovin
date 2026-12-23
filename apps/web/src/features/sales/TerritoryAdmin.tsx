@@ -1,7 +1,7 @@
 'use client';
 // The territories of the quota page (T-503, T-594): the table and, for managers, one form that makes
 // a territory or edits the one picked with «ویرایش». A save returns the form to «قلمرو تازه».
-import { Button } from '@lavin/ui';
+import { Button, DataTable } from '@lavin/ui';
 import { useState } from 'react';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { territoryChoices, type GroupChoice, type Territory } from './quota-model.ts';
@@ -45,12 +45,12 @@ function TerritoryTable(props: {
   const t = useT();
   if (!props.territories.length) return <p className="text-sm">{t('quota.territory.empty')}</p>;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <thead>
         <tr className="border-b border-line">
-          <th className={cell}>{t('quota.territory.name')}</th>
-          <th className={cell}>{t('quota.territory.groups')}</th>
-          {props.manage ? <th className={cell}>{t('quota.actions')}</th> : null}
+          <th scope="col">{t('quota.territory.name')}</th>
+          <th scope="col">{t('quota.territory.groups')}</th>
+          {props.manage ? <th scope="col">{t('quota.actions')}</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -63,7 +63,7 @@ function TerritoryTable(props: {
           />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 

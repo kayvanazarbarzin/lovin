@@ -64,9 +64,7 @@ export default async function SuitePage(props: { params: Params; searchParams: S
   const parts = await loadParts(session, { id, selected, canViewRuns });
   return (
     <main className="flex flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold" dir="auto">
-        {detail.name}
-      </h1>
+      <h1 dir="auto">{detail.name}</h1>
       <a href="/eval" className="text-sm underline">
         {t('eval.back')}
       </a>

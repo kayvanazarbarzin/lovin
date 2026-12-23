@@ -111,7 +111,7 @@ export function TranscriptActions(props: { transcript: Transcript; canEdit: bool
   const download = `/content/transcripts/${transcript.id}/subtitles?format=`;
   return (
     <section aria-label={t('transcript.actions')} className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t('transcript.actions')}</h2>
+      <h2>{t('transcript.actions')}</h2>
       <div className="flex flex-wrap gap-4">
         <a className="underline" href={`${download}srt`} download>
           {t('transcript.downloadSrt')}

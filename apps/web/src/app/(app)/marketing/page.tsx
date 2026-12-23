@@ -29,7 +29,7 @@ export default async function MarketingPage() {
     : [];
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('marketing.title')}</h1>
+      <h1>{t('marketing.title')}</h1>
       <WorkspacesView workspaces={workspaces} units={units} canCreate={canCreate} />
     </main>
   );

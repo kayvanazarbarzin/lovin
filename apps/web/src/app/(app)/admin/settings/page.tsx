@@ -1,7 +1,12 @@
 // Admin settings overview, generated from the API's setting definitions and grouped by namespace.
 import { formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi, Table, type Column } from '@lavin/ui';
-import { displayValue, settingLabel, type Setting } from '../../../../features/settings/value.ts';
+import {
+  displayValue,
+  groupTitle,
+  settingLabel,
+  type Setting,
+} from '../../../../features/settings/value.ts';
 import { loadMe } from '../../../../lib/me.ts';
 import { apiFetch, requireSession } from '../../../../lib/session.ts';
 import { getLocale, getT } from '../../../../lib/locale.ts';
@@ -55,13 +60,12 @@ interface TableProps {
 }
 
 function SettingsTable({ namespace, settings, t, locale }: TableProps) {
+  const title = groupTitle(namespace, t);
   return (
     <section aria-labelledby={`ns-${namespace}`} className="flex flex-col gap-2">
-      <h2 id={`ns-${namespace}`} className="font-semibold">
-        <bdi dir="ltr">{namespace}</bdi>
-      </h2>
+      <h2 id={`ns-${namespace}`}>{title}</h2>
       <Table
-        caption={namespace}
+        caption={title}
         rows={settings}
         rowKey={(item) => item.key}
         columns={columns(t, locale)}
@@ -79,7 +83,7 @@ export default async function SettingsPage() {
   const settings = response?.ok ? ((await response.json()) as Setting[]) : null;
   return (
     <main className="flex flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('settings.title')}</h1>
+      <h1>{t('settings.title')}</h1>
       {me?.permissions['bpm.definition.design'] && (
         <a className="text-brand-700 underline" href="/admin/settings/discounts">
           {t('discount.title')}

@@ -23,7 +23,7 @@ export default async function TeleprompterPage({ params }: { params: Promise<{ i
   const draft = (await response.json()) as DraftDetail;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('teleprompter.title')}</h1>
+      <h1>{t('teleprompter.title')}</h1>
       <p dir="auto">{draft.title}</p>
       <a className="text-sm underline" href={`/content/drafts/${id}`}>
         {t('teleprompter.back')}

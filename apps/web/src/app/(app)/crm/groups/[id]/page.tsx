@@ -33,7 +33,7 @@ export default async function GroupPage(props: { params: Promise<{ id: string }>
         <a href="/crm/groups" className="text-sm text-brand-700 underline">
           {t('crm.groups.back')}
         </a>
-        <h1 className="text-xl font-semibold">{group.name}</h1>
+        <h1>{group.name}</h1>
         <p className="text-sm text-muted">{t(`crm.group.kind.${group.kind}`)}</p>
       </header>
       {lists ? <GroupEditor key={group.version} group={group} lists={lists} /> : null}

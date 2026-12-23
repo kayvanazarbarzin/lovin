@@ -151,9 +151,7 @@ export function ExperimentsPanel(props: ExperimentsPanelProps) {
   const reload = () => router.refresh();
   return (
     <section className="flex flex-col gap-3" aria-labelledby="campaign-experiments">
-      <h2 id="campaign-experiments" className="text-lg font-semibold">
-        {t('experiment.title')}
-      </h2>
+      <h2 id="campaign-experiments">{t('experiment.title')}</h2>
       {props.experiments.length ? (
         <ul className="flex flex-col gap-3">
           {props.experiments.map((experiment) => (

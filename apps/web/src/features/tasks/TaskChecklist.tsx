@@ -34,7 +34,7 @@ function Step({
           aria-checked={item.done}
           aria-label={item.title}
           disabled={!canEdit}
-          className="flex size-5 items-center justify-center rounded-sm border border-line bg-surface text-xs text-ink focus-visible:outline-2 focus-visible:outline-focus"
+          className="flex size-5 items-center justify-center rounded-sm border border-line bg-surface text-xs text-ink hover:bg-subtle focus-visible:outline-2 focus-visible:outline-focus"
         >
           {item.done ? '✓' : ''}
         </button>
@@ -57,9 +57,7 @@ export function TaskChecklist(props: { taskId: string; items: ChecklistItem[]; c
   const done = props.items.filter((item) => item.done).length;
   return (
     <section aria-labelledby="task-checklist" className="flex flex-col gap-3">
-      <h2 id="task-checklist" className="font-semibold">
-        {t('tasks.checklist.title')}
-      </h2>
+      <h2 id="task-checklist">{t('tasks.checklist.title')}</h2>
       {props.items.length ? (
         <p className="text-sm text-muted">
           {t('tasks.checklist.progress', {

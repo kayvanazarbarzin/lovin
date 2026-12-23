@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { createRecord, updateRecord } from '../../app/(app)/crm/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
+import { useUnsavedValue } from '../shell/useUnsaved.ts';
 import { NO_CHOICES, type AccountChoices } from './account-model.ts';
 import { AccountFields, type Change } from './AccountFields.tsx';
 import {
@@ -53,7 +54,7 @@ function useSubmit(props: Props) {
   const [base, setBase] = useState(props.record);
   const [message, setMessage] = useState<Message>(null);
   const [busy, setBusy] = useState(false);
-  async function submit(form: Form) {
+  async function submit(form: Form, markSaved: () => void) {
     const parsed = toInput(props.kind, form, base);
     if (!parsed.ok) return setMessage({ key: parsed.problem, error: true });
     setBusy(true);
@@ -63,6 +64,7 @@ function useSubmit(props: Props) {
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     if (!base) return router.push(`/crm/${props.kind}/${outcome.value.id}`);
+    markSaved();
     setBase(outcome.value);
     setMessage({ key: 'crm.saved', error: false });
     router.refresh();
@@ -118,6 +120,7 @@ function KindFields(props: {
 export function RecordForm(props: Props) {
   const t = useT();
   const [form, setForm] = useState(() => initialForm(props.kind, props.record, props.accountId));
+  const markSaved = useUnsavedValue(form);
   const { submit, message, busy, editing } = useSubmit(props);
   const title = editing ? t('crm.edit') : t(`crm.${props.kind}.create`);
   const change: Change = (name, value) => setForm((current) => ({ ...current, [name]: value }));
@@ -127,10 +130,10 @@ export function RecordForm(props: Props) {
       className="flex max-w-xl flex-col gap-3 rounded-control border border-line bg-surface p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        void submit(form);
+        void submit(form, markSaved);
       }}
     >
-      <h2 className="font-semibold">{title}</h2>
+      <h2>{title}</h2>
       <Input
         label={t('crm.field.name')}
         value={form.name ?? ''}

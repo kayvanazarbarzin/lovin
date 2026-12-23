@@ -9,12 +9,15 @@ import {
   submitWorkflowDraft,
 } from '../../app/(app)/admin/bpm/designer/actions.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
+import { useUnsavedValue } from '../shell/useUnsaved.ts';
 
 /** What is saved: a BPMN process from the designer or a DMN table from the table editor. */
 export interface WorkflowSource {
   key: string;
   kind: 'bpmn' | 'dmn';
   xml: () => Promise<string>;
+  /** What the editor holds: unsaved once it differs from the last saved draft. */
+  design: unknown;
   /** Initial sample variables for the simulate step, as JSON. */
   samples: string;
 }
@@ -51,6 +54,7 @@ function useSubmission(source: WorkflowSource) {
   const [message, setMessage] = useState<MessageKey>();
   const [variables, setVariables] = useState(source.samples);
   const [saved, setSaved] = useState<{ xml: string; id: string }>();
+  const markSaved = useUnsavedValue([source.key, source.design]);
   const run = (submit: boolean) =>
     startTransition(async () => {
       const samples = submit ? readVariables(variables) : null;
@@ -61,6 +65,7 @@ function useSubmission(source: WorkflowSource) {
         const id = saved?.xml === xml ? saved.id : await saveWorkflowDraft(draft);
         if (!id) return setMessage('bpm.designer.saveFailed');
         setSaved({ id, xml });
+        markSaved();
         if (!samples) return setMessage('bpm.designer.saved');
         const result = await submitWorkflowDraft({ id, variables: samples });
         setMessage(resultMessage[result]);
@@ -84,7 +89,12 @@ export function WorkflowActions({ source, setKey, canSubmit, hasProblems }: Prop
         maxLength={120}
         onChange={(event) => setKey(event.target.value)}
       />
-      <Button size="sm" disabled={disabled} onClick={() => state.run(false)}>
+      <Button
+        size="sm"
+        variant={canSubmit ? 'secondary' : 'primary'}
+        disabled={disabled}
+        onClick={() => state.run(false)}
+      >
         {t('bpm.designer.saveDraft')}
       </Button>
       {canSubmit ? (

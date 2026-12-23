@@ -42,7 +42,7 @@ export default async function KnowledgeDocumentPage({
       <a href="/knowledge" className="text-sm text-brand-700 underline">
         {t('knowledge.back')}
       </a>
-      <h1 className="text-xl font-semibold">
+      <h1>
         <bdi>{document.title}</bdi>
       </h1>
       <dl className="flex flex-col gap-2 text-sm">

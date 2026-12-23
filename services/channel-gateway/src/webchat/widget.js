@@ -16,18 +16,20 @@
   var css =
     ':host{all:initial;position:fixed;inset-block-end:16px;inset-inline-end:16px;z-index:2147483000;' +
     'font-family:Vazirmatn,Tahoma,sans-serif;direction:rtl}' +
-    'button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 14px;background:#0f5bd8;color:#fff}' +
-    '.panel{display:none;flex-direction:column;inline-size:320px;block-size:440px;background:#fff;' +
+    'button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 14px;background:#0f766e;color:#fff;touch-action:manipulation}' +
+    'button:hover{background:#115e59}' +
+    ':focus-visible{outline:2px solid #0f766e;outline-offset:2px}header :focus-visible{outline-color:#fff}' +
+    '.panel{display:none;flex-direction:column;inline-size:min(320px,calc(100vw - 32px));block-size:min(440px,calc(100vh - 32px));background:#fff;' +
     'border:1px solid #d0d7e2;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);overflow:hidden}' +
     '.open .panel{display:flex}.open .launcher{display:none}' +
-    'header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#0f5bd8;color:#fff}' +
+    'header{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#0f766e;color:#fff}' +
     'header button{background:transparent;padding:4px 8px}' +
-    '.log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#f6f8fb}' +
+    '.log{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px;display:flex;flex-direction:column;gap:8px;background:#f6f8fb}' +
     '.msg{max-inline-size:80%;padding:8px 10px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere;color:#111}' +
-    '.in{align-self:flex-start;background:#dbe8ff}.out{align-self:flex-end;background:#fff;border:1px solid #d0d7e2}' +
+    '.in{align-self:flex-start;background:#d5efeb}.out{align-self:flex-end;background:#fff;border:1px solid #d0d7e2}' +
     '.consent{padding:12px;display:flex;flex-direction:column;gap:8px;color:#111;font-size:14px}' +
     'form{display:none;gap:6px;padding:8px;border-block-start:1px solid #d0d7e2}.ready form{display:flex}.ready .consent{display:none}' +
-    'input{flex:1;font:inherit;padding:8px;border:1px solid #d0d7e2;border-radius:8px}' +
+    'input{flex:1;min-inline-size:0;font:inherit;padding:8px;border:1px solid #d0d7e2;border-radius:8px}' +
     '.error{color:#b00020;font-size:13px;padding:0 12px 8px;min-block-size:1em}';
 
   function element(tag, className, text) {
@@ -102,10 +104,12 @@
     ui.input = element('input');
     ui.input.placeholder = labels.placeholder;
     ui.input.maxLength = 2000;
+    ui.input.autocomplete = 'off';
     ui.input.setAttribute('aria-label', labels.placeholder);
     ui.form.appendChild(ui.input);
     ui.form.appendChild(element('button', 'send', labels.send));
     ui.error = element('div', 'error');
+    ui.error.setAttribute('role', 'status');
     [header, ui.log, consent, ui.form, ui.error].forEach(function (part) {
       panel.appendChild(part);
     });
@@ -157,6 +161,8 @@
   function wireOpenClose(ui) {
     ui.launcher.addEventListener('click', function () {
       ui.frame.classList.add('open');
+      // The launcher disappears, so the keyboard moves into the panel (and back on close).
+      (state.token ? ui.input : ui.accept).focus();
       poll(ui);
       state.timer =
         state.timer ||
@@ -166,6 +172,7 @@
     });
     ui.close.addEventListener('click', function () {
       ui.frame.classList.remove('open');
+      ui.launcher.focus();
       clearInterval(state.timer);
       state.timer = null;
     });

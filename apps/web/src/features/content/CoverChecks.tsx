@@ -27,9 +27,7 @@ export function CoverChecks({ job }: { job: CoverJob }) {
   const t = useT();
   return (
     <section aria-labelledby="cover-checks" className="flex flex-col gap-2">
-      <h2 id="cover-checks" className="text-lg font-semibold">
-        {t('cover.checks')}
-      </h2>
+      <h2 id="cover-checks">{t('cover.checks')}</h2>
       <p>{t('cover.queued')}</p>
       <ul className="flex flex-col gap-1">
         {(job.params.checks ?? []).map((check) => (

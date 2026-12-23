@@ -1,6 +1,7 @@
 // A table of meetings (T-574): title (to the meeting page), start, end, the lead or deal, and the
 // way in — the room in a new tab while tokens are accepted, else when it opens or that it ended.
 import { formatDate, type Locale, type Translate } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import Link from 'next/link';
 import { joinState, relatedHref, type MeetingSummary } from './meeting-model.ts';
 
@@ -27,19 +28,19 @@ function Row(props: { meeting: MeetingSummary; t: Translate; locale: Locale }) {
   const when = (iso: string) => formatDate(new Date(iso), { locale, withTime: true });
   return (
     <tr className="border-t border-line">
-      <td className="p-2" dir="auto">
+      <td dir="auto">
         <Link className="underline" href={`/meetings/${meeting.id}`}>
           {meeting.title}
         </Link>
       </td>
-      <td className="p-2">{when(meeting.starts_at)}</td>
-      <td className="p-2">{when(meeting.ends_at)}</td>
-      <td className="p-2">
+      <td>{when(meeting.starts_at)}</td>
+      <td>{when(meeting.ends_at)}</td>
+      <td>
         <Link className="underline" href={relatedHref(meeting)}>
           {t(meeting.related_type === 'lead' ? 'meeting.related.lead' : 'meeting.related.deal')}
         </Link>
       </td>
-      <td className="p-2">
+      <td>
         <JoinLink meeting={meeting} t={t} />
       </td>
     </tr>
@@ -56,25 +57,15 @@ export function MeetingList(props: {
   if (props.meetings.length === 0)
     return <p className="text-sm text-muted">{t('meeting.empty')}</p>;
   return (
-    <table className="w-full text-start text-sm">
+    <DataTable>
       <caption className="sr-only">{props.caption}</caption>
       <thead>
         <tr>
-          <th scope="col" className="p-2 text-start font-semibold">
-            {t('meeting.field.title')}
-          </th>
-          <th scope="col" className="p-2 text-start font-semibold">
-            {t('meeting.field.start')}
-          </th>
-          <th scope="col" className="p-2 text-start font-semibold">
-            {t('meeting.field.end')}
-          </th>
-          <th scope="col" className="p-2 text-start font-semibold">
-            {t('meeting.field.related')}
-          </th>
-          <th scope="col" className="p-2 text-start font-semibold">
-            {t('meeting.field.join')}
-          </th>
+          <th scope="col">{t('meeting.field.title')}</th>
+          <th scope="col">{t('meeting.field.start')}</th>
+          <th scope="col">{t('meeting.field.end')}</th>
+          <th scope="col">{t('meeting.field.related')}</th>
+          <th scope="col">{t('meeting.field.join')}</th>
         </tr>
       </thead>
       <tbody>
@@ -82,6 +73,6 @@ export function MeetingList(props: {
           <Row key={meeting.id} meeting={meeting} t={t} locale={locale} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }

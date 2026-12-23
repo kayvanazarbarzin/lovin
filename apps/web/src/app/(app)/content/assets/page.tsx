@@ -34,7 +34,7 @@ export default async function AssetsPage({
   const permissions = me?.permissions ?? {};
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('asset.title')}</h1>
+      <h1>{t('asset.title')}</h1>
       <AssetsView
         assets={assets}
         filter={filter}

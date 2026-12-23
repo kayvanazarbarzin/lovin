@@ -14,7 +14,7 @@ export default async function BoardsPage() {
   const boards = (await response.json()) as { id: string; name: string }[];
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('tasks.boards.title')}</h1>
+      <h1>{t('tasks.boards.title')}</h1>
       {boards.length ? (
         <ul className="flex flex-col gap-2">
           {boards.map((board) => (

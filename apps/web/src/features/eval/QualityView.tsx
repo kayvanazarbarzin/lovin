@@ -3,6 +3,7 @@
 // (drift), quality per channel / team / model / prompt version, and model tokens per day. The API
 // decides what the caller may see; a section it refuses is left out by the page.
 import { formatDate, formatNumber, type MessageKey } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import type { ReactNode } from 'react';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import {
@@ -18,19 +19,19 @@ import {
 function Table(props: { caption: MessageKey; headers: MessageKey[]; children: ReactNode }) {
   const t = useT();
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t(props.caption)}</caption>
       <thead>
         <tr>
           {props.headers.map((key) => (
-            <th key={key} scope="col" className="text-start">
+            <th key={key} scope="col">
               {t(key)}
             </th>
           ))}
         </tr>
       </thead>
       <tbody>{props.children}</tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -167,9 +168,7 @@ function Section(props: { id: string; title: MessageKey; children: ReactNode }) 
   const t = useT();
   return (
     <section aria-labelledby={props.id} className="flex flex-col gap-2">
-      <h2 id={props.id} className="text-lg font-semibold">
-        {t(props.title)}
-      </h2>
+      <h2 id={props.id}>{t(props.title)}</h2>
       {props.children}
     </section>
   );

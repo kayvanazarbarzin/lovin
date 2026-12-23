@@ -11,7 +11,7 @@ export function RecordHeader(props: { kind: CrmKind; record: CrmRecord; t: Trans
       <a href={`/crm/${props.kind}`} className="text-sm text-brand-700 underline">
         {props.t(`crm.${props.kind}.back`)}
       </a>
-      <h1 className="text-xl font-semibold">
+      <h1>
         <bdi>{props.record.name ?? '—'}</bdi>
       </h1>
     </header>
@@ -95,9 +95,7 @@ export function Timeline(props: {
   const { t } = props;
   return (
     <section aria-labelledby="timeline-title" className="flex flex-col gap-3">
-      <h2 id="timeline-title" className="font-semibold">
-        {t('crm.timeline.title')}
-      </h2>
+      <h2 id="timeline-title">{t('crm.timeline.title')}</h2>
       {props.items.length === 0 ? (
         <p className="text-sm text-muted">{t('crm.timeline.none')}</p>
       ) : (

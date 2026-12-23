@@ -27,7 +27,7 @@ export async function NewRecordPage({ kind, account }: { kind: CrmKind; account?
         <a href={`/crm/${kind}`} className="text-sm text-brand-700 underline">
           {t(`crm.${kind}.back`)}
         </a>
-        <h1 className="text-xl font-semibold">{t(`crm.${kind}.new`)}</h1>
+        <h1>{t(`crm.${kind}.new`)}</h1>
       </header>
       <RecordForm
         kind={kind}

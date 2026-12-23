@@ -33,7 +33,7 @@ export default async function AccountProblemsPage(props: {
         <a href="/crm/accounts" className="text-sm text-brand-700 underline">
           {t('crm.accounts.back')}
         </a>
-        <h1 className="text-xl font-semibold">{t('crm.accountProblems.title')}</h1>
+        <h1>{t('crm.accountProblems.title')}</h1>
         <p className="text-sm text-muted">{t('crm.accountProblems.intro')}</p>
       </header>
       <AccountProblemTable items={page.items} t={t} />

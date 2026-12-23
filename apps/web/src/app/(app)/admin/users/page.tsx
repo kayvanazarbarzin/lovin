@@ -1,7 +1,7 @@
 // Users (T-346): search the tenant's profiles in the caller's `iam.user.read` scope; holders of a
 // tenant-wide `iam.role.manage` open a user to change their roles.
 import type { Translate } from '@lavin/i18n';
-import { Bidi } from '@lavin/ui';
+import { Bidi, Button, DataTable } from '@lavin/ui';
 import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
 import type { UserSummary } from '../../../../features/users/model.ts';
 import type { Session } from '../../../../lib/auth/store.ts';
@@ -43,18 +43,24 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{t('users.title')}</h1>
+        <h1>{t('users.title')}</h1>
         <p className="text-sm text-muted">{t('users.intro')}</p>
         <AdminLinks permissions={permissions} t={t} />
       </header>
       <form method="get" className="flex items-end gap-2" role="search">
         <label className="flex flex-col gap-1 text-sm font-medium">
           {t('users.search')}
-          <input name="q" defaultValue={query} className="rounded-control border border-line p-2" />
+          <input
+            type="search"
+            name="q"
+            autoComplete="off"
+            defaultValue={query}
+            className="h-10 rounded-control border border-line px-3 text-sm"
+          />
         </label>
-        <button type="submit" className="rounded-control border border-line px-3 py-2 text-sm">
+        <Button type="submit" variant="secondary">
           {t('users.searchButton')}
-        </button>
+        </Button>
       </form>
       <UserTable users={page.users} canManage={canManage} t={t} />
       {page.next ? (
@@ -88,7 +94,7 @@ function UserRow({ user, canManage, t }: { user: UserSummary; canManage: boolean
   const active = user.status === 'active' && user.directory_active;
   return (
     <tr className="border-b border-line">
-      <td className="p-2">
+      <td>
         {canManage ? (
           <a href={`/admin/users/${user.id}`} className="text-brand-700 underline">
             {name}
@@ -97,11 +103,11 @@ function UserRow({ user, canManage, t }: { user: UserSummary; canManage: boolean
           name
         )}
       </td>
-      <td className="p-2">
+      <td>
         <Bidi dir="ltr">{user.username}</Bidi>
       </td>
-      <td className="p-2">{t(user.source === 'ad' ? 'users.source.ad' : 'users.source.local')}</td>
-      <td className="p-2">{t(active ? 'users.status.active' : 'users.status.disabled')}</td>
+      <td>{t(user.source === 'ad' ? 'users.source.ad' : 'users.source.local')}</td>
+      <td>{t(active ? 'users.status.active' : 'users.status.disabled')}</td>
     </tr>
   );
 }
@@ -110,14 +116,14 @@ function UserTable(props: { users: UserSummary[]; canManage: boolean; t: Transla
   const { users, t } = props;
   if (users.length === 0) return <p className="text-sm text-muted">{t('users.none')}</p>;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t('users.title')}</caption>
       <thead>
         <tr className="border-b border-line">
-          <th className="p-2 text-start">{t('users.name')}</th>
-          <th className="p-2 text-start">{t('users.username')}</th>
-          <th className="p-2 text-start">{t('users.source')}</th>
-          <th className="p-2 text-start">{t('users.status')}</th>
+          <th scope="col">{t('users.name')}</th>
+          <th scope="col">{t('users.username')}</th>
+          <th scope="col">{t('users.source')}</th>
+          <th scope="col">{t('users.status')}</th>
         </tr>
       </thead>
       <tbody>
@@ -125,6 +131,6 @@ function UserTable(props: { users: UserSummary[]; canManage: boolean; t: Transla
           <UserRow key={user.id} user={user} canManage={props.canManage} t={t} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }

@@ -2,7 +2,7 @@
 // One prompt version: its text (editable while a draft) and the steps its state offers — save,
 // submit for approval, delete, activate (a second user) or roll back to it.
 import type { MessageKey } from '@lavin/i18n';
-import { Button } from '@lavin/ui';
+import { Button, ConfirmButton } from '@lavin/ui';
 import { useId, useState } from 'react';
 import { changeStatus, deleteDraft, saveDraft } from '../../app/(app)/admin/ai/prompts/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
@@ -15,7 +15,8 @@ import {
   type PromptDetail,
   type PromptStep,
 } from './prompt-model.ts';
-import { useT } from '../shell/LocaleProvider.tsx';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
+import { useUnsavedWarning } from '../shell/useUnsaved.ts';
 
 export interface PromptEditorProps {
   prompt: PromptDetail;
@@ -34,7 +35,6 @@ const LABELS: Record<PromptStep, MessageKey> = {
   activate: 'ai.prompt.activate',
   rollback: 'ai.prompt.rollback',
 };
-const VARIANTS = { delete: 'danger', save: 'secondary' } as const;
 
 function stepActions(props: PromptEditorProps, draft: { body: string; model_ref: ModelRef }) {
   const { id } = props.prompt;
@@ -50,19 +50,32 @@ function stepActions(props: PromptEditorProps, draft: { body: string; model_ref:
 
 function Steps(props: PromptEditorProps & { draft: { body: string; model_ref: ModelRef } }) {
   const t = useT();
+  const locale = useLocale();
   const actions = stepActions(props, props.draft);
   return (
     <div className="flex flex-wrap gap-2">
-      {stepsFor(props.prompt, props).map((step) => (
-        <Button
-          key={step}
-          variant={step === 'delete' || step === 'save' ? VARIANTS[step] : 'primary'}
-          disabled={props.busy}
-          onClick={actions[step]}
-        >
-          {t(LABELS[step])}
-        </Button>
-      ))}
+      {stepsFor(props.prompt, props).map((step) =>
+        step === 'delete' ? (
+          <ConfirmButton
+            key={step}
+            locale={locale}
+            disabled={props.busy}
+            question={t('ai.prompt.delete.question', { key: props.prompt.key })}
+            consequence={t('ai.prompt.delete.consequence')}
+            action={t(LABELS[step])}
+            onConfirm={actions[step]}
+          />
+        ) : (
+          <Button
+            key={step}
+            variant={step === 'save' ? 'secondary' : 'primary'}
+            disabled={props.busy}
+            onClick={actions[step]}
+          >
+            {t(LABELS[step])}
+          </Button>
+        ),
+      )}
       {props.canEdit ? (
         <Button variant="ghost" onClick={() => props.onCopy(props.prompt)}>
           {t('ai.prompt.copy')}
@@ -101,9 +114,10 @@ export function PromptEditor(props: PromptEditorProps) {
   const [modelRef, setModelRef] = useState<ModelRef>(prompt.model_ref);
   const titleId = useId();
   const editable = prompt.status === 'draft' && props.canEdit;
+  useUnsavedWarning(body !== prompt.body || modelRef !== prompt.model_ref);
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3">
-      <h2 id={titleId} className="font-semibold">
+      <h2 id={titleId}>
         <bdi dir="ltr">{prompt.key}</bdi> — {t('ai.prompt.version', { version: prompt.version })}
       </h2>
       <p data-testid="prompt-status" className="text-sm">

@@ -62,9 +62,7 @@ export function CampaignsView(props: CampaignsViewProps) {
   const t = useT();
   return (
     <section className="flex flex-col gap-4" aria-labelledby="campaigns-heading">
-      <h2 id="campaigns-heading" className="text-lg font-semibold">
-        {t('marketing.campaign.list')}
-      </h2>
+      <h2 id="campaigns-heading">{t('marketing.campaign.list')}</h2>
       {props.canCreate ? <NewCampaign workspaceId={props.workspaceId} /> : null}
       {props.campaigns.length === 0 ? (
         <p>{t('marketing.campaign.empty')}</p>
@@ -73,7 +71,7 @@ export function CampaignsView(props: CampaignsViewProps) {
           {props.campaigns.map((campaign) => (
             <li
               key={campaign.id}
-              className="flex flex-col gap-1 rounded-control border border-line p-3"
+              className="flex flex-col gap-1 rounded-control border border-line bg-surface p-3"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <a

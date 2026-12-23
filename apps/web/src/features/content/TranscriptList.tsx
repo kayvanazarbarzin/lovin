@@ -4,7 +4,7 @@
 // editor; uploaders can queue speech to text of the asset (the transcript appears when the media
 // worker and the STT service are done).
 import { formatDate } from '@lavin/i18n';
-import { Button } from '@lavin/ui';
+import { Button, DataTable } from '@lavin/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { generateTranscript } from '../../app/(app)/content/transcripts/actions.ts';
@@ -27,17 +27,17 @@ function Row({ item }: { item: TranscriptSummary }) {
   const updated = formatDate(new Date(item.updated_at), { locale, withTime: true });
   return (
     <tr className="border-t border-line">
-      <td className="p-2">
+      <td>
         <Link className="underline" href={`/content/transcripts/${item.id}`}>
           {t(`transcript.language.${language}`)}
         </Link>
       </td>
-      <td className="p-2">
+      <td>
         {t(`transcript.origin.${item.origin}`)}
         {item.reviewed ? '' : ` — ${t('transcript.notReviewed')}`}
       </td>
-      <td className="p-2">{item.segment_count.toLocaleString(locale)}</td>
-      <td className="p-2">{updated}</td>
+      <td>{item.segment_count.toLocaleString(locale)}</td>
+      <td>{updated}</td>
     </tr>
   );
 }
@@ -46,12 +46,12 @@ function Table(props: { transcripts: TranscriptSummary[] }) {
   const t = useT();
   if (props.transcripts.length === 0) return <p>{t('transcript.empty')}</p>;
   return (
-    <table className="w-full text-start text-sm">
+    <DataTable>
       <caption className="sr-only">{t('transcript.listCaption')}</caption>
       <thead>
         <tr>
           {HEADINGS.map((key) => (
-            <th key={key} scope="col" className="p-2 text-start font-semibold">
+            <th key={key} scope="col">
               {t(key)}
             </th>
           ))}
@@ -62,7 +62,7 @@ function Table(props: { transcripts: TranscriptSummary[] }) {
           <Row key={item.id} item={item} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 

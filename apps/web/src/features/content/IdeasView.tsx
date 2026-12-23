@@ -3,7 +3,7 @@
 // form, shareable URL) and the list with "idea → task" and archive; ticked ideas become drafts for a
 // campaign (batch production, T-323). The API decides each step.
 import { formatDate } from '@lavin/i18n';
-import { Button } from '@lavin/ui';
+import { Button, ConfirmButton, DataTable } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { archiveIdea, ideaToTask } from '../../app/(app)/content/ideas/actions.ts';
@@ -65,7 +65,7 @@ function SelectCell({ idea, selection }: Pick<RowProps, 'idea' | 'selection'>) {
   if (!selection) return null;
   const text = [...idea.body].slice(0, 40).join('');
   return (
-    <td className="p-2">
+    <td>
       <input
         type="checkbox"
         checked={selection.ids.includes(idea.id)}
@@ -78,6 +78,7 @@ function SelectCell({ idea, selection }: Pick<RowProps, 'idea' | 'selection'>) {
 
 function Actions({ idea, busy, props, onTask, onArchive }: RowProps) {
   const t = useT();
+  const locale = useLocale();
   if (idea.status === 'converted' && props.boardHref)
     return (
       <a className="text-brand-700 underline" href={props.boardHref}>
@@ -92,9 +93,14 @@ function Actions({ idea, busy, props, onTask, onArchive }: RowProps) {
           {t('idea.toTask')}
         </Button>
       ) : null}
-      <Button variant="secondary" disabled={busy} onClick={() => onArchive(idea)}>
-        {t('idea.archive')}
-      </Button>
+      <ConfirmButton
+        locale={locale}
+        disabled={busy}
+        question={t('idea.archive.question')}
+        consequence={t('idea.archive.consequence')}
+        action={t('idea.archive')}
+        onConfirm={() => onArchive(idea)}
+      />
     </div>
   );
 }
@@ -106,7 +112,7 @@ function IdeaRow(row: RowProps) {
   return (
     <tr data-testid="idea-row" className="border-t border-line align-top">
       <SelectCell idea={idea} selection={row.selection} />
-      <td className="p-2" dir="auto">
+      <td dir="auto">
         {idea.body}
         {idea.duplicate_of_id && idea.duplicate_score !== null ? (
           <span className="ms-2 text-sm text-danger-600">
@@ -114,13 +120,11 @@ function IdeaRow(row: RowProps) {
           </span>
         ) : null}
       </td>
-      <td className="p-2">{idea.tags.join(t('common.listSeparator'))}</td>
-      <td className="p-2">{t(`idea.priority.${idea.priority as 1}`)}</td>
-      <td className="p-2" data-testid="idea-status">
-        {t(`idea.status.${idea.status}`)}
-      </td>
-      <td className="p-2">{formatDate(new Date(idea.created_at), { locale })}</td>
-      <td className="p-2">
+      <td>{idea.tags.join(t('common.listSeparator'))}</td>
+      <td>{t(`idea.priority.${idea.priority as 1}`)}</td>
+      <td data-testid="idea-status">{t(`idea.status.${idea.status}`)}</td>
+      <td>{formatDate(new Date(idea.created_at), { locale })}</td>
+      <td>
         <Actions {...row} />
       </td>
     </tr>
@@ -161,17 +165,13 @@ function IdeaTable(row: Omit<RowProps, 'idea'>) {
   const t = useT();
   if (row.props.ideas.length === 0) return <p>{t('idea.empty')}</p>;
   return (
-    <table className="w-full text-start text-sm">
+    <DataTable>
       <caption className="sr-only">{t('idea.title')}</caption>
       <thead>
         <tr>
-          {row.selection ? (
-            <th scope="col" className="p-2 text-start font-semibold">
-              {t('idea.batch.select')}
-            </th>
-          ) : null}
+          {row.selection ? <th scope="col">{t('idea.batch.select')}</th> : null}
           {HEADINGS.map((key) => (
-            <th key={key} scope="col" className="p-2 text-start font-semibold">
+            <th key={key} scope="col">
               {t(key)}
             </th>
           ))}
@@ -182,7 +182,7 @@ function IdeaTable(row: Omit<RowProps, 'idea'>) {
           <IdeaRow key={idea.id} {...row} idea={idea} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 

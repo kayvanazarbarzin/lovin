@@ -27,7 +27,7 @@ export default async function TranscriptPage({ params }: { params: Promise<{ id:
   const language = transcript.language as 'fa' | 'en' | 'ar' | 'tr';
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('transcript.title')}</h1>
+      <h1>{t('transcript.title')}</h1>
       <p className="text-sm">
         {t('transcript.summary', {
           language: t(`transcript.language.${language}`),

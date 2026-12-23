@@ -100,13 +100,13 @@ export function DraftComments(props: DraftCommentsProps) {
   const names = new Map(props.people.map((person) => [person.id, person.display_name]));
   return (
     <section aria-label={t('draft.comment.title')} className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">{t('draft.comment.title')}</h2>
+      <h2>{t('draft.comment.title')}</h2>
       <ul className="flex flex-col gap-2">
         {props.comments.map((comment) => (
           <li
             key={comment.id}
             data-testid="draft-comment"
-            className="rounded-control border border-line p-2"
+            className="rounded-control border border-line bg-surface p-2"
           >
             <p className="text-sm text-muted">
               {names.get(comment.author_id) ?? comment.author_id} ·{' '}

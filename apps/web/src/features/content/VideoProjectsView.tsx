@@ -2,7 +2,7 @@
 // Video projects list (T-556): title, frame and last change of each project, linked to its
 // editor; uploaders start a new one in a unit that has a brand and land in its editor.
 import { formatDate } from '@lavin/i18n';
-import { Button, Input } from '@lavin/ui';
+import { Button, DataTable, Input } from '@lavin/ui';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -21,12 +21,12 @@ function Table(props: { projects: VideoSummary[] }) {
   const locale = useLocale();
   if (props.projects.length === 0) return <p>{t('video.empty')}</p>;
   return (
-    <table className="w-full text-start text-sm">
+    <DataTable>
       <caption className="sr-only">{t('video.listCaption')}</caption>
       <thead>
         <tr>
           {HEADINGS.map((key) => (
-            <th key={key} scope="col" className="p-2 text-start font-semibold">
+            <th key={key} scope="col">
               {t(key)}
             </th>
           ))}
@@ -35,19 +35,17 @@ function Table(props: { projects: VideoSummary[] }) {
       <tbody>
         {props.projects.map((item) => (
           <tr key={item.id} className="border-t border-line">
-            <td className="p-2">
+            <td>
               <Link className="underline" href={`/content/videos/${item.id}`}>
                 {item.title}
               </Link>
             </td>
-            <td className="p-2">{t(PRESET_NAMES[item.preset])}</td>
-            <td className="p-2">
-              {formatDate(new Date(item.updated_at), { locale, withTime: true })}
-            </td>
+            <td>{t(PRESET_NAMES[item.preset])}</td>
+            <td>{formatDate(new Date(item.updated_at), { locale, withTime: true })}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 

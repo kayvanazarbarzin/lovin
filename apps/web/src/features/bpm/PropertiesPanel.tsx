@@ -149,7 +149,10 @@ function EdgeFields({
 export function PropertiesPanel({ selection, onNode, onEdge }: Props) {
   const t = useT();
   return (
-    <aside className="flex w-72 shrink-0 flex-col gap-3 border-s border-line bg-surface p-4">
+    <aside
+      aria-label={t('bpm.designer.properties')}
+      className="flex shrink-0 flex-col gap-3 border-line bg-surface p-4 max-md:border-t md:w-72 md:border-s"
+    >
       <h2 className="text-sm font-semibold">{t('bpm.designer.properties')}</h2>
       {selection?.type === 'node' ? (
         <NodeFields node={selection.node} userTasks={selection.userTasks} onNode={onNode} />

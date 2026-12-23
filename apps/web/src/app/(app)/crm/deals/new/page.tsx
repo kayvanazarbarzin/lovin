@@ -31,7 +31,7 @@ export default async function NewDealPage(props: {
         <a href="/crm/deals" className="text-sm text-brand-700 underline">
           {t('crm.deals.back')}
         </a>
-        <h1 className="text-xl font-semibold">{t('crm.deals.new')}</h1>
+        <h1>{t('crm.deals.new')}</h1>
       </header>
       <DealForm
         pipelines={pipelines ?? []}

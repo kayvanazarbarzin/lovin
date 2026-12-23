@@ -35,15 +35,11 @@ function OwnerDetail({ data, selection, t, locale }: View) {
   return (
     <>
       <section className="flex flex-col gap-3" aria-labelledby="owner-deals">
-        <h2 id="owner-deals" className="text-lg font-semibold">
-          {t('forecast.deals.title', { name })}
-        </h2>
+        <h2 id="owner-deals">{t('forecast.deals.title', { name })}</h2>
         <DealTable deals={data.deals ?? []} t={t} locale={locale} />
       </section>
       <section className="flex flex-col gap-3" aria-labelledby="owner-trend">
-        <h2 id="owner-trend" className="text-lg font-semibold">
-          {t('forecast.trend.title', { name })}
-        </h2>
+        <h2 id="owner-trend">{t('forecast.trend.title', { name })}</h2>
         <TrendTable points={data.trend ?? []} t={t} locale={locale} />
       </section>
     </>
@@ -56,9 +52,7 @@ function Report(props: View & { exportable: boolean }) {
   return (
     <>
       <section className="flex flex-col gap-3" aria-labelledby="forecast-table">
-        <h2 id="forecast-table" className="text-lg font-semibold">
-          {periodLabel(selection, t, locale)}
-        </h2>
+        <h2 id="forecast-table">{periodLabel(selection, t, locale)}</h2>
         <ForecastTable rows={data.report.items} selection={selection} t={t} locale={locale} />
         {props.exportable ? (
           <ExportButton reports={['forecast']} filter={{}} forecast={{ kind, year, number, by }} />
@@ -81,7 +75,7 @@ export default async function ForecastPage(props: { searchParams: Promise<Search
   const exportable = allows(permissions, 'analytics.data.export');
   return (
     <main className="flex max-w-6xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('forecast.title')}</h1>
+      <h1>{t('forecast.title')}</h1>
       {data === 'disabled' || !data ? (
         <p role="status">{t(data ? 'quota.disabled' : 'common.error')}</p>
       ) : (

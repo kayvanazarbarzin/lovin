@@ -1,6 +1,12 @@
 // Editor text ⇄ setting value by value_type. The API validates again; this only turns form text
 // into the JSON the API expects (numbers, booleans, objects) and normalizes Persian input.
-import { normalizePersian, toLatinDigits, type Locale } from '@lavin/i18n';
+import {
+  isMessageKey,
+  normalizePersian,
+  toLatinDigits,
+  type Locale,
+  type Translate,
+} from '@lavin/i18n';
 
 export type ValueType =
   'string' | 'int' | 'bool' | 'json' | 'duration' | 'url' | 'secret_ref' | 'enum';
@@ -69,11 +75,17 @@ export function parseDraft(type: ValueType, draft: string): Parsed {
   }
 }
 
-/** One-line text for tables; long JSON is shortened. */
+/** Heading of a group of settings (the first part of their keys); an unnamed group keeps it. */
+export function groupTitle(namespace: string, t: Translate): string {
+  const key = `settings.group.${namespace}`;
+  return isMessageKey(key) ? t(key) : namespace;
+}
+
 /** Setting definitions carry a Persian label only; other languages show the (English) key. */
 export const settingLabel = (setting: Pick<Setting, 'key' | 'label_fa'>, locale: Locale) =>
   locale === 'fa' ? setting.label_fa : setting.key;
 
+/** One-line text for tables; long JSON is shortened. */
 export function displayValue(value: unknown, limit = 80): string {
   if (value === null || value === undefined) return '—';
   const text = typeof value === 'string' ? value : JSON.stringify(value);

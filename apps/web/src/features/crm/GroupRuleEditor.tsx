@@ -153,7 +153,7 @@ function SetFieldset(props: {
   const t = useT();
   const { all, onChange } = props;
   return (
-    <fieldset className="flex flex-col gap-3 rounded-control border border-line p-3">
+    <fieldset className="flex flex-col gap-3 rounded-control border border-line bg-surface p-3">
       <legend className="px-1 text-sm font-semibold">
         {t('crm.group.set', { n: props.index + 1 })}
       </legend>

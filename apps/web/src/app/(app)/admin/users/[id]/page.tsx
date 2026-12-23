@@ -38,10 +38,12 @@ function UserHeader({ user, t }: { user: UserSummary; t: Translate }) {
       <a href="/admin/users" className="text-sm text-brand-700 underline">
         {t('users.back')}
       </a>
-      <h1 className="text-xl font-semibold">
+      <h1>
         <bdi>{user.display_name}</bdi>
       </h1>
-      <Bidi dir="ltr">{user.username}</Bidi>
+      <p className="text-sm text-muted">
+        <Bidi dir="ltr">{user.username}</Bidi>
+      </p>
       <p className="text-sm text-muted">{t('users.rolesHint')}</p>
     </header>
   );

@@ -12,7 +12,7 @@ export async function PluginSlot(props: { slot: Slot; record?: { type: RecordTyp
   const heading = `plugin-slot-${props.slot.replace('.', '-')}`;
   return (
     <section aria-labelledby={heading} className="flex flex-col gap-3">
-      <h2 id={heading} className="text-lg font-semibold">
+      <h2 id={heading}>
         {t(props.slot === 'settings.section' ? 'plugins.settingsTitle' : 'plugins.title')}
       </h2>
       {frames.map((frame) => (

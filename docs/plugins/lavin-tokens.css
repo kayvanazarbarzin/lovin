@@ -11,11 +11,12 @@
   --color-line: #d1d5db;
   --color-ink: #111827;
   --color-muted: #4b5563;
-  --color-brand-600: #1d4ed8;
-  --color-brand-700: #1e40af;
+  --color-brand-600: #0f766e;
+  --color-brand-700: #115e59;
   --color-danger-600: #b91c1c;
   --color-danger-700: #991b1b;
   --color-success-600: #15803d;
+  --color-warning-600: #b45309;
   --color-focus: #2563eb;
   --radius-control: 0.5rem;
 }

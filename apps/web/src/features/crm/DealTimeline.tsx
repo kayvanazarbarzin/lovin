@@ -78,9 +78,7 @@ export function DealTimeline(props: {
   const next = olderHref(props.dealId, props.page.next_cursor);
   return (
     <section aria-labelledby="deal-timeline-title" className="flex flex-col gap-3">
-      <h2 id="deal-timeline-title" className="font-semibold">
-        {t('crm.dealTimeline.title')}
-      </h2>
+      <h2 id="deal-timeline-title">{t('crm.dealTimeline.title')}</h2>
       {items.length === 0 ? (
         <p className="text-sm text-muted">{t('crm.dealTimeline.none')}</p>
       ) : (

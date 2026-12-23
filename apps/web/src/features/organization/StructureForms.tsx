@@ -9,7 +9,7 @@ import { Choice } from '../users/BindingAdder.tsx';
 import type { MemberKind, Unit } from './model.ts';
 import { useChange, type Run } from './useChange.ts';
 
-const FORM = 'flex flex-wrap items-end gap-3 rounded-control border border-line p-4';
+const FORM = 'flex flex-wrap items-end gap-3 rounded-control border border-line bg-surface p-4';
 const submitted = (action: () => void) => (event: FormEvent) => {
   event.preventDefault();
   action();

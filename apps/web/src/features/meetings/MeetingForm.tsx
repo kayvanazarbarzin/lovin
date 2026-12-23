@@ -169,7 +169,7 @@ export function MeetingForm(props: MeetingFormProps) {
   const { notice, busy, submit } = useCreate(props.related);
   const set: Set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   return (
-    <fieldset className="flex flex-col gap-3 rounded-control border border-line p-4">
+    <fieldset className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4">
       <legend className="px-1 text-sm font-medium">{t('meeting.form.title')}</legend>
       <Input
         label={t('meeting.form.name')}

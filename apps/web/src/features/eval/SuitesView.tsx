@@ -2,7 +2,7 @@
 // EVAL golden sets (T-410): the suites in the caller's scope and, for `eval.suite.edit`, a form for
 // a new suite in one of the business units the API offers (GET /eval/units).
 import { formatNumber } from '@lavin/i18n';
-import { Input } from '@lavin/ui';
+import { DataTable, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createSuite } from '../../app/(app)/eval/actions.ts';
@@ -70,33 +70,33 @@ function SuiteTable({ suites }: { suites: Suite[] }) {
   const t = useT();
   const locale = useLocale();
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="text-start font-semibold">{t('eval.suite.list')}</caption>
       <thead>
         <tr className="border-b border-line text-start">
-          <th className="p-2 text-start">{t('eval.suite.name')}</th>
-          <th className="p-2 text-start">{t('eval.suite.key')}</th>
-          <th className="p-2 text-start">{t('eval.suite.version')}</th>
-          <th className="p-2 text-start">{t('eval.suite.cases')}</th>
+          <th scope="col">{t('eval.suite.name')}</th>
+          <th scope="col">{t('eval.suite.key')}</th>
+          <th scope="col">{t('eval.suite.version')}</th>
+          <th scope="col">{t('eval.suite.cases')}</th>
         </tr>
       </thead>
       <tbody>
         {suites.map((suite) => (
           <tr key={suite.id} className="border-b border-line">
-            <td className="p-2">
+            <td>
               <a href={`/eval/suites/${suite.id}`} className="text-brand-700 underline" dir="auto">
                 {suite.name}
               </a>
             </td>
-            <td className="p-2">
+            <td>
               <bdi dir="ltr">{suite.key}</bdi>
             </td>
-            <td className="p-2">{formatNumber(suite.current_version, locale)}</td>
-            <td className="p-2">{formatNumber(suite.case_count ?? 0, locale)}</td>
+            <td>{formatNumber(suite.current_version, locale)}</td>
+            <td>{formatNumber(suite.case_count ?? 0, locale)}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 

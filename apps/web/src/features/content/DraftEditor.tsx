@@ -84,7 +84,7 @@ function BlockEditor(props: BlockProps) {
   return (
     <fieldset
       data-testid="draft-block"
-      className="flex flex-col gap-2 rounded-control border border-line p-3"
+      className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3"
     >
       <legend className="px-1 text-sm font-medium">{label}</legend>
       <BlockSettings {...props} />

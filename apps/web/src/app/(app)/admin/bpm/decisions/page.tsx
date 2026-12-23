@@ -17,7 +17,7 @@ export default async function DecisionsPage() {
   const groups = me?.permissions['crm.group.view'] ? await loadGroups(session) : null;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('bpm.decisions.title')}</h1>
+      <h1>{t('bpm.decisions.title')}</h1>
       {me?.permissions['bpm.definition.design'] ? (
         <DecisionTableEditor
           canSubmit={Boolean(me.permissions['bpm.definition.deploy'])}

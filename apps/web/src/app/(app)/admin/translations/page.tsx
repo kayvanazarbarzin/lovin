@@ -27,7 +27,7 @@ export default async function TranslationsPage({
   return (
     <main className="flex max-w-7xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{t('translations.title')}</h1>
+        <h1>{t('translations.title')}</h1>
         <p className="text-sm text-muted">{t('translations.intro')}</p>
       </header>
       <TranslationsAdmin list={list} query={query} />

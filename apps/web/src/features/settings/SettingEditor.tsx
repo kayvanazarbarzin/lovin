@@ -7,6 +7,7 @@ import type { ActionOutcome } from './outcome.ts';
 import { draftOf, parseDraft, type Setting } from './value.ts';
 import { ValueField } from './ValueField.tsx';
 import { useT } from '../shell/LocaleProvider.tsx';
+import { useUnsavedValue } from '../shell/useUnsaved.ts';
 
 const INVALID = {
   required: 'settings.invalid.required',
@@ -59,13 +60,19 @@ export function SettingEditor({ setting, canChange }: { setting: Setting; canCha
   const [error, setError] = useState<string>();
   const [outcome, setOutcome] = useState<ActionOutcome>();
   const [pending, startTransition] = useTransition();
+  const markSaved = useUnsavedValue(draft);
 
   function run(action: (value: unknown) => Promise<ActionOutcome>) {
     const parsed = parseDraft(setting.value_type, draft);
     setError(parsed.ok ? undefined : t(INVALID[parsed.error]));
     if (parsed.ok) startTransition(async () => setOutcome(await action(parsed.value)));
   }
-  const save = () => run((value) => saveSetting(setting.key, value, setting.version));
+  const save = () =>
+    run(async (value) => {
+      const saved = await saveSetting(setting.key, value, setting.version);
+      if (saved.ok) markSaved();
+      return saved;
+    });
   const test = () => run((value) => testSetting(setting.key, value));
 
   return (

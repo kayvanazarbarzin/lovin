@@ -27,7 +27,7 @@ export default async function VideoProjectsPage() {
   const units = brands?.ok ? ((await brands.json()) as { items: Brand[] }).items : [];
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('video.title')}</h1>
+      <h1>{t('video.title')}</h1>
       <p className="text-sm">{t('video.intro')}</p>
       <VideoProjectsView projects={body.items} brands={units} canEdit={canEdit} />
     </main>

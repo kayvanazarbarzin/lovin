@@ -140,7 +140,7 @@ export function AssetUploadForm(props: AssetUploadFormProps) {
         void form.submit();
       }}
     >
-      <h2 className="font-semibold">{t('asset.upload.title')}</h2>
+      <h2>{t('asset.upload.title')}</h2>
       <SelectField
         label={t('asset.upload.brand')}
         value={form.unitId}

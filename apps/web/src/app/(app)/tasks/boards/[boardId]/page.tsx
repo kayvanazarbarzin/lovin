@@ -24,7 +24,7 @@ export default async function BoardPage({ params }: { params: Promise<{ boardId:
   const views = viewsResponse.ok ? ((await viewsResponse.json()) as SavedView[]) : [];
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{board.name}</h1>
+      <h1>{board.name}</h1>
       <KanbanBoard initial={board} views={views} {...(me?.id ? { meId: me.id } : {})} />
     </main>
   );

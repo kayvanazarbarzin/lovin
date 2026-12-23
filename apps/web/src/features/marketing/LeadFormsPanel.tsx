@@ -105,7 +105,7 @@ function LeadFormItem({ form }: { form: LeadForm }) {
   return (
     <li
       data-testid="lead-form"
-      className="flex flex-col gap-1 rounded-control border border-line p-3"
+      className="flex flex-col gap-1 rounded-control border border-line bg-surface p-3"
     >
       <p className="font-semibold" dir="auto">
         {form.title} ·{' '}
@@ -123,9 +123,7 @@ export function LeadFormsPanel(props: LeadFormsPanelProps) {
   const t = useT();
   return (
     <section className="flex flex-col gap-3" aria-labelledby="forms-heading">
-      <h2 id="forms-heading" className="text-lg font-semibold">
-        {t('marketing.form.list')}
-      </h2>
+      <h2 id="forms-heading">{t('marketing.form.list')}</h2>
       {props.forms.length === 0 ? (
         <p>{t('marketing.form.empty')}</p>
       ) : (

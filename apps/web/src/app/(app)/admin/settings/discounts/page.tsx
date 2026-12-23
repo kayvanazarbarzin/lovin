@@ -38,7 +38,7 @@ export default async function DiscountsPage() {
   ]);
   return (
     <main className="grid max-w-3xl gap-5 p-6">
-      <h1 className="text-xl font-semibold">{t('discount.title')}</h1>
+      <h1>{t('discount.title')}</h1>
       {data?.active && <p>{t('discount.active', { version: data.active.version })}</p>}
       {data?.latest && <p>{t('discount.editing', { version: data.latest.version })}</p>}
       {data?.latest?.status === 'pending_approval' && <p>{t('bpm.designer.requested')}</p>}

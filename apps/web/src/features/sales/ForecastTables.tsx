@@ -1,6 +1,7 @@
 // Tables of the forecast page (T-504): one row per owner with its quota and figures (the owner's
 // name opens its deals), the deals behind one owner's figures, and that owner's weekly trend.
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import Link from 'next/link';
 import {
   figureText,
@@ -66,11 +67,11 @@ export function ForecastTable(
   const { t } = props;
   if (!props.rows.length) return <p className="text-sm">{t('forecast.empty')}</p>;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <thead>
         <tr className="border-b border-line">
           {HEADINGS.map((key) => (
-            <th key={key} className={cell}>
+            <th scope="col" key={key}>
               {t(key)}
             </th>
           ))}
@@ -81,7 +82,7 @@ export function ForecastTable(
           <OwnerRow key={row.owner_id} {...props} row={row} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -116,15 +117,15 @@ export function DealTable(props: Common & { deals: ForecastDeal[] }) {
     'amount',
   ] as const;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <thead>
         <tr className="border-b border-line">
           {headings.map((key) => (
-            <th key={key} className={cell}>
+            <th scope="col" key={key}>
               {t(`forecast.deal.${key}`)}
             </th>
           ))}
-          <th className={cell}>{t('forecast.col.weighted')}</th>
+          <th scope="col">{t('forecast.col.weighted')}</th>
         </tr>
       </thead>
       <tbody>
@@ -132,7 +133,7 @@ export function DealTable(props: Common & { deals: ForecastDeal[] }) {
           <DealRow key={deal.id} {...props} deal={deal} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -140,13 +141,13 @@ export function TrendTable(props: Common & { points: TrendPoint[] }) {
   const { t, locale } = props;
   if (!props.points.length) return <p className="text-sm">{t('forecast.trend.empty')}</p>;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <thead>
         <tr className="border-b border-line">
-          <th className={cell}>{t('forecast.trend.week')}</th>
-          <th className={cell}>{t('forecast.col.closedWon')}</th>
-          <th className={cell}>{t('forecast.col.weighted')}</th>
-          <th className={cell}>{t('forecast.col.commit')}</th>
+          <th scope="col">{t('forecast.trend.week')}</th>
+          <th scope="col">{t('forecast.col.closedWon')}</th>
+          <th scope="col">{t('forecast.col.weighted')}</th>
+          <th scope="col">{t('forecast.col.commit')}</th>
         </tr>
       </thead>
       <tbody>
@@ -159,6 +160,6 @@ export function TrendTable(props: Common & { points: TrendPoint[] }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }

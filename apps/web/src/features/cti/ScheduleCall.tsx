@@ -91,7 +91,7 @@ export function ScheduleCall(props: Props) {
         void submit();
       }}
     >
-      <h2 className="text-lg font-semibold">{t('cti.schedule.title')}</h2>
+      <h2>{t('cti.schedule.title')}</h2>
       <Input
         label={t('cti.schedule.number')}
         hint={t('cti.schedule.hint')}

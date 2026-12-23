@@ -68,9 +68,7 @@ export function RubricPanel(props: {
   const judges = JUDGES.filter((judge) => props.current?.rubric.judges?.[judge] !== undefined);
   return (
     <section className="flex flex-col gap-3" aria-labelledby="eval-rubric">
-      <h2 id="eval-rubric" className="text-lg font-semibold">
-        {t('eval.rubric.title')}
-      </h2>
+      <h2 id="eval-rubric">{t('eval.rubric.title')}</h2>
       <p data-testid="rubric-current">
         {props.current
           ? t('eval.rubric.current', {

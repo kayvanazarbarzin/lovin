@@ -2,6 +2,7 @@
 // recorded calls in the caller's cti.recording.view scope, those waiting for review first. The list
 // carries no text; opening one is audited by the API.
 import { formatDate, type Translate } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import Link from 'next/link';
 import {
   CALL_TRANSCRIPT_STATUSES,
@@ -28,16 +29,14 @@ function Row(props: { item: CallTranscriptSummary; t: Translate; when: (iso: str
   const { item, t, when } = props;
   return (
     <tr className="border-t border-line">
-      <td className="p-2">
+      <td>
         <Link className="underline" href={`/cti/transcripts/${item.id}`}>
           {when(item.call.started_at)}
         </Link>
       </td>
-      <td className="p-2" dir="auto">
-        {item.call.queue ?? '—'}
-      </td>
-      <td className="p-2">{t(`callTranscript.status.${item.status}`)}</td>
-      <td className="p-2">{when(item.updated_at)}</td>
+      <td dir="auto">{item.call.queue ?? '—'}</td>
+      <td>{t(`callTranscript.status.${item.status}`)}</td>
+      <td>{when(item.updated_at)}</td>
     </tr>
   );
 }
@@ -48,12 +47,12 @@ async function Table({ items, older }: { items: CallTranscriptSummary[]; older: 
   const when = (iso: string) => formatDate(new Date(iso), { locale, withTime: true });
   return (
     <>
-      <table className="w-full text-start text-sm">
+      <DataTable>
         <caption className="sr-only">{t('callTranscript.caption')}</caption>
         <thead>
           <tr>
             {HEADINGS.map((key) => (
-              <th key={key} scope="col" className="p-2 text-start font-semibold">
+              <th key={key} scope="col">
                 {t(key)}
               </th>
             ))}
@@ -64,7 +63,7 @@ async function Table({ items, older }: { items: CallTranscriptSummary[]; older: 
             <Row key={item.id} item={item} t={t} when={when} />
           ))}
         </tbody>
-      </table>
+      </DataTable>
       {older ? (
         <Link className="text-sm underline" href={older}>
           {t('callTranscript.older')}
@@ -114,7 +113,7 @@ export default async function CallTranscriptsPage(props: {
     : null;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('callTranscript.title')}</h1>
+      <h1>{t('callTranscript.title')}</h1>
       {items === null ? (
         <p>{t('callTranscript.off')}</p>
       ) : (

@@ -36,7 +36,7 @@ function SelectOptions({ options }: { options: SelectOption[] }) {
             <RadixSelect.Item
               key={option.value}
               value={option.value}
-              className="cursor-pointer rounded px-3 py-2 text-sm text-ink outline-none data-highlighted:bg-subtle"
+              className="cursor-pointer rounded px-3 py-2 text-sm text-ink outline-none data-highlighted:bg-brand-600 data-highlighted:text-white"
             >
               <RadixSelect.ItemText>{option.label}</RadixSelect.ItemText>
             </RadixSelect.Item>
@@ -59,7 +59,7 @@ export function Select({ label, options, placeholder, dir, locale = 'fa', ...roo
           aria-labelledby={labelId}
           className={cx(
             'inline-flex h-10 items-center justify-between gap-2 rounded-control border',
-            'border-line bg-surface px-3 text-start text-sm text-ink',
+            'border-line bg-surface px-3 text-start text-sm text-ink hover:bg-subtle',
             FOCUS,
           )}
         >

@@ -60,7 +60,7 @@ function MonthHeader(props: { title: string; locale: Locale; onStep: (delta: num
         aria-label={t('calendar.previous', {}, props.locale)}
         onClick={() => props.onStep(-1)}
       >
-        ‹
+        <span aria-hidden>‹</span>
       </Button>
       <span className="text-sm font-semibold">{props.title}</span>
       <Button
@@ -69,7 +69,7 @@ function MonthHeader(props: { title: string; locale: Locale; onStep: (delta: num
         aria-label={t('calendar.next', {}, props.locale)}
         onClick={() => props.onStep(1)}
       >
-        ›
+        <span aria-hidden>›</span>
       </Button>
     </div>
   );

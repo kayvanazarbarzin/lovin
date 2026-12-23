@@ -49,7 +49,7 @@ export function NewDraftForm(props: NewDraftFormProps) {
         if (keyValid && draft.body.trim()) props.onCreate(draft);
       }}
     >
-      <h2 className="font-semibold">{t('ai.prompt.new')}</h2>
+      <h2>{t('ai.prompt.new')}</h2>
       <KeyField value={draft.key} onChange={(key) => change({ key })} />
       <SelectField
         label={t('ai.prompt.model')}

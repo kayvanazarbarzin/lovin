@@ -3,7 +3,7 @@
 // JSON file of recorded answers, or `local_chat` / `channel_stub` / `call_analysis` (T-523) with an
 // optional prompt version.
 import { formatDate, formatNumber } from '@lavin/i18n';
-import { Input } from '@lavin/ui';
+import { DataTable, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { startRun } from '../../app/(app)/eval/actions.ts';
@@ -103,34 +103,34 @@ function RunTable({ runs }: { runs: Run[] }) {
   const t = useT();
   const locale = useLocale();
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="text-start font-semibold">{t('eval.run.list')}</caption>
       <thead>
         <tr className="border-b border-line">
-          <th className="p-2 text-start">{t('eval.run.created')}</th>
-          <th className="p-2 text-start">{t('eval.run.adapter')}</th>
-          <th className="p-2 text-start">{t('eval.run.status')}</th>
-          <th className="p-2 text-start">{t('eval.run.progressColumn')}</th>
+          <th scope="col">{t('eval.run.created')}</th>
+          <th scope="col">{t('eval.run.adapter')}</th>
+          <th scope="col">{t('eval.run.status')}</th>
+          <th scope="col">{t('eval.run.progressColumn')}</th>
         </tr>
       </thead>
       <tbody>
         {runs.map((run) => (
           <tr key={run.id} className="border-b border-line">
-            <td className="p-2">
+            <td>
               <a href={`/eval/runs/${run.id}`} className="text-brand-700 underline">
                 {formatDate(new Date(run.created_at), { locale, withTime: true })}
               </a>
             </td>
-            <td className="p-2">{t(`eval.adapter.${run.target.adapter}`)}</td>
-            <td className="p-2">{t(`eval.status.${run.status}`)}</td>
-            <td className="p-2">
+            <td>{t(`eval.adapter.${run.target.adapter}`)}</td>
+            <td>{t(`eval.status.${run.status}`)}</td>
+            <td>
               {formatNumber(run.progress.done + run.progress.failed, locale)} /{' '}
               {formatNumber(run.progress.total, locale)}
             </td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -138,9 +138,7 @@ export function RunsPanel(props: { suiteId: string; runs: Run[]; canStart: boole
   const t = useT();
   return (
     <section className="flex flex-col gap-3" aria-labelledby="eval-runs">
-      <h2 id="eval-runs" className="text-lg font-semibold">
-        {t('eval.run.title')}
-      </h2>
+      <h2 id="eval-runs">{t('eval.run.title')}</h2>
       {props.canStart ? <StartRunForm suiteId={props.suiteId} /> : null}
       {props.runs.length ? <RunTable runs={props.runs} /> : <p>{t('eval.run.empty')}</p>}
     </section>

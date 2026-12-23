@@ -55,7 +55,7 @@ export default async function IdeasPage({ searchParams }: { searchParams: Promis
   };
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('idea.title')}</h1>
+      <h1>{t('idea.title')}</h1>
       <IdeasView {...{ ideas, status, brands, briefs, assets, campaigns, boardHref, can }} />
     </main>
   );

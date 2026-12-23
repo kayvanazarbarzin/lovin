@@ -25,7 +25,7 @@ export default async function TemplatesPage() {
   const brandList = ((await brands.json()) as { items: Brand[] }).items;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('template.title')}</h1>
+      <h1>{t('template.title')}</h1>
       <TemplatesView
         templates={templates}
         brands={brandList}

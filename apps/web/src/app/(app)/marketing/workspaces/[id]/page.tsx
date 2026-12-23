@@ -35,9 +35,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
           {t('marketing.title')}
         </a>
       </nav>
-      <h1 className="text-xl font-semibold" dir="auto">
-        {workspace.name}
-      </h1>
+      <h1 dir="auto">{workspace.name}</h1>
       <PeriodText item={workspace} />
       {[workspace.goal, workspace.market].filter(Boolean).map((text) => (
         <p key={text} dir="auto">

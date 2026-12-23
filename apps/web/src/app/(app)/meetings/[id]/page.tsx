@@ -84,9 +84,7 @@ export default async function MeetingPage(props: {
     allows(me?.permissions ?? {}, 'meeting.room.create') && joinState(meeting) !== 'ended';
   return (
     <main className="flex max-w-3xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold" dir="auto">
-        {meeting.title}
-      </h1>
+      <h1 dir="auto">{meeting.title}</h1>
       <Fields meeting={meeting} t={t} locale={locale} />
       {problem ? (
         <p role="alert" className="text-sm text-danger-600">
@@ -97,9 +95,7 @@ export default async function MeetingPage(props: {
         <JoinLink meeting={meeting} t={t} />
       </p>
       <section aria-labelledby="invitees-heading" className="flex flex-col gap-2">
-        <h2 id="invitees-heading" className="text-lg font-semibold">
-          {t('meeting.invitees')}
-        </h2>
+        <h2 id="invitees-heading">{t('meeting.invitees')}</h2>
         <Invitees meeting={meeting} guestLinks={canLink} t={t} />
       </section>
     </main>

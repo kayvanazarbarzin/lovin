@@ -61,7 +61,7 @@ export function VideoTrack(props: TrackProps) {
       aria-label={name}
       className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >
-      <h2 className="font-semibold">{name}</h2>
+      <h2>{name}</h2>
       {track.items.map((item, at) => (
         <VideoItemFields
           key={item.key}

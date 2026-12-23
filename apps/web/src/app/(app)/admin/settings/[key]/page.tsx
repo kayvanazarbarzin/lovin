@@ -83,9 +83,10 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
   if (!KEY.test(key)) notFound();
   const [loaded, me] = await Promise.all([loadSetting(session, key), loadMe()]);
   if ('problem' in loaded) return <Problem text={t(loaded.problem)} />;
+  const { setting, entries } = loaded;
   const permissions = me?.permissions ?? {};
   const [names, extras] = await Promise.all([
-    userNames(loaded.entries.map((entry) => entry.actor_id)),
+    userNames(entries.map((entry) => entry.actor_id)),
     editorChoices(session, key, !!permissions['crm.group.view']),
   ]);
   const canChange = allows(permissions, 'admin.settings.change', 'tenant');
@@ -96,20 +97,19 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
         <a href="/admin/settings" className="text-sm text-brand-700 underline">
           {t('settings.back')}
         </a>
-        <h1 className="text-xl font-semibold">{settingLabel(loaded.setting, locale)}</h1>
-        {locale === 'fa' ? <Bidi dir="ltr">{key}</Bidi> : null}
+        <h1>{settingLabel(setting, locale)}</h1>
+        {locale === 'fa' ? (
+          <p className="text-sm text-muted">
+            <Bidi dir="ltr">{key}</Bidi>
+          </p>
+        ) : null}
       </header>
       <SettingEditor
-        key={loaded.setting.version}
-        setting={{ ...loaded.setting, ...extras }}
+        key={setting.version}
+        setting={{ ...setting, ...extras }}
         canChange={canChange}
       />
-      <SettingHistory
-        settingKey={key}
-        entries={loaded.entries}
-        names={names}
-        {...{ canChange, canApprove }}
-      />
+      <SettingHistory settingKey={key} {...{ entries, names, canChange, canApprove }} />
     </main>
   );
 }

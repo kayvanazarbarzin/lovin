@@ -1,6 +1,7 @@
 import { t, type Locale } from '@lavin/i18n';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { cx } from './cx.ts';
+import { ScrollFrame } from './ScrollFrame.tsx';
 
 export interface Column<Row> {
   key: string;
@@ -17,6 +18,22 @@ export interface TableProps<Row> {
   rows: Row[];
   rowKey: (row: Row) => string;
   locale?: Locale;
+}
+
+/** The frame of a table whose rows the page writes itself: own surface and horizontal scroll. */
+export function DataTable({ className, ...props }: ComponentProps<'table'>) {
+  return (
+    <ScrollFrame>
+      <table
+        className={cx(
+          'w-full border-collapse text-start text-sm [&_thead]:bg-subtle',
+          '[&_tbody>tr:last-child]:border-b-0 [&>caption:not(.sr-only)]:p-2',
+          className,
+        )}
+        {...props}
+      />
+    </ScrollFrame>
+  );
 }
 
 const alignment = (align: Column<unknown>['align']) =>
@@ -51,24 +68,22 @@ function TableBody<Row>({ columns, rows, rowKey, locale }: Omit<TableProps<Row>,
 
 export function Table<Row>({ caption, columns, rows, rowKey, locale = 'fa' }: TableProps<Row>) {
   return (
-    <div className="overflow-x-auto rounded-control border border-line">
-      <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">{caption}</caption>
-        <thead className="bg-subtle">
-          <tr>
-            {columns.map((column) => (
-              <th
-                key={column.key}
-                scope="col"
-                className={cx('px-4 py-2 font-semibold text-ink', alignment(column.align))}
-              >
-                {column.header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <TableBody columns={columns} rows={rows} rowKey={rowKey} locale={locale} />
-      </table>
-    </div>
+    <DataTable>
+      <caption className="sr-only">{caption}</caption>
+      <thead>
+        <tr>
+          {columns.map((column) => (
+            <th
+              key={column.key}
+              scope="col"
+              className={cx('px-4 py-2 font-semibold text-ink', alignment(column.align))}
+            >
+              {column.header}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <TableBody columns={columns} rows={rows} rowKey={rowKey} locale={locale} />
+    </DataTable>
   );
 }

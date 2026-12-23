@@ -47,7 +47,7 @@ export async function MembersPage({ kind, id }: { kind: MemberKind; id: string }
         <a href="/admin/organization" className="text-sm text-brand-700 underline">
           {t('organization.back')}
         </a>
-        <h1 className="text-xl font-semibold">{caption}</h1>
+        <h1>{caption}</h1>
         <p className="text-sm text-muted">{t(hint)}</p>
       </header>
       {allows(permissions, 'admin.settings.change', 'tenant') ? (

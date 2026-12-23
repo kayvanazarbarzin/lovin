@@ -50,7 +50,7 @@ export function DialCall(props: Props) {
         void submit();
       }}
     >
-      <h2 className="text-lg font-semibold">{t('cti.dial.title')}</h2>
+      <h2>{t('cti.dial.title')}</h2>
       <Input
         label={t('cti.dial.number')}
         hint={t('cti.dial.hint')}

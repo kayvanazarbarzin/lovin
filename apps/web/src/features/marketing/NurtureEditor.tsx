@@ -13,6 +13,7 @@ import {
 } from '../../app/(app)/marketing/nurture/actions.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
+import { useUnsavedValue } from '../shell/useUnsaved.ts';
 import { FormShell, useAction } from './FormShell.tsx';
 import {
   blankRow,
@@ -36,12 +37,13 @@ export interface NurtureEditorProps {
 
 function useRows(initial: ApiStep[]) {
   const [rows, setRows] = useState<StepRow[]>(initial.length ? initial.map(rowOf) : [blankRow()]);
+  const markSaved = useUnsavedValue(rows);
   const set = (index: number) => (key: keyof StepRow, value: string) =>
     setRows((current) => current.map((row, at) => (at === index ? { ...row, [key]: value } : row)));
   const remove = (index: number) => () =>
     setRows((current) => current.filter((_, at) => at !== index));
   const add = (type: StepRow['type']) => setRows((current) => [...current, blankRow(type)]);
-  return { rows, set, remove, add, reset: () => setRows([blankRow()]) };
+  return { rows, set, remove, add, markSaved, reset: () => setRows([blankRow()]) };
 }
 
 function ProgramFields(props: {
@@ -128,7 +130,7 @@ export function NurtureEditor(props: NurtureEditorProps) {
           ? publishNurtureVersion(props.programId, editor.rows)
           : createNurtureProgram(form, editor.rows),
       () => {
-        if (!props.programId) editor.reset();
+        (props.programId ? editor.markSaved : editor.reset)();
         router.refresh();
       },
     );

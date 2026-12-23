@@ -45,7 +45,7 @@ export default async function MeetingsPage(props: {
   const caption = t(when === 'past' ? 'meeting.past' : 'meeting.upcoming');
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('meeting.title')}</h1>
+      <h1>{t('meeting.title')}</h1>
       <p className="text-sm">{t('meeting.intro')}</p>
       <Tabs
         past={when === 'past'}

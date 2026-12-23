@@ -38,7 +38,7 @@ export default async function PromptsPage({
   const permissions = me?.permissions ?? {};
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('ai.prompt.title')}</h1>
+      <h1>{t('ai.prompt.title')}</h1>
       <PromptsView
         versions={(await list.json()) as PromptVersion[]}
         selected={selected}

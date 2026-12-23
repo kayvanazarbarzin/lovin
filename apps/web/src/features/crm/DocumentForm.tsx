@@ -10,6 +10,7 @@ import { issueDocument, reviseDocument } from '../../app/(app)/crm/deals/documen
 import { problemKey } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
+import { useUnsavedValue } from '../shell/useUnsaved.ts';
 import {
   readDiscount,
   readParagraphs,
@@ -42,6 +43,7 @@ function useDocumentForm(props: Props) {
   }));
   const change = (name: keyof Entry, value: string) =>
     setEntry((current) => ({ ...current, [name]: value }));
+  const markSaved = useUnsavedValue(entry);
   const router = useRouter();
   const [key] = useState(() => crypto.randomUUID());
   const [message, setMessage] = useState<Message>(null);
@@ -66,6 +68,7 @@ function useDocumentForm(props: Props) {
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     if (!props.document)
       return router.push(`/crm/deals/${props.dealId}/documents/${outcome.value.id}`);
+    markSaved();
     setMessage({ key: 'crm.saved', error: false });
     router.refresh();
   }
@@ -135,7 +138,7 @@ export function DocumentForm(props: Props) {
         void submit();
       }}
     >
-      <h2 className="font-semibold">{heading}</h2>
+      <h2>{heading}</h2>
       {props.document ? (
         <p className="text-sm text-muted">{t('crm.document.reviseHint')}</p>
       ) : (

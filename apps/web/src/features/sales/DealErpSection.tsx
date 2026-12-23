@@ -77,9 +77,7 @@ export function DealErpSection(props: { dealId: string; writes: ErpWrite[]; edit
       aria-labelledby="deal-erp-title"
       className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >
-      <h2 id="deal-erp-title" className="font-semibold">
-        {t('erpWrite.title')}
-      </h2>
+      <h2 id="deal-erp-title">{t('erpWrite.title')}</h2>
       <p className="text-sm text-muted">{t('erpWrite.intro')}</p>
       {canAsk ? (
         <div>

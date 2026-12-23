@@ -21,7 +21,7 @@ function ExtensionAdder({ onAdd }: { onAdd: (line: string) => void }) {
   const id = useId();
   const [extension, setExtension] = useState('');
   return (
-    <fieldset className="flex flex-wrap items-start gap-3 rounded-control border border-line p-3">
+    <fieldset className="flex flex-wrap items-start gap-3 rounded-control border border-line bg-surface p-3">
       <legend className="px-1 text-sm font-semibold">{t('cti.extensions.add')}</legend>
       <div className="flex flex-col gap-1">
         <label htmlFor={id} className="text-sm font-medium">
@@ -31,7 +31,8 @@ function ExtensionAdder({ onAdd }: { onAdd: (line: string) => void }) {
           id={id}
           dir="ltr"
           inputMode="numeric"
-          className="w-28 rounded-control border border-line bg-surface p-2 font-mono text-sm"
+          autoComplete="off"
+          className="h-10 w-28 rounded-control border border-line px-3 font-mono text-sm"
           value={extension}
           onChange={(event) => setExtension(event.target.value.trim())}
         />
@@ -60,11 +61,11 @@ function MappedPeople({ text }: { text: string }) {
   if (lines.length === 0) return null;
   return (
     <section className="flex flex-col gap-1 text-sm">
-      <h3 className="font-medium">{t('cti.extensions.people')}</h3>
+      <h3>{t('cti.extensions.people')}</h3>
       <ul className="flex flex-col gap-1">
         {lines.map((line) => (
           <li key={`${line.extension}-${line.userId}`}>
-            <bdi dir="ltr">{line.extension}</bdi> → <bdi>{names[line.userId] ?? line.userId}</bdi>
+            <bdi dir="ltr">{line.extension}</bdi>: <bdi>{names[line.userId] ?? line.userId}</bdi>
           </li>
         ))}
       </ul>

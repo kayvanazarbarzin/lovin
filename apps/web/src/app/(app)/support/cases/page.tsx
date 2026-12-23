@@ -1,6 +1,7 @@
 // Support cases (T-550): the cases in the caller's `support.case.view` scope (an agent's own, a
 // supervisor's team), newest first, filtered by status, 50 a page. Each opens the case page.
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import Link from 'next/link';
 import { loadCases } from '../../../../features/support/case-load.ts';
 import {
@@ -29,17 +30,17 @@ function Row(props: { item: Case; t: Translate; locale: Locale }) {
   const when = (iso: string) => formatDate(new Date(iso), { locale, withTime: true });
   return (
     <tr className="border-t border-line">
-      <td className="p-2">{formatNumber(item.number, locale)}</td>
-      <td className="p-2">
+      <td>{formatNumber(item.number, locale)}</td>
+      <td>
         <Link className="underline" href={`/support/cases/${item.id}`}>
           <bdi>{item.title}</bdi>
         </Link>
       </td>
-      <td className="p-2">{t(`support.case.status.${item.status}`)}</td>
+      <td>{t(`support.case.status.${item.status}`)}</td>
       <td className={overdue(item) ? 'p-2 font-semibold text-danger-600' : 'p-2'}>
         {item.sla_due_at ? when(item.sla_due_at) : '—'}
       </td>
-      <td className="p-2">{when(item.created_at)}</td>
+      <td>{when(item.created_at)}</td>
     </tr>
   );
 }
@@ -48,12 +49,12 @@ function Table(props: { items: Case[]; t: Translate; locale: Locale }) {
   const { items, t } = props;
   if (items.length === 0) return <p>{t('support.cases.empty')}</p>;
   return (
-    <table className="w-full text-start text-sm">
+    <DataTable>
       <caption className="sr-only">{t('support.cases.caption')}</caption>
       <thead>
         <tr>
           {HEADINGS.map((key) => (
-            <th key={key} scope="col" className="p-2 text-start font-semibold">
+            <th key={key} scope="col">
               {t(key)}
             </th>
           ))}
@@ -64,7 +65,7 @@ function Table(props: { items: Case[]; t: Translate; locale: Locale }) {
           <Row key={item.id} item={item} t={t} locale={props.locale} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -99,7 +100,7 @@ export default async function CasesPage(props: {
     : null;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('support.cases.title')}</h1>
+      <h1>{t('support.cases.title')}</h1>
       <Filters status={status} t={t} />
       <Table items={page.items} t={t} locale={locale} />
       {older ? (

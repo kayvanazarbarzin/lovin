@@ -19,13 +19,14 @@ export function NurtureSummary({ program, t }: { program: NurtureProgram; t: Tra
 export function NurtureList({ programs, t }: { programs: NurtureProgram[]; t: Translate }) {
   return (
     <section className="flex flex-col gap-3" aria-labelledby="nurture-list">
-      <h2 id="nurture-list" className="text-lg font-semibold">
-        {t('nurture.list')}
-      </h2>
+      <h2 id="nurture-list">{t('nurture.list')}</h2>
       {programs.length ? (
         <ul className="flex flex-col gap-2">
           {programs.map((program) => (
-            <li key={program.id} className="rounded-control border border-line p-3 text-sm">
+            <li
+              key={program.id}
+              className="rounded-control border border-line bg-surface p-3 text-sm"
+            >
               <a
                 className="font-semibold underline"
                 href={`/marketing/nurture/${program.id}`}

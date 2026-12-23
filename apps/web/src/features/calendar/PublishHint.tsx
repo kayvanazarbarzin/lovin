@@ -42,7 +42,7 @@ function ChannelLinks({ data, t, hrefOf }: HintProps) {
           key={channel}
           href={hrefOf(channel)}
           aria-current={channel === data.channel ? 'page' : undefined}
-          className={`rounded-control border border-line px-2 py-1 text-sm ${channel === data.channel ? 'bg-brand-600 text-white' : ''}`}
+          className={`rounded-control border border-line px-2 py-1 text-sm ${channel === data.channel ? 'bg-brand-600 text-white' : 'hover:bg-subtle'}`}
         >
           {t(`channels.provider.${channel}` as MessageKey)}
         </a>
@@ -73,11 +73,9 @@ export function PublishHint(props: HintProps) {
   return (
     <section
       aria-labelledby="publish-hint"
-      className="flex flex-col gap-3 rounded-control border border-line p-4"
+      className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >
-      <h2 id="publish-hint" className="font-semibold">
-        {t('calendar.publishHint.title')}
-      </h2>
+      <h2 id="publish-hint">{t('calendar.publishHint.title')}</h2>
       <ChannelLinks {...props} />
       {data.reason === 'not_enough_data' && (
         <p role="note">

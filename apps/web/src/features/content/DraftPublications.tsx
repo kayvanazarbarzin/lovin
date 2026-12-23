@@ -61,9 +61,7 @@ export function DraftPublications(props: DraftPublicationsProps) {
   const names = new Map(accounts.map((account) => [account.id, account.display_name]));
   return (
     <section aria-labelledby="draft-publications" className="flex flex-col gap-3">
-      <h2 id="draft-publications" className="text-lg font-semibold">
-        {t('publication.title')}
-      </h2>
+      <h2 id="draft-publications">{t('publication.title')}</h2>
       <NewTarget {...props} onNotice={setNotice} />
       <p role="status" aria-live="polite">
         {notice}

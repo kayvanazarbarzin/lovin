@@ -2,7 +2,7 @@
 // Queues on the call-center admin page (T-582): each PBX queue with the skill it needs, the
 // members the gateway applied and its sync state; one form defines a queue or changes its skill.
 import { formatDate, formatNumber } from '@lavin/i18n';
-import { Button, Input } from '@lavin/ui';
+import { Bidi, Button, DataTable, Input } from '@lavin/ui';
 import { useState, useTransition, type FormEvent } from 'react';
 import { saveQueue } from '../../app/(app)/admin/cti/queues/actions.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
@@ -39,14 +39,14 @@ function QueueRow(props: { queue: AdminQueue; connection: string; onEdit: () => 
     .join('، ');
   return (
     <tr className="border-t border-line align-top">
-      <td dir="ltr" className="text-start font-mono">
-        {queue.name}
+      <td className="font-mono">
+        <Bidi dir="ltr">{queue.name}</Bidi>
       </td>
       <td>
         <bdi>{props.connection}</bdi>
       </td>
-      <td dir="ltr" className="text-start font-mono">
-        {queue.skill}
+      <td className="font-mono">
+        <Bidi dir="ltr">{queue.skill}</Bidi>
       </td>
       <td>
         {t(`cti.supervisor.syncStatus.${queue.sync_status}`)}
@@ -74,30 +74,28 @@ function QueueTable(props: {
   if (props.queues.length === 0) return <p>{t('cti.queues.empty')}</p>;
   const nameOf = (id: string) => props.connections.find((item) => item.id === id)?.name ?? id;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <caption className="sr-only">{t('cti.queues.queues')}</caption>
-        <thead>
-          <tr>
-            {HEADERS.map((key) => (
-              <th key={key} scope="col" className="text-start">
-                {t(key)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {props.queues.map((queue) => (
-            <QueueRow
-              key={queue.id}
-              queue={queue}
-              connection={nameOf(queue.connection_id)}
-              onEdit={() => props.onEdit(queue)}
-            />
+    <DataTable>
+      <caption className="sr-only">{t('cti.queues.queues')}</caption>
+      <thead>
+        <tr>
+          {HEADERS.map((key) => (
+            <th key={key} scope="col">
+              {t(key)}
+            </th>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </tr>
+      </thead>
+      <tbody>
+        {props.queues.map((queue) => (
+          <QueueRow
+            key={queue.id}
+            queue={queue}
+            connection={nameOf(queue.connection_id)}
+            onEdit={() => props.onEdit(queue)}
+          />
+        ))}
+      </tbody>
+    </DataTable>
   );
 }
 
@@ -191,9 +189,9 @@ function QueueForm(props: {
     <form
       onSubmit={submit}
       aria-label={title}
-      className="flex flex-col gap-3 rounded-control border border-line p-4"
+      className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >
-      <h3 className="font-semibold">{title}</h3>
+      <h3>{title}</h3>
       <QueueFields
         key={`${editing?.id ?? 'new'}-${saves}`}
         editing={editing}
@@ -219,9 +217,7 @@ export function QueueAdmin(props: { queues: AdminQueue[]; connections: Connectio
   const [editing, setEditing] = useState<AdminQueue | null>(null);
   return (
     <section aria-labelledby="queues" className="flex flex-col gap-3">
-      <h2 id="queues" className="text-lg font-semibold">
-        {t('cti.queues.queues')}
-      </h2>
+      <h2 id="queues">{t('cti.queues.queues')}</h2>
       <QueueTable queues={props.queues} connections={props.connections} onEdit={setEditing} />
       {props.connections.length === 0 ? (
         <p>{t('cti.queues.form.noConnection')}</p>

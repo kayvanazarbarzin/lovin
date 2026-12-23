@@ -16,7 +16,7 @@ export function EditorialKanban({ data }: { data: CalendarData }) {
           <section
             key={column.status}
             aria-labelledby={`stage-${column.status}`}
-            className="rounded-control border border-line p-2"
+            className="rounded-control border border-line bg-surface p-2"
           >
             <h2 id={`stage-${column.status}`} className="mb-2 text-sm font-semibold">
               {t(`calendar.status.${column.status}` as MessageKey)}

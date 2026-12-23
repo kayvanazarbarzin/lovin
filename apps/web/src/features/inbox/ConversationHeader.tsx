@@ -85,7 +85,7 @@ export function ConversationHeader(props: HeaderProps) {
   return (
     <header className="flex flex-col gap-3 border-b border-line pb-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">{providerLabel(conversation.provider, t)}</h2>
+        <h2>{providerLabel(conversation.provider, t)}</h2>
         {props.canAssign ? <AssignButtons {...props} /> : null}
       </div>
       <p className="flex flex-wrap gap-3 text-sm text-muted" data-testid="conversation-owner">

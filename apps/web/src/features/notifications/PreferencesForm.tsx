@@ -52,11 +52,9 @@ export function PreferencesForm({ initial }: { initial: Preference[] }) {
     <form
       action={action}
       aria-labelledby="notification-channels"
-      className="flex flex-col gap-3 rounded-card border border-line p-4"
+      className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >
-      <h2 id="notification-channels" className="text-lg font-semibold">
-        {t('notifications.preferences.title')}
-      </h2>
+      <h2 id="notification-channels">{t('notifications.preferences.title')}</h2>
       <p className="text-sm text-muted">{t('notifications.preferences.hint')}</p>
       <ChannelChoices initial={initial} />
       <Input

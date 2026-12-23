@@ -3,7 +3,7 @@
 // net total (the deal's amount), the VAT rate the organisation set and the total with tax. The API
 // prices every line and checks the scope and the version; without `crm.deal.edit` they are read-only.
 import { formatNumber, type MessageKey } from '@lavin/i18n';
-import { Button } from '@lavin/ui';
+import { Button, DataTable } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { saveDealLines } from '../../app/(app)/crm/deals/line-actions.ts';
@@ -73,6 +73,7 @@ function LineField({
       className={CELL_INPUT}
       value={row[name]}
       inputMode="decimal"
+      autoComplete="off"
       dir="ltr"
       maxLength={20}
       aria-label={t(label, { name: row.name })}
@@ -84,7 +85,7 @@ function LineField({
 function RemoveCell({ lines, index }: CellProps) {
   const t = useT();
   return (
-    <td className="p-2">
+    <td>
       <Button
         type="button"
         size="sm"
@@ -104,7 +105,7 @@ function LineCells(props: CellProps) {
   const amount = (value: number | null) => (value === null ? '—' : formatNumber(value, locale));
   return (
     <tr className="border-b border-line">
-      <td className="p-2">
+      <td>
         <bdi>{row.name}</bdi>
         {row.code ? (
           <span className="ms-2 text-xs text-muted" dir="ltr">
@@ -112,19 +113,17 @@ function LineCells(props: CellProps) {
           </span>
         ) : null}
       </td>
-      <td className="p-2">
+      <td>
         <LineField {...props} name="quantity" />
       </td>
-      <td className="p-2">
+      <td>
         <bdi>{row.unit ?? '—'}</bdi>
       </td>
-      <td className="p-2">{amount(row.unit_price)}</td>
-      <td className="p-2">
+      <td>{amount(row.unit_price)}</td>
+      <td>
         <LineField {...props} name="discount" />
       </td>
-      <td className="p-2" data-testid="deal-line-net">
-        {amount(savedNet(props.lines.saved, row))}
-      </td>
+      <td data-testid="deal-line-net">{amount(savedNet(props.lines.saved, row))}</td>
       {props.editable ? <RemoveCell {...props} /> : null}
     </tr>
   );
@@ -143,16 +142,16 @@ function LineTable({ lines, editable }: { lines: Lines; editable: boolean }) {
   const t = useT();
   if (lines.rows.length === 0) return <p className="text-sm text-muted">{t('dealLines.none')}</p>;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t('dealLines.title')}</caption>
       <thead>
         <tr className="border-b border-line">
           {HEADS.map((key) => (
-            <th key={key} className="p-2 text-start">
+            <th scope="col" key={key}>
               {t(key)}
             </th>
           ))}
-          {editable ? <th className="p-2 text-start">{t('dealLines.column.actions')}</th> : null}
+          {editable ? <th scope="col">{t('dealLines.column.actions')}</th> : null}
         </tr>
       </thead>
       <tbody>
@@ -160,7 +159,7 @@ function LineTable({ lines, editable }: { lines: Lines; editable: boolean }) {
           <LineCells key={row.product_id} lines={lines} index={index} editable={editable} />
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -212,9 +211,7 @@ export function DealLinesSection({ view, editable }: { view: DealLines; editable
       aria-labelledby="deal-lines-title"
       className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >
-      <h2 id="deal-lines-title" className="font-semibold">
-        {t('dealLines.title')}
-      </h2>
+      <h2 id="deal-lines-title">{t('dealLines.title')}</h2>
       <p className="text-sm text-muted">{t('dealLines.intro')}</p>
       {editable ? (
         <ProductPicker

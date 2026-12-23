@@ -62,11 +62,9 @@ export function IdeaBatch(props: BatchProps) {
   return (
     <section
       aria-labelledby="idea-batch"
-      className="flex flex-col gap-2 rounded-control border border-line p-3"
+      className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3"
     >
-      <h2 id="idea-batch" className="text-base font-semibold">
-        {t('idea.batch.title')}
-      </h2>
+      <h2 id="idea-batch">{t('idea.batch.title')}</h2>
       <p className="text-sm text-muted">{t('idea.batch.hint')}</p>
       {campaigns.length === 0 ? <p className="text-sm">{t('idea.batch.noCampaigns')}</p> : null}
       <div className="flex flex-wrap items-end gap-3">

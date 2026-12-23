@@ -21,7 +21,7 @@ export default async function NewUserPage() {
         <a href="/admin/users" className="text-sm text-brand-700 underline">
           {t('users.back')}
         </a>
-        <h1 className="text-xl font-semibold">{t('users.new.title')}</h1>
+        <h1>{t('users.new.title')}</h1>
         <p className="text-sm text-muted">{t('users.new.intro')}</p>
       </header>
       <NewUserForm />

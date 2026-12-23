@@ -84,9 +84,7 @@ export function TaskComments(props: {
   const t = useT();
   return (
     <section aria-labelledby="task-comments" className="flex flex-col gap-3">
-      <h2 id="task-comments" className="font-semibold">
-        {t('tasks.comments.title')}
-      </h2>
+      <h2 id="task-comments">{t('tasks.comments.title')}</h2>
       {props.comments.length ? (
         <ul className="flex flex-col gap-2">
           {props.comments.map((comment) => (

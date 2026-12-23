@@ -43,7 +43,7 @@ export default async function NotificationsPage(props: {
   if (!items || !preferences) return <Forbidden title="notifications.title" />;
   return (
     <main className="flex max-w-3xl flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('notifications.title')}</h1>
+      <h1>{t('notifications.title')}</h1>
       <Filters filter={filter} t={t} />
       <NotificationList initial={items} filter={filter} />
       <PreferencesForm initial={preferences} />

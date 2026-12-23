@@ -11,6 +11,7 @@ import { saveTranscript } from '../../app/(app)/content/transcripts/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
 import { problemKey } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
+import { useUnsavedWarning } from '../shell/useUnsaved.ts';
 import { TextArea } from './TextArea.tsx';
 import { TRANSCRIPT_PROBLEMS, TranscriptActions } from './TranscriptActions.tsx';
 import {
@@ -101,6 +102,7 @@ function useSegments(props: SegmentsFormProps) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [shown, setShown] = useState(props.version);
+  useUnsavedWarning(JSON.stringify(segments) !== JSON.stringify(props.segments));
   if (shown !== props.version) {
     // The saved version came back (router.refresh): show its redacted text and keep the notice,
     // which a remount would wipe before a screen reader announces it.

@@ -71,7 +71,7 @@ function NewWorkspace({ units }: { units: WorkspacesViewProps['units'] }) {
 
 function WorkspaceItem({ workspace }: { workspace: Workspace }) {
   return (
-    <li className="rounded-control border border-line p-3">
+    <li className="rounded-control border border-line bg-surface p-3">
       <a
         href={`/marketing/workspaces/${workspace.id}`}
         className="font-semibold text-brand-700 underline"

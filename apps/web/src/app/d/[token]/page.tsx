@@ -35,7 +35,7 @@ export default async function CustomerDocumentPage({ params }: Props) {
   const t = await getT();
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-4 p-6">
-      <h1 className="text-2xl font-bold">{t('documentLink.title')}</h1>
+      <h1>{t('documentLink.title')}</h1>
       {status === 200 ? (
         <>
           <p>{t('documentLink.intro')}</p>

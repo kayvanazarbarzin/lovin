@@ -2,6 +2,7 @@
 // Import of a suite's next version from a CSV or JSON file (T-410, PRD EVL-001). The whole file is
 // refused when one row is wrong; the API's row errors are listed with their row and column.
 import { formatNumber } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { importCases } from '../../app/(app)/eval/actions.ts';
@@ -16,29 +17,29 @@ function RowErrors({ rows }: { rows: RowError[] }) {
   const t = useT();
   const locale = useLocale();
   return (
-    <table className="w-full text-sm md:col-span-2" data-testid="row-errors">
+    <DataTable className="md:col-span-2" data-testid="row-errors">
       <caption className="text-start font-semibold text-danger-600">
         {t('eval.import.rowErrors')}
       </caption>
       <thead>
         <tr className="border-b border-line">
-          <th className="p-2 text-start">{t('eval.import.row')}</th>
-          <th className="p-2 text-start">{t('eval.import.column')}</th>
-          <th className="p-2 text-start">{t('eval.import.problem')}</th>
+          <th scope="col">{t('eval.import.row')}</th>
+          <th scope="col">{t('eval.import.column')}</th>
+          <th scope="col">{t('eval.import.problem')}</th>
         </tr>
       </thead>
       <tbody>
         {rows.map((row) => (
           <tr key={`${row.row}:${row.column}:${row.code}`} className="border-b border-line">
-            <td className="p-2">{formatNumber(row.row, locale)}</td>
-            <td className="p-2">
+            <td>{formatNumber(row.row, locale)}</td>
+            <td>
               <bdi dir="ltr">{row.column}</bdi>
             </td>
-            <td className="p-2">{rowErrorText(row.code, t)}</td>
+            <td>{rowErrorText(row.code, t)}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 

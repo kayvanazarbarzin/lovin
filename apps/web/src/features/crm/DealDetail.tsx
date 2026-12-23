@@ -26,7 +26,7 @@ export function DealHeader({ deal, t }: { deal: Deal; t: Translate }) {
       >
         {t('crm.deals.back')}
       </a>
-      <h1 className="text-xl font-semibold">
+      <h1>
         <bdi>{deal.title ?? '—'}</bdi>
       </h1>
     </header>

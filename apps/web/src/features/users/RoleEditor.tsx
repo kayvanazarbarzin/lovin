@@ -51,9 +51,7 @@ function PendingChange(props: {
       aria-labelledby="pending-title"
       className="flex flex-col gap-2 rounded-control border border-warning-600 p-4"
     >
-      <h2 id="pending-title" className="font-semibold">
-        {t('users.pending.title')}
-      </h2>
+      <h2 id="pending-title">{t('users.pending.title')}</h2>
       <p className="text-sm text-muted">
         {t('users.pending.by', { name: props.requester, time: when })}
       </p>

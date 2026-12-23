@@ -8,6 +8,8 @@ import {
   Bidi,
   Button,
   Calendar,
+  ConfirmButton,
+  DataTable,
   eventsOn,
   Input,
   JalaliDatePicker,
@@ -184,5 +186,37 @@ describe('task form', () => {
     expect(html).toContain('type="checkbox"');
     expect(html).toContain('Too small');
     expect(html).toContain('ثبت و انتقال');
+  });
+});
+
+describe('shared interface rules (T-607)', () => {
+  it('a code field is not spell-checked and no field invites a password manager', () => {
+    const code = renderToStaticMarkup(<Input label="کلید" dir="ltr" />);
+    expect(code).toContain('spellCheck="false"');
+    expect(code).toContain('autoComplete="off"');
+    const phone = renderToStaticMarkup(<Input label="تلفن" autoComplete="tel" />);
+    expect(phone).toContain('autoComplete="tel"');
+    expect(phone).not.toContain('spellCheck');
+  });
+
+  it('a hand-written table scrolls inside its own frame', () => {
+    const html = renderToStaticMarkup(<DataTable data-testid="rows" />);
+    expect(html).toMatch(
+      /^<div class="relative overflow-x-auto[^"]*"><table[^>]*data-testid="rows"/u,
+    );
+  });
+
+  it('a destructive button opens a dialog and does nothing by itself', () => {
+    const html = renderToStaticMarkup(
+      <ConfirmButton
+        question="حذف شود؟"
+        consequence="برنمی‌گردد."
+        action="حذف"
+        onConfirm={() => undefined}
+      />,
+    );
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toContain('>حذف</button>');
+    expect(html).not.toContain('حذف شود؟');
   });
 });

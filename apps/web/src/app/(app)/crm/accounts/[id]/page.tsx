@@ -31,9 +31,7 @@ async function AccountContacts(props: {
   if (!page) return null;
   return (
     <section aria-labelledby="contacts-title" className="flex flex-col gap-3">
-      <h2 id="contacts-title" className="font-semibold">
-        {t('crm.accountContacts')}
-      </h2>
+      <h2 id="contacts-title">{t('crm.accountContacts')}</h2>
       <RecordTable
         kind="contacts"
         records={page.items}

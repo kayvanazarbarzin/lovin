@@ -1,6 +1,7 @@
 'use client';
 // A suite's immutable versions (T-410) and the cases of the one chosen with `?version=`.
 import { formatNumber } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { questionOf, type Case, type SuiteVersion } from './eval-model.ts';
 
@@ -14,35 +15,29 @@ export interface SuiteVersionsProps {
 function CaseTable({ cases, version }: { cases: Case[]; version: number }) {
   const t = useT();
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="text-start font-semibold">{t('eval.case.list', { version })}</caption>
       <thead>
         <tr className="border-b border-line">
-          <th className="p-2 text-start">{t('eval.case.key')}</th>
-          <th className="p-2 text-start">{t('eval.case.category')}</th>
-          <th className="p-2 text-start">{t('eval.case.question')}</th>
-          <th className="p-2 text-start">{t('eval.case.expected')}</th>
+          <th scope="col">{t('eval.case.key')}</th>
+          <th scope="col">{t('eval.case.category')}</th>
+          <th scope="col">{t('eval.case.question')}</th>
+          <th scope="col">{t('eval.case.expected')}</th>
         </tr>
       </thead>
       <tbody>
         {cases.map((item) => (
           <tr key={item.key} className="border-b border-line align-top">
-            <td className="p-2">
+            <td>
               <bdi dir="ltr">{item.key}</bdi>
             </td>
-            <td className="p-2" dir="auto">
-              {item.category}
-            </td>
-            <td className="p-2" dir="auto">
-              {questionOf(item.turns)}
-            </td>
-            <td className="p-2" dir="auto">
-              {item.expected}
-            </td>
+            <td dir="auto">{item.category}</td>
+            <td dir="auto">{questionOf(item.turns)}</td>
+            <td dir="auto">{item.expected}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -52,9 +47,7 @@ export function SuiteVersions(props: SuiteVersionsProps) {
   if (props.versions.length === 0) return <p>{t('eval.version.empty')}</p>;
   return (
     <section className="flex flex-col gap-3" aria-labelledby="eval-versions">
-      <h2 id="eval-versions" className="text-lg font-semibold">
-        {t('eval.version.title')}
-      </h2>
+      <h2 id="eval-versions">{t('eval.version.title')}</h2>
       <ul className="flex flex-wrap gap-2">
         {props.versions.map((version) => (
           <li key={version.number}>

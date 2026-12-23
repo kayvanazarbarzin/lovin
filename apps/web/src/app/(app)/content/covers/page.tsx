@@ -25,7 +25,7 @@ export default async function CoversPage() {
   const templateList = ((await templates.json()) as { items: Template[] }).items;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('cover.title')}</h1>
+      <h1>{t('cover.title')}</h1>
       <p className="text-sm">{t('cover.intro')}</p>
       <CoverEditor backgrounds={backgrounds} templates={templateList} />
     </main>

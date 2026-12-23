@@ -200,3 +200,15 @@ export async function untilHydrated(locator: Locator) {
     );
   await expect.poll(hydratedElement, { timeout: 60_000 }).toBe(true);
 }
+
+/** Answers the question a destructive button asks first (T-607): `action` names the button in it. */
+export async function confirmAction(page: Page, action: string) {
+  await page.getByRole('dialog').getByRole('button', { name: action, exact: true }).click();
+}
+
+/** Opens a closed group of the side navigation (T-607). */
+export async function openNavGroup(page: Page, name: string) {
+  const title = page.getByRole('navigation').locator('summary', { hasText: name });
+  if (!(await title.evaluate((node) => (node.parentElement as HTMLDetailsElement).open)))
+    await title.click();
+}

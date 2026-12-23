@@ -32,7 +32,7 @@ export default async function MergeLeadPage(props: {
         <a href={`/crm/leads/${id}`} className="text-sm text-brand-700 underline">
           {t('crm.leads.back')}
         </a>
-        <h1 className="text-xl font-semibold">{t('crm.merge.title')}</h1>
+        <h1>{t('crm.merge.title')}</h1>
       </header>
       <MergeForm kept={kept} duplicate={duplicate} />
     </main>

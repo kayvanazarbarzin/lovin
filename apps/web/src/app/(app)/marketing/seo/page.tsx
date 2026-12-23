@@ -36,12 +36,10 @@ export default async function SeoPage() {
     : t('seo.never');
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('seo.title')}</h1>
+      <h1>{t('seo.title')}</h1>
       {report ? (
         <section className="flex flex-col gap-3" aria-labelledby="seo-pages">
-          <h2 id="seo-pages" className="text-lg font-semibold">
-            {t('seo.pages')}
-          </h2>
+          <h2 id="seo-pages">{t('seo.pages')}</h2>
           <p className="text-sm">{t('seo.note')}</p>
           <div className="flex flex-wrap items-end gap-3">
             <p className="text-sm">{at}</p>

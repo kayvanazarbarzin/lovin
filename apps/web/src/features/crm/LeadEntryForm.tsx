@@ -108,7 +108,7 @@ export function LeadEntryForm({ accounts }: { accounts: Option[] }) {
         void submit(entry);
       }}
     >
-      <h2 className="font-semibold">{t('crm.leads.create')}</h2>
+      <h2>{t('crm.leads.create')}</h2>
       <EntryFields entry={entry} setEntry={setEntry} accounts={accounts} />
       <Notice message={message} />
       <div>

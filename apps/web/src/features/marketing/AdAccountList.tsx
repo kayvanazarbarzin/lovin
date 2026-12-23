@@ -90,7 +90,7 @@ function AccountItem(props: Props & { account: AdAccount }) {
   const template = props.templates.find((item) => item.platform === account.platform);
   const campaignName = (id: string) => props.campaigns.find((item) => item.id === id)?.name ?? id;
   return (
-    <li className="flex flex-col gap-2 rounded-control border border-line p-3">
+    <li className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3">
       <p>
         <span className="font-semibold" dir="auto">
           {account.name}
@@ -102,7 +102,7 @@ function AccountItem(props: Props & { account: AdAccount }) {
         <ul className="list-disc ps-5 text-sm">
           {account.ad_sets.map((set) => (
             <li key={set.id}>
-              <span dir="ltr">{set.external_id}</span> — <span dir="auto">{set.name}</span> →{' '}
+              <span dir="auto">{set.name}</span> (<bdi dir="ltr">{set.external_id}</bdi>):{' '}
               <span dir="auto">{campaignName(set.campaign_id)}</span>
             </li>
           ))}

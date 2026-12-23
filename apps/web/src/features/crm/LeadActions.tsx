@@ -212,9 +212,7 @@ export function LeadActions(props: ActionsProps) {
       aria-labelledby="lead-actions"
       className="flex max-w-xl flex-col gap-4 rounded-control border border-line bg-surface p-4"
     >
-      <h2 id="lead-actions" className="font-semibold">
-        {t('crm.lead.actions')}
-      </h2>
+      <h2 id="lead-actions">{t('crm.lead.actions')}</h2>
       {maskedName(props.lead) ? null : (
         // Keyed by the saved name: after a save the form starts again from the API's normalized name.
         <NamePart key={props.lead.full_name ?? ''} lead={props.lead} apply={run} busy={busy} />

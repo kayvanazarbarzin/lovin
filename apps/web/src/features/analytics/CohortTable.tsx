@@ -8,6 +8,7 @@ import {
   type Locale,
   type Translate,
 } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import { formatRate } from './dashboard-model.ts';
 import {
   cellHref,
@@ -81,29 +82,27 @@ export function CohortTable(props: View & { rows: CohortRow[] }) {
   if (!rows.length) return <p className="text-sm">{t('cohort.empty')}</p>;
   const money = rows.some((row) => row.revenue !== undefined);
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <caption className="sr-only">{t('cohort.title')}</caption>
-        <thead>
-          <tr className="border-b border-line">
-            <th className={cell}>{t('cohort.col.month')}</th>
-            <th className={cell}>{t('cohort.col.leads')}</th>
-            <th className={cell}>{t('cohort.col.converted')}</th>
-            <th className={cell}>{t('cohort.col.rate')}</th>
-            {money ? <th className={cell}>{t('cohort.col.revenue')}</th> : null}
-            {OFFSETS.map((offset) => (
-              <th key={offset} className={cell}>
-                {t('cohort.col.offset', { n: offsetLabel(offset) })}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <Row key={row.month} {...props} row={row} money={money} />
+    <DataTable>
+      <caption className="sr-only">{t('cohort.title')}</caption>
+      <thead>
+        <tr className="border-b border-line">
+          <th scope="col">{t('cohort.col.month')}</th>
+          <th scope="col">{t('cohort.col.leads')}</th>
+          <th scope="col">{t('cohort.col.converted')}</th>
+          <th scope="col">{t('cohort.col.rate')}</th>
+          {money ? <th scope="col">{t('cohort.col.revenue')}</th> : null}
+          {OFFSETS.map((offset) => (
+            <th scope="col" key={offset}>
+              {t('cohort.col.offset', { n: offsetLabel(offset) })}
+            </th>
           ))}
-        </tbody>
-      </table>
-    </div>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <Row key={row.month} {...props} row={row} money={money} />
+        ))}
+      </tbody>
+    </DataTable>
   );
 }

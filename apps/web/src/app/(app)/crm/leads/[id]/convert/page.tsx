@@ -25,7 +25,7 @@ function Header({ lead, t }: { lead: Lead; t: Translate }) {
       <a href={`/crm/leads/${lead.id}`} className="text-sm text-brand-700 underline">
         {t('crm.lead.convert.back')}
       </a>
-      <h1 className="text-xl font-semibold">{t('crm.lead.convert.title')}</h1>
+      <h1>{t('crm.lead.convert.title')}</h1>
     </header>
   );
 }

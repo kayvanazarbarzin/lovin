@@ -3,7 +3,7 @@
 // them, and the team's live calls with listen / whisper / barge. The API decides who may monitor
 // which call; the page shows the refusal it gets.
 import { formatDate, formatNumber } from '@lavin/i18n';
-import { Button } from '@lavin/ui';
+import { Button, DataTable } from '@lavin/ui';
 import { useState } from 'react';
 import { startMonitor } from '../../app/(app)/cti/supervisor/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
@@ -34,12 +34,12 @@ function QueueTable({ queues }: { queues: CallQueue[] }) {
   const locale = useLocale();
   if (queues.length === 0) return <p>{t('cti.supervisor.noQueues')}</p>;
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="sr-only">{t('cti.supervisor.queues')}</caption>
       <thead>
         <tr>
           {HEADERS.map((key) => (
-            <th key={key} scope="col" className="text-start">
+            <th key={key} scope="col">
               {t(key)}
             </th>
           ))}
@@ -62,7 +62,7 @@ function QueueTable({ queues }: { queues: CallQueue[] }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -127,9 +127,7 @@ function CallsSection({ calls }: { calls: ActiveCall[] }) {
   const { busy, notice, monitor } = useMonitor();
   return (
     <section aria-labelledby="calls" className="flex flex-col gap-2">
-      <h2 id="calls" className="text-lg font-semibold">
-        {t('cti.supervisor.calls')}
-      </h2>
+      <h2 id="calls">{t('cti.supervisor.calls')}</h2>
       {calls.length === 0 ? (
         <p>{t('cti.supervisor.noCalls')}</p>
       ) : (
@@ -157,9 +155,7 @@ export function SupervisorView(props: { calls: ActiveCall[]; queues: CallQueue[]
     <div className="flex flex-col gap-6">
       {props.queues ? (
         <section aria-labelledby="queues" className="flex flex-col gap-2">
-          <h2 id="queues" className="text-lg font-semibold">
-            {t('cti.supervisor.queues')}
-          </h2>
+          <h2 id="queues">{t('cti.supervisor.queues')}</h2>
           <QueueTable queues={props.queues} />
         </section>
       ) : null}

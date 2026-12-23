@@ -24,7 +24,7 @@ export function ActionItem({ action, busy, onDecide }: ActionItemProps) {
     <li
       data-testid="ai-action"
       data-status={action.status}
-      className="flex flex-col gap-2 rounded-control border border-line p-3 text-sm"
+      className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3 text-sm"
     >
       <p className="font-medium">{toolLabel(action.tool, t)}</p>
       <p dir="auto">{actionSummary(action)}</p>

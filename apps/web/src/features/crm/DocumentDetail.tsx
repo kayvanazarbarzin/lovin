@@ -1,6 +1,7 @@
 // Read-only parts of a quote or contract page (T-542): the header, the approval state of the
 // latest version, its text, and every version with its state and PDF (once rendered).
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import { StateText } from './DealDocuments.tsx';
 import type { DocumentVersion, SalesDocument } from './document-model.ts';
 
@@ -19,7 +20,7 @@ export function DocumentHeader({ document, dealId, t }: View & { document: Sales
       <a href={`/crm/deals/${dealId}`} className="text-sm text-brand-700 underline">
         {t('crm.documents.back')}
       </a>
-      <h1 className="text-xl font-semibold">
+      <h1>
         <bdi>{document.title}</bdi>
       </h1>
       <p className="text-sm text-muted">{t(`sale.template.${document.template_key}`)}</p>
@@ -30,9 +31,7 @@ export function DocumentHeader({ document, dealId, t }: View & { document: Sales
 export function DocumentStatus({ document, t, locale }: View & { document: SalesDocument }) {
   return (
     <section aria-labelledby="status-title" className="flex flex-col gap-2">
-      <h2 id="status-title" className="font-semibold">
-        {t('crm.document.stateTitle')}
-      </h2>
+      <h2 id="status-title">{t('crm.document.stateTitle')}</h2>
       <p>
         {t('crm.document.currentVersion', { version: formatNumber(document.version, locale) })}
         {' — '}
@@ -45,7 +44,7 @@ export function DocumentStatus({ document, t, locale }: View & { document: Sales
           percent: formatNumber(document.discount_percent, locale),
         })}
       </p>
-      <div className="flex flex-col gap-2 rounded-control border border-line p-3 text-sm">
+      <div className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3 text-sm">
         {document.paragraphs.map((paragraph, index) => (
           <p key={index} dir="auto" className="whitespace-pre-line">
             {paragraph}
@@ -59,15 +58,13 @@ export function DocumentStatus({ document, t, locale }: View & { document: Sales
 function VersionRow({ version, dealId, t, locale }: View & { version: DocumentVersion }) {
   return (
     <tr className="border-b border-line">
-      <td className="p-2">{formatNumber(version.version, locale)}</td>
-      <td className="p-2">
+      <td>{formatNumber(version.version, locale)}</td>
+      <td>
         <StateText state={version.state} t={t} />
       </td>
-      <td className="p-2">{formatNumber(version.discount_percent, locale)}</td>
-      <td className="p-2">
-        {formatDate(new Date(version.created_at), { locale, withTime: true })}
-      </td>
-      <td className="p-2">
+      <td>{formatNumber(version.discount_percent, locale)}</td>
+      <td>{formatDate(new Date(version.created_at), { locale, withTime: true })}</td>
+      <td>
         {version.pdf_ready ? (
           <a
             href={pdfHref(dealId, version)}
@@ -97,15 +94,13 @@ export function VersionHistory(props: View & { versions: DocumentVersion[] }) {
   const { t } = props;
   return (
     <section aria-labelledby="history-title" className="flex flex-col gap-2">
-      <h2 id="history-title" className="font-semibold">
-        {t('crm.document.history')}
-      </h2>
-      <table className="w-full text-sm">
+      <h2 id="history-title">{t('crm.document.history')}</h2>
+      <DataTable>
         <caption className="sr-only">{t('crm.document.history')}</caption>
         <thead>
           <tr className="border-b border-line">
             {HEADS.map((key) => (
-              <th key={key} className="p-2 text-start">
+              <th scope="col" key={key}>
                 {t(key)}
               </th>
             ))}
@@ -116,7 +111,7 @@ export function VersionHistory(props: View & { versions: DocumentVersion[] }) {
             <VersionRow key={version.version} {...props} version={version} />
           ))}
         </tbody>
-      </table>
+      </DataTable>
     </section>
   );
 }

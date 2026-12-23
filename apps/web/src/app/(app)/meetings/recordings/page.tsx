@@ -2,6 +2,7 @@
 // the caller's meeting.recording.view scope, newest first, with when each is removed. A download
 // goes through this app's relay route; the API decrypts the file and records every download.
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import Link from 'next/link';
 import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
 import { getLocale, getT } from '../../../../lib/locale.ts';
@@ -35,15 +36,11 @@ function Row(props: { item: MeetingRecording; t: Translate; locale: Locale }) {
   const when = (iso: string) => formatDate(new Date(iso), { locale, withTime: true });
   return (
     <tr className="border-t border-line">
-      <td className="p-2" dir="auto">
-        {item.meeting_title}
-      </td>
-      <td className="p-2">{when(item.recorded_at)}</td>
-      <td className="p-2">
-        {t('meetingRecording.megabytes', { size: megabytes(item.size_bytes, locale) })}
-      </td>
-      <td className="p-2">{formatDate(new Date(item.retain_until), { locale })}</td>
-      <td className="p-2">
+      <td dir="auto">{item.meeting_title}</td>
+      <td>{when(item.recorded_at)}</td>
+      <td>{t('meetingRecording.megabytes', { size: megabytes(item.size_bytes, locale) })}</td>
+      <td>{formatDate(new Date(item.retain_until), { locale })}</td>
+      <td>
         <a className="underline" href={`/meetings/recordings/${item.id}/file`} download>
           {t('meetingRecording.download')}
         </a>
@@ -57,12 +54,12 @@ async function Table({ items, older }: { items: MeetingRecording[]; older: strin
   if (items.length === 0) return <p>{t('meetingRecording.empty')}</p>;
   return (
     <>
-      <table className="w-full text-start text-sm">
+      <DataTable>
         <caption className="sr-only">{t('meetingRecording.caption')}</caption>
         <thead>
           <tr>
             {HEADINGS.map((key) => (
-              <th key={key} scope="col" className="p-2 text-start font-semibold">
+              <th key={key} scope="col">
                 {t(key)}
               </th>
             ))}
@@ -73,7 +70,7 @@ async function Table({ items, older }: { items: MeetingRecording[]; older: strin
             <Row key={item.id} item={item} t={t} locale={locale} />
           ))}
         </tbody>
-      </table>
+      </DataTable>
       {older ? (
         <Link className="text-sm underline" href={older}>
           {t('meetingRecording.older')}
@@ -103,7 +100,7 @@ export default async function MeetingRecordingsPage(props: {
     : null;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('meetingRecording.title')}</h1>
+      <h1>{t('meetingRecording.title')}</h1>
       {page === null ? (
         <p>{t('meetingRecording.off')}</p>
       ) : (

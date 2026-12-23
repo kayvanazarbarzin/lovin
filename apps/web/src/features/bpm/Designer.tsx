@@ -38,6 +38,7 @@ function Toolbar({ state }: { state: ReturnType<typeof useDesigner> }) {
       ))}
       <Button
         size="sm"
+        variant="secondary"
         className="ms-auto"
         disabled={state.problems.length > 0}
         onClick={exportXml}
@@ -63,10 +64,40 @@ function Status({ problems }: { problems: string[] }) {
   );
 }
 
+function Canvas({ state }: { state: ReturnType<typeof useDesigner> }) {
+  const t = useT();
+  return (
+    <div dir="ltr" className="flex-1 max-md:h-[60vh] max-md:flex-none">
+      <ReactFlow
+        ariaLabelConfig={{
+          'controls.ariaLabel': t('bpm.designer.controls'),
+          'controls.zoomIn.ariaLabel': t('bpm.designer.zoomIn'),
+          'controls.zoomOut.ariaLabel': t('bpm.designer.zoomOut'),
+          'controls.fitView.ariaLabel': t('bpm.designer.fitView'),
+          'controls.interactive.ariaLabel': t('bpm.designer.lock'),
+        }}
+        nodes={state.nodes}
+        edges={state.edges}
+        onNodesChange={state.onNodesChange}
+        onEdgesChange={state.onEdgesChange}
+        onConnect={state.connect}
+        onNodeClick={(_event, node) => state.select({ type: 'node', id: node.id })}
+        onEdgeClick={(_event, edge) => state.select({ type: 'edge', id: edge.id })}
+        onPaneClick={() => state.select(null)}
+        fitView
+      >
+        <Background />
+        <Controls />
+      </ReactFlow>
+    </div>
+  );
+}
+
 const bpmnSource = (design: Design): WorkflowSource => ({
   key: design.key,
   kind: 'bpmn',
   xml: () => toBpmnXml(design, { draft: true }),
+  design,
   samples: '{"approved":true}',
 });
 
@@ -74,7 +105,7 @@ const bpmnSource = (design: Design): WorkflowSource => ({
 export function Designer({ initial, canSubmit }: { initial: Design; canSubmit: boolean }) {
   const state = useDesigner(initial);
   return (
-    <div className="flex h-[70vh] overflow-hidden rounded-control border border-line">
+    <div className="flex overflow-hidden rounded-control border border-line max-md:flex-col md:h-[70vh]">
       <div className="flex flex-1 flex-col">
         <Toolbar state={state} />
         <WorkflowActions
@@ -83,22 +114,7 @@ export function Designer({ initial, canSubmit }: { initial: Design; canSubmit: b
           canSubmit={canSubmit}
           hasProblems={state.problems.length > 0}
         />
-        <div dir="ltr" className="flex-1">
-          <ReactFlow
-            nodes={state.nodes}
-            edges={state.edges}
-            onNodesChange={state.onNodesChange}
-            onEdgesChange={state.onEdgesChange}
-            onConnect={state.connect}
-            onNodeClick={(_event, node) => state.select({ type: 'node', id: node.id })}
-            onEdgeClick={(_event, edge) => state.select({ type: 'edge', id: edge.id })}
-            onPaneClick={() => state.select(null)}
-            fitView
-          >
-            <Background />
-            <Controls />
-          </ReactFlow>
-        </div>
+        <Canvas state={state} />
         <Status problems={state.problems} />
       </div>
       <PropertiesPanel

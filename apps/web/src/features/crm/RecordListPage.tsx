@@ -3,6 +3,7 @@
 // tier, industry and province and show the list labels (T-536), and by customer group with
 // `crm.group.view` (T-537). The create link follows the grant.
 import type { Locale, Translate } from '@lavin/i18n';
+import { Button } from '@lavin/ui';
 import type { ReactNode } from 'react';
 import type { Session } from '../../lib/auth/store.ts';
 import { UUID } from '../../lib/api-call.ts';
@@ -63,20 +64,22 @@ function SearchForm(props: { filter: Filter; t: Translate; children?: ReactNode 
       <label className="flex flex-col gap-1 text-sm font-medium">
         {t('crm.search')}
         <input
+          type="search"
           name="q"
+          autoComplete="off"
           defaultValue={filter.q}
-          className="rounded-control border border-line p-2"
+          className="h-10 rounded-control border border-line px-3 text-sm"
         />
       </label>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex h-10 items-center gap-2 text-sm">
         <input type="checkbox" name="mine" value="1" defaultChecked={filter.mine} />
         {t('crm.mine')}
       </label>
       {props.children}
       {filter.accountId ? <input type="hidden" name="account" value={filter.accountId} /> : null}
-      <button type="submit" className="rounded-control border border-line px-3 py-2 text-sm">
+      <Button type="submit" variant="secondary">
         {t('crm.searchButton')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -107,7 +110,7 @@ function ListHeader(props: { kind: CrmKind; canCreate: boolean; t: Translate }) 
   const { kind, t } = props;
   return (
     <header className="flex flex-wrap items-center justify-between gap-2">
-      <h1 className="text-xl font-semibold">{t(`crm.${kind}.title`)}</h1>
+      <h1>{t(`crm.${kind}.title`)}</h1>
       <div className="flex flex-wrap gap-4">
         {kind === 'accounts' ? (
           <a href="/crm/accounts/problems" className="text-brand-700 underline">

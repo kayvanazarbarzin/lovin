@@ -11,7 +11,9 @@ export const dynamic = 'force-dynamic';
 async function refusal(response: Response) {
   if (response.status === 403) return 'common.forbidden' as const;
   const body = (await response.json().catch(() => ({}))) as { code?: unknown };
-  return body.code === 'FEATURE_DISABLED' ? ('adConnectors.featureOff' as const) : ('common.error' as const);
+  return body.code === 'FEATURE_DISABLED'
+    ? ('adConnectors.featureOff' as const)
+    : ('common.error' as const);
 }
 
 export default async function AdConnectorsPage() {
@@ -20,7 +22,7 @@ export default async function AdConnectorsPage() {
   const response = await apiFetch(session, '/marketing/ad-connectors');
   const header = (
     <header className="flex flex-col gap-1">
-      <h1 className="text-xl font-semibold">{t('adConnectors.title')}</h1>
+      <h1>{t('adConnectors.title')}</h1>
       <p className="text-sm text-muted">{t('adConnectors.intro')}</p>
     </header>
   );

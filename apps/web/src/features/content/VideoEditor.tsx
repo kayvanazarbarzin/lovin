@@ -9,6 +9,7 @@ import { saveVideoProject } from '../../app/(app)/content/videos/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
+import { useUnsavedWarning } from '../shell/useUnsaved.ts';
 import type { Asset } from './asset-model.ts';
 import { RENDER_PROBLEMS, VideoRenders } from './VideoRenders.tsx';
 import { VideoTrack } from './VideoTrack.tsx';
@@ -43,6 +44,7 @@ function useEditor(project: VideoProject) {
     tracks: editTracks(project.timeline, locale),
   }));
   const [saved, setSaved] = useState({ version: project.version, dirty: false });
+  useUnsavedWarning(saved.dirty);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const update = (patch: Partial<Form>) => {

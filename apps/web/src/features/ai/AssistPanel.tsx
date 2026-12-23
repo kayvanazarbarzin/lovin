@@ -26,9 +26,7 @@ export function AssistPanel(props: AssistPanelProps) {
       aria-labelledby="assist-title"
       className="flex flex-col gap-4 rounded-control border border-line bg-surface p-4"
     >
-      <h2 id="assist-title" className="font-semibold">
-        {t('ai.assist.title')}
-      </h2>
+      <h2 id="assist-title">{t('ai.assist.title')}</h2>
       {props.canChat ? (
         <Insights
           conversationId={props.conversationId}

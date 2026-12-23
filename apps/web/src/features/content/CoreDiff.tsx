@@ -96,9 +96,7 @@ export function CoreDiff({ versions }: { versions: CoreVersion[] }) {
   const diffs = before && after ? diffSections(before.sections, after.sections) : [];
   return (
     <section aria-labelledby={titleId} data-testid="core-diff" className="flex flex-col gap-3">
-      <h2 id={titleId} className="font-semibold">
-        {t('brand.diff.title')}
-      </h2>
+      <h2 id={titleId}>{t('brand.diff.title')}</h2>
       <Pickers versions={versions} pair={pair} onChange={setPair} />
       {diffs.length === 0 ? (
         <p className="text-sm text-muted">{t('brand.diff.none')}</p>

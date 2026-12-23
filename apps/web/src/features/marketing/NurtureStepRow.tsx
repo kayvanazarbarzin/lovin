@@ -117,7 +117,7 @@ export function NurtureStepRow(props: StepRowProps) {
   const id = `nurture-step-${index}`;
   return (
     <fieldset
-      className="grid gap-3 rounded-control border border-line p-3 md:grid-cols-2"
+      className="grid gap-3 rounded-control border border-line bg-surface p-3 md:grid-cols-2"
       aria-labelledby={id}
     >
       <legend id={id} className="text-sm font-semibold">

@@ -53,8 +53,8 @@ function Keywords({ page, mapping, canEdit, t }: PageProps) {
 function PageItem({ page, mapping, canEdit, t }: PageProps) {
   const id = `seo-${page.lead_form_id}`;
   return (
-    <li className="flex flex-col gap-2 rounded-control border border-line p-3">
-      <h3 id={id} className="font-semibold" dir="auto">
+    <li className="flex flex-col gap-2 rounded-control border border-line bg-surface p-3">
+      <h3 id={id} dir="auto">
         {page.title}
       </h3>
       <p className="text-sm">

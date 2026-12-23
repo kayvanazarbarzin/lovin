@@ -29,9 +29,7 @@ function Calendars({
   const first = WEEKDAY[weekOrder(view.week_start)[0] ?? 6] ?? 'organization.weekday.6';
   return (
     <section aria-labelledby="calendars-title" className="flex flex-col gap-3">
-      <h2 id="calendars-title" className="text-lg font-semibold">
-        {t('organization.calendars')}
-      </h2>
+      <h2 id="calendars-title">{t('organization.calendars')}</h2>
       <p className="text-sm text-muted">{t('organization.calendarsHint')}</p>
       <p className="text-sm">
         {t('organization.weekStart', { day: t(first) })} ·{' '}
@@ -66,13 +64,11 @@ export default async function OrganizationPage() {
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold">{t('organization.title')}</h1>
+        <h1>{t('organization.title')}</h1>
         <p className="text-sm text-muted">{t('organization.intro')}</p>
       </header>
       <section aria-labelledby="units-title" className="flex flex-col gap-3">
-        <h2 id="units-title" className="text-lg font-semibold">
-          {t('organization.units')}
-        </h2>
+        <h2 id="units-title">{t('organization.units')}</h2>
         <UnitTree view={view} parentId={null} t={t} />
         {canEdit ? <StructureForms units={view.business_units} /> : null}
       </section>

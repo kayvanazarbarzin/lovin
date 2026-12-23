@@ -37,9 +37,7 @@ export function CampaignRevenue(props: { revenue: Revenue; t: Translate; locale:
     : t('analytics.campaignRevenue.never');
   return (
     <section aria-labelledby="campaign-revenue" className="flex flex-col gap-2">
-      <h2 id="campaign-revenue" className="text-base font-semibold">
-        {t('analytics.campaignRevenue')}
-      </h2>
+      <h2 id="campaign-revenue">{t('analytics.campaignRevenue')}</h2>
       <p className="text-sm text-muted">
         {t('analytics.campaignRevenue.note', {
           model: t(`attribution.model.${revenue.model}`),

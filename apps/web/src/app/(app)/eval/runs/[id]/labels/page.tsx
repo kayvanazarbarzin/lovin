@@ -22,7 +22,7 @@ export default async function LabelsPage({ params }: { params: Promise<{ id: str
   const queue = (await response.json()) as LabelQueue;
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('eval.label.title')}</h1>
+      <h1>{t('eval.label.title')}</h1>
       <a href={`/eval/runs/${id}`} className="text-sm underline">
         {t('eval.label.backToRun')}
       </a>

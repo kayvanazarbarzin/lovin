@@ -2,6 +2,7 @@
 // "new group" follows `crm.group.manage`. A group whose new version the worker has not applied
 // yet says so.
 import type { Locale, Translate } from '@lavin/i18n';
+import { DataTable } from '@lavin/ui';
 import { loadGroups } from '../../../../features/crm/group-load.ts';
 import type { CustomerGroup } from '../../../../features/crm/group-model.ts';
 import { Forbidden } from '../../../../features/shell/Forbidden.tsx';
@@ -16,33 +17,31 @@ function GroupTable(props: { groups: CustomerGroup[]; t: Translate; locale: Loca
   const { groups, t } = props;
   const count = new Intl.NumberFormat(props.locale);
   return (
-    <table className="w-full text-sm">
+    <DataTable>
       <caption className="text-start font-semibold">{t('crm.groups.title')}</caption>
       <thead>
         <tr className="border-b border-line">
-          <th className="p-2 text-start">{t('crm.group.name')}</th>
-          <th className="p-2 text-start">{t('crm.group.kind')}</th>
-          <th className="p-2 text-start">{t('crm.groups.members')}</th>
-          <th className="p-2 text-start">{t('crm.groups.status')}</th>
+          <th scope="col">{t('crm.group.name')}</th>
+          <th scope="col">{t('crm.group.kind')}</th>
+          <th scope="col">{t('crm.groups.members')}</th>
+          <th scope="col">{t('crm.groups.status')}</th>
         </tr>
       </thead>
       <tbody>
         {groups.map((group) => (
           <tr key={group.id} className="border-b border-line">
-            <td className="p-2">
+            <td>
               <a href={`/crm/groups/${group.id}`} className="text-brand-700 underline">
                 {group.name}
               </a>
             </td>
-            <td className="p-2">{t(`crm.group.kind.${group.kind}`)}</td>
-            <td className="p-2">{count.format(group.members ?? 0)}</td>
-            <td className="p-2">
-              {group.membership_current ? t('crm.group.current') : t('crm.group.updating')}
-            </td>
+            <td>{t(`crm.group.kind.${group.kind}`)}</td>
+            <td>{count.format(group.members ?? 0)}</td>
+            <td>{group.membership_current ? t('crm.group.current') : t('crm.group.updating')}</td>
           </tr>
         ))}
       </tbody>
-    </table>
+    </DataTable>
   );
 }
 
@@ -55,7 +54,7 @@ export default async function GroupsPage() {
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">{t('crm.groups.title')}</h1>
+        <h1>{t('crm.groups.title')}</h1>
         {canManage ? (
           <a href="/crm/groups/new" className="text-brand-700 underline">
             {t('crm.groups.new')}

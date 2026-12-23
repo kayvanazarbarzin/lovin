@@ -38,6 +38,7 @@ export function ExtensionsEditor({ connectionId }: { connectionId: string }) {
       <textarea
         id={id}
         dir="ltr"
+        spellCheck={false}
         rows={6}
         className="rounded-control border border-line bg-surface p-2 font-mono text-sm"
         value={value}

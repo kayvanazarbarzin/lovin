@@ -35,7 +35,7 @@ export default async function AssetTranscriptsPage({
   const me = await loadMe();
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('transcript.listTitle')}</h1>
+      <h1>{t('transcript.listTitle')}</h1>
       <p dir="auto">{title}</p>
       <TranscriptList
         assetId={id}

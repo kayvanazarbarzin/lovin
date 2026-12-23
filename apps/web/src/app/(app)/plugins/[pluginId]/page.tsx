@@ -16,7 +16,7 @@ export default async function PluginPage(props: { params: Promise<{ pluginId: st
   if (!frame) notFound();
   return (
     <main className="flex flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{frame.name}</h1>
+      <h1>{frame.name}</h1>
       <PluginFrame frame={frame} slot="nav.entry" record={null} size="page" />
     </main>
   );

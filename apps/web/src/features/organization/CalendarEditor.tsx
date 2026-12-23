@@ -8,6 +8,7 @@ import { useState, type FormEvent } from 'react';
 import { saveCalendar } from '../../app/(app)/admin/organization/actions.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { ActionStatus } from '../users/ActionStatus.tsx';
+import { useUnsavedValue } from '../shell/useUnsaved.ts';
 import {
   NEW_CALENDAR,
   WEEKDAY,
@@ -77,7 +78,7 @@ function HolidayList({ days, set }: { days: string[]; set: Set }) {
             aria-label={t('organization.holidayRemove', { date: shown(day) })}
             onClick={() => set({ holidays: days.filter((item) => item !== day) })}
           >
-            {shown(day)} ✕
+            {shown(day)} <span aria-hidden>×</span>
           </Button>
         </li>
       ))}
@@ -197,22 +198,24 @@ export function CalendarEditor(props: {
   const t = useT();
   const { calendar } = props;
   const [form, setForm] = useState<CalendarInput>(calendar ?? NEW_CALENDAR);
+  const markSaved = useUnsavedValue(form);
   const { busy, run, message } = useChange();
   const set: Set = (patch) => setForm({ ...form, ...patch });
   const save = (event: FormEvent) => {
     event.preventDefault();
-    const reset = () => (calendar ? undefined : setForm(NEW_CALENDAR));
-    run(
-      () => saveCalendar(calendar?.id ?? null, calendar?.version ?? 0, form),
-      'organization.done.saved',
-      reset,
-    );
+    const change = () => saveCalendar(calendar?.id ?? null, calendar?.version ?? 0, form);
+    const reset = () => (calendar ? markSaved() : setForm(NEW_CALENDAR));
+    run(change, 'organization.done.saved', reset);
   };
   const title = calendar
     ? `${calendar.name} · ${t('organization.version', { version: calendar.version })}`
     : t('organization.newCalendar');
   return (
-    <form onSubmit={save} aria-label={title} className="rounded-control border border-line p-4">
+    <form
+      onSubmit={save}
+      aria-label={title}
+      className="rounded-control border border-line bg-surface p-4"
+    >
       <fieldset disabled={!props.canEdit || busy} className="flex flex-col gap-3">
         <legend className="font-semibold">{title}</legend>
         <CalendarFields form={form} set={set} zone={props.zone} weekStart={props.weekStart} />

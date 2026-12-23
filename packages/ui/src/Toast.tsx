@@ -20,7 +20,7 @@ export function ToastProvider({
   return (
     <RadixToast.Provider swipeDirection={locale === 'fa' ? 'left' : 'right'}>
       {children}
-      <RadixToast.Viewport className="fixed bottom-4 end-4 z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none" />
+      <RadixToast.Viewport className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] end-4 z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2" />
     </RadixToast.Provider>
   );
 }
@@ -40,7 +40,7 @@ export function Toast({ title, description, tone = 'info', locale = 'fa', ...sta
     <RadixToast.Root
       type={tone === 'error' ? 'foreground' : 'background'}
       className={cx(
-        'relative rounded-control border-s-4 bg-surface p-4 pe-10 text-ink shadow-lg',
+        'relative rounded-control border-s-4 bg-surface p-4 pe-10 break-words text-ink shadow-lg',
         TONES[tone],
       )}
       {...state}
@@ -55,7 +55,7 @@ export function Toast({ title, description, tone = 'info', locale = 'fa', ...sta
         aria-label={t('toast.dismiss', {}, locale)}
         className={cx('absolute end-2 top-2 rounded px-2 text-muted hover:bg-subtle', FOCUS)}
       >
-        ×
+        <span aria-hidden>×</span>
       </RadixToast.Close>
     </RadixToast.Root>
   );

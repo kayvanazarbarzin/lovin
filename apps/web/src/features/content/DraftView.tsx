@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { rollbackDraft, saveDraftVersion } from '../../app/(app)/content/drafts/actions.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
+import { useUnsavedWarning } from '../shell/useUnsaved.ts';
 import type { Asset } from './asset-model.ts';
 import type { Block, DraftComment, DraftDetail, VersionMeta } from './draft-model.ts';
 import { draftProblemText } from './draft-problems.ts';
@@ -43,6 +44,7 @@ function useDraft(initial: DraftDetail) {
   const save = () => run(() => saveDraftVersion(draft.id, draft.version, blocks));
   const rollback = (number: number) => run(() => rollbackDraft(draft.id, draft.version, number));
   const dirty = JSON.stringify(blocks) !== JSON.stringify(draft.blocks);
+  useUnsavedWarning(dirty);
   return { draft, blocks, setBlocks, busy, notice, dirty, save, rollback, refresh: router.refresh };
 }
 

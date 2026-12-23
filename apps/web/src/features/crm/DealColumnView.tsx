@@ -33,7 +33,7 @@ function MoveMenu({ card, stages, disabled, onMove }: CardProps) {
               type="button"
               disabled={disabled}
               onClick={() => onMove(card.id, stage.id)}
-              className="text-start text-brand-700 underline disabled:opacity-50"
+              className="text-start text-brand-700 underline hover:decoration-2 disabled:opacity-50"
             >
               <bdi>{stage.name}</bdi>
             </button>

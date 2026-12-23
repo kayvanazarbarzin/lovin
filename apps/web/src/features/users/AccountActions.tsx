@@ -1,14 +1,14 @@
 'use client';
 // A user's account (T-347): disable/enable, end all sessions and, for a local account, reset the
 // password. Each button shows only with its tenant-wide grant; the API checks again.
-import { Button } from '@lavin/ui';
+import { Button, ConfirmButton } from '@lavin/ui';
 import { useState } from 'react';
 import {
   resetPassword,
   revokeSessions,
   setAccountStatus,
 } from '../../app/(app)/admin/users/account-actions.ts';
-import { useT } from '../shell/LocaleProvider.tsx';
+import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { ActionStatus, useAction } from './ActionStatus.tsx';
 import type { PasswordChoice, UserSummary } from './model.ts';
 import { PasswordFields } from './PasswordFields.tsx';
@@ -28,7 +28,7 @@ function ResetPassword(props: { busy: boolean; onReset: (password: PasswordChoic
     setPassword({ method: 'temporary', value: '' });
   };
   return (
-    <div className="flex flex-col gap-2 rounded-control border border-line p-4">
+    <div className="flex flex-col gap-2 rounded-control border border-line bg-surface p-4">
       <PasswordFields value={password} onChange={setPassword} />
       <div>
         <Button variant="secondary" disabled={props.busy || !ready} onClick={reset}>
@@ -41,33 +41,53 @@ function ResetPassword(props: { busy: boolean; onReset: (password: PasswordChoic
 
 type Run = ReturnType<typeof useAction>['run'];
 
-function StatusButtons(props: { user: UserSummary; can: AccountGrants; busy: boolean; run: Run }) {
+type Part = { user: UserSummary; busy: boolean; run: Run };
+
+/** Enabling acts at once; disabling, which locks a person out, asks first. */
+function StatusButton({ user, busy, run }: Part) {
   const t = useT();
-  const { user, run } = props;
+  const locale = useLocale();
   const disabled = user.status === 'disabled';
   const toggle = () =>
     run(
       () => setAccountStatus(user.id, disabled ? 'active' : 'disabled'),
       (value) => (value.status === 'active' ? 'users.account.enabled' : 'users.account.disabled'),
     );
+  if (disabled)
+    return (
+      <Button variant="secondary" disabled={busy} onClick={toggle}>
+        {t('users.account.enable')}
+      </Button>
+    );
+  return (
+    <ConfirmButton
+      locale={locale}
+      disabled={busy}
+      question={t('users.account.disable.question', { name: user.display_name })}
+      consequence={t('users.account.disable.consequence')}
+      action={t('users.account.disable')}
+      onConfirm={toggle}
+    />
+  );
+}
+
+function RevokeButton({ user, busy, run }: Part) {
+  const t = useT();
+  const locale = useLocale();
   const revoke = () =>
     run(
       () => revokeSessions(user.id),
       () => 'users.account.revoked',
     );
   return (
-    <div className="flex flex-wrap gap-2">
-      {props.can.disable ? (
-        <Button variant="secondary" disabled={props.busy} onClick={toggle}>
-          {t(disabled ? 'users.account.enable' : 'users.account.disable')}
-        </Button>
-      ) : null}
-      {props.can.revoke ? (
-        <Button variant="secondary" disabled={props.busy} onClick={revoke}>
-          {t('users.account.revoke')}
-        </Button>
-      ) : null}
-    </div>
+    <ConfirmButton
+      locale={locale}
+      disabled={busy}
+      question={t('users.account.revoke.question', { name: user.display_name })}
+      consequence={t('users.account.revoke.consequence')}
+      action={t('users.account.revoke')}
+      onConfirm={revoke}
+    />
   );
 }
 
@@ -83,13 +103,16 @@ export function AccountActions({ user, can }: { user: UserSummary; can: AccountG
   const status = user.status === 'disabled' ? 'users.status.disabled' : 'users.status.active';
   return (
     <section aria-labelledby="account-title" className="flex flex-col gap-3">
-      <h2 id="account-title" className="font-semibold">
+      <h2 id="account-title">
         {t('users.account.title')} · {t(status)}
       </h2>
       {user.source === 'ad' ? (
         <p className="text-sm text-muted">{t('users.account.adHint')}</p>
       ) : null}
-      <StatusButtons user={user} can={can} busy={busy} run={run} />
+      <div className="flex flex-wrap gap-2">
+        {can.disable ? <StatusButton {...{ user, busy, run }} /> : null}
+        {can.revoke ? <RevokeButton {...{ user, busy, run }} /> : null}
+      </div>
       {can.update && user.source === 'local' ? <ResetPassword busy={busy} onReset={reset} /> : null}
       <ActionStatus message={message} />
     </section>

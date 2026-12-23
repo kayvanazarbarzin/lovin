@@ -16,11 +16,12 @@
   --color-line: #d1d5db;
   --color-ink: #111827;
   --color-muted: #4b5563;
-  --color-brand-600: #1d4ed8;
-  --color-brand-700: #1e40af;
+  --color-brand-600: #0f766e;
+  --color-brand-700: #115e59;
   --color-danger-600: #b91c1c;
   --color-danger-700: #991b1b;
   --color-success-600: #15803d;
+  --color-warning-600: #b45309;
   --color-focus: #2563eb;
   --radius-control: 0.5rem;
 }
@@ -29,5 +30,83 @@
   html {
     font-family: var(--font-sans);
     color: var(--color-ink);
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* One type scale for every page: page title, section, sub-section. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    scroll-margin-block-start: 1rem;
+  }
+  h1 {
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 700;
+  }
+  h2 {
+    font-size: 1.125rem;
+    line-height: 1.75rem;
+    font-weight: 600;
+  }
+  h3 {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+
+  /* Interaction states shared by every link and control, so no component can forget them. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  label {
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  a:hover {
+    text-decoration-thickness: 2px;
+  }
+  button:not(:disabled),
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  summary:hover {
+    color: var(--color-brand-700);
+  }
+
+  /* Native controls keep their own colours in a dark desktop theme. */
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+  select,
+  textarea {
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--color-brand-600);
+  }
+
+  th,
+  td {
+    padding: 0.5rem;
+    text-align: start;
+  }
+  th {
+    font-weight: 600;
+  }
+
+  /* Digits of one width line up in columns. */
+  table,
+  time {
+    font-variant-numeric: tabular-nums;
   }
 }

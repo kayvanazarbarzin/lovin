@@ -4,6 +4,7 @@
 // forms and the daily-report import. Money shows only inside `analytics.financial.view`. While
 // `feature.marketing.ads` is off the page says so.
 import type { Locale } from '@lavin/i18n';
+import { Button } from '@lavin/ui';
 import type { Brand } from '../../../../features/content/brand-model.ts';
 import { AdAccountList } from '../../../../features/marketing/AdAccountList.tsx';
 import { NewAdAccount, NewAdSet } from '../../../../features/marketing/AdForms.tsx';
@@ -55,9 +56,9 @@ function ModelFilter({ model, t }: { model: string; t: T }) {
           <option value="last_touch">{t('ads.model.last_touch')}</option>
         </select>
       </label>
-      <button type="submit" className="h-10 rounded-control border border-line px-3 text-sm">
+      <Button type="submit" variant="secondary">
         {t('ads.model.apply')}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -70,17 +71,13 @@ function Sections(props: { data: Loaded; model: string; canEdit: boolean; units:
   return (
     <>
       <section className="flex flex-col gap-3" aria-labelledby="ads-report">
-        <h2 id="ads-report" className="text-lg font-semibold">
-          {t('ads.report.title')}
-        </h2>
+        <h2 id="ads-report">{t('ads.report.title')}</h2>
         <ModelFilter model={props.model} t={t} />
         <p className="text-sm">{t('ads.report.note')}</p>
         <AdReportTable report={data.report} t={t} locale={props.locale} />
       </section>
       <section className="flex flex-col gap-3" aria-labelledby="ads-accounts">
-        <h2 id="ads-accounts" className="text-lg font-semibold">
-          {t('ads.account.title')}
-        </h2>
+        <h2 id="ads-accounts">{t('ads.account.title')}</h2>
         <AdAccountList {...data} canEdit={props.canEdit} />
         {props.canEdit ? <NewAdAccount units={props.units} /> : null}
         {props.canEdit && data.accounts.length ? (
@@ -117,7 +114,7 @@ export default async function AdsPage(props: { searchParams: Promise<{ model?: s
   const units = canEdit && ready ? await unitsOf(session) : [];
   return (
     <main className="flex max-w-6xl flex-col gap-6 p-6">
-      <h1 className="text-xl font-semibold">{t('ads.title')}</h1>
+      <h1>{t('ads.title')}</h1>
       {ready ? (
         <Sections data={data} model={model} canEdit={canEdit} units={units} t={t} locale={locale} />
       ) : (

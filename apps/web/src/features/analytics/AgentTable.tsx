@@ -66,9 +66,7 @@ function columns({ t, locale, href }: Omit<AgentTableProps, 'data'>): Column<Row
 export function AgentTable({ data, ...rest }: AgentTableProps) {
   return (
     <section aria-labelledby="agents" className="flex flex-col gap-2">
-      <h2 id="agents" className="text-base font-semibold">
-        {rest.t('analytics.agents')}
-      </h2>
+      <h2 id="agents">{rest.t('analytics.agents')}</h2>
       <Table
         caption={rest.t('analytics.agents')}
         locale={rest.locale}

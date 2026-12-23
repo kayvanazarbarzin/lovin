@@ -67,7 +67,8 @@ export function UserPicker({ onPick }: { onPick: (user: UserSummary) => void }) 
       <input
         id={id}
         type="search"
-        className="rounded-control border border-line bg-surface p-2 text-sm"
+        autoComplete="off"
+        className="h-10 rounded-control border border-line px-3 text-sm"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />

@@ -22,7 +22,7 @@ export default async function ScheduledCallsPage() {
   const calls = response.ok ? ((await response.json()) as { items: ScheduledCall[] }).items : null;
   return (
     <main className="flex max-w-5xl flex-col gap-4 p-6">
-      <h1 className="text-xl font-semibold">{t('cti.scheduled.mine')}</h1>
+      <h1>{t('cti.scheduled.mine')}</h1>
       {calls ? (
         <>
           <p className="text-sm">{t('cti.scheduled.intro')}</p>
