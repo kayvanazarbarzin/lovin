@@ -4,6 +4,7 @@ import type { Session } from '../../lib/auth/store.ts';
 import { apiFetch } from '../../lib/session.ts';
 import { NO_CHOICES, type AccountChoices, type AccountFilter } from './account-model.ts';
 import type { CrmKind, CrmPage, CrmRecord } from './model.ts';
+import type { DialedCall } from './timeline-text.ts';
 
 export interface ListFilter {
   q?: string;
@@ -38,7 +39,7 @@ export function loadRecord(session: Session, kind: CrmKind, id: string) {
   return readJson<CrmRecord>(session, `/${kind}/${id}`);
 }
 
-export interface TimelineItem {
+export interface TimelineItem extends DialedCall {
   type: string;
   id: string;
   at: string;

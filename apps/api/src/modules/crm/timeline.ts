@@ -1,6 +1,8 @@
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { Pool } from 'pg';
 import { DEAL_SCOPE_COLUMNS, DEAL_TEAM_JOIN } from './deal-board.ts';
+import { dialedCallItems, type CallOutcome } from './dialed-calls.ts';
+import { cursorClause, parameters, type TimelineCursor } from './timeline-cursor.ts';
 
 export const TIMELINE_TYPES = [
   'message',
@@ -21,7 +23,11 @@ export interface TimelineItem {
   id: string;
   at: string;
   summary?: string;
-  link: string;
+  /** Only a call asked for from the contact page (dialed-calls.ts), which has no link. */
+  state?: string;
+  outcome?: CallOutcome;
+  duration_seconds?: number;
+  link?: string;
 }
 
 interface Row {
@@ -33,21 +39,12 @@ interface Row {
 interface TimelineQuery {
   contactId: string;
   contactRef: string;
-  cursor?: { at: string; id: string };
+  cursor?: TimelineCursor;
   limit: number;
   types?: TimelineType[];
 }
 
-/** The keyset condition after `cursor` (its instant and id at `$2`, `$3`); empty on the first page. */
-export const cursorClause = (
-  id: string,
-  at: string,
-  cursor: { at: string; id: string } | undefined,
-) => (cursor ? `AND (${at}, ${id}) < ($2::timestamptz, $3)` : '');
-
-export const parameters = (contact: unknown, cursor: { at: string; id: string } | undefined) =>
-  cursor ? [contact, cursor.at, cursor.id] : [contact];
-
+/** Recorded calls tied to one of the contact's identities. */
 async function callItems(pool: Pool, access: Access, input: TimelineQuery) {
   const first = input.cursor ? 4 : 2;
   const scope = scopeFilter(access, 'cti.call.view', {
@@ -172,6 +169,18 @@ async function meetingItems(pool: Pool, access: Access, input: TimelineQuery) {
   return items('meeting', rows, '/meetings');
 }
 
+/** Calls asked for from the contact page (T-609); a dialed call carries no contact identity. */
+const dialedItems = (
+  pool: Pool,
+  access: Access,
+  { contactId, cursor, limit }: TimelineQuery,
+): Promise<TimelineItem[]> =>
+  dialedCallItems(pool, access, {
+    related: { type: 'contact', id: contactId },
+    limit,
+    ...(cursor ? { cursor } : {}),
+  });
+
 function items(type: TimelineType, rows: Row[], base: string): TimelineItem[] {
   return rows.map((row) => ({
     type,
@@ -187,6 +196,7 @@ export async function contactTimeline(pool: Pool, access: Access, input: Timelin
   const sources = [
     ['message', messageItems],
     ['call', callItems],
+    ['call', dialedItems],
     ['deal', dealItems],
     ['task', taskItems],
     ['case', caseItems],
@@ -198,21 +208,4 @@ export async function contactTimeline(pool: Pool, access: Access, input: Timelin
   const all = pages.flat().sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
   const page = all.slice(0, input.limit);
   return { items: page, hasMore: all.length > input.limit };
-}
-
-export const encodeTimelineCursor = (item: { at: string; id: string }) =>
-  Buffer.from(JSON.stringify({ at: item.at, id: item.id })).toString('base64url');
-
-export function decodeTimelineCursor(value?: string) {
-  if (!value) return undefined;
-  try {
-    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString()) as Record<
-      string,
-      unknown
-    >;
-    if (typeof parsed['at'] !== 'string' || Number.isNaN(Date.parse(parsed['at']))) return null;
-    return typeof parsed['id'] === 'string' ? { at: parsed['at'], id: parsed['id'] } : null;
-  } catch {
-    return null;
-  }
 }

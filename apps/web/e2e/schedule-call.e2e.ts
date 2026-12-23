@@ -6,8 +6,9 @@
 // the case; a case linked to the contact shows it as a link and starts the form with its phone
 // (T-588). The booked call is listed under the form and cancelled there, and «my scheduled calls»
 // lists both calls with the record each came from (T-591). «Call now» on the contact page asks for
-// one call to its phone at once although double-clicked (T-600). A viewer of the same contact,
-// without `cti.call.dial`, has no form and no list. axe finds nothing on any of these pages.
+// one call to its phone at once although double-clicked (T-600), and the contact's 360 view shows both
+// calls with their status (T-609). A viewer of the same contact, without `cti.call.dial`, has no form
+// and no list. axe finds nothing on any of these pages.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -55,7 +56,7 @@ const caseId = randomUUID();
 const linkedCaseId = randomUUID();
 const DAY = 24 * 3600 * 1000;
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', timeout: 180_000 });
 
 /** The flag, a connected PBX and extension 101 for the supervisor. */
 async function seedCallCenter(supervisorId: string) {
@@ -241,7 +242,6 @@ test('books a call to the contact once, after refusing a time in the past', asyn
 });
 
 test('books a call back from a case with a typed number', async ({ page }) => {
-  test.setTimeout(180_000);
   await signIn(page, `${base}/support/cases/${caseId}`, realm, supervisor);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('قطعی سرویس');
   const submit = page.getByRole('button', { name: 'زمان‌بندی', exact: true });
@@ -265,7 +265,6 @@ test('books a call back from a case with a typed number', async ({ page }) => {
 });
 
 test("links the case's contact and starts the form with its phone", async ({ page }) => {
-  test.setTimeout(180_000);
   await signIn(page, `${base}/support/cases/${linkedCaseId}`, realm, supervisor);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('پیگیری قرارداد');
   const link = page.getByRole('link', { name: contact.name });
@@ -277,7 +276,6 @@ test("links the case's contact and starts the form with its phone", async ({ pag
 });
 
 test('lists my scheduled calls with the record each was booked from', async ({ page }) => {
-  test.setTimeout(180_000);
   await signIn(page, `${base}/`, realm, supervisor);
   await openNavGroup(page, 'گفتگو و تماس');
   await page.getByRole('link', { name: 'تماس‌های زمان‌بندی‌شدهٔ من' }).click();
@@ -299,7 +297,6 @@ test('lists my scheduled calls with the record each was booked from', async ({ p
 });
 
 test('calls the contact now, once although double-clicked', async ({ page }) => {
-  test.setTimeout(180_000);
   await signIn(page, `${base}/crm/contacts/${contact.id}`, realm, supervisor);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(contact.name);
   const form = page.getByRole('form', { name: 'تماس فوری' });
@@ -313,11 +310,13 @@ test('calls the contact now, once although double-clicked', async ({ page }) => 
   const now = (await dialRequests()).filter((row) => row.due_at === null);
   const own = { number: '09121234567', extension: '101', related_id: contact.id };
   expect(now).toEqual([{ ...own, related_type: 'contact', due_at: null }]);
+  await page.reload();
+  const calls = page.getByTestId('timeline').getByRole('listitem').filter({ hasText: 'تماس' });
+  await expect(calls).toHaveText([/لغو شد/u, /در انتظار/u]); // the cancelled one was for tomorrow
   await expectNoAxeViolations(page);
 });
 
 test('shows no form to a viewer of the contact without cti.call.dial', async ({ page }) => {
-  test.setTimeout(180_000);
   await signIn(page, `${base}/crm/contacts/${contact.id}`, realm, viewer);
   const heading = page.getByRole('heading', { level: 1 });
   await expect(heading).toHaveText(contact.name, { timeout: 60_000 });

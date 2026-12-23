@@ -6,13 +6,10 @@ import { sendProblem } from '../../problem.ts';
 import { idParams } from './schema.ts';
 import type { CrmOptions } from './options.ts';
 import { absent } from './records.ts';
-import {
-  TIMELINE_TYPES,
-  contactTimeline,
-  decodeTimelineCursor,
-  encodeTimelineCursor,
-} from './timeline.ts';
-import { CALL_OUTCOMES, DEAL_TIMELINE_TYPES, dealTimeline } from './deal-timeline.ts';
+import { DEAL_TIMELINE_TYPES, dealTimeline } from './deal-timeline.ts';
+import { CALL_OUTCOMES } from './dialed-calls.ts';
+import { TIMELINE_TYPES, contactTimeline } from './timeline.ts';
+import { decodeTimelineCursor, encodeTimelineCursor } from './timeline-cursor.ts';
 import { userLocale } from '../orgs/index.ts';
 
 const types = z.preprocess(
@@ -24,12 +21,18 @@ const query = z.strictObject({
   limit: z.coerce.number().int().min(1).max(200).default(50),
   types,
 });
+const dialedCall = {
+  state: z.string().optional(),
+  outcome: z.enum(CALL_OUTCOMES).optional(),
+  duration_seconds: z.int().optional(),
+};
 const item = z.object({
   type: z.enum(TIMELINE_TYPES),
   id: z.string(),
   at: z.iso.datetime(),
   summary: z.string().optional(),
-  link: z.string(),
+  ...dialedCall,
+  link: z.string().optional(),
 });
 const page = z.object({ items: z.array(item), next_cursor: z.string().nullable() });
 const dealQuery = z.strictObject({
@@ -45,9 +48,7 @@ const dealItem = z.object({
   to: z.string().optional(),
   fields: z.array(z.string()).optional(),
   version: z.int().optional(),
-  state: z.string().optional(),
-  outcome: z.enum(CALL_OUTCOMES).optional(),
-  duration_seconds: z.int().optional(),
+  ...dialedCall,
   link: z.string().optional(),
 });
 const dealPage = z.object({ items: z.array(dealItem), next_cursor: z.string().nullable() });

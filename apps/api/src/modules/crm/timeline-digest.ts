@@ -17,6 +17,6 @@ export async function timelineDigest(
   const { items } = await contactTimeline(deps.pool, access, { contactId, contactRef, limit: 50 });
   return items
     .reverse()
-    .map((item) => `[${item.at}] ${item.type}: ${item.summary ?? ''}`)
+    .map((item) => `[${item.at}] ${item.type}: ${item.summary ?? item.outcome ?? item.state ?? ''}`)
     .join('\n');
 }

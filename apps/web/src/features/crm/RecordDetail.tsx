@@ -4,6 +4,7 @@ import { formatDate, type Locale, type MessageKey, type Translate } from '@lavin
 import { Bidi } from '@lavin/ui';
 import type { TimelineItem } from './load.ts';
 import { FIELDS, LTR_FIELDS, type CrmKind, type CrmRecord, type Shown } from './model.ts';
+import { contactItemText } from './timeline-text.ts';
 
 export function RecordHeader(props: { kind: CrmKind; record: CrmRecord; t: Translate }) {
   return (
@@ -106,7 +107,7 @@ export function Timeline(props: {
               className="flex flex-wrap gap-3 border-b border-line pb-2"
             >
               <span className="font-medium">{t(typeKey(item.type))}</span>
-              <bdi>{item.summary ?? ''}</bdi>
+              <bdi>{contactItemText(item, t, props.locale)}</bdi>
               <time dateTime={item.at} className="text-muted">
                 {formatDate(new Date(item.at), { locale: props.locale, withTime: true })}
               </time>

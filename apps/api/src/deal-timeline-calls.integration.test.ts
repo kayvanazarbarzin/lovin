@@ -11,6 +11,7 @@ import { PIPELINES_KEY, type Pipeline } from '@lavin/settings';
 import { createPerson, disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, expect, it } from 'vitest';
 import { startCrmApi, type Json } from './test-support/crm.ts';
+import { AGENT, customer, dialedCalls, type Leg } from './test-support/dialed-calls.ts';
 
 disableRyukOnWindows();
 const api = await startCrmApi();
@@ -59,80 +60,7 @@ const created = await call(people.agentA, 'POST /deals', { title: 'تمدید', 
 expect(created.status).toBe(201);
 const dealId = String(created.body['id']);
 
-async function pbx(owner: string, name: string) {
-  const { rows } = await pool.query<{ id: string }>(
-    `INSERT INTO call.pbx_connection (tenant_id, name, host, port, status)
-     VALUES ($1, $2, 'pbx.internal', 5038, 'connected') RETURNING id`,
-    [owner, name],
-  );
-  return String(rows[0]?.id);
-}
-const connectionId = await pbx(tenant, 'PBX');
-
-/** One dial request as POST /cti/calls/dial or /cti/calls/scheduled would store it. */
-async function dial(row: {
-  by: string;
-  related: [type: string, id: string];
-  status: string;
-  requestedAt: string;
-  dueAt?: string;
-}) {
-  const inserted = await pool.query<{ id: string }>(
-    `INSERT INTO call.dial_request (tenant_id, requested_by, idempotency_key, connection_id,
-       extension, number, related_type, related_id, status, requested_at, due_at)
-     VALUES ($1, $2, $3, $4, '101', '+989121234567', $5, $6, $7, $8, $9) RETURNING id`,
-    [
-      tenant,
-      row.by,
-      randomUUID(),
-      connectionId,
-      ...row.related,
-      row.status,
-      row.requestedAt,
-      row.dueAt ?? null,
-    ],
-  );
-  return String(inserted.rows[0]?.id);
-}
-
-interface Leg {
-  extension: string;
-  disposition: string;
-  /** Seconds after the call started. */
-  rang: number;
-  answered?: number;
-}
-
-/** The recorded call of a dial request as the cti-gateway stores it: 60 s unless still running. */
-async function record(
-  requestId: string,
-  legs: Leg[],
-  how: { running?: boolean; estimated?: boolean; tenantId?: string; connectionId?: string } = {},
-) {
-  const start = `'2026-01-01T09:00:00Z'::timestamptz`;
-  const { rows } = await pool.query<{ id: string }>(
-    `INSERT INTO call.call (tenant_id, connection_id, linkedid, direction, started_at, answered_at,
-       ended_at, end_estimated, disposition)
-     VALUES ($1, $2, $3, 'internal', ${start}, CASE WHEN $4 THEN ${start} END,
-       CASE WHEN $5 THEN NULL ELSE ${start} + interval '60 seconds' END, $6, 'answered')
-     RETURNING id`,
-    [
-      how.tenantId ?? tenant,
-      how.connectionId ?? connectionId,
-      requestId,
-      legs.some((leg) => leg.answered !== undefined),
-      how.running ?? false,
-      how.estimated ?? false,
-    ],
-  );
-  for (const leg of legs)
-    await pool.query(
-      `INSERT INTO call.leg (call_id, uniqueid, extension, disposition, ringing_at, answered_at)
-       VALUES ($1, $2, $3, $4, ${start} + make_interval(secs => $5),
-         ${start} + make_interval(secs => $6))`,
-      [rows[0]?.id, randomUUID(), leg.extension, leg.disposition, leg.rang, leg.answered ?? null],
-    );
-}
+const { pbx, dial, record, forget: forgetCalls } = await dialedCalls(pool, tenant);
 
 const own = await dial({
   by: people.agentA.id,
@@ -199,18 +127,6 @@ it('pages through the calls with the other items without repeats', async () => {
   expect(seen.slice(-2)).toEqual([scheduled, own]);
 });
 
-async function forgetCalls() {
-  await pool.query('DELETE FROM call.leg');
-  await pool.query('DELETE FROM call.call');
-}
-
-const AGENT: Leg = { extension: '101', disposition: 'answered', rang: 0, answered: 2 };
-const customer = (disposition: string, rang = 3, answered?: number): Leg => ({
-  extension: '09121234567',
-  disposition,
-  rang,
-  ...(answered === undefined ? {} : { answered }),
-});
 const colleague: Leg = { extension: '102', disposition: 'answered', rang: 40, answered: 42 };
 
 it.each([
@@ -259,7 +175,7 @@ it('adds no outcome before the end, no talk time at an estimated end, nothing of
   await record(own, talk, { estimated: true });
   expect(await shown()).toEqual({ ...plain, outcome: 'answered' });
   await forgetCalls();
-  await record(own, talk, { connectionId: await pbx(tenant, 'PBX 2') });
+  await record(own, talk, { connectionId: await pbx('PBX 2') });
   expect(await shown()).toEqual(plain);
   await forgetCalls();
   await record(own, talk, { tenantId: randomUUID() });

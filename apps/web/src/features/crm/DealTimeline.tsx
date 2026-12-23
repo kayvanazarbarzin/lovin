@@ -4,13 +4,8 @@
 // its own source's permission and scope; older items page with the API cursor.
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { StateText } from './DealDocuments.tsx';
-import {
-  callText,
-  fieldLabels,
-  itemHref,
-  olderHref,
-  type DealTimelineItem,
-} from './deal-timeline-model.ts';
+import { fieldLabels, itemHref, olderHref, type DealTimelineItem } from './deal-timeline-model.ts';
+import { callText } from './timeline-text.ts';
 
 function Detail(props: { item: DealTimelineItem; t: Translate; locale: Locale }) {
   const { item, t } = props;

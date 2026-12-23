@@ -928,7 +928,7 @@ paths:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
       tags: [crm]
-      summary: نمای ۳۶۰ — پیام، تماس، معامله، تسک، قرارداد، رضایت، SLA (SALE-003)؛ هر آیتم جداگانه scope-filter می‌شود
+      summary: نمای ۳۶۰ — پیام، تماس، معامله، تسک، قرارداد، رضایت، SLA (SALE-003)؛ هر آیتم جداگانه scope-filter می‌شود؛ تماس‌های درخواست‌شده از صفحهٔ مخاطب هم می‌آیند (T-609)
       x-permission: crm.contact.view
       parameters:
         - $ref: '#/components/parameters/Cursor'
@@ -7803,7 +7803,10 @@ components:
         id: { type: string }
         at: { type: string, format: date-time }
         summary: { type: string }
-        link: { type: string }
+        state: { type: string, description: 'تماس درخواست‌شده از صفحهٔ مخاطب (T-609)، در دامنهٔ cti.call.dial بر درخواست‌کننده و بدون شماره: requested | dialing | sent | failed | expired | cancelled' }
+        outcome: { type: string, enum: [answered, missed, busy, failed, agent_missed], description: 'همان تماس: نتیجه برای مشتری پس از پایان؛ مانند DealTimelineItem' }
+        duration_seconds: { type: integer, description: 'همان تماس: مدت گفتگو با مشتری به ثانیه' }
+        link: { type: string, description: 'مسیر API خود مورد؛ تماس درخواست‌شده از صفحهٔ مخاطب ندارد' }
     DealTimelineItem:
       type: object
       required: [type, id, at]

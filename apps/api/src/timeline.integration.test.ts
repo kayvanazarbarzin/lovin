@@ -1,8 +1,10 @@
-// @integration — T-107: account/contact CRUD on Corteza and the scoped Timeline 360 projection.
+// @integration — T-107: account/contact CRUD on Corteza and the scoped Timeline 360 projection, with
+// the calls asked for from the contact page and how they went (T-609).
 import { randomUUID } from 'node:crypto';
 import { disableRyukOnWindows } from '@lavin/test-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 import { startCrmApi, type Json } from './test-support/crm.ts';
+import { AGENT, customer, dialedCalls } from './test-support/dialed-calls.ts';
 
 disableRyukOnWindows();
 const api = await startCrmApi();
@@ -263,5 +265,43 @@ describe('T-107 Timeline 360', () => {
     expect(
       (await call(people.managerA, `GET /contacts/${String(otherContact['id'])}/timeline`)).status,
     ).toBe(404);
+  });
+
+  it('T-609: adds the calls dialed from the contact page within the dial scope', async () => {
+    const { dial, record } = await dialedCalls(pool, tenant);
+    const from = (by: string, id: unknown, requestedAt: string, status = 'sent') =>
+      dial({ by, related: ['contact', String(id)], status, requestedAt });
+    const talk = await from(people.agentA.id, contact['id'], '2026-01-06T09:00:00Z');
+    const failed = await from(people.managerA.id, contact['id'], '2026-01-06T10:00:00Z', 'failed');
+    await from(people.managerB.id, contact['id'], '2026-01-06T11:00:00Z');
+    await from(people.managerA.id, otherContact['id'], '2026-01-06T12:00:00Z');
+    await record(talk, [AGENT, customer('answered', 3, 18)]);
+
+    const path = `GET /contacts/${String(contact['id'])}/timeline`;
+    const calls = await call(people.managerA, `${path}?types=call`);
+    const [first, second, recorded, ...others] = calls.body['items'] as Json[];
+    expect(first).toEqual({
+      type: 'call',
+      id: failed,
+      at: '2026-01-06T10:00:00.000Z',
+      state: 'failed',
+    });
+    expect(second).toEqual({
+      type: 'call',
+      id: talk,
+      at: '2026-01-06T09:00:00.000Z',
+      state: 'sent',
+      outcome: 'answered',
+      duration_seconds: 42,
+    });
+    expect(recorded).toMatchObject({ type: 'call', summary: 'inbound' });
+    expect(others).toEqual([]);
+    const tasks = await call(people.managerA, `${path}?types=task`);
+    expect((tasks.body['items'] as Json[]).map((item) => item['type'])).toEqual(['task']);
+
+    const page = await call(people.managerA, `${path}?types=call&limit=1`);
+    const next = encodeURIComponent(String(page.body['next_cursor']));
+    const older = await call(people.managerA, `${path}?types=call&limit=1&cursor=${next}`);
+    expect((older.body['items'] as Json[])[0]?.['id']).toBe(talk);
   });
 });
