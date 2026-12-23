@@ -26,3 +26,6 @@ overrides:
   'next@15.5.29>postcss': 8.5.33
   # cross-spawn < 7.1.0: critical advisory (dev-only, via eslint); owner approved 2026-12-04.
   'cross-spawn': ^7.1.0
+  # domutils <= 4.0.2: high advisory GHSA-42h4-gpjh-8xhf (CPU in removeSubsets) via
+  # channel-gateway > mailparser > htmlparser2 10, which pins ^3; no 3.x patch. Owner approved 2026-12-23.
+  'htmlparser2>domutils': ^4.1.2
