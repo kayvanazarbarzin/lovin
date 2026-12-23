@@ -34,8 +34,9 @@ const REFERENCE = `
     FROM call.call WHERE id = $1
   ON CONFLICT (call_id, locator) DO NOTHING`;
 
-// Linkedids are `<epoch>.<sequence>`; anything else could leave the folder.
-const LINKEDID = /^[0-9]+(\.[0-9]+)?$/;
+// Linkedids are `<epoch>.<sequence>`, or the dial request's id for a call dialed from Lavin (T-606);
+// anything else could leave the folder.
+const LINKEDID = /^([0-9]+(\.[0-9]+)?|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$/;
 
 async function exists(path: string) {
   try {

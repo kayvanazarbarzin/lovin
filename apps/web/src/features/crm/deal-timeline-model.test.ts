@@ -1,6 +1,7 @@
+import { translator } from '@lavin/i18n';
 import { describe, expect, it } from 'vitest';
 import {
-  callStatusKey,
+  callText,
   fieldLabels,
   itemHref,
   olderHref,
@@ -43,12 +44,27 @@ describe('deal timeline (T-579)', () => {
     expect(olderHref(DEAL, null)).toBeNull();
   });
 
+  const said = (item: Partial<DealTimelineItem>) =>
+    callText({ type: 'call', id: 'c1', at: AT, ...item }, translator('fa'), 'fa');
+
   it('names the status of a call asked for from the deal page (T-605)', () => {
-    expect(callStatusKey('sent')).toBe('cti.scheduled.status.sent');
-    expect(callStatusKey('requested')).toBe('cti.scheduled.status.requested');
-    expect(callStatusKey('toString')).toBeNull();
-    expect(callStatusKey(undefined)).toBeNull();
-    const call: DealTimelineItem = { type: 'call', id: 'c1', at: AT, state: 'sent' };
-    expect(itemHref(DEAL, call)).toBeNull();
+    expect(said({ state: 'sent' })).toBe('شماره‌گیری شد');
+    expect(said({ state: 'requested' })).toBe('در انتظار');
+    expect(said({ state: 'toString' })).toBeNull();
+    expect(said({})).toBeNull();
+    expect(itemHref(DEAL, { type: 'call', id: 'c1', at: AT, state: 'sent' })).toBeNull();
+  });
+
+  it('says how an ended call went and how long the talk was (T-608)', () => {
+    const sent = { state: 'sent' };
+    expect(said({ ...sent, outcome: 'answered', duration_seconds: 192 })).toBe(
+      'مشتری پاسخ داد · ۳ دقیقه و ۱۲ ثانیه',
+    );
+    expect(said({ ...sent, outcome: 'answered', duration_seconds: 42 })).toBe(
+      'مشتری پاسخ داد · ۴۲ ثانیه',
+    );
+    expect(said({ ...sent, outcome: 'answered' })).toBe('مشتری پاسخ داد');
+    expect(said({ ...sent, outcome: 'agent_missed' })).toBe('گوشی کارشناس پاسخ نداد');
+    expect(said({ ...sent, outcome: 'toString' })).toBe('شماره‌گیری شد');
   });
 });

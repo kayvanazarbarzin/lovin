@@ -3,8 +3,9 @@
 // pinned pipeline version, in the reader's language); quote and contract versions only of the
 // documents the reader may view (as GET /deals/{id}/documents); meetings and tasks about the deal
 // within the reader's meeting and task scopes; calls asked for from the deal page (T-605) within the
-// reader's `cti.call.dial` scope over the requester, as status and time only (no number: a phone the
-// contact's field policy masks stays masked). The caller has already checked the deal is visible.
+// reader's `cti.call.dial` scope over the requester, as status and time, with the outcome for the
+// customer and the talk time once the call has ended (T-608; no number: a phone the contact's field
+// policy masks stays masked). The caller has already checked the deal is visible.
 import { hasPermission, scopeFilter, type Access } from '@lavin/authz';
 import { recordAggregateId } from '@lavin/crm-adapter';
 import { labelIn, type LabelLocale, type Pipeline } from '@lavin/settings';
@@ -24,6 +25,10 @@ export const DEAL_TIMELINE_TYPES = [
 ] as const;
 type DealTimelineType = (typeof DEAL_TIMELINE_TYPES)[number];
 
+/** How a dialed call went: the customer's leg, or `agent_missed` = the agent's phone never answered. */
+export const CALL_OUTCOMES = ['answered', 'missed', 'busy', 'failed', 'agent_missed'] as const;
+type CallOutcome = (typeof CALL_OUTCOMES)[number];
+
 export interface DealTimelineItem {
   type: DealTimelineType;
   id: string;
@@ -34,6 +39,8 @@ export interface DealTimelineItem {
   fields?: string[];
   version?: number;
   state?: string;
+  outcome?: CallOutcome;
+  duration_seconds?: number;
   link?: string;
 }
 
@@ -212,7 +219,27 @@ interface CallRow {
   id: string;
   at: Date;
   state: string;
+  outcome: CallOutcome | null;
+  duration_seconds: number | null;
 }
+
+/**
+ * The ended call of dial request `d` (its linkedid is the request id, T-606). Not the call's own
+ * disposition: that says answered once the agent picks up. The customer's leg is the first answered
+ * one that is not the agent's, else the last that rang (a second trunk is one more leg).
+ */
+const DIALED_CALL = `
+  SELECT CASE WHEN c.answered_at IS NULL THEN 'agent_missed' ELSE customer.disposition END AS outcome,
+         CASE WHEN customer.disposition = 'answered' AND NOT c.end_estimated
+              THEN round(extract(epoch FROM c.ended_at - customer.answered_at))::int
+         END AS duration_seconds
+    FROM call.call c
+    LEFT JOIN LATERAL (
+      SELECT l.disposition, l.answered_at FROM call.leg l
+       WHERE l.call_id = c.id AND l.ringing_at IS NOT NULL AND l.extension <> d.extension
+       ORDER BY l.answered_at NULLS LAST, l.ringing_at DESC LIMIT 1) customer ON true
+   WHERE c.tenant_id = d.tenant_id AND c.connection_id = d.connection_id
+     AND c.linkedid = d.id::text AND c.ended_at IS NOT NULL`;
 
 const callItems: Source = async (options, access, input) => {
   const scope = scopeFilter(access, 'cti.call.dial', {
@@ -227,7 +254,9 @@ const callItems: Source = async (options, access, input) => {
   });
   const at = 'COALESCE(d.due_at, d.requested_at)';
   const { rows } = await options.pool.query<CallRow>(
-    `SELECT DISTINCT d.id::text, ${at} AS at, d.status AS state FROM call.dial_request d
+    `SELECT DISTINCT d.id::text, ${at} AS at, d.status AS state, dialed.outcome,
+            dialed.duration_seconds
+       FROM call.dial_request d LEFT JOIN LATERAL (${DIALED_CALL}) dialed ON true
        LEFT JOIN orgs.user_profile requester ON requester.id = d.requested_by
        LEFT JOIN orgs.team_member requester_team ON requester_team.user_id = d.requested_by
       WHERE d.related_type = 'deal' AND d.related_id = $1
@@ -240,6 +269,8 @@ const callItems: Source = async (options, access, input) => {
     id: row.id,
     at: row.at.toISOString(),
     state: row.state,
+    ...(row.outcome ? { outcome: row.outcome } : {}),
+    ...(row.duration_seconds === null ? {} : { duration_seconds: row.duration_seconds }),
   }));
 };
 

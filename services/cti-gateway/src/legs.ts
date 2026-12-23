@@ -10,6 +10,12 @@ interface LegKey {
   uniqueid: string;
 }
 
+const UUID_TEXT = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+
+/** The dial request a linkedid names (T-606): SQL for its id, null for a PBX's own linkedid. */
+export const requestIdOf = (linkedid: string) =>
+  `(CASE WHEN ${linkedid} ~* '${UUID_TEXT}' THEN ${linkedid}::uuid END)`;
+
 const CALL = 'SELECT id, started_at FROM call.call WHERE connection_id = $1 AND linkedid = $2';
 
 export interface RingingLeg {
@@ -37,7 +43,21 @@ export async function dialLeg(tx: PoolClient, key: LegKey, extension: string | n
   return rows[0] ?? null;
 }
 
-/** Closes a dialed leg; an answered one makes its extension (and that extension's agent) the call's. */
+/**
+ * True for the customer's leg of a dialed call `c` (`$2` = the leg's extension): it rang for the
+ * requested number, or for something that is no agent's extension (a trunk may rewrite the number).
+ */
+const CUSTOMER_LEG = `EXISTS (
+  SELECT 1 FROM call.dial_request d
+   WHERE d.id = ${requestIdOf('c.linkedid')} AND d.connection_id = c.connection_id
+     AND d.extension <> $2
+     AND (d.number = $2 OR NOT EXISTS (SELECT 1 FROM call.agent_extension a
+                                        WHERE a.connection_id = c.connection_id AND a.extension = $2)))`;
+
+/**
+ * Closes a dialed leg; an answered one makes its extension (and that extension's agent) the call's.
+ * The customer who answers a dialed call is not its agent: the call stays the asking agent's (T-608).
+ */
 export async function endDial(tx: PoolClient, key: LegKey, disposition: LegDisposition, at: Date) {
   const { rows } = await tx.query<{ call_id: string; extension: string | null }>(
     `UPDATE call.leg SET disposition = $4,
@@ -53,7 +73,7 @@ export async function endDial(tx: PoolClient, key: LegKey, disposition: LegDispo
       `UPDATE call.call c SET extension = $2,
               agent_user_id = (SELECT a.user_id FROM call.agent_extension a
                                 WHERE a.connection_id = c.connection_id AND a.extension = $2)
-        WHERE c.id = $1`,
+        WHERE c.id = $1 AND NOT ${CUSTOMER_LEG}`,
       [leg.call_id, leg.extension],
     );
   }

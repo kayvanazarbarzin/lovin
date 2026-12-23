@@ -7,10 +7,15 @@ import { randomUUID } from 'node:crypto';
 import { createEvent, writeOutbox } from '@lavin/events';
 import type { Pool, PoolClient } from 'pg';
 import type { CallEvent, ChannelSnapshot } from './calls.ts';
-import { bridgeLeg, dialLeg, END_DISPOSITION, endDial, type RingingLeg } from './legs.ts';
+import {
+  bridgeLeg,
+  dialLeg,
+  END_DISPOSITION,
+  endDial,
+  requestIdOf,
+  type RingingLeg,
+} from './legs.ts';
 import { recordSurvey } from './survey.ts';
-
-const UUID_TEXT = '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 
 export interface Connection {
   id: string;
@@ -98,7 +103,7 @@ const INSERT_CALL = `INSERT INTO call.call (tenant_id, connection_id, linkedid, 
           d.related_type, d.related_id
      FROM (SELECT 1) AS one
      LEFT JOIN call.dial_request d ON d.tenant_id = $1 AND d.connection_id = $2
-      AND d.id = (CASE WHEN $3 ~* '${UUID_TEXT}' THEN $3::uuid END)
+      AND d.id = ${requestIdOf('$3')}
    ON CONFLICT (connection_id, linkedid) DO NOTHING
    RETURNING id, version::int AS version`;
 

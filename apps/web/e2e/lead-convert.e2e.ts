@@ -249,6 +249,22 @@ test('a sales manager calls the lead now, once although double-clicked (T-602)',
   await expectNoAxeViolations(page);
 });
 
+/** What the cti-gateway records of the deal's call: the customer answered and talked 65 seconds. */
+async function endDealCall() {
+  await pool.query(
+    `WITH ended AS (
+       INSERT INTO call.call (tenant_id, connection_id, linkedid, direction, started_at, answered_at,
+         ended_at, disposition)
+       SELECT tenant_id, connection_id, id::text, 'internal', now() - interval '80 seconds',
+              now() - interval '75 seconds', now(), 'answered'
+         FROM call.dial_request WHERE related_type = 'deal' RETURNING id)
+     INSERT INTO call.leg (call_id, uniqueid, extension, disposition, ringing_at, answered_at)
+     SELECT id, $1, $1, 'answered', now() - interval '70 seconds', now() - interval '65 seconds'
+       FROM ended`,
+    [PHONE],
+  );
+}
+
 test("a sales manager calls the deal's contact from the deal page and sees it in its history", async ({
   page,
 }) => {
@@ -268,6 +284,9 @@ test("a sales manager calls the deal's contact from the deal page and sees it in
   await page.reload();
   const history = page.getByTestId('deal-timeline').locator('li', { hasText: 'تماس' });
   await expect(history).toContainText('در انتظار');
+  await endDealCall();
+  await page.reload();
+  await expect(history).toContainText('مشتری پاسخ داد · ۱ دقیقه و ۵ ثانیه');
   await expectNoAxeViolations(page);
 });
 

@@ -12,7 +12,7 @@ import {
   decodeTimelineCursor,
   encodeTimelineCursor,
 } from './timeline.ts';
-import { DEAL_TIMELINE_TYPES, dealTimeline } from './deal-timeline.ts';
+import { CALL_OUTCOMES, DEAL_TIMELINE_TYPES, dealTimeline } from './deal-timeline.ts';
 import { userLocale } from '../orgs/index.ts';
 
 const types = z.preprocess(
@@ -46,6 +46,8 @@ const dealItem = z.object({
   fields: z.array(z.string()).optional(),
   version: z.int().optional(),
   state: z.string().optional(),
+  outcome: z.enum(CALL_OUTCOMES).optional(),
+  duration_seconds: z.int().optional(),
   link: z.string().optional(),
 });
 const dealPage = z.object({ items: z.array(dealItem), next_cursor: z.string().nullable() });

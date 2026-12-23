@@ -105,11 +105,20 @@ describe('T-218 recording copies', () => {
     expect(openFile(kek, sealed, recording.locator).equals(AUDIO)).toBe(true);
   });
 
-  it('ignores linkedids that could leave the folder', async () => {
-    const call = await endedCall('../1733000000.44');
-    await writeFile(join(directory, '1733000000.44.wav'), AUDIO);
+  it('takes the file of a dialed call, whose linkedid is the dial request id (T-606)', async () => {
+    const requestId = randomUUID();
+    const call = await endedCall(requestId);
+    await writeFile(join(directory, connectionId, `${requestId}.wav`), AUDIO);
     await collectRecordings(copier);
-    expect(await recordingsOf(call.id)).toEqual([]);
+    expect(await recordingsOf(call.id)).toMatchObject([{ storage: 'object_store' }]);
+  });
+
+  it('ignores linkedids that could leave the folder', async () => {
+    const names = ['1733000000.44', randomUUID()];
+    for (const name of names) await writeFile(join(directory, `${name}.wav`), AUDIO);
+    const calls = await Promise.all(names.map((name) => endedCall(`../${name}`)));
+    await collectRecordings(copier);
+    for (const call of calls) expect(await recordingsOf(call.id)).toEqual([]);
   });
 
   it('marks a reference deleted when its PBX file is gone before the copy', async () => {

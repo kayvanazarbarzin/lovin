@@ -1,11 +1,11 @@
 // The deal's own timeline on its page (T-579): creation, stage moves and edits from the audit,
 // quote and contract versions, meetings, tasks and calls asked for from the deal page (T-605, with
-// their status), newest first. The server filters every item by
+// their status, or once ended how they went, T-608), newest first. The server filters every item by
 // its own source's permission and scope; older items page with the API cursor.
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { StateText } from './DealDocuments.tsx';
 import {
-  callStatusKey,
+  callText,
   fieldLabels,
   itemHref,
   olderHref,
@@ -25,8 +25,8 @@ function Detail(props: { item: DealTimelineItem; t: Translate; locale: Locale })
     ) : null;
   }
   if (item.type === 'call') {
-    const status = callStatusKey(item.state);
-    return status ? <span className="text-muted">{t(status)}</span> : null;
+    const text = callText(item, t, props.locale);
+    return text ? <span className="text-muted">{text}</span> : null;
   }
   if (item.version === undefined) return null;
   return (

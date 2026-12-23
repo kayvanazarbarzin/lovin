@@ -7817,6 +7817,8 @@ components:
         fields: { type: array, items: { type: string }, description: 'edited: نام فیلدهای تغییرکرده' }
         version: { type: integer, description: 'quote/contract: شمارهٔ نسخه' }
         state: { type: string, description: 'quote/contract: وضعیت نسخه؛ call: requested | dialing | sent | failed | expired | cancelled' }
+        outcome: { type: string, enum: [answered, missed, busy, failed, agent_missed], description: 'call: نتیجهٔ تماس برای مشتری پس از پایان آن؛ agent_missed یعنی گوشی خود کارشناس پاسخ نداد. اگر PBX نتیجهٔ خط مشتری را نشان ندهد نمی‌آید (T-608)' }
+        duration_seconds: { type: integer, description: 'call: مدت گفتگو با مشتری به ثانیه؛ اگر زمان پایان تخمینی باشد نمی‌آید (T-608)' }
         link: { type: string, description: 'مسیر API خود مورد: /sales/documents/{id}، /meetings/{id} یا /tasks/{id}؛ رویدادهای ممیزی و تماس ندارند' }
     Deal:
       type: object
