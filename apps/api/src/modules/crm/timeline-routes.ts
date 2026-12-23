@@ -8,8 +8,13 @@ import type { CrmOptions } from './options.ts';
 import { absent } from './records.ts';
 import { DEAL_TIMELINE_TYPES, dealTimeline } from './deal-timeline.ts';
 import { CALL_OUTCOMES } from './dialed-calls.ts';
+import { LEAD_TIMELINE_TYPES, leadTimeline } from './lead-timeline.ts';
 import { TIMELINE_TYPES, contactTimeline } from './timeline.ts';
-import { decodeTimelineCursor, encodeTimelineCursor } from './timeline-cursor.ts';
+import {
+  decodeTimelineCursor,
+  encodeTimelineCursor,
+  type TimelineCursor,
+} from './timeline-cursor.ts';
 import { userLocale } from '../orgs/index.ts';
 
 const types = z.preprocess(
@@ -35,7 +40,7 @@ const item = z.object({
   link: z.string().optional(),
 });
 const page = z.object({ items: z.array(item), next_cursor: z.string().nullable() });
-const dealQuery = z.strictObject({
+const pageQuery = z.strictObject({
   cursor: z.string().max(1000).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
@@ -52,12 +57,34 @@ const dealItem = z.object({
   link: z.string().optional(),
 });
 const dealPage = z.object({ items: z.array(dealItem), next_cursor: z.string().nullable() });
+const leadItem = z.object({
+  type: z.enum(LEAD_TIMELINE_TYPES),
+  id: z.string(),
+  at: z.iso.datetime(),
+  summary: z.string().optional(),
+  fields: z.array(z.string()).optional(),
+  ...dialedCall,
+  link: z.string().optional(),
+});
+const leadPage = z.object({ items: z.array(leadItem), next_cursor: z.string().nullable() });
+const LEAD_SCHEMA = {
+  tags: ['crm'],
+  params: idParams,
+  querystring: pageQuery,
+  response: { 200: leadPage },
+};
 const DEAL_SCHEMA = {
   tags: ['crm'],
   params: idParams,
-  querystring: dealQuery,
+  querystring: pageQuery,
   response: { 200: dealPage },
 };
+
+function pageOf<Item extends TimelineCursor>(result: { items: Item[]; hasMore: boolean }) {
+  const last = result.items.at(-1);
+  const next = result.hasMore && last ? encodeTimelineCursor(last) : null;
+  return { items: result.items, next_cursor: next };
+}
 
 /** T-579: the deal's own timeline; a deal outside the reader's scope is 404 + audit. */
 function dealTimelineRoute(options: CrmOptions): FastifyPluginAsyncZod {
@@ -85,11 +112,33 @@ function dealTimelineRoute(options: CrmOptions): FastifyPluginAsyncZod {
           limit: request.query.limit,
           ...(cursor ? { cursor } : {}),
         });
-        const last = result.items.at(-1);
-        return {
-          items: result.items,
-          next_cursor: result.hasMore && last ? encodeTimelineCursor(last) : null,
-        };
+        return pageOf(result);
+      },
+    );
+  };
+}
+
+/** T-610: the lead's own timeline; a lead outside the reader's scope is 404 + audit. */
+function leadTimelineRoute(options: CrmOptions): FastifyPluginAsyncZod {
+  return async (app) => {
+    app.get(
+      '/leads/:id/timeline',
+      { config: { permission: 'crm.lead.view' }, schema: LEAD_SCHEMA },
+      async (request, reply) => {
+        const access = request.access as Access;
+        const { id } = request.params;
+        const ref = recordIdOf(access.tenantId, 'lead', id);
+        const lead = ref ? await options.crm.get(access, 'lead', ref) : null;
+        if (!lead || !ref) return absent(options, { request, reply }, 'crm.lead.view');
+        const cursor = decodeTimelineCursor(request.query.cursor);
+        if (cursor === null)
+          return sendProblem(request, reply, { status: 400, code: 'VALIDATION_ERROR' });
+        const result = await leadTimeline(options.pool, access, {
+          related: { type: 'lead', id, ref },
+          limit: request.query.limit,
+          ...(cursor ? { cursor } : {}),
+        });
+        return pageOf(result);
       },
     );
   };
@@ -98,6 +147,7 @@ function dealTimelineRoute(options: CrmOptions): FastifyPluginAsyncZod {
 export function timelineRoutes(options: CrmOptions): FastifyPluginAsyncZod {
   return async (app) => {
     await app.register(dealTimelineRoute(options));
+    await app.register(leadTimelineRoute(options));
     app.get(
       '/contacts/:id/timeline',
       {
@@ -119,11 +169,7 @@ export function timelineRoutes(options: CrmOptions): FastifyPluginAsyncZod {
           ...(cursor ? { cursor } : {}),
           ...(request.query.types ? { types: request.query.types } : {}),
         });
-        const last = result.items.at(-1);
-        return {
-          items: result.items,
-          next_cursor: result.hasMore && last ? encodeTimelineCursor(last) : null,
-        };
+        return pageOf(result);
       },
     );
   };

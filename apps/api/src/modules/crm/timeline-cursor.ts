@@ -4,6 +4,14 @@ export interface TimelineCursor {
   id: string;
 }
 
+/** What a source shared by several records' timelines reads: the items about one record. */
+export interface RelatedQuery {
+  /** `id` is the Lavin id, `ref` the Corteza one (older tasks point at it). */
+  related: { type: 'contact' | 'deal' | 'lead'; id: string; ref: string };
+  cursor?: TimelineCursor;
+  limit: number;
+}
+
 /** The keyset condition after `cursor` (its instant and id at `$2`, `$3`); empty on the first page. */
 export const cursorClause = (id: string, at: string, cursor: TimelineCursor | undefined) =>
   cursor ? `AND (${at}, ${id}) < ($2::timestamptz, $3)` : '';

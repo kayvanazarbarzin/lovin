@@ -2023,6 +2023,8 @@
   "crm.call.outcome.agentMissed": "The agent’s phone did not answer",
   "crm.call.talk.seconds": "{seconds} s",
   "crm.call.talk.minutes": "{minutes} min {seconds} s",
+  "crm.leadTimeline.title": "Lead history",
+  "crm.leadTimeline.none": "Nothing has been recorded for this lead yet.",
   "crm.dealTimeline.title": "Deal history",
   "crm.dealTimeline.none": "Nothing has been recorded for this deal yet.",
   "crm.dealTimeline.type.created": "Created",

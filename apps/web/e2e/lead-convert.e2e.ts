@@ -74,7 +74,7 @@ const pipeline: Pipeline = {
   transitions: { new: ['won', 'lost'] },
 };
 
-test.describe.configure({ mode: 'serial' });
+test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
 async function publishPipeline() {
   const definition = CATALOG.find((item) => item.key === PIPELINES_KEY);
@@ -219,7 +219,6 @@ test('a sales manager converts a lead into a deal with a contact made from the l
 });
 
 test('a converted lead shows its status and offers no second conversion', async ({ page }) => {
-  test.setTimeout(120_000);
   await signIn(page, `${base}/crm/leads/${made.lead}`, realm, manager);
   await expect(page.locator('dt:text-is("وضعیت") + dd')).toHaveText('تبدیل‌شده');
   await expect(page.getByRole('link', { name: 'تبدیل به فرصت فروش' })).toHaveCount(0);
@@ -231,7 +230,6 @@ test('a converted lead shows its status and offers no second conversion', async 
 test('a sales manager calls the lead now, once although double-clicked (T-602)', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
   await signIn(page, `${base}/crm/leads/${made.lead}`, realm, manager);
   const form = page.getByRole('form', { name: 'تماس فوری' });
   const submit = form.getByRole('button', { name: 'تماس بگیر' });
@@ -246,6 +244,10 @@ test('a sales manager calls the lead now, once although double-clicked (T-602)',
   );
   const lead = { related_type: 'lead', related_id: made.lead };
   expect(rows).toEqual([{ number: PHONE, extension: '101', ...lead, due_at: null }]);
+  await page.reload();
+  const history = page.getByTestId('lead-timeline').locator('li');
+  await expect(history.filter({ hasText: 'تماس' })).toContainText('در انتظار');
+  await expect(history.filter({ hasText: 'ایجاد' })).toHaveCount(1);
   await expectNoAxeViolations(page);
 });
 
@@ -268,7 +270,6 @@ async function endDealCall() {
 test("a sales manager calls the deal's contact from the deal page and sees it in its history", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
   await signIn(page, `${base}/crm/deals/${made.deal}`, realm, manager);
   const form = page.getByRole('form', { name: 'تماس فوری' });
   const submit = form.getByRole('button', { name: 'تماس بگیر' });
@@ -293,7 +294,6 @@ test("a sales manager calls the deal's contact from the deal page and sees it in
 test('a marketing manager sees the lead without a conversion link and is refused on the page', async ({
   page,
 }) => {
-  test.setTimeout(120_000);
   await signIn(page, `${base}/crm/leads/${made.lead}`, realm, marketer);
   await expect(page.getByRole('heading', { name: 'سارا احمدی' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'تبدیل به فرصت فروش' })).toHaveCount(0);

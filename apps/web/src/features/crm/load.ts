@@ -4,6 +4,7 @@ import type { Session } from '../../lib/auth/store.ts';
 import { apiFetch } from '../../lib/session.ts';
 import { NO_CHOICES, type AccountChoices, type AccountFilter } from './account-model.ts';
 import type { CrmKind, CrmPage, CrmRecord } from './model.ts';
+import type { TimelinePage, TimelineRecord } from './record-timeline-model.ts';
 import type { DialedCall } from './timeline-text.ts';
 
 export interface ListFilter {
@@ -52,6 +53,17 @@ export function loadTimeline(session: Session, contactId: string, cursor?: strin
   return readJson<{ items: TimelineItem[]; next_cursor: string | null }>(
     session,
     `/contacts/${contactId}/timeline?${params.toString()}`,
+  );
+}
+
+/** The own timeline of a deal (T-579) or a lead (T-610), 20 a page; `cursor` is the API's opaque
+ * next_cursor. */
+export function loadOwnTimeline(session: Session, record: TimelineRecord, cursor?: string) {
+  const params = new URLSearchParams({ limit: '20' });
+  if (cursor) params.set('cursor', cursor.slice(0, 1000));
+  return readJson<TimelinePage>(
+    session,
+    `/${record.kind}s/${record.id}/timeline?${params.toString()}`,
   );
 }
 

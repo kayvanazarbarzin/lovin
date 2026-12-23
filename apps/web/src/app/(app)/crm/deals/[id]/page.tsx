@@ -14,20 +14,15 @@ import {
 } from '../../../../../features/crm/DealDetail.tsx';
 import { DealForm } from '../../../../../features/crm/DealForm.tsx';
 import { DealLinesSection } from '../../../../../features/crm/DealLinesSection.tsx';
-import {
-  loadDeal,
-  loadDealBoard,
-  loadDealLines,
-  loadDealTimeline,
-} from '../../../../../features/crm/deal-load.ts';
-import { DealTimeline } from '../../../../../features/crm/DealTimeline.tsx';
+import { loadDeal, loadDealBoard, loadDealLines } from '../../../../../features/crm/deal-load.ts';
+import { RecordTimeline } from '../../../../../features/crm/RecordTimeline.tsx';
 import { loadDealDocuments } from '../../../../../features/crm/document-load.ts';
 import type { DealLines } from '../../../../../features/crm/deal-lines-model.ts';
 import type { Deal } from '../../../../../features/crm/deal-model.ts';
 import { knownNumber } from '../../../../../features/cti/schedule-call-model.ts';
 import { ScheduleCallPanel } from '../../../../../features/cti/ScheduleCallPanel.tsx';
 import { MeetingsSection } from '../../../../../features/meetings/MeetingsSection.tsx';
-import { loadRecord, recordOptions } from '../../../../../features/crm/load.ts';
+import { loadOwnTimeline, loadRecord, recordOptions } from '../../../../../features/crm/load.ts';
 import { PluginSlot } from '../../../../../features/plugins/PluginSlot.tsx';
 import { DealErpSection } from '../../../../../features/sales/DealErpSection.tsx';
 import { loadDealErpWrites } from '../../../../../features/sales/erp-write-load.ts';
@@ -75,7 +70,7 @@ type View = { meId?: string; t: Translate; editable: boolean; cursor?: string };
 function loadParts(session: Session, deal: Deal, view: View) {
   return Promise.all([
     loadContext(session, deal, view),
-    loadDealTimeline(session, deal.id, view.cursor),
+    loadOwnTimeline(session, { kind: 'deal', id: deal.id }, view.cursor),
     view.editable ? editOptions(session, deal) : null,
     loadDealDocuments(session, deal.id),
     loadDealLines(session, deal.id),
@@ -160,7 +155,9 @@ export default async function DealPage(props: {
       <DealEditing deal={deal} editable={editable} parts={{ lines, erpWrites: writes, options }} />
       <DealCalls session={session} dealId={deal.id} number={head.phone} permissions={permissions} />
       <MeetingsSection session={session} related={{ type: 'deal', id }} />
-      {timeline ? <DealTimeline dealId={deal.id} page={timeline} t={t} locale={locale} /> : null}
+      {timeline ? (
+        <RecordTimeline record={{ kind: 'deal', id }} page={timeline} t={t} locale={locale} />
+      ) : null}
       <PluginSlot slot="deal.panel" record={{ type: 'deal', id }} />
     </main>
   );

@@ -4,12 +4,13 @@
 // documents the reader may view (as GET /deals/{id}/documents); meetings and tasks about the deal
 // within the reader's meeting and task scopes; calls asked for from the deal page (dialed-calls.ts).
 // The caller has already checked the deal is visible.
-import { hasPermission, scopeFilter, type Access } from '@lavin/authz';
+import { hasPermission, type Access } from '@lavin/authz';
 import { recordAggregateId } from '@lavin/crm-adapter';
 import { labelIn, type LabelLocale, type Pipeline } from '@lavin/settings';
 import { pipelinesAt } from './deals.ts';
 import { dialedCallItems, type CallOutcome } from './dialed-calls.ts';
 import type { CrmOptions } from './options.ts';
+import { meetingItems, taskItems } from './related-items.ts';
 import { cursorClause, parameters, type TimelineCursor } from './timeline-cursor.ts';
 
 export const DEAL_TIMELINE_TYPES = [
@@ -152,74 +153,18 @@ const documentItems: Source = async (options, access, input) => {
   }));
 };
 
-interface TitledRow {
-  id: string;
-  at: Date;
-  summary: string | null;
-}
-
-function titled(type: 'meeting' | 'task', rows: TitledRow[], base: string): DealTimelineItem[] {
-  return rows.map((row) => ({
-    type,
-    id: row.id,
-    at: row.at.toISOString(),
-    ...(row.summary ? { summary: row.summary } : {}),
-    link: `${base}/${row.id}`,
-  }));
-}
-
-const meetingItems: Source = async (options, access, input) => {
-  const scope = scopeFilter(access, 'meeting.room.join', {
-    columns: {
-      tenant: 'm.tenant_id',
-      businessUnit: 'm.business_unit_id',
-      team: 'm.team_id',
-      assignee: 'm.created_by',
-      owner: 'm.created_by',
-    },
-    firstParameter: input.cursor ? 4 : 2,
-  });
-  const { rows } = await options.pool.query<TitledRow>(
-    `SELECT m.id::text, m.starts_at AS at, m.title AS summary FROM meet.meeting m
-      WHERE m.related_type = 'deal' AND m.related_id = $1::uuid
-        ${cursorClause('m.id::text', 'm.starts_at', input.cursor)} AND ${scope.text}
-      ORDER BY m.starts_at DESC, m.id DESC LIMIT ${input.limit + 1}`,
-    [...parameters(input.dealId, input.cursor), ...scope.values],
-  );
-  return titled('meeting', rows, '/meetings');
-};
-
-const taskItems: Source = async (options, access, input) => {
-  const scope = scopeFilter(access, 'tasks.task.view', {
-    columns: {
-      tenant: 't.tenant_id',
-      businessUnit: 't.business_unit_id',
-      team: 't.team_id',
-      assignee: 't.assignee_id',
-      owner: 't.owner_id',
-    },
-    firstParameter: input.cursor ? 4 : 2,
-  });
-  const { rows } = await options.pool.query<TitledRow>(
-    `SELECT t.id::text, t.created_at AS at, t.title AS summary FROM task.task t
-      WHERE t.related_type = 'deal' AND t.related_id = ANY($1::text[])
-        ${cursorClause('t.id::text', 't.created_at', input.cursor)} AND ${scope.text}
-      ORDER BY t.created_at DESC, t.id DESC LIMIT ${input.limit + 1}`,
-    [...parameters([input.dealId, input.dealRef], input.cursor), ...scope.values],
-  );
-  return titled('task', rows, '/tasks');
-};
-
-const callItems: Source = (options, access, { dealId, cursor, limit }) =>
-  dialedCallItems(options.pool, access, {
-    related: { type: 'deal', id: dealId },
+export async function dealTimeline(options: CrmOptions, access: Access, input: DealTimelineQuery) {
+  const { dealId, dealRef, cursor, limit } = input;
+  const about = {
+    related: { type: 'deal' as const, id: dealId, ref: dealRef },
     limit,
     ...(cursor ? { cursor } : {}),
-  });
-
-export async function dealTimeline(options: CrmOptions, access: Access, input: DealTimelineQuery) {
-  const sources = [auditItems, documentItems, meetingItems, taskItems, callItems];
-  const pages = await Promise.all(sources.map((load) => load(options, access, input)));
+  };
+  const pages: DealTimelineItem[][] = await Promise.all([
+    auditItems(options, access, input),
+    documentItems(options, access, input),
+    ...[meetingItems, taskItems, dialedCallItems].map((load) => load(options.pool, access, about)),
+  ]);
   const all = pages.flat().sort((a, b) => b.at.localeCompare(a.at) || b.id.localeCompare(a.id));
   return { items: all.slice(0, input.limit), hasMore: all.length > input.limit };
 }

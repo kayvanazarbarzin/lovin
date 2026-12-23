@@ -2023,6 +2023,8 @@
   "crm.call.outcome.agentMissed": "گوشی کارشناس پاسخ نداد",
   "crm.call.talk.seconds": "{seconds} ثانیه",
   "crm.call.talk.minutes": "{minutes} دقیقه و {seconds} ثانیه",
+  "crm.leadTimeline.title": "تاریخچهٔ سرنخ",
+  "crm.leadTimeline.none": "هنوز رویدادی برای این سرنخ ثبت نشده است.",
   "crm.dealTimeline.title": "تاریخچهٔ فرصت فروش",
   "crm.dealTimeline.none": "هنوز رویدادی برای این فرصت فروش ثبت نشده است.",
   "crm.dealTimeline.type.created": "ایجاد",

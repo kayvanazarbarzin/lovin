@@ -701,6 +701,27 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Validation' }
 
+  /leads/{id}/timeline:
+    parameters: [ { $ref: '#/components/parameters/Id' } ]
+    get:
+      tags: [crm]
+      summary: تاریخچهٔ خود سرنخ (T-610) — ایجاد، ویرایش، جلسه، تسک و تماس درخواست‌شده از صفحهٔ سرنخ (در دامنهٔ cti.call.dial بر درخواست‌کننده، بدون شماره)؛ تازه‌ترین اول، هر منبع با دسترسی خودش؛ ادغام‌ها در /leads/{id}/merges هستند
+      x-permission: crm.lead.view
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Page'
+                  - properties:
+                      items: { type: array, items: { $ref: '#/components/schemas/LeadTimelineItem' } }
+        '400': { description: VALIDATION_ERROR — cursor نامعتبر }
+        '404': { $ref: '#/components/responses/NotFound' }
   /leads/{id}/merges:
     parameters: [ { $ref: '#/components/parameters/Id' } ]
     get:
@@ -7807,6 +7828,19 @@ components:
         outcome: { type: string, enum: [answered, missed, busy, failed, agent_missed], description: 'همان تماس: نتیجه برای مشتری پس از پایان؛ مانند DealTimelineItem' }
         duration_seconds: { type: integer, description: 'همان تماس: مدت گفتگو با مشتری به ثانیه' }
         link: { type: string, description: 'مسیر API خود مورد؛ تماس درخواست‌شده از صفحهٔ مخاطب ندارد' }
+    LeadTimelineItem:
+      type: object
+      required: [type, id, at]
+      properties:
+        type: { type: string, enum: [created, edited, meeting, task, call] }
+        id: { type: string }
+        at: { type: string, format: date-time, description: 'call: زمان تماس زمان‌بندی‌شده، وگرنه زمان درخواست' }
+        summary: { type: string, description: 'meeting/task: عنوان' }
+        fields: { type: array, items: { type: string }, description: 'edited: نام فیلدهای تغییرکرده' }
+        state: { type: string, description: 'call: requested | dialing | sent | failed | expired | cancelled' }
+        outcome: { type: string, enum: [answered, missed, busy, failed, agent_missed], description: 'call: مانند DealTimelineItem' }
+        duration_seconds: { type: integer, description: 'call: مدت گفتگو با مشتری به ثانیه' }
+        link: { type: string, description: 'مسیر API خود مورد: /meetings/{id} یا /tasks/{id}' }
     DealTimelineItem:
       type: object
       required: [type, id, at]

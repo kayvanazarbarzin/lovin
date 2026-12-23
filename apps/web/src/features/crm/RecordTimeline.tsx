@@ -1,13 +1,20 @@
-// The deal's own timeline on its page (T-579): creation, stage moves and edits from the audit,
-// quote and contract versions, meetings, tasks and calls asked for from the deal page (T-605, with
-// their status, or once ended how they went, T-608), newest first. The server filters every item by
-// its own source's permission and scope; older items page with the API cursor.
+// The own timeline of a deal (T-579) or a lead (T-610) on its page: creation, edits and a deal's
+// stage moves from the audit, a deal's quote and contract versions, meetings, tasks and the calls
+// asked for from the page (their status, or once ended how they went), newest first. The server
+// filters every item by its own source's permission and scope; older items page with the API cursor.
 import { formatDate, formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { StateText } from './DealDocuments.tsx';
-import { fieldLabels, itemHref, olderHref, type DealTimelineItem } from './deal-timeline-model.ts';
+import {
+  fieldLabels,
+  itemHref,
+  olderHref,
+  type RecordTimelineItem,
+  type TimelinePage,
+  type TimelineRecord,
+} from './record-timeline-model.ts';
 import { callText } from './timeline-text.ts';
 
-function Detail(props: { item: DealTimelineItem; t: Translate; locale: Locale }) {
+function Detail(props: { item: RecordTimelineItem; t: Translate; locale: Locale }) {
   const { item, t } = props;
   if (item.type === 'stage')
     return (
@@ -48,12 +55,17 @@ function Summary(props: { href: string | null; text: string | undefined }) {
   );
 }
 
-function Entry(props: { dealId: string; item: DealTimelineItem; t: Translate; locale: Locale }) {
+function Entry(props: {
+  record: TimelineRecord;
+  item: RecordTimelineItem;
+  t: Translate;
+  locale: Locale;
+}) {
   const { item, t, locale } = props;
   return (
     <li className="flex flex-wrap gap-3 border-b border-line pb-2">
       <span className="font-medium">{t(`crm.dealTimeline.type.${item.type}`)}</span>
-      <Summary href={itemHref(props.dealId, item)} text={item.summary} />
+      <Summary href={itemHref(props.record, item)} text={item.summary} />
       <Detail item={item} t={t} locale={locale} />
       <time dateTime={item.at} className="text-muted">
         {formatDate(new Date(item.at), { locale, withTime: true })}
@@ -62,26 +74,30 @@ function Entry(props: { dealId: string; item: DealTimelineItem; t: Translate; lo
   );
 }
 
-export function DealTimeline(props: {
-  dealId: string;
-  page: { items: DealTimelineItem[]; next_cursor: string | null };
+const TITLES = { deal: 'crm.dealTimeline.title', lead: 'crm.leadTimeline.title' } as const;
+const NONE = { deal: 'crm.dealTimeline.none', lead: 'crm.leadTimeline.none' } as const;
+
+export function RecordTimeline(props: {
+  record: TimelineRecord;
+  page: TimelinePage;
   t: Translate;
   locale: Locale;
 }) {
-  const { t, locale } = props;
+  const { record, t, locale } = props;
   const { items } = props.page;
-  const next = olderHref(props.dealId, props.page.next_cursor);
+  const next = olderHref(record, props.page.next_cursor);
+  const title = `${record.kind}-timeline-title`;
   return (
-    <section aria-labelledby="deal-timeline-title" className="flex flex-col gap-3">
-      <h2 id="deal-timeline-title">{t('crm.dealTimeline.title')}</h2>
+    <section aria-labelledby={title} className="flex flex-col gap-3">
+      <h2 id={title}>{t(TITLES[record.kind])}</h2>
       {items.length === 0 ? (
-        <p className="text-sm text-muted">{t('crm.dealTimeline.none')}</p>
+        <p className="text-sm text-muted">{t(NONE[record.kind])}</p>
       ) : (
-        <ol data-testid="deal-timeline" className="flex flex-col gap-2 text-sm">
+        <ol data-testid={`${record.kind}-timeline`} className="flex flex-col gap-2 text-sm">
           {items.map((item) => (
             <Entry
               key={`${item.type}:${item.id}`}
-              dealId={props.dealId}
+              record={record}
               item={item}
               t={t}
               locale={locale}

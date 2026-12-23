@@ -4,7 +4,7 @@
 // stays masked. The caller has already checked the record is visible.
 import { scopeFilter, type Access } from '@lavin/authz';
 import type { Pool } from 'pg';
-import { cursorClause, parameters, type TimelineCursor } from './timeline-cursor.ts';
+import { cursorClause, parameters, type RelatedQuery } from './timeline-cursor.ts';
 
 /** How a dialed call went: the customer's leg, or `agent_missed` = the agent's phone never answered. */
 export const CALL_OUTCOMES = ['answered', 'missed', 'busy', 'failed', 'agent_missed'] as const;
@@ -17,12 +17,6 @@ export interface DialedCallItem {
   state: string;
   outcome?: CallOutcome;
   duration_seconds?: number;
-}
-
-export interface DialedCallQuery {
-  related: { type: 'contact' | 'deal'; id: string };
-  cursor?: TimelineCursor;
-  limit: number;
 }
 
 interface CallRow {
@@ -54,7 +48,7 @@ const DIALED_CALL = `
 export async function dialedCallItems(
   pool: Pool,
   access: Access,
-  query: DialedCallQuery,
+  query: RelatedQuery,
 ): Promise<DialedCallItem[]> {
   const values = parameters(query.related.id, query.cursor);
   const scope = scopeFilter(access, 'cti.call.dial', {

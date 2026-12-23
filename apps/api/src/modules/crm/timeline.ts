@@ -2,7 +2,13 @@ import { scopeFilter, type Access } from '@lavin/authz';
 import type { Pool } from 'pg';
 import { DEAL_SCOPE_COLUMNS, DEAL_TEAM_JOIN } from './deal-board.ts';
 import { dialedCallItems, type CallOutcome } from './dialed-calls.ts';
-import { cursorClause, parameters, type TimelineCursor } from './timeline-cursor.ts';
+import { taskItems } from './related-items.ts';
+import {
+  cursorClause,
+  parameters,
+  type RelatedQuery,
+  type TimelineCursor,
+} from './timeline-cursor.ts';
 
 export const TIMELINE_TYPES = [
   'message',
@@ -126,29 +132,8 @@ async function dealItems(pool: Pool, access: Access, input: TimelineQuery) {
   return items('deal', rows, '/deals');
 }
 
-async function taskItems(pool: Pool, access: Access, input: TimelineQuery) {
-  const first = input.cursor ? 4 : 2;
-  const scope = scopeFilter(access, 'tasks.task.view', {
-    columns: {
-      tenant: 't.tenant_id',
-      businessUnit: 't.business_unit_id',
-      team: 't.team_id',
-      assignee: 't.assignee_id',
-      owner: 't.owner_id',
-    },
-    firstParameter: first,
-  });
-  const { rows } = await pool.query<Row>(
-    `SELECT t.id::text, t.created_at AS at, t.title AS summary FROM task.task t
-      WHERE t.related_type = 'contact' AND t.related_id = ANY($1::text[])
-        ${cursorClause('t.id::text', 't.created_at', input.cursor)} AND ${scope.text}
-      ORDER BY t.created_at DESC, t.id DESC LIMIT ${input.limit + 1}`,
-    [...parameters([input.contactId, input.contactRef], input.cursor), ...scope.values],
-  );
-  return items('task', rows, '/tasks');
-}
-
-async function meetingItems(pool: Pool, access: Access, input: TimelineQuery) {
+/** Meetings with the contact, whatever record they are about. */
+async function contactMeetings(pool: Pool, access: Access, input: TimelineQuery) {
   const first = input.cursor ? 4 : 2;
   const scope = scopeFilter(access, 'meeting.room.join', {
     columns: {
@@ -169,16 +154,14 @@ async function meetingItems(pool: Pool, access: Access, input: TimelineQuery) {
   return items('meeting', rows, '/meetings');
 }
 
-/** Calls asked for from the contact page (T-609); a dialed call carries no contact identity. */
-const dialedItems = (
-  pool: Pool,
-  access: Access,
-  { contactId, cursor, limit }: TimelineQuery,
-): Promise<TimelineItem[]> =>
-  dialedCallItems(pool, access, {
-    related: { type: 'contact', id: contactId },
-    limit,
-    ...(cursor ? { cursor } : {}),
+type RelatedSource = (pool: Pool, access: Access, query: RelatedQuery) => Promise<TimelineItem[]>;
+
+/** A shared source for items about the contact; a dialed call carries no contact identity (T-609). */
+const about = (load: RelatedSource) => (pool: Pool, access: Access, input: TimelineQuery) =>
+  load(pool, access, {
+    related: { type: 'contact', id: input.contactId, ref: input.contactRef },
+    limit: input.limit,
+    ...(input.cursor ? { cursor: input.cursor } : {}),
   });
 
 function items(type: TimelineType, rows: Row[], base: string): TimelineItem[] {
@@ -196,11 +179,11 @@ export async function contactTimeline(pool: Pool, access: Access, input: Timelin
   const sources = [
     ['message', messageItems],
     ['call', callItems],
-    ['call', dialedItems],
+    ['call', about(dialedCallItems)],
     ['deal', dealItems],
-    ['task', taskItems],
+    ['task', about(taskItems)],
     ['case', caseItems],
-    ['meeting', meetingItems],
+    ['meeting', contactMeetings],
   ] as const;
   const pages = await Promise.all(
     sources.filter(([type]) => selected.has(type)).map(([, load]) => load(pool, access, input)),
