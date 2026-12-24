@@ -1,0 +1,20 @@
+=== AT-03-bale 2026-12-10T18:28:29Z :: services/channel-gateway src/bale.integration.test.ts src/telegram.integration.test.ts
+=== AT-03-bale exit=1 2026-12-10T18:28:42Z
+ Test Files  1 passed (2)
+      Tests  6 passed (12)
+=== AT-04-rubika 2026-12-10T18:28:43Z :: services/channel-gateway src/rubika.integration.test.ts
+=== AT-04-rubika exit=0 2026-12-10T18:28:55Z
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+=== AT-05-cti 2026-12-10T18:28:55Z :: services/cti-gateway src/cti.integration.test.ts
+=== AT-05-cti exit=0 2026-12-10T18:29:34Z
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+=== AT-17-authz-cache 2026-12-10T18:29:34Z :: packages/authz src/cache.integration.test.ts
+=== AT-17-authz-cache exit=0 2026-12-10T18:29:48Z
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+=== AT-11-pdf 2026-12-10T18:29:48Z :: apps/worker src/sales-document-pdf.integration.test.ts
+=== AT-11-pdf exit=0 2026-12-10T18:29:54Z
+ Test Files  1 passed (1)
+      Tests  1 passed (1)

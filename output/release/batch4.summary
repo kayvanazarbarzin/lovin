@@ -1,0 +1,12 @@
+=== AT-01-08-rbac 2026-12-10T18:37:05Z :: apps/api src/rbac.integration.test.ts
+=== AT-01-08-rbac exit=0 2026-12-10T18:37:17Z
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+=== AT-02-realm 2026-12-10T18:37:17Z :: tools/keycloak-realm src/realm.integration.test.ts
+=== AT-02-realm exit=0 2026-12-10T18:38:34Z
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+=== AT-13-worker 2026-12-10T18:38:34Z :: apps/worker src/worker.integration.test.ts
+=== AT-13-worker exit=0 2026-12-10T18:39:41Z
+ Test Files  1 passed (1)
+      Tests  4 passed (4)

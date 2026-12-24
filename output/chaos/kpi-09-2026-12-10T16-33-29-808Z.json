@@ -1,0 +1,683 @@
+{
+  "started": "2026-12-10T16:33:29.808Z",
+  "rate": 20,
+  "users": 200,
+  "achievedRate": 19.99949498087292,
+  "skipped": {},
+  "phases": [
+    {
+      "name": "baseline",
+      "from": 1796920440551,
+      "to": 1796920565010,
+      "summary": {
+        "classes": {
+          "lead_list": {
+            "count": 486,
+            "errors": 0,
+            "p50": 19,
+            "p95": 35,
+            "p99": 42,
+            "max": 48,
+            "meanBytes": 4229
+          },
+          "board": {
+            "count": 365,
+            "errors": 0,
+            "p50": 15,
+            "p95": 30,
+            "p99": 33,
+            "max": 35,
+            "meanBytes": 51345
+          },
+          "inbox_list": {
+            "count": 486,
+            "errors": 0,
+            "p50": 10,
+            "p95": 24,
+            "p99": 26,
+            "max": 28,
+            "meanBytes": 3279
+          },
+          "inbox_thread": {
+            "count": 243,
+            "errors": 0,
+            "p50": 9,
+            "p95": 21,
+            "p99": 25,
+            "max": 27,
+            "meanBytes": 661
+          },
+          "dashboard": {
+            "count": 364,
+            "errors": 0,
+            "p50": 20,
+            "p95": 34,
+            "p99": 38,
+            "max": 41,
+            "meanBytes": 20254
+          },
+          "lead_create": {
+            "count": 194,
+            "errors": 0,
+            "p50": 60,
+            "p95": 83,
+            "p99": 92,
+            "max": 100,
+            "meanBytes": 429
+          },
+          "inbox_reply": {
+            "count": 219,
+            "errors": 0,
+            "p50": 22,
+            "p95": 37,
+            "p99": 43,
+            "max": 53,
+            "meanBytes": 515
+          },
+          "card_transition": {
+            "count": 73,
+            "errors": 0,
+            "p50": 48,
+            "p95": 77,
+            "p99": 92,
+            "max": 92,
+            "meanBytes": 416
+          }
+        },
+        "read": {
+          "count": 1944,
+          "errors": 0,
+          "p50": 15,
+          "p95": 31,
+          "p99": 38,
+          "max": 48,
+          "meanBytes": 15393
+        },
+        "write": {
+          "count": 486,
+          "errors": 0,
+          "p50": 40,
+          "p95": 76,
+          "p99": 90,
+          "max": 100,
+          "meanBytes": 466
+        },
+        "all": {
+          "count": 2430,
+          "errors": 0,
+          "p50": 17,
+          "p95": 60,
+          "p99": 76,
+          "max": 100,
+          "meanBytes": 12407
+        },
+        "errorRate": 0
+      }
+    },
+    {
+      "name": "PBX",
+      "from": 1796920565010,
+      "to": 1796920811787,
+      "summary": {
+        "classes": {
+          "lead_list": {
+            "count": 961,
+            "errors": 0,
+            "p50": 20,
+            "p95": 37,
+            "p99": 43,
+            "max": 54,
+            "meanBytes": 4914
+          },
+          "board": {
+            "count": 720,
+            "errors": 0,
+            "p50": 16,
+            "p95": 29,
+            "p99": 34,
+            "max": 41,
+            "meanBytes": 96530
+          },
+          "inbox_list": {
+            "count": 960,
+            "errors": 0,
+            "p50": 6,
+            "p95": 18,
+            "p99": 22,
+            "max": 28,
+            "meanBytes": 3190
+          },
+          "inbox_thread": {
+            "count": 480,
+            "errors": 0,
+            "p50": 9,
+            "p95": 22,
+            "p99": 24,
+            "max": 33,
+            "meanBytes": 1632
+          },
+          "dashboard": {
+            "count": 721,
+            "errors": 0,
+            "p50": 17,
+            "p95": 31,
+            "p99": 35,
+            "max": 39,
+            "meanBytes": 20257
+          },
+          "lead_create": {
+            "count": 385,
+            "errors": 0,
+            "p50": 59,
+            "p95": 86,
+            "p99": 105,
+            "max": 127,
+            "meanBytes": 429
+          },
+          "inbox_reply": {
+            "count": 432,
+            "errors": 0,
+            "p50": 21,
+            "p95": 36,
+            "p99": 43,
+            "max": 50,
+            "meanBytes": 515
+          },
+          "card_transition": {
+            "count": 144,
+            "errors": 0,
+            "p50": 45,
+            "p95": 71,
+            "p99": 83,
+            "max": 87,
+            "meanBytes": 416
+          }
+        },
+        "read": {
+          "count": 3842,
+          "errors": 0,
+          "p50": 13,
+          "p95": 31,
+          "p99": 38,
+          "max": 54,
+          "meanBytes": 24122
+        },
+        "write": {
+          "count": 961,
+          "errors": 0,
+          "p50": 40,
+          "p95": 79,
+          "p99": 91,
+          "max": 127,
+          "meanBytes": 466
+        },
+        "all": {
+          "count": 4803,
+          "errors": 0,
+          "p50": 16,
+          "p95": 58,
+          "p99": 79,
+          "max": 127,
+          "meanBytes": 19389
+        },
+        "errorRate": 0
+      }
+    },
+    {
+      "name": "Bot API (Bale)",
+      "from": 1796920846161,
+      "to": 1796921108274,
+      "summary": {
+        "classes": {
+          "lead_list": {
+            "count": 1018,
+            "errors": 0,
+            "p50": 22,
+            "p95": 40,
+            "p99": 47,
+            "max": 52,
+            "meanBytes": 6246
+          },
+          "board": {
+            "count": 764,
+            "errors": 0,
+            "p50": 21,
+            "p95": 33,
+            "p99": 38,
+            "max": 46,
+            "meanBytes": 166755
+          },
+          "inbox_list": {
+            "count": 1018,
+            "errors": 0,
+            "p50": 10,
+            "p95": 22,
+            "p99": 24,
+            "max": 31,
+            "meanBytes": 3456
+          },
+          "inbox_thread": {
+            "count": 510,
+            "errors": 0,
+            "p50": 9,
+            "p95": 23,
+            "p99": 26,
+            "max": 27,
+            "meanBytes": 3050
+          },
+          "dashboard": {
+            "count": 763,
+            "errors": 0,
+            "p50": 19,
+            "p95": 33,
+            "p99": 37,
+            "max": 67,
+            "meanBytes": 20340
+          },
+          "lead_create": {
+            "count": 408,
+            "errors": 0,
+            "p50": 65,
+            "p95": 84,
+            "p99": 99,
+            "max": 111,
+            "meanBytes": 429
+          },
+          "inbox_reply": {
+            "count": 459,
+            "errors": 0,
+            "p50": 20,
+            "p95": 33,
+            "p99": 37,
+            "max": 42,
+            "meanBytes": 516
+          },
+          "card_transition": {
+            "count": 153,
+            "errors": 0,
+            "p50": 43,
+            "p95": 72,
+            "p99": 83,
+            "max": 95,
+            "meanBytes": 415
+          }
+        },
+        "read": {
+          "count": 4073,
+          "errors": 0,
+          "p50": 17,
+          "p95": 33,
+          "p99": 42,
+          "max": 67,
+          "meanBytes": 37896
+        },
+        "write": {
+          "count": 1020,
+          "errors": 0,
+          "p50": 38,
+          "p95": 77,
+          "p99": 90,
+          "max": 111,
+          "meanBytes": 466
+        },
+        "all": {
+          "count": 5093,
+          "errors": 0,
+          "p50": 19,
+          "p95": 62,
+          "p99": 77,
+          "max": 111,
+          "meanBytes": 30400
+        },
+        "errorRate": 0
+      }
+    },
+    {
+      "name": "Mail server",
+      "from": 1796921141246,
+      "to": 1796921347677,
+      "summary": {
+        "classes": {
+          "lead_list": {
+            "count": 800,
+            "errors": 0,
+            "p50": 22,
+            "p95": 40,
+            "p99": 47,
+            "max": 118,
+            "meanBytes": 7248
+          },
+          "board": {
+            "count": 599,
+            "errors": 0,
+            "p50": 21,
+            "p95": 37,
+            "p99": 45,
+            "max": 56,
+            "meanBytes": 231515
+          },
+          "inbox_list": {
+            "count": 799,
+            "errors": 0,
+            "p50": 8,
+            "p95": 20,
+            "p99": 25,
+            "max": 141,
+            "meanBytes": 3189
+          },
+          "inbox_thread": {
+            "count": 399,
+            "errors": 0,
+            "p50": 8,
+            "p95": 23,
+            "p99": 26,
+            "max": 31,
+            "meanBytes": 4216
+          },
+          "dashboard": {
+            "count": 599,
+            "errors": 0,
+            "p50": 17,
+            "p95": 32,
+            "p99": 36,
+            "max": 40,
+            "meanBytes": 20381
+          },
+          "lead_create": {
+            "count": 320,
+            "errors": 0,
+            "p50": 64,
+            "p95": 88,
+            "p99": 117,
+            "max": 141,
+            "meanBytes": 430
+          },
+          "inbox_reply": {
+            "count": 360,
+            "errors": 0,
+            "p50": 18,
+            "p95": 34,
+            "p99": 79,
+            "max": 108,
+            "meanBytes": 516
+          },
+          "card_transition": {
+            "count": 120,
+            "errors": 0,
+            "p50": 47,
+            "p95": 78,
+            "p99": 91,
+            "max": 112,
+            "meanBytes": 416
+          }
+        },
+        "read": {
+          "count": 3196,
+          "errors": 0,
+          "p50": 16,
+          "p95": 35,
+          "p99": 43,
+          "max": 141,
+          "meanBytes": 50349
+        },
+        "write": {
+          "count": 800,
+          "errors": 0,
+          "p50": 41,
+          "p95": 84,
+          "p99": 109,
+          "max": 141,
+          "meanBytes": 467
+        },
+        "all": {
+          "count": 3996,
+          "errors": 0,
+          "p50": 17,
+          "p95": 63,
+          "p99": 84,
+          "max": 141,
+          "meanBytes": 40362
+        },
+        "errorRate": 0
+      }
+    }
+  ],
+  "outages": [
+    {
+      "name": "PBX",
+      "service": "asterisk-a",
+      "window": {
+        "from": 1796920565010,
+        "to": 1796920811787
+      },
+      "healthDownS": 0.5,
+      "alertFiredS": 164.2,
+      "alertMailS": 195.1,
+      "recoveryS": 51.7,
+      "checks": [
+        {
+          "name": "CTI gateway connected",
+          "ok": true,
+          "detail": "0 s (limit 120 s)"
+        },
+        {
+          "name": "3 calls in progress",
+          "ok": true,
+          "detail": "1.5 s (limit 30 s)"
+        },
+        {
+          "name": "bale sends during the outage",
+          "ok": true,
+          "detail": "0.5 s (limit 5 s)"
+        },
+        {
+          "name": "email sends during the outage",
+          "ok": true,
+          "detail": "0.5 s (limit 5 s)"
+        },
+        {
+          "name": "calls open at the stop closed by the resync",
+          "ok": true,
+          "detail": "3 of 3, end_estimated"
+        },
+        {
+          "name": "new calls after the restart recorded and ended",
+          "ok": true,
+          "detail": "3.5 s (limit 60 s)"
+        },
+        {
+          "name": "no call event written twice",
+          "ok": true,
+          "detail": "0"
+        },
+        {
+          "name": "health turned down",
+          "ok": true,
+          "detail": "0.5 s (limit 120 s)"
+        },
+        {
+          "name": "LavinProviderDown fired in Alertmanager",
+          "ok": true,
+          "detail": "164.2 s (limit 360 s)"
+        },
+        {
+          "name": "alert mailed to the operations contact",
+          "ok": true,
+          "detail": "195.1 s (limit 420 s)"
+        },
+        {
+          "name": "caught up after the restart",
+          "ok": true,
+          "detail": "51.7 s (limit 120 s)"
+        }
+      ]
+    },
+    {
+      "name": "Bot API (Bale)",
+      "service": "bot-api",
+      "window": {
+        "from": 1796920846161,
+        "to": 1796921108274
+      },
+      "healthDownS": 40.7,
+      "alertFiredS": 176.3,
+      "alertMailS": 207.1,
+      "recoveryS": 55.1,
+      "checks": [
+        {
+          "name": "email sends during the outage",
+          "ok": true,
+          "detail": "0.5 s (limit 5 s)"
+        },
+        {
+          "name": "the stand-in got each waiting send once",
+          "ok": true,
+          "detail": "5 expected, counts 1, 1, 1, 1, 1"
+        },
+        {
+          "name": "one `sent` receipt per waiting send",
+          "ok": true,
+          "detail": "5 expected, counts 1, 1, 1, 1, 1"
+        },
+        {
+          "name": "health turned down",
+          "ok": true,
+          "detail": "40.7 s (limit 120 s)"
+        },
+        {
+          "name": "LavinProviderDown fired in Alertmanager",
+          "ok": true,
+          "detail": "176.3 s (limit 360 s)"
+        },
+        {
+          "name": "alert mailed to the operations contact",
+          "ok": true,
+          "detail": "207.1 s (limit 420 s)"
+        },
+        {
+          "name": "caught up after the restart",
+          "ok": true,
+          "detail": "55.1 s (limit 120 s)"
+        }
+      ]
+    },
+    {
+      "name": "Mail server",
+      "service": "greenmail",
+      "window": {
+        "from": 1796921141246,
+        "to": 1796921347677
+      },
+      "healthDownS": 14.1,
+      "alertFiredS": 175.4,
+      "alertMailS": 33.1,
+      "recoveryS": 31,
+      "checks": [
+        {
+          "name": "bale sends during the outage",
+          "ok": true,
+          "detail": "0.5 s (limit 5 s)"
+        },
+        {
+          "name": "the mailbox got each waiting mail once",
+          "ok": true,
+          "detail": "5 expected, counts 1, 1, 1, 1, 1"
+        },
+        {
+          "name": "one `sent` receipt per waiting send",
+          "ok": true,
+          "detail": "5 expected, counts 1, 1, 1, 1, 1"
+        },
+        {
+          "name": "health turned down",
+          "ok": true,
+          "detail": "14.1 s (limit 120 s)"
+        },
+        {
+          "name": "LavinProviderDown fired in Alertmanager",
+          "ok": true,
+          "detail": "175.4 s (limit 360 s)"
+        },
+        {
+          "name": "alert mail after the mail server is back",
+          "ok": true,
+          "detail": "33.1 s (limit 420 s)"
+        },
+        {
+          "name": "caught up after the restart",
+          "ok": true,
+          "detail": "31 s (limit 120 s)"
+        }
+      ]
+    }
+  ],
+  "traffic": [
+    {
+      "name": "PBX: read p95 within NFR-004",
+      "ok": true,
+      "detail": "31 ms over 3842 reads (limit 500 ms)"
+    },
+    {
+      "name": "PBX: write p95 within NFR-004",
+      "ok": true,
+      "detail": "79 ms over 961 writes (limit 1000 ms)"
+    },
+    {
+      "name": "PBX: API kept answering",
+      "ok": true,
+      "detail": "0 failed of 4803 (limit 0.1 %)"
+    },
+    {
+      "name": "Bot API (Bale): read p95 within NFR-004",
+      "ok": true,
+      "detail": "33 ms over 4073 reads (limit 500 ms)"
+    },
+    {
+      "name": "Bot API (Bale): write p95 within NFR-004",
+      "ok": true,
+      "detail": "77 ms over 1020 writes (limit 1000 ms)"
+    },
+    {
+      "name": "Bot API (Bale): API kept answering",
+      "ok": true,
+      "detail": "0 failed of 5093 (limit 0.1 %)"
+    },
+    {
+      "name": "Mail server: read p95 within NFR-004",
+      "ok": true,
+      "detail": "35 ms over 3196 reads (limit 500 ms)"
+    },
+    {
+      "name": "Mail server: write p95 within NFR-004",
+      "ok": true,
+      "detail": "84 ms over 800 writes (limit 1000 ms)"
+    },
+    {
+      "name": "Mail server: API kept answering",
+      "ok": true,
+      "detail": "0 failed of 3996 (limit 0.1 %)"
+    }
+  ],
+  "final": [
+    {
+      "name": "every Bale send of the run settled",
+      "ok": true,
+      "detail": "0 s (limit 180 s)"
+    },
+    {
+      "name": "stand-in accepted = Bale messages marked sent",
+      "ok": true,
+      "detail": "1710 accepted, 1710 sent"
+    },
+    {
+      "name": "no Bale message with two `sent` receipts",
+      "ok": true,
+      "detail": "0"
+    },
+    {
+      "name": "no dead letters on the channel or call follow-up consumers",
+      "ok": true,
+      "detail": "0"
+    }
+  ]
+}

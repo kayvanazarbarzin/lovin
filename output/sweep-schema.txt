@@ -1,0 +1,257 @@
+aiml.prompt_release  tenant=true required=[tenant_id:uuid, prompt_key:text, candidate_id:uuid, suite_id:uuid, eval_run_id:uuid, stages:ARRAY, monitor:jsonb, proposed_by:uuid] all=[id,tenant_id,prompt_key,candidate_id,previous_id,suite_id,eval_run_id,status,stages,stage,share,stage_started_at,monitor,pilot_team_id,process_instance_id,proposed_by,approved_by,reason,last_check,last_job_id,version,created_at,updated_at]
+aiml.prompt_version  tenant=true required=[tenant_id:uuid, prompt_key:text, version:integer, body:text, model_ref:text, status:text, created_by:uuid] all=[id,tenant_id,prompt_key,version,body,model_ref,params,status,eval_run_id,created_by,approved_by,created_at]
+aiml.tool_action  tenant=true required=[id:uuid, tenant_id:uuid, tool:text, request:jsonb, correlation_id:uuid] all=[id,tenant_id,tool,request,status,requested_by,decided_by,decided_at,trace_id,correlation_id,result_status,result,created_at]
+auth.change_request  tenant=true required=[tenant_id:uuid, kind:text, payload:jsonb, requested_by:uuid] all=[id,tenant_id,kind,payload,requested_by,approved_by,status,created_at,decided_at]
+auth.group_role_mapping  tenant=true required=[tenant_id:uuid, group_ref:text, role_id:uuid, scope_type:USER-DEFINED] all=[id,tenant_id,group_ref,role_id,scope_type,scope_id]
+auth.role  tenant=true required=[key:text, name_fa:text] all=[id,tenant_id,key,name_fa,is_template,version]
+call.call  tenant=true required=[tenant_id:uuid, connection_id:uuid, linkedid:text, direction:text, started_at:timestamp with time zone] all=[id,tenant_id,connection_id,linkedid,direction,caller_number,callee_number,queue,extension,agent_user_id,started_at,answered_at,ended_at,disposition,identity_id,match_confidence,related_type,related_id,version,end_estimated]
+call.pbx_connection  tenant=true required=[tenant_id:uuid, name:text, host:text, port:integer] all=[id,tenant_id,name,driver,host,port,tls,events_cred_ref,control_cred_ref,timezone,reconnect_policy,status,business_unit_id,inbound_contexts,outbound_context,config_version]
+call.recording  tenant=true required=[tenant_id:uuid, call_id:uuid, storage:text, locator:text, retain_until:timestamp with time zone] all=[id,tenant_id,call_id,storage,locator,sha256,consent_id,retain_until,encrypted,kek_id,wrapped_dek,created_at,deleted_at]
+care.ticket  tenant=true required=[tenant_id:uuid, number:bigint, title:text, source:text] all=[id,tenant_id,number,crm_contact_id,crm_account_id,title,category,severity,status,source,source_ref,assignee_id,team_id,business_unit_id,sla_policy_id,process_instance_id,csat,version,created_at,closed_at,consent_id,recording_id,resolution]
+chnl.account  tenant=true required=[tenant_id:uuid, provider:text, alias:text, display_name:text] all=[id,tenant_id,provider,alias,display_name,credential_ref,webhook_secret_ref,mode,capabilities,api_version,status,business_unit_id,config_version,health,health_checked_at,health_detail,poll_offset,inbound_allowlist,settings]
+chnl.broadcast  tenant=true required=[tenant_id:uuid, account_id:uuid, body:text, contact_ids:ARRAY, created_by:uuid] all=[id,tenant_id,account_id,business_unit_id,subject,body,contact_ids,status,created_by,created_at,approved_by,approved_at,version,segment_version_id,touchpoint_id]
+chnl.conversation  tenant=true required=[tenant_id:uuid, account_id:uuid, external_chat_id:text] all=[id,tenant_id,account_id,external_chat_id,identity_id,assignee_id,team_id,handled_by,sla_due_at,tags,last_message_at,opened_at,version,sla_breached_at,merged_into_id,ai_stopped_at]
+chnl.message  tenant=true required=[tenant_id:uuid, conversation_id:uuid, account_id:uuid, direction:text, author_type:text] all=[id,tenant_id,conversation_id,account_id,direction,external_message_id,client_msg_id,author_type,author_id,body,attachments,ai_trace_id,created_at,subject]
+chnl.notification  tenant=true required=[tenant_id:uuid, request_event_id:uuid, user_id:uuid, channel:text, template:text, status:text] all=[id,tenant_id,request_event_id,user_id,channel,template,params,status,skip_reason,read_at,created_at]
+cntn.asset  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, kind:text, title:text, owner_id:uuid] all=[id,tenant_id,business_unit_id,kind,title,owner_id,usage_rights,licence_expires_at,tags,current_version,version,deleted_at,created_at,updated_at]
+cntn.asset_version  tenant=true required=[tenant_id:uuid, asset_id:uuid, number:integer, object_key:text, file_name:text, file_type:text, media_type:text, size_bytes:bigint, scan_status:text, created_by:uuid] all=[id,tenant_id,asset_id,number,object_key,file_name,file_type,media_type,size_bytes,width,height,scan_status,created_by,created_at]
+cntn.brand  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, name:text] all=[id,tenant_id,business_unit_id,name,created_by,version,created_at,updated_at]
+cntn.brand_core_version  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, brand_id:uuid, number:integer, sections:jsonb, created_by:uuid] all=[id,tenant_id,business_unit_id,brand_id,number,sections,status,restored_from,created_by,created_at,approved_by,approved_at]
+cntn.brief  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, brand_id:uuid, title:text, owner_id:uuid] all=[id,tenant_id,business_unit_id,brand_id,title,goal,audience,channel,format,time_budget_hours,constraints,sources,owner_id,version,created_at,updated_at]
+cntn.draft  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, brand_id:uuid, format:text, title:text, owner_id:uuid] all=[id,tenant_id,business_unit_id,brand_id,brief_id,format,title,owner_id,current_version,version,created_at,updated_at,campaign_id,idea_id]
+cntn.draft_version  tenant=true required=[draft_id:uuid, number:integer, tenant_id:uuid, body:jsonb, created_by:uuid] all=[draft_id,number,tenant_id,body,restored_from,created_by,created_at,ai]
+cntn.idea  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, brand_id:uuid, body:text, normalized_body:text, owner_id:uuid] all=[id,tenant_id,business_unit_id,brand_id,brief_id,body,normalized_body,link,asset_id,voice_asset_id,category,tags,priority,source,owner_id,status,duplicate_of_id,duplicate_score,task_id,embedding,version,created_at,updated_at,ai]
+cntn.publication  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, review_id:uuid, draft_id:uuid, version_number:integer, account_id:uuid, chat_id:text, requested_by:uuid] all=[id,tenant_id,business_unit_id,review_id,draft_id,version_number,account_id,chat_id,render_id,status,method,provider_ref,bundle,task_id,evidence_url,evidence_attachment_id,evidence_by,evidence_at,error,requested_by,version,created_at,updated_at,touchpoint_id,publish_at]
+cntn.render  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, draft_id:uuid, version_number:integer, template_id:uuid, template_version:integer, kind:text, format:jsonb, requested_by:uuid] all=[id,tenant_id,business_unit_id,draft_id,version_number,template_id,template_version,kind,format,status,error,files,attempts,requested_by,version,created_at,updated_at]
+cntn.review  tenant=true required=[tenant_id:uuid, draft_id:uuid, version_number:integer, status:text, submitted_by:uuid] all=[id,tenant_id,draft_id,version_number,status,process_instance_id,submitted_by,version,created_at,updated_at,publish_at]
+cntn.template  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, brand_id:uuid, kind:text, name:text] all=[id,tenant_id,business_unit_id,brand_id,kind,name,current_version,version,created_at,updated_at]
+cntn.template_version  tenant=true required=[template_id:uuid, number:integer, tenant_id:uuid, layout:jsonb, created_by:uuid] all=[template_id,number,tenant_id,layout,created_by,created_at]
+eval.rubric_version  tenant=true required=[tenant_id:uuid, suite_id:uuid, number:integer, rubric:jsonb, created_by:uuid] all=[id,tenant_id,suite_id,number,rubric,note,created_by,created_at,calibration_run_id]
+eval.run  tenant=true required=[tenant_id:uuid, suite_id:uuid, suite_version_id:uuid, target:jsonb, started_by:uuid, rubric_version_id:uuid] all=[id,tenant_id,suite_id,suite_version_id,target,status,started_by,version,created_at,updated_at,rubric_version_id,budget,brand_voice,tokens_used,started_at,finished_at,stop_reason]
+eval.run_item  tenant=true required=[tenant_id:uuid, run_id:uuid, case_id:uuid, ordinal:integer] all=[id,tenant_id,run_id,case_id,ordinal,status,round,attempt,lease_id,lease_until,answer,checks,outcome,score,critical,error_code,tokens,latency_ms,finished_at]
+eval.suite  tenant=true required=[tenant_id:uuid, key:text, name:text, business_unit_id:uuid, owner_id:uuid] all=[id,tenant_id,key,name,business_unit_id,owner_id,current_version,version,created_at,updated_at]
+eval.suite_version  tenant=true required=[tenant_id:uuid, suite_id:uuid, number:integer, source:text, case_count:integer, created_by:uuid] all=[id,tenant_id,suite_id,number,source,note,case_count,created_by,created_at]
+eval.test_case  tenant=true required=[tenant_id:uuid, suite_version_id:uuid, ordinal:integer, key:text, category:text, turns:jsonb, expected:text] all=[id,tenant_id,suite_version_id,ordinal,key,category,turns,expected,failure_signals,must_include,must_not_include,weight,expected_sources]
+know.document  tenant=true required=[tenant_id:uuid, title:text, source_type:text] all=[id,tenant_id,title,source_type,source_ref,version,classification,acl_scope_type,acl_scope_ids,status,valid_until,created_at,object_key,file_type,failure_reason,created_by,updated_at]
+meet.invitee  tenant=true required=[tenant_id:uuid, meeting_id:uuid, kind:text, display_name:text] all=[id,tenant_id,meeting_id,kind,user_id,display_name,email,created_at]
+meet.meeting  tenant=true required=[tenant_id:uuid, room_name:text, title:text, related_type:text, related_id:uuid, created_by:uuid, starts_at:timestamp with time zone, ends_at:timestamp with time zone] all=[id,tenant_id,room_name,title,related_type,related_id,contact_id,team_id,business_unit_id,created_by,starts_at,ends_at,version,created_at]
+mktg.campaign  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, workspace_id:uuid, owner_id:uuid, name:text, starts_at:timestamp with time zone, ends_at:timestamp with time zone] all=[id,tenant_id,business_unit_id,workspace_id,team_id,owner_id,name,objective,status,budget_amount,currency,kpis,starts_at,ends_at,process_instance_id,version,created_at,updated_at,submitted_by,approved_by,author_ids]
+mktg.lead_form  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, campaign_id:uuid, code:text, title:text, fields:jsonb, consent_text:text, created_by:uuid] all=[id,tenant_id,business_unit_id,campaign_id,code,title,fields,consent_text,landing_draft_id,status,created_by,version,created_at,updated_at]
+mktg.segment  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, owner_id:uuid, name:text] all=[id,tenant_id,business_unit_id,team_id,owner_id,name,current_version,version,created_at,updated_at]
+mktg.segment_version  tenant=true required=[tenant_id:uuid, segment_id:uuid, number:integer, channel:text, definition:jsonb, created_by:uuid] all=[id,tenant_id,segment_id,number,channel,definition,created_by,created_at]
+mktg.touchpoint  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, campaign_id:uuid, channel:text] all=[id,tenant_id,business_unit_id,campaign_id,channel,channel_account_id,content_draft_id,segment_version_id,scheduled_at,status,utm,version,created_at,updated_at,chat_id,started_at,error]
+mktg.workspace  tenant=true required=[tenant_id:uuid, business_unit_id:uuid, name:text, owner_id:uuid, starts_at:timestamp with time zone, ends_at:timestamp with time zone] all=[id,tenant_id,business_unit_id,name,goal,market,personas,budget_amount,currency,kpis,owner_id,starts_at,ends_at,version,created_at,updated_at]
+orgs.work_calendar  tenant=true required=[tenant_id:uuid, name:text] all=[id,tenant_id,name,work_week,day_start,day_end,holidays,official_holidays,version,time_zone]
+sale.crm_record  tenant=true required=[tenant_id:uuid, entity:text, record_id:text, revision:integer, fields:jsonb, changed_at:timestamp with time zone] all=[tenant_id,entity,record_id,revision,team_id,owner_user_id,fields,changed_at,deleted,projected_at,created_at]
+sale.document_version  tenant=true required=[tenant_id:uuid, document_id:uuid, version:integer, kind:text, template_key:text, title:text, paragraphs:ARRAY, discount_percent:numeric] all=[tenant_id,document_id,version,kind,template_key,title,paragraphs,discount_percent,created_at,state,process_id,pdf,grant_id,expires_at,accepted_at]
+sale.lead_merge  tenant=true required=[tenant_id:uuid, kept_record_id:text, merged_record_ids:ARRAY, snapshot:jsonb, status:text, merged_by:uuid] all=[id,tenant_id,kept_record_id,merged_record_ids,snapshot,moved_links,status,merged_by,created_at,rolled_back_by,rolled_back_at,version]
+sale.report_export  tenant=true required=[tenant_id:uuid, requested_by:uuid, report:text, query:jsonb] all=[id,tenant_id,requested_by,report,query,status,error,row_count,truncated,object_key,attempts,version,created_at,updated_at,expires_at]
+task.attachment  tenant=true required=[tenant_id:uuid, task_id:uuid, object_key:text, file_name:text, file_type:text, media_type:text, size_bytes:bigint, scan_status:text, uploaded_by:uuid] all=[id,tenant_id,task_id,object_key,file_name,file_type,media_type,size_bytes,scan_status,scan_detail,uploaded_by,created_at,scanned_at]
+task.board  tenant=true required=[tenant_id:uuid, key:text, name:text] all=[id,tenant_id,key,name,owner_team,swimlane_by,version]
+task.board_column  tenant=false required=[board_id:uuid, key:text, name:text, position:integer] all=[id,board_id,key,name,position,wip_limit,is_terminal,bpm_outcome]
+task.checklist_item  tenant=true required=[tenant_id:uuid, task_id:uuid, title:text] all=[id,tenant_id,task_id,title,done,position,version,created_at,updated_at]
+task.dependency  tenant=false required=[task_id:uuid, depends_on_id:uuid] all=[task_id,depends_on_id]
+task.saved_view  tenant=true required=[tenant_id:uuid, board_id:uuid, owner_id:uuid, name:text, swimlane:text] all=[id,tenant_id,board_id,owner_id,name,swimlane,filters,created_at]
+task.task  tenant=true required=[tenant_id:uuid, board_id:uuid, column_id:uuid, kind:text, title:text] all=[id,tenant_id,board_id,column_id,kind,flowable_task_id,process_instance_id,title,description,priority,due_at,sla_due_at,assignee_id,team_id,business_unit_id,owner_id,related_type,related_id,parent_id,position,version,created_at,updated_at,task_key,form_schema]
+task.workflow_definition  tenant=true required=[tenant_id:uuid, key:text, kind:text, version:integer, xml:text] all=[id,tenant_id,key,kind,version,xml,executable_xml,status,simulated_at,requested_by,request_key,approved_by,deployment_id,rollback_of,created_at]
+CHECK auth.change_request CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'applied'::text, 'expired'::text])))
+CHECK auth.change_request CHECK (((approved_by IS NULL) OR (approved_by <> requested_by)))
+CHECK task.board CHECK ((swimlane_by = ANY (ARRAY['team'::text, 'campaign'::text, 'account'::text, 'assignee'::text, 'none'::text])))
+CHECK task.task CHECK ((kind = ANY (ARRAY['standalone'::text, 'bpm'::text])))
+CHECK task.task CHECK (((priority >= 1) AND (priority <= 5)))
+CHECK task.task CHECK (((kind = 'bpm'::text) = (flowable_task_id IS NOT NULL)))
+CHECK task.dependency CHECK ((task_id <> depends_on_id))
+CHECK chnl.account CHECK ((provider = ANY (ARRAY['bale'::text, 'rubika'::text, 'telegram'::text, 'email'::text, 'webchat'::text])))
+CHECK chnl.account CHECK ((mode = ANY (ARRAY['webhook'::text, 'polling'::text])))
+CHECK chnl.account CHECK ((status = ANY (ARRAY['active'::text, 'disabled'::text, 'degraded'::text])))
+CHECK chnl.conversation CHECK ((handled_by = ANY (ARRAY['ai'::text, 'human'::text, 'closed'::text])))
+CHECK chnl.message CHECK ((direction = ANY (ARRAY['in'::text, 'out'::text, 'note'::text])))
+CHECK chnl.message CHECK ((author_type = ANY (ARRAY['contact'::text, 'agent'::text, 'ai'::text, 'system'::text])))
+CHECK know.document CHECK ((classification = ANY (ARRAY['public'::text, 'internal'::text, 'confidential'::text, 'restricted'::text])))
+CHECK call.pbx_connection CHECK ((driver = ANY (ARRAY['asterisk_ami'::text, 'asterisk_ari'::text])))
+CHECK call.pbx_connection CHECK ((status = ANY (ARRAY['connected'::text, 'disconnected'::text, 'disabled'::text, 'error'::text])))
+CHECK call.call CHECK ((direction = ANY (ARRAY['inbound'::text, 'outbound'::text, 'internal'::text])))
+CHECK know.document CHECK ((status = ANY (ARRAY['pending'::text, 'indexed'::text, 'failed'::text, 'archived'::text])))
+CHECK call.call CHECK ((disposition = ANY (ARRAY['answered'::text, 'missed'::text, 'busy'::text, 'failed'::text, 'voicemail'::text, 'transferred'::text])))
+CHECK call.recording CHECK ((storage = ANY (ARRAY['pbx'::text, 'object_store'::text])))
+CHECK care.ticket CHECK ((severity = ANY (ARRAY['critical'::text, 'high'::text, 'medium'::text, 'low'::text])))
+CHECK care.ticket CHECK ((status = ANY (ARRAY['new'::text, 'assigned'::text, 'investigating'::text, 'awaiting_supervisor'::text, 'responded'::text, 'closed'::text, 'reopened'::text])))
+CHECK care.ticket CHECK ((source = ANY (ARRAY['phone'::text, 'bale'::text, 'rubika'::text, 'telegram'::text, 'email'::text, 'webchat'::text, 'manual'::text, 'api'::text])))
+CHECK care.ticket CHECK (((csat >= 1) AND (csat <= 5)))
+CHECK know.document CHECK ((source_type = ANY (ARRAY['cms'::text, 'upload'::text, 'url'::text, 'manual'::text])))
+CHECK aiml.prompt_version CHECK ((status = ANY (ARRAY['draft'::text, 'candidate'::text, 'active'::text, 'retired'::text, 'rolled_back'::text])))
+CHECK sale.crm_record CHECK ((entity = ANY (ARRAY['lead'::text, 'account'::text, 'contact'::text, 'deal'::text])))
+CHECK sale.lead_merge CHECK (((cardinality(merged_record_ids) >= 1) AND (cardinality(merged_record_ids) <= 10)))
+CHECK sale.lead_merge CHECK ((status = ANY (ARRAY['pending'::text, 'merged'::text, 'rolled_back'::text])))
+CHECK task.workflow_definition CHECK ((key ~ '^[A-Z]+-[A-Z0-9-]+$'::text))
+CHECK task.workflow_definition CHECK ((kind = ANY (ARRAY['bpmn'::text, 'dmn'::text])))
+CHECK task.workflow_definition CHECK ((version > 0))
+CHECK task.workflow_definition CHECK ((status = ANY (ARRAY['draft'::text, 'validated'::text, 'pending_approval'::text, 'deployed'::text, 'retired'::text])))
+CHECK task.workflow_definition CHECK (((simulated_at IS NULL) OR (executable_xml IS NOT NULL)))
+CHECK task.workflow_definition CHECK (((status <> ALL (ARRAY['pending_approval'::text, 'deployed'::text, 'retired'::text])) OR ((requested_by IS NOT NULL) AND (simulated_at IS NOT NULL))))
+CHECK task.workflow_definition CHECK (((status <> ALL (ARRAY['deployed'::text, 'retired'::text])) OR ((approved_by IS NOT NULL) AND (deployment_id IS NOT NULL))))
+CHECK task.workflow_definition CHECK (((approved_by IS NULL) OR ((requested_by IS NOT NULL) AND (approved_by <> requested_by))))
+CHECK chnl.notification CHECK ((channel = ANY (ARRAY['in_app'::text, 'email'::text, 'bale'::text])))
+CHECK chnl.notification CHECK ((status = ANY (ARRAY['delivered'::text, 'requested'::text, 'skipped'::text])))
+CHECK meet.meeting CHECK ((room_name ~ '^[a-z0-9]{16,64}$'::text))
+CHECK meet.meeting CHECK ((related_type = ANY (ARRAY['lead'::text, 'deal'::text])))
+CHECK meet.meeting CHECK ((ends_at > starts_at))
+CHECK meet.invitee CHECK ((kind = ANY (ARRAY['user'::text, 'customer'::text])))
+CHECK meet.invitee CHECK (((kind = 'user'::text) = (user_id IS NOT NULL)))
+CHECK task.task CHECK (((form_schema IS NULL) OR (jsonb_typeof(form_schema) = 'object'::text)))
+CHECK task.saved_view CHECK (((length(name) >= 1) AND (length(name) <= 60)))
+CHECK task.saved_view CHECK ((swimlane = ANY (ARRAY['team'::text, 'campaign'::text, 'account'::text, 'assignee'::text, 'none'::text])))
+CHECK task.saved_view CHECK ((jsonb_typeof(filters) = 'object'::text))
+CHECK task.checklist_item CHECK (((length(title) >= 1) AND (length(title) <= 200)))
+CHECK task.attachment CHECK (((length(file_name) >= 1) AND (length(file_name) <= 200)))
+CHECK task.attachment CHECK ((size_bytes > 0))
+CHECK task.attachment CHECK ((scan_status = ANY (ARRAY['not_scanned'::text, 'pending'::text, 'clean'::text, 'infected'::text])))
+CHECK sale.document_version CHECK ((version > 0))
+CHECK sale.document_version CHECK ((kind = ANY (ARRAY['quote'::text, 'contract'::text])))
+CHECK sale.document_version CHECK ((template_key = ANY (ARRAY['quote'::text, 'proposal'::text, 'contract'::text])))
+CHECK sale.document_version CHECK (((discount_percent >= (0)::numeric) AND (discount_percent <= (100)::numeric)))
+CHECK sale.document_version CHECK ((state = ANY (ARRAY['draft'::text, 'unconfigured'::text, 'review'::text, 'approving'::text, 'rejecting'::text, 'rejected'::text, 'ready'::text, 'sent'::text, 'viewed'::text, 'accepted'::text, 'superseded'::text]))
+CHECK sale.document_version CHECK (((grant_id IS NULL) = (expires_at IS NULL)))
+CHECK sale.document_version CHECK (((state = 'accepted'::text) = (accepted_at IS NOT NULL)))
+CHECK chnl.account CHECK ((health = ANY (ARRAY['unknown'::text, 'up'::text, 'down'::text])))
+CHECK chnl.conversation CHECK ((merged_into_id <> id))
+CHECK call.pbx_connection CHECK ((outbound_context ~ '^[A-Za-z0-9_-]{1,64}$'::text))
+CHECK call.recording CHECK (((storage = 'pbx'::text) OR ((kek_id IS NOT NULL) AND (wrapped_dek IS NOT NULL))))
+CHECK chnl.broadcast CHECK ((status = ANY (ARRAY['draft'::text, 'approved'::text])))
+CHECK chnl.broadcast CHECK (((approved_by IS NULL) OR (approved_by <> created_by)))
+CHECK chnl.broadcast CHECK (((status = 'approved'::text) = (approved_by IS NOT NULL)))
+CHECK cntn.brand_core_version CHECK ((jsonb_typeof(sections) = 'object'::text))
+CHECK know.document CHECK ((file_type = ANY (ARRAY['pdf'::text, 'docx'::text, 'md'::text, 'html'::text, 'csv'::text])))
+CHECK aiml.tool_action CHECK ((tool = ANY (ARRAY['create_lead'::text, 'create_case'::text, 'create_task'::text, 'book_meeting'::text, 'handoff'::text])))
+CHECK aiml.tool_action CHECK ((status = ANY (ARRAY['pending'::text, 'executing'::text, 'done'::text, 'failed'::text, 'rejected'::text])))
+CHECK cntn.brand CHECK (((char_length(name) >= 1) AND (char_length(name) <= 200)))
+CHECK cntn.brand_core_version CHECK ((number > 0))
+CHECK cntn.brand_core_version CHECK ((status = ANY (ARRAY['draft'::text, 'approved'::text, 'retired'::text])))
+CHECK cntn.brand_core_version CHECK (((status = 'draft'::text) = (approved_by IS NULL)))
+CHECK cntn.brand_core_version CHECK (((approved_by IS NULL) = (approved_at IS NULL)))
+CHECK cntn.brand_core_version CHECK (((restored_from IS NOT NULL) OR (approved_by IS DISTINCT FROM created_by)))
+CHECK mktg.workspace CHECK (((char_length(name) >= 1) AND (char_length(name) <= 200)))
+CHECK mktg.workspace CHECK ((char_length(goal) <= 2000))
+CHECK mktg.workspace CHECK ((char_length(market) <= 2000))
+CHECK mktg.workspace CHECK ((jsonb_typeof(personas) = 'array'::text))
+CHECK mktg.workspace CHECK ((budget_amount >= (0)::numeric))
+CHECK mktg.workspace CHECK ((jsonb_typeof(kpis) = 'array'::text))
+CHECK mktg.workspace CHECK ((ends_at > starts_at))
+CHECK mktg.campaign CHECK (((char_length(name) >= 1) AND (char_length(name) <= 200)))
+CHECK mktg.campaign CHECK ((char_length(objective) <= 2000))
+CHECK mktg.campaign CHECK ((budget_amount >= (0)::numeric))
+CHECK mktg.campaign CHECK ((jsonb_typeof(kpis) = 'array'::text))
+CHECK mktg.campaign CHECK ((ends_at > starts_at))
+CHECK mktg.touchpoint CHECK ((channel = ANY (ARRAY['bale'::text, 'rubika'::text, 'telegram'::text, 'email'::text, 'sms'::text, 'instagram'::text, 'website'::text, 'manual'::text])))
+CHECK mktg.touchpoint CHECK ((jsonb_typeof(utm) = 'object'::text))
+CHECK cntn.asset CHECK ((kind = ANY (ARRAY['image'::text, 'video'::text, 'audio'::text, 'font'::text, 'file'::text])))
+CHECK cntn.asset CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))
+CHECK cntn.asset CHECK ((char_length(usage_rights) <= 2000))
+CHECK cntn.asset_version CHECK ((number >= 1))
+CHECK cntn.asset_version CHECK ((size_bytes > 0))
+CHECK cntn.asset_version CHECK ((width > 0))
+CHECK cntn.asset_version CHECK ((height > 0))
+CHECK cntn.asset_version CHECK ((scan_status = ANY (ARRAY['not_scanned'::text, 'clean'::text])))
+CHECK cntn.brief CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))
+CHECK cntn.brief CHECK ((char_length(goal) <= 2000))
+CHECK cntn.brief CHECK ((char_length(audience) <= 2000))
+CHECK cntn.brief CHECK ((char_length(channel) <= 100))
+CHECK cntn.brief CHECK ((char_length(format) <= 100))
+CHECK cntn.brief CHECK (((time_budget_hours >= 1) AND (time_budget_hours <= 10000)))
+CHECK cntn.brief CHECK ((char_length(constraints) <= 4000))
+CHECK cntn.brief CHECK ((jsonb_typeof(sources) = 'array'::text))
+CHECK cntn.idea CHECK (((char_length(body) >= 1) AND (char_length(body) <= 5000)))
+CHECK cntn.idea CHECK ((char_length(link) <= 2000))
+CHECK cntn.idea CHECK ((char_length(category) <= 100))
+CHECK cntn.idea CHECK (((priority >= 1) AND (priority <= 5)))
+CHECK cntn.idea CHECK ((char_length(source) <= 200))
+CHECK cntn.idea CHECK ((status = ANY (ARRAY['new'::text, 'converted'::text, 'archived'::text])))
+CHECK cntn.idea CHECK (((duplicate_score >= (0)::double precision) AND (duplicate_score <= (1)::double precision)))
+CHECK cntn.idea CHECK (((status = 'converted'::text) = (task_id IS NOT NULL)))
+CHECK cntn.template_version CHECK ((number >= 1))
+CHECK cntn.draft CHECK ((format = ANY (ARRAY['article'::text, 'landing'::text, 'email'::text, 'caption'::text, 'cta'::text, 'headline'::text, 'video_script'::text, 'call_script'::text, 'objection_reply'::text, 'ad_copy'::text])))
+CHECK cntn.draft CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))
+CHECK cntn.draft CHECK ((current_version >= 1))
+CHECK cntn.draft_version CHECK ((number >= 1))
+CHECK cntn.draft_version CHECK ((jsonb_typeof((body -> 'blocks'::text)) = 'array'::text))
+CHECK cntn.draft_version CHECK (((restored_from >= 1) AND (restored_from < number)))
+CHECK mktg.segment CHECK (((char_length(name) >= 1) AND (char_length(name) <= 200)))
+CHECK mktg.segment CHECK ((current_version >= 1))
+CHECK mktg.segment_version CHECK ((number >= 1))
+CHECK mktg.segment_version CHECK ((channel = ANY (ARRAY['email'::text, 'bale'::text, 'telegram'::text, 'rubika'::text])))
+CHECK eval.test_case CHECK ((key ~ '^[a-z0-9][a-z0-9_.-]{0,63}$'::text))
+CHECK mktg.segment_version CHECK ((jsonb_typeof((definition -> 'rules'::text)) = 'array'::text))
+CHECK chnl.broadcast CHECK (((cardinality(contact_ids) >= 1) AND (cardinality(contact_ids) <= 10000)))
+CHECK cntn.review CHECK ((status = ANY (ARRAY['in_review'::text, 'in_approval'::text, 'changes_requested'::text, 'approved'::text, 'scheduled'::text, 'published'::text, 'exported'::text, 'superseded'::text, 'withdrawn'::text])))
+CHECK cntn.template CHECK ((kind = ANY (ARRAY['story'::text, 'carousel'::text, 'post'::text, 'email'::text, 'landing'::text])))
+CHECK cntn.template CHECK (((char_length(name) >= 1) AND (char_length(name) <= 200)))
+CHECK cntn.template CHECK ((current_version >= 1))
+CHECK cntn.template_version CHECK ((jsonb_typeof(layout) = 'object'::text))
+CHECK cntn.render CHECK ((kind = ANY (ARRAY['story'::text, 'carousel'::text, 'post'::text, 'email'::text, 'landing'::text])))
+CHECK cntn.render CHECK ((jsonb_typeof(format) = 'object'::text))
+CHECK cntn.render CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'done'::text, 'failed'::text])))
+CHECK cntn.render CHECK ((error = ANY (ARRAY['TEXT_OUTSIDE_SAFE_AREA'::text, 'RENDER_FAILED'::text])))
+CHECK cntn.render CHECK ((jsonb_typeof(files) = 'array'::text))
+CHECK cntn.render CHECK ((attempts >= 0))
+CHECK eval.test_case CHECK ((jsonb_typeof(turns) = 'array'::text))
+CHECK cntn.render CHECK (((status = 'failed'::text) = (error IS NOT NULL)))
+CHECK mktg.lead_form CHECK ((code ~ '^[0-9A-Za-z]{10}$'::text))
+CHECK mktg.lead_form CHECK (((char_length(title) >= 1) AND (char_length(title) <= 200)))
+CHECK mktg.lead_form CHECK ((jsonb_typeof(fields) = 'array'::text))
+CHECK mktg.lead_form CHECK (((char_length(consent_text) >= 1) AND (char_length(consent_text) <= 2000)))
+CHECK mktg.lead_form CHECK ((status = ANY (ARRAY['active'::text, 'closed'::text])))
+CHECK cntn.publication CHECK (((char_length(chat_id) >= 1) AND (char_length(chat_id) <= 64)))
+CHECK cntn.publication CHECK ((status = ANY (ARRAY['scheduled'::text, 'publishing'::text, 'published'::text, 'awaiting_manual'::text, 'failed'::text, 'cancelled'::text])))
+CHECK cntn.publication CHECK ((method = ANY (ARRAY['native'::text, 'manual'::text])))
+CHECK cntn.publication CHECK (((char_length(provider_ref) >= 1) AND (char_length(provider_ref) <= 200)))
+CHECK cntn.publication CHECK ((jsonb_typeof(bundle) = 'object'::text))
+CHECK cntn.publication CHECK (((char_length(evidence_url) >= 1) AND (char_length(evidence_url) <= 2000)))
+CHECK cntn.publication CHECK (((char_length(error) >= 1) AND (char_length(error) <= 500)))
+CHECK cntn.publication CHECK (((status <> 'published'::text) OR ((method = 'native'::text) AND (provider_ref IS NOT NULL)) OR ((method = 'manual'::text) AND (evidence_at IS NOT NULL))))
+CHECK cntn.publication CHECK (((evidence_at IS NULL) OR ((evidence_by IS NOT NULL) AND ((evidence_url IS NOT NULL) OR (evidence_attachment_id IS NOT NULL)))))
+CHECK mktg.campaign CHECK ((status = ANY (ARRAY['draft'::text, 'in_review'::text, 'in_approval'::text, 'changes_requested'::text, 'scheduled'::text, 'running'::text, 'paused'::text, 'completed'::text, 'cancelled'::text, 'rejected'::text])))
+CHECK mktg.touchpoint CHECK (((status = 'failed'::text) = (error IS NOT NULL)))
+CHECK mktg.touchpoint CHECK ((status = ANY (ARRAY['planned'::text, 'scheduled'::text, 'running'::text, 'done'::text, 'failed'::text, 'cancelled'::text])))
+CHECK mktg.touchpoint CHECK (((char_length(chat_id) >= 1) AND (char_length(chat_id) <= 64)))
+CHECK mktg.touchpoint CHECK (((char_length(error) >= 1) AND (char_length(error) <= 200)))
+CHECK cntn.draft_version CHECK (((ai IS NULL) OR (jsonb_typeof(ai) = 'object'::text)))
+CHECK cntn.idea CHECK (((ai IS NULL) OR (jsonb_typeof(ai) = 'object'::text)))
+CHECK sale.report_export CHECK ((report = ANY (ARRAY['leads'::text, 'deals'::text, 'funnel'::text, 'sources'::text, 'campaigns'::text, 'velocity'::text, 'loss_reasons'::text, 'agents'::text])))
+CHECK sale.report_export CHECK ((jsonb_typeof(query) = 'object'::text))
+CHECK eval.suite CHECK ((key ~ '^[a-z][a-z0-9_-]{1,63}$'::text))
+CHECK sale.report_export CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'done'::text, 'failed'::text, 'expired'::text])))
+CHECK sale.report_export CHECK ((error = ANY (ARRAY['EXPORT_FORBIDDEN'::text, 'EXPORT_FAILED'::text])))
+CHECK sale.report_export CHECK ((row_count >= 0))
+CHECK sale.report_export CHECK ((attempts >= 0))
+CHECK sale.report_export CHECK (((status = 'failed'::text) = (error IS NOT NULL)))
+CHECK sale.report_export CHECK (((status <> 'done'::text) OR ((object_key IS NOT NULL) AND (row_count IS NOT NULL) AND (expires_at IS NOT NULL))))
+CHECK orgs.work_calendar CHECK ((time_zone ~ '^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$'::text))
+CHECK eval.suite CHECK (((length(name) >= 1) AND (length(name) <= 200)))
+CHECK eval.suite CHECK ((current_version >= 0))
+CHECK eval.suite_version CHECK ((number >= 1))
+CHECK eval.suite_version CHECK ((source = ANY (ARRAY['manual'::text, 'json'::text, 'csv'::text])))
+CHECK eval.suite_version CHECK ((length(note) <= 500))
+CHECK eval.suite_version CHECK ((case_count >= 1))
+CHECK eval.test_case CHECK ((ordinal >= 1))
+CHECK eval.test_case CHECK ((weight > (0)::numeric))
+CHECK eval.run CHECK (((target ->> 'adapter'::text) = ANY (ARRAY['fixture'::text, 'local_chat'::text, 'channel_stub'::text])))
+CHECK eval.run CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'paused'::text, 'cancelled'::text, 'budget_exceeded'::text, 'completed'::text, 'failed'::text])))
+CHECK eval.rubric_version CHECK ((number >= 1))
+CHECK eval.rubric_version CHECK ((jsonb_typeof(rubric) = 'object'::text))
+CHECK eval.rubric_version CHECK ((length(note) <= 500))
+CHECK eval.run CHECK ((jsonb_typeof(budget) = 'object'::text))
+CHECK eval.run CHECK ((length(brand_voice) <= 20000))
+CHECK eval.run CHECK ((stop_reason = ANY (ARRAY['tokens'::text, 'items'::text, 'seconds'::text])))
+CHECK eval.run_item CHECK ((ordinal >= 1))
+CHECK eval.run_item CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'done'::text, 'failed'::text])))
+CHECK eval.run_item CHECK ((round >= 1))
+CHECK eval.run_item CHECK (((attempt >= 0) AND (attempt <= 2)))
+CHECK eval.run_item CHECK ((outcome = ANY (ARRAY['pass'::text, 'fail'::text, 'error'::text])))
+CHECK eval.run_item CHECK (((status = 'running'::text) = (lease_id IS NOT NULL)))
+CHECK aiml.prompt_release CHECK ((status = ANY (ARRAY['evaluating'::text, 'awaiting_approval'::text, 'approved'::text, 'staged'::text, 'released'::text, 'rolled_back'::text, 'rejected'::text])))
+CHECK aiml.prompt_release CHECK ((((cardinality(stages) >= 1) AND (cardinality(stages) <= 5)) AND (stages[cardinality(stages)] = 100) AND (0 < ALL (stages))))
+CHECK aiml.prompt_release CHECK ((stage >= 0))
+CHECK aiml.prompt_release CHECK (((share >= 0) AND (share <= 100)))
+CHECK aiml.prompt_release CHECK ((jsonb_typeof(monitor) = 'object'::text))
+CHECK aiml.prompt_release CHECK ((length(reason) <= 2000))
+CHECK eval.test_case CHECK ((cardinality(expected_sources) <= 10))

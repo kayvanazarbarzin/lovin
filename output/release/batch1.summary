@@ -1,0 +1,32 @@
+=== AT-07-slice 2026-12-10T18:22:50Z :: src/slice.integration.test.ts
+=== AT-07-slice exit=0 2026-12-10T18:24:24Z
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+=== AT-16-content-review 2026-12-10T18:24:24Z :: src/content-review.integration.test.ts
+=== AT-16-content-review exit=0 2026-12-10T18:24:49Z
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+=== AT-14-api 2026-12-10T18:24:49Z :: src/channel-account.integration.test.ts src/pbx-admin.integration.test.ts src/settings.integration.test.ts
+=== AT-14-api exit=0 2026-12-10T18:25:14Z
+ Test Files  3 passed (3)
+      Tests  16 passed (16)
+=== AT-15-roi 2026-12-10T18:25:14Z :: src/roi.integration.test.ts src/content-metrics.integration.test.ts
+=== AT-15-roi exit=0 2026-12-10T18:25:28Z
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+=== AT-17-org 2026-12-10T18:25:29Z :: src/org.integration.test.ts
+=== AT-17-org exit=1 2026-12-10T18:26:58Z
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+=== AT-18-recording 2026-12-10T18:26:58Z :: src/recording.integration.test.ts
+=== AT-18-recording exit=1 2026-12-10T18:27:21Z
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+=== AT-09-retrieval 2026-12-10T18:27:21Z :: src/modules/knowledge/knowledge-retrieval.integration.test.ts
+=== AT-09-retrieval exit=0 2026-12-10T18:27:44Z
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+=== AT-04-publish 2026-12-10T18:27:44Z :: src/content-publish.integration.test.ts
+=== AT-04-publish exit=0 2026-12-10T18:28:21Z
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
