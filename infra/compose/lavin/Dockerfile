@@ -37,6 +37,8 @@ FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d
 RUN corepack enable && corepack prepare pnpm@10.34.9 --activate
 WORKDIR /lavin
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm checks every patch the lockfile names, also those of packages this image does not install.
+COPY patches patches
 COPY packages/http packages/http
 COPY packages/i18n packages/i18n
 COPY services/voice-bot services/voice-bot

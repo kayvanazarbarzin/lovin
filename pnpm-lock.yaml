@@ -9,6 +9,11 @@ overrides:
   cross-spawn: ^7.1.0
   htmlparser2>domutils: ^4.1.2
 
+patchedDependencies:
+  next@15.5.29:
+    hash: 3bf1e37cdd85d3c7e3e1445aa34811f3a276844921fd86a5e37ca2236217c99a
+    path: patches/next@15.5.29.patch
+
 importers:
 
   .:
@@ -178,7 +183,7 @@ importers:
         version: 6.2.18
       next:
         specifier: ^15.5.29
-        version: 15.5.29(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 15.5.29(patch_hash=3bf1e37cdd85d3c7e3e1445aa34811f3a276844921fd86a5e37ca2236217c99a)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       openid-client:
         specifier: ^6.9.0
         version: 6.9.0
@@ -6724,7 +6729,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next@15.5.29(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@15.5.29(patch_hash=3bf1e37cdd85d3c7e3e1445aa34811f3a276844921fd86a5e37ca2236217c99a)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 15.5.29
       '@swc/helpers': 0.5.15
