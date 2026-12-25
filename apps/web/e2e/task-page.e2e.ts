@@ -138,10 +138,16 @@ const myName = async () =>
     )
   ).rows[0]?.display_name ?? '';
 
-/** Opens a card's page and waits until it is hydrated (its forms post through React). */
+/** Waits until the card's forms post through React: a click before that sends the form natively,
+ * which only reloads the page and loses what was typed (T-611; a quiet network is not enough). */
+async function formsReady(page: Page) {
+  await page.waitForLoadState('networkidle');
+  await untilHydrated(page.getByRole('button', { name: 'ثبت یادداشت' }));
+}
+
 async function openTask(page: Page, id: string) {
   await signIn(page, `${base}/tasks/${id}`, realm, user);
-  await page.waitForLoadState('networkidle');
+  await formsReady(page);
 }
 
 async function expectNoAxeViolations(page: Page) {
@@ -214,7 +220,7 @@ test('a dependency is linked, a cycle is refused and the link is removed', async
   await dependencies.getByRole('button', { name: 'افزودن پیش‌نیاز' }).click();
   await expect(dependencies.getByRole('link', { name: titles.other })).toBeVisible();
   await page.goto(`${base}/tasks/${ids.other}`);
-  await page.waitForLoadState('networkidle');
+  await formsReady(page);
   dependencies = section(page, 'پیش‌نیازها');
   await dependencies.getByLabel('کارت پیش‌نیاز').selectOption({ label: titles.main });
   await dependencies.getByRole('button', { name: 'افزودن پیش‌نیاز' }).click();
