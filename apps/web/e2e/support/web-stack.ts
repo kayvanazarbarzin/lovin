@@ -201,6 +201,21 @@ export async function untilHydrated(locator: Locator) {
   await expect.poll(hydratedElement, { timeout: 60_000 }).toBe(true);
 }
 
+/** Holds back the page's JavaScript files until the returned function is called: the page is visible
+ * but React has not hydrated it, as on a slow line (T-615). Inline scripts still run. Open the page
+ * with `waitUntil: 'domcontentloaded'`; `load` waits for the held files. */
+export async function holdScripts(page: Page) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\/_next\/static\/.+\.js/u, async (route) => {
+    await released;
+    await route.continue();
+  });
+  return release;
+}
+
 /** Answers the question a destructive button asks first (T-607): `action` names the button in it. */
 export async function confirmAction(page: Page, action: string) {
   await page.getByRole('dialog').getByRole('button', { name: action, exact: true }).click();

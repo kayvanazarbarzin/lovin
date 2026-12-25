@@ -15,7 +15,7 @@ import { expect, test } from '@playwright/test';
 import pg from 'pg';
 import type { RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startApi, startDatabase } from './support/api-stack.ts';
-import { startWeb, stopWeb, type WebInput } from './support/web-stack.ts';
+import { holdScripts, startWeb, stopWeb, type WebInput } from './support/web-stack.ts';
 
 disableRyukOnWindows();
 const tenant = randomUUID();
@@ -171,6 +171,14 @@ test('submitting goes through the server action to the API', async ({ page }) =>
       timeout: 5_000,
     });
   }).toPass({ timeout: 60_000 });
+});
+
+test('submitting before the page is ready still reaches the API', async ({ page }) => {
+  await holdScripts(page);
+  await page.goto(`${base}/f/${FORM_CODE}`, { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('نام و نام خانوادگی').fill('مهمان آزمون');
+  await page.getByRole('button', { name: 'ارسال' }).click();
+  await expect(page.getByText('ارسال انجام نشد. دوباره تلاش کنید.')).toBeVisible();
 });
 
 test('a printed short link redirects to its target and counts one click', async ({ request }) => {

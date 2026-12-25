@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { LocaleProvider } from '../features/shell/LocaleProvider.tsx';
 import { getLocale, getOverrides, getT, getWeekStart } from '../lib/locale.ts';
+import { SUBMIT_GUARD } from '../lib/submit-guard.ts';
 import './globals.css';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,6 +27,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={locale} dir={direction(locale)}>
       <body className="min-h-screen bg-subtle font-sans text-ink antialiased">
+        {/* First in the body: it must listen before any form can be clicked. */}
+        <script dangerouslySetInnerHTML={{ __html: SUBMIT_GUARD }} />
         <LocaleProvider locale={locale} overrides={overrides} weekStart={weekStart}>
           {children}
         </LocaleProvider>

@@ -3,6 +3,8 @@
 // approver) for the whole organization and saves; the binding is stored and shows after a reload.
 // axe finds nothing on the roles page. T-347: a local user is created with a temporary password
 // and disabled from their page, and an AD group is mapped to a role; axe finds nothing there.
+// T-615: a click on "create account" before the page is ready sends nothing and keeps the text, so
+// the person's details never reach the address; the search form still works in that moment.
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -15,10 +17,12 @@ import { startApi, startDatabase } from './support/api-stack.ts';
 import {
   breakGlassSubject,
   confirmAction,
+  holdScripts,
   signIn,
   startValkey,
   startWeb,
   stopWeb,
+  untilHydrated,
 } from './support/web-stack.ts';
 
 disableRyukOnWindows();
@@ -138,4 +142,40 @@ test('users: create and disable a local account, map an AD group', async ({ page
   await expect(page).toHaveTitle(/\S/u);
   const groupsPage = await new AxeBuilder({ page }).analyze();
   expect(groupsPage.violations.map((entry) => entry.id)).toEqual([]);
+});
+
+test('users: a click before the page is ready keeps the form out of the address', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/admin/users`, realm);
+  const release = await holdScripts(page);
+  await page.goto(`${base}/admin/users`, { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('جست‌وجو (نام، نام کاربری یا ایمیل)').fill('e2e.agent');
+  await page.getByRole('button', { name: 'جست‌وجو', exact: true }).click();
+  await page.waitForURL(/\/admin\/users\?.*e2e\.agent/u, { waitUntil: 'domcontentloaded' });
+
+  await page.goto(`${base}/admin/users/new`, { waitUntil: 'domcontentloaded' });
+  const opened: string[] = [];
+  page.on('request', (request) => {
+    if (request.isNavigationRequest()) opened.push(request.url());
+  });
+  const username = page.getByLabel('نام کاربری (حروف کوچک لاتین، رقم، نقطه، خط تیره)');
+  await username.fill('e2e.early');
+  await page.getByLabel('نام', { exact: true }).fill('سارا');
+  await page.getByLabel('نام خانوادگی').fill('زودهنگام');
+  const password = page.getByLabel('رمز موقت', { exact: true });
+  await password.fill('Temporary-Pass-2026');
+  const create = page.getByRole('button', { name: 'ساخت حساب' });
+  await create.click();
+  release();
+  await untilHydrated(create);
+  expect(opened).toEqual([]);
+  await expect(page).toHaveURL(`${base}/admin/users/new`);
+  await expect(username).toHaveValue('e2e.early');
+  // React keeps the text of a field it controls but does not learn of it: that one is typed again.
+  await password.clear();
+  await password.fill('Temporary-Pass-2026');
+  await create.click();
+  await page.waitForURL(/\/admin\/users\/[0-9a-f-]{36}\?created=set$/u, { timeout: 30_000 });
 });
