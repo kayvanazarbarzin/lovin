@@ -13,7 +13,8 @@ export function allows(permissions: Permissions, permission: string, scope?: 'te
 
 export function visibleNavigation(permissions: Permissions): NavigationItem[] {
   return NAVIGATION.filter(
-    (item) => !item.permission || allows(permissions, item.permission, item.scope),
+    ({ permission, scope }) =>
+      !permission || [permission].flat().some((one) => allows(permissions, one, scope)),
   );
 }
 

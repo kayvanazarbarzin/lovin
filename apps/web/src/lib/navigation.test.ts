@@ -122,6 +122,12 @@ describe('permission-aware navigation', () => {
     ]);
   });
 
+  it('the broadcast link shows to a sender and to an approver (T-614)', () => {
+    const link = ['/', '/notifications', '/broadcasts'];
+    expect(hrefs({ 'channels.message.send': 'assigned' })).toEqual(link);
+    expect(hrefs({ 'channels.broadcast.approve': 'business_unit' })).toEqual(link);
+  });
+
   it('every link but home and notifications is in one group; empty groups are left out (T-607)', () => {
     expect(NAVIGATION.filter((item) => !item.group).map((item) => item.href)).toEqual([
       '/',

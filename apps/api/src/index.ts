@@ -61,6 +61,7 @@ export {
 } from './modules/meetings/index.ts';
 // Browser tests of apps/web (T-116) run the tasks API in-process against real Keycloak tokens.
 export { aiRoutes, liveGateway } from './modules/ai/index.ts';
+export { broadcastFanout, broadcastRoutes } from './modules/broadcasts/index.ts';
 export { channelRoutes } from './modules/channels/index.ts';
 export {
   contentRoutes,
@@ -103,6 +104,7 @@ export {
   runNurture,
   refreshMarketingAnalytics,
   runDueTouchpoints,
+  segmentContacts,
   type CampaignRunDeps,
 } from './modules/marketing/index.ts';
 export { calendarRoutes } from './modules/calendar/index.ts';

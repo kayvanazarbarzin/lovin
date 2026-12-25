@@ -32,6 +32,13 @@ export interface BroadcastRow {
   contact_count: number;
   segment_version_id: string | null;
   version: number;
+  subject: string | null;
+  text: string;
+  created_by_name: string | null;
+  created_at: Date;
+  approved_at: Date | null;
+  /** Recipients so far: `requested`, or the suppression reason → count. */
+  recipients: Record<string, number>;
 }
 
 export interface DraftInput {
@@ -162,22 +169,40 @@ export async function createDraft(
   return { id };
 }
 
-/** The broadcast if this principal created it or may approve it; null otherwise. */
+/** A `BroadcastRow` of `b`; the counts are read with it, so a list needs no query per row. */
+export const BROADCAST_COLUMNS = `b.id, b.tenant_id, b.account_id, a.provider, b.status,
+  b.created_by, b.approved_by, cardinality(b.contact_ids) AS contact_count, b.segment_version_id,
+  b.version, b.subject, b.body AS text, b.created_at, b.approved_at,
+  (SELECT display_name FROM orgs.user_profile WHERE id = b.created_by) AS created_by_name,
+  (SELECT coalesce(json_object_agg(o.outcome, o.count), '{}') FROM (
+     SELECT coalesce(r.reason, r.status) AS outcome, count(*)::int AS count
+       FROM chnl.broadcast_recipient r WHERE r.broadcast_id = b.id GROUP BY 1) o) AS recipients`;
+
+/** The broadcasts a principal may read: the ones they created or may approve (`b`, creator at
+ * `$firstParameter`). */
+export function readScope(access: Access, firstParameter: number) {
+  const filter = scopeFilter(access, APPROVE, {
+    columns: { tenant: 'b.tenant_id', businessUnit: 'b.business_unit_id' },
+    firstParameter: firstParameter + 1,
+  });
+  return {
+    text: `(b.created_by = $${firstParameter} OR ${filter.text})`,
+    values: [access.userId, ...filter.values],
+  };
+}
+
+/** The broadcast if this principal created it or may approve it; undefined otherwise. */
 export async function findBroadcast(
   tx: ClientBase,
   input: { access: Access; id: string; lock?: boolean },
 ): Promise<BroadcastRow | undefined> {
-  const filter = scopeFilter(input.access, APPROVE, {
-    columns: { tenant: 'b.tenant_id', businessUnit: 'b.business_unit_id' },
-    firstParameter: 4,
-  });
+  const scope = readScope(input.access, 3);
   const { rows } = await tx.query<BroadcastRow>(
-    `SELECT b.id, b.tenant_id, b.account_id, a.provider, b.status, b.created_by, b.approved_by,
-            cardinality(b.contact_ids) AS contact_count, b.segment_version_id, b.version
+    `SELECT ${BROADCAST_COLUMNS}
        FROM chnl.broadcast b JOIN chnl.account a ON a.id = b.account_id
-      WHERE b.id = $1 AND b.tenant_id = $2
-        AND (b.created_by = $3 OR ${filter.text}) ${input.lock ? 'FOR UPDATE OF b' : ''}`,
-    [input.id, input.access.tenantId, input.access.userId, ...filter.values],
+      WHERE b.id = $1 AND b.tenant_id = $2 AND ${scope.text}
+      ${input.lock ? 'FOR UPDATE OF b' : ''}`,
+    [input.id, input.access.tenantId, ...scope.values],
   );
   return rows[0];
 }
@@ -217,14 +242,4 @@ export async function approve(tx: ClientBase, actor: Actor, broadcast: Broadcast
       payload: { broadcast_id: broadcast.id },
     }),
   );
-}
-
-/** Recipient outcome counts: `requested` and one entry per suppression reason. */
-export async function recipientCounts(tx: ClientBase, id: string) {
-  const { rows } = await tx.query<{ outcome: string; count: string }>(
-    `SELECT coalesce(reason, status) AS outcome, count(*) FROM chnl.broadcast_recipient
-      WHERE broadcast_id = $1 GROUP BY 1`,
-    [id],
-  );
-  return Object.fromEntries(rows.map((row) => [row.outcome, Number(row.count)]));
 }

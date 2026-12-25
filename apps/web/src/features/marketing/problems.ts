@@ -1,4 +1,4 @@
-// Text for what the marketing API and the campaign cards refuse (T-326).
+// Text for what the marketing and broadcast APIs and the campaign cards refuse (T-326, T-614).
 import type { MessageKey, Translate } from '@lavin/i18n';
 import { problemKey } from '../../lib/problems.ts';
 
@@ -27,6 +27,13 @@ const PROBLEMS: Record<string, MessageKey> = {
   EXPERIMENT_NOT_DRAFT: 'experiment.problem.notDraft',
   EXPERIMENT_RUNNING: 'experiment.problem.running',
   EXPERIMENT_NOT_RUNNING: 'experiment.problem.notRunning',
+  ACCOUNT_NOT_USABLE: 'broadcast.problem.account',
+  SUBJECT_REQUIRED: 'broadcast.missing.subject',
+  CONTACT_NOT_FOUND: 'broadcast.problem.contact',
+  SEGMENT_EMPTY: 'broadcast.problem.segmentEmpty',
+  SEGMENT_TOO_LARGE: 'broadcast.problem.segmentLarge',
+  SELF_APPROVAL: 'broadcast.problem.self',
+  BROADCAST_NOT_DRAFT: 'broadcast.problem.notDraft',
 };
 
 /** Why the campaign rules refused a card move (`detail` of 409 TRANSITION_REJECTED). */

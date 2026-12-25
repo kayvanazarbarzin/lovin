@@ -21,7 +21,8 @@ interface Props {
   options: Option[];
   /** The "none" or "choose" choice shown first, if any. */
   empty?: Option | undefined;
-  onChange: (value: string) => void;
+  /** The record's id and its name. */
+  onChange: (value: string, label: string) => void;
 }
 
 /** The search's matches for `query`, or null while it is blank; a late answer is dropped. */
@@ -71,8 +72,9 @@ export function RecordPicker(props: Props) {
         value={props.value}
         options={options}
         onChange={(value) => {
-          setPicked(optionOf(value, options));
-          props.onChange(value);
+          const option = optionOf(value, options);
+          setPicked(option);
+          props.onChange(value, option?.label ?? '');
         }}
       />
       {/* A live region without the status role, so a form's own status notice stays the only one. */}

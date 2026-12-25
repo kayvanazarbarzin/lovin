@@ -2031,6 +2031,18 @@ paths:
         '409': { description: VERSION_NOT_RESTORABLE }
 
   /channels/broadcasts:
+    get:
+      tags: [channels]
+      summary: 'ارسال‌های انبوهی که کاربر ساخته یا می‌تواند تأیید کند، تازه‌ترین اول (T-614)؛ accounts فقط برای دارندهٔ channels.message.send پر است؛ بدون channels.message.send و channels.broadcast.approve پاسخ 403 است'
+      x-permission: authenticated
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [draft, approved] } }
+        - { name: cursor, in: query, schema: { type: string, maxLength: 200 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/BroadcastPage' } } } }
+        '400': { description: VALIDATION_FAILED (cursor) }
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       tags: [channels]
       summary: پیش‌نویس ارسال انبوه (مخاطبان CRM در دامنهٔ دید سازنده، یا مخاطبان یک نسخهٔ سگمنت که در پیش‌نویس ثابت می‌شوند)؛ تا تأیید نفر دوم چیزی ارسال نمی‌شود
@@ -8543,7 +8555,7 @@ components:
         capabilities: { type: array, items: { type: string }, description: 'قابلیت‌های اعلام‌شده در manifest برای این نوع آداپتور (فقط نام‌های قرارداد)' }
     Broadcast:
       type: object
-      required: [id, account_id, provider, status, contact_count, segment_version_id, version, recipients]
+      required: [id, account_id, provider, status, contact_count, segment_version_id, version, recipients, subject, text, created_by, created_by_name, created_at, approved_at]
       properties:
         id: { type: string, format: uuid }
         account_id: { type: string, format: uuid }
@@ -8553,6 +8565,28 @@ components:
         segment_version_id: { type: [string, 'null'], format: uuid }
         version: { type: integer }
         recipients: { type: object, additionalProperties: { type: integer }, description: 'requested | no_consent | opted_out | no_address | frequency_cap → count' }
+        subject: { type: [string, 'null'], description: فقط ایمیل }
+        text: { type: string }
+        created_by: { type: string, format: uuid }
+        created_by_name: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
+        approved_at: { type: [string, 'null'], format: date-time }
+    BroadcastPage:
+      type: object
+      required: [items, next_cursor, accounts]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Broadcast' } }
+        next_cursor: { type: [string, 'null'] }
+        accounts:
+          type: array
+          description: حساب‌های فعالی که پیش‌نویس تازه می‌تواند از آن‌ها فرستاده شود
+          items:
+            type: object
+            required: [id, display_name, provider]
+            properties:
+              id: { type: string, format: uuid }
+              display_name: { type: string }
+              provider: { type: string }
     BroadcastCreate:
       type: object
       description: دقیقاً یکی از contact_ids یا segment_version_id

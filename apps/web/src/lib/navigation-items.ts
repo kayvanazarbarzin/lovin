@@ -44,6 +44,12 @@ export const NAVIGATION: readonly NavigationItem[] = [
     label: 'callTranscript.title',
     permission: 'cti.recording.view',
   },
+  {
+    href: '/broadcasts',
+    group: 'contact',
+    label: 'broadcast.title',
+    permission: ['channels.message.send', 'channels.broadcast.approve'],
+  },
   { href: '/meetings', group: 'contact', label: 'meeting.title', permission: 'meeting.room.join' },
   {
     href: '/meetings/recordings',

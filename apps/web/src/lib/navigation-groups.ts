@@ -19,7 +19,8 @@ export interface NavigationItem {
   label: MessageKey;
   /** Home and notifications stand on their own above the groups. */
   group?: (typeof GROUPS)[number];
-  permission?: string;
+  /** One permission, or several of which any shows the link. */
+  permission?: string | readonly string[];
   /** Only a grant with this scope shows the link (admin APIs refuse narrower grants). */
   scope?: 'tenant';
 }
