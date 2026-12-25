@@ -149,6 +149,12 @@ export const NAVIGATION: readonly NavigationItem[] = [
     permission: 'analytics.dashboard.view',
   },
   {
+    href: '/analytics/tasks',
+    group: 'reports',
+    label: 'taskFlow.title',
+    permission: 'tasks.task.view',
+  },
+  {
     href: '/content/templates',
     group: 'content',
     label: 'nav.templates',

@@ -114,6 +114,14 @@ describe('permission-aware navigation', () => {
     expect(activeHref(items, '/admin/settingsx')).toBeUndefined();
   });
 
+  it('a person who sees tasks gets the link to their report (T-613)', () => {
+    expect(hrefs({ 'tasks.task.view': 'team' })).toEqual([
+      '/',
+      '/notifications',
+      '/analytics/tasks',
+    ]);
+  });
+
   it('every link but home and notifications is in one group; empty groups are left out (T-607)', () => {
     expect(NAVIGATION.filter((item) => !item.group).map((item) => item.href)).toEqual([
       '/',
