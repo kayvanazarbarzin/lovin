@@ -5,6 +5,7 @@
 // and disabled from their page, and an AD group is mapped to a role; axe finds nothing there.
 // T-615: a click on "create account" before the page is ready sends nothing and keeps the text, so
 // the person's details never reach the address; the search form still works in that moment.
+// T-616: what was typed or chosen in that moment reaches the form once the page is ready.
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -164,8 +165,7 @@ test('users: a click before the page is ready keeps the form out of the address'
   await username.fill('e2e.early');
   await page.getByLabel('نام', { exact: true }).fill('سارا');
   await page.getByLabel('نام خانوادگی').fill('زودهنگام');
-  const password = page.getByLabel('رمز موقت', { exact: true });
-  await password.fill('Temporary-Pass-2026');
+  await page.getByLabel('رمز موقت', { exact: true }).fill('Temporary-Pass-2026');
   const create = page.getByRole('button', { name: 'ساخت حساب' });
   await create.click();
   release();
@@ -173,9 +173,28 @@ test('users: a click before the page is ready keeps the form out of the address'
   expect(opened).toEqual([]);
   await expect(page).toHaveURL(`${base}/admin/users/new`);
   await expect(username).toHaveValue('e2e.early');
-  // React keeps the text of a field it controls but does not learn of it: that one is typed again.
-  await password.clear();
-  await password.fill('Temporary-Pass-2026');
   await create.click();
   await page.waitForURL(/\/admin\/users\/[0-9a-f-]{36}\?created=set$/u, { timeout: 30_000 });
+});
+
+test('users: a choice made before the page is ready reaches the form', async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/admin/users`, realm);
+  const release = await holdScripts(page);
+  await page.goto(`${base}/admin/users/new`, { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('لینک تعیین رمز با ایمیل').check();
+  await expect(page.getByLabel('رمز موقت', { exact: true })).toBeVisible();
+  release();
+  await expect(page.getByLabel('رمز موقت', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('لینک تعیین رمز با ایمیل')).toBeChecked();
+
+  const releaseAgain = await holdScripts(page);
+  await page.goto(`${base}/admin/users/groups`, { waitUntil: 'domcontentloaded' });
+  await page.getByLabel('گروه AD').fill('lavin-early');
+  await page.getByLabel('نقش', { exact: true }).selectOption({ label: 'مشاهده‌گر' });
+  const add = page.getByRole('button', { name: 'افزودن', exact: true });
+  await expect(add).toBeDisabled();
+  releaseAgain();
+  await add.click({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'حذف نگاشت lavin-early' })).toBeVisible();
 });
