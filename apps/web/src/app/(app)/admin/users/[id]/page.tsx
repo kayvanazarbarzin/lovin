@@ -29,10 +29,12 @@ async function accountGrants() {
     update: allows(permissions, 'iam.user.update', 'tenant'),
     disable: allows(permissions, 'iam.user.disable', 'tenant'),
     revoke: allows(permissions, 'iam.session.revoke', 'tenant'),
+    audit: allows(permissions, 'admin.audit.read'),
   };
 }
 
-function UserHeader({ user, t }: { user: UserSummary; t: Translate }) {
+function UserHeader(props: { user: UserSummary; canAudit: boolean; t: Translate }) {
+  const { user, t } = props;
   return (
     <header className="flex flex-col gap-1">
       <a href="/admin/users" className="text-sm text-brand-700 underline">
@@ -45,6 +47,11 @@ function UserHeader({ user, t }: { user: UserSummary; t: Translate }) {
         <Bidi dir="ltr">{user.username}</Bidi>
       </p>
       <p className="text-sm text-muted">{t('users.rolesHint')}</p>
+      {props.canAudit ? (
+        <a href={`/admin/audit?actor=${user.id}`} className="text-sm text-brand-700 underline">
+          {t('audit.ofUser')}
+        </a>
+      ) : null}
     </header>
   );
 }
@@ -71,7 +78,7 @@ export default async function UserRolesPage(props: {
   const createdMessage = typeof created === 'string' ? CREATED[created] : undefined;
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">
-      <UserHeader user={view.user} t={t} />
+      <UserHeader user={view.user} canAudit={can.audit} t={t} />
       {createdMessage ? (
         <p role="status" className="text-success-600">
           {t(createdMessage)}

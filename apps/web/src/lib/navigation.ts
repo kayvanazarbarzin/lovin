@@ -1,6 +1,7 @@
 // Main navigation. Permissions from /me only hide links; every page and API call is still checked
 // on the server. Admin areas need a tenant-wide grant, as the API does.
-import { GROUPS, NAVIGATION, type NavigationItem } from './navigation-items.ts';
+import { GROUPS, type NavigationItem } from './navigation-groups.ts';
+import { NAVIGATION } from './navigation-items.ts';
 
 export type { NavigationItem };
 export type Permissions = Readonly<Record<string, string>>;

@@ -66,6 +66,14 @@ describe('permission-aware navigation', () => {
     expect(hrefs({ 'iam.group.map': 'team' })).toEqual(['/', '/notifications']);
   });
 
+  it('an audit reader sees the audit log link (T-612)', () => {
+    expect(hrefs({ 'admin.audit.read': 'tenant' })).toEqual([
+      '/',
+      '/notifications',
+      '/admin/audit',
+    ]);
+  });
+
   it('process designers see the BPM pages', () => {
     expect(hrefs({ 'bpm.definition.design': 'tenant' })).toEqual([
       '/',
