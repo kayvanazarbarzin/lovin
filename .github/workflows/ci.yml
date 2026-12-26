@@ -40,7 +40,8 @@ jobs:
 
   # One job per heavy package (the API in three shards) and one for the browser tests (AT-06,
   # AT-11, axe, BFF session; Chromium only); jobs whose tests call a model get real Ollama with the
-  # default local models (ADR-004), cached between runs.
+  # default local models (ADR-004), pulled in each job
+  # (about 40 s; 8 GB from the Actions cache would be no faster and fill its quota, T-619).
   integration:
     name: integration · ${{ matrix.name }}
     # Pinned: ubuntu-latest is moving to 26.04, where Playwright's Chromium dependencies (fonts)
@@ -100,20 +101,12 @@ jobs:
       # uses, so each test file's own build of this tag is a cache hit with nothing to pull.
       - name: Flowable test image
         run: DOCKER_BUILDKIT=0 docker build -q -t lavin-flowable:test infra/compose/flowable
-      - name: Ollama models cache
-        if: ${{ matrix.ollama }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.ollama/models
-          key: ollama-qwen2.5-7b-phi4-mini-bge-m3-v1
       - name: Ollama (qwen2.5:7b, phi4-mini, bge-m3)
         if: ${{ matrix.ollama }}
         run: |
-          mkdir -p ~/.ollama/models
-          docker run -d --name ollama -p 11434:11434 -v "$HOME/.ollama/models:/root/.ollama/models" "$OLLAMA_IMAGE"
+          docker run -d --name ollama -p 11434:11434 "$OLLAMA_IMAGE"
           for attempt in $(seq 1 30); do curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break; sleep 2; done
           for model in qwen2.5:7b phi4-mini bge-m3; do docker exec ollama ollama pull "$model"; done
-          sudo chmod -R a+rX ~/.ollama/models
       - name: STT model and sample set cache
         if: ${{ matrix.stt }}
         id: stt-cache

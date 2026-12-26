@@ -144,6 +144,15 @@ async function fillForm(fill: () => Promise<void>, button: Locator) {
 /** Waits until the page's client code has loaded (a click before hydration is lost). */
 const hydrated = (page: Page) => page.waitForLoadState('networkidle');
 
+/** The browser's errors for the POST requests of `page` that were lost on the way, as they come. */
+function lostRequests(page: Page) {
+  const lost: string[] = [];
+  page.on('requestfailed', (request) => {
+    if (request.method() === 'POST') lost.push(request.failure()?.errorText ?? 'failed');
+  });
+  return lost;
+}
+
 const editor = (page: Page) => page.locator('section', { has: page.getByTestId('prompt-status') });
 const newDraft = (page: Page) => page.getByRole('form', { name: 'پیش‌نویس تازه' });
 
@@ -241,6 +250,7 @@ test('inbox assist: summary, then a proposed create_task runs only after confirm
     team: org.team,
     text,
   });
+  const lost = lostRequests(page);
   await signIn(page, `${base}/inbox?c=${conversationId}`, realm);
   await hydrated(page);
   const panel = page.getByRole('region', { name: 'دستیار هوشمند' });
@@ -255,8 +265,13 @@ test('inbox assist: summary, then a proposed create_task runs only after confirm
     request,
   );
   await request.click();
+  const answer = panel.getByTestId('ai-agent-answer');
+  // A failure shows what the assistant answered instead, or the request lost on the way.
+  await expect
+    .poll(async () => [await answer.textContent(), ...lost], { timeout: 300_000 })
+    .toEqual([expect.stringContaining('دستیار اقدامی پیشنهاد داد')]);
   const action = panel.getByTestId('ai-action');
-  await expect(action).toHaveAttribute('data-status', 'pending', { timeout: 300_000 });
+  await expect(action).toHaveAttribute('data-status', 'pending');
   await expect(action).toContainText('ثبت کار');
   expect(await tasksOnBoard()).toBe(0);
   await action.getByRole('button', { name: 'تأیید' }).click();
