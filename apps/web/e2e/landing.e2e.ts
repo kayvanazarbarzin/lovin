@@ -15,7 +15,7 @@ import { expect, test } from '@playwright/test';
 import pg from 'pg';
 import type { RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startApi, startDatabase } from './support/api-stack.ts';
-import { holdScripts, startWeb, stopWeb, type WebInput } from './support/web-stack.ts';
+import { goto, holdScripts, startWeb, stopWeb, type WebInput } from './support/web-stack.ts';
 
 disableRyukOnWindows();
 const tenant = randomUUID();
@@ -145,7 +145,7 @@ test.afterAll(async () => {
 test('the landing page is Persian, right-to-left and shows only the approved version', async ({
   page,
 }) => {
-  await page.goto(`${base}/f/${FORM_CODE}`);
+  await goto(page, `${base}/f/${FORM_CODE}`);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('جشنوارهٔ نوروز');
@@ -163,7 +163,7 @@ test('the landing page is Persian, right-to-left and shows only the approved ver
 });
 
 test('submitting goes through the server action to the API', async ({ page }) => {
-  await page.goto(`${base}/f/${FORM_CODE}?utm_source=Bale`);
+  await goto(page, `${base}/f/${FORM_CODE}?utm_source=Bale`);
   await page.getByLabel('نام و نام خانوادگی').fill('مهمان آزمون');
   await expect(async () => {
     await page.getByRole('button', { name: 'ارسال' }).click();
@@ -175,7 +175,7 @@ test('submitting goes through the server action to the API', async ({ page }) =>
 
 test('submitting before the page is ready still reaches the API', async ({ page }) => {
   await holdScripts(page);
-  await page.goto(`${base}/f/${FORM_CODE}`, { waitUntil: 'domcontentloaded' });
+  await goto(page, `${base}/f/${FORM_CODE}`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('نام و نام خانوادگی').fill('مهمان آزمون');
   await page.getByRole('button', { name: 'ارسال' }).click();
   await expect(page.getByText('ارسال انجام نشد. دوباره تلاش کنید.')).toBeVisible();

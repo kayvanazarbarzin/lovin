@@ -24,6 +24,7 @@ import {
 import { startQuoteApproval } from './support/quote-stack.ts';
 import {
   createRealmUser,
+  goto,
   signIn,
   startValkey,
   startWeb,
@@ -139,7 +140,7 @@ async function issueLink(page: Page) {
 async function visit(browser: Browser, link: string) {
   const context = await browser.newContext();
   const visitor = await context.newPage();
-  await visitor.goto(link);
+  await goto(visitor, link);
   await hydrated(visitor);
   return { visitor, close: () => context.close() };
 }

@@ -8,6 +8,7 @@ import { freePort, startOnFreePorts } from '@lavin/test-kit';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { GenericContainer, Wait } from 'testcontainers';
 import type { RealmStack } from '../../../../tools/keycloak-realm/src/stack.ts';
+import { askAgainForLostFiles } from './lost-files.ts';
 
 const VALKEY =
   'valkey/valkey:8.1.12-alpine@sha256:9971099af41c36e887aabdfe22b80c0fe45df949163dfc9cb434febc57cfc3fc';
@@ -167,13 +168,17 @@ export async function createRealmUser(realm: RealmStack, user: RealmUser) {
 }
 
 /** `page.goto`, tried again when Chromium drops the navigation because the host's addresses
- * changed: on a CI runner the other worker's containers add and remove Docker networks (T-586). */
-export async function goto(page: Page, url: string) {
+ * changed: on a CI runner the other worker's containers add and remove Docker networks (T-586).
+ * The pause lets Chromium's own error page open first; it would interrupt the next try. From here on
+ * the pages of this context also ask again for lost script and style files (T-618). */
+export async function goto(page: Page, url: string, options?: Parameters<Page['goto']>[1]) {
+  await askAgainForLostFiles(page.context());
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await page.goto(url);
+      return await page.goto(url, options);
     } catch (error) {
       if (attempt >= 3 || !String(error).includes('net::ERR_NETWORK_CHANGED')) throw error;
+      await page.waitForTimeout(500);
     }
   }
 }

@@ -8,7 +8,7 @@ import { disableRyukOnWindows, freePort, startOnFreePorts } from '@lavin/test-ki
 import { expect, test, type Page } from '@playwright/test';
 import { GenericContainer, Wait, type StartedTestContainer } from 'testcontainers';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
-import { E2E_DIST_DIR, OWN_GROUP, stopWeb } from './support/web-stack.ts';
+import { E2E_DIST_DIR, goto, OWN_GROUP, stopWeb } from './support/web-stack.ts';
 
 disableRyukOnWindows();
 const VALKEY =
@@ -88,7 +88,7 @@ test.afterAll(async () => {
 });
 
 async function signIn(page: Page) {
-  await page.goto(`${base}/`);
+  await goto(page, `${base}/`);
   // The first request compiles the auth routes in the dev server.
   await expect(page).toHaveURL(/\/realms\/lavin\/protocol\/openid-connect\/auth/u, {
     timeout: 90_000,
@@ -150,7 +150,7 @@ test('login → protected page → logout; tokens never reach browser JS', async
   expect(visible).not.toContain(session?.value ?? 'session-cookie');
   await page.getByRole('button', { name: 'خروج' }).click();
   await page.waitForLoadState('networkidle');
-  await page.goto(`${base}/`);
+  await goto(page, `${base}/`);
   await expect(page).toHaveURL(/\/realms\/lavin\/protocol\/openid-connect\/auth/u);
 });
 
@@ -161,7 +161,7 @@ test('Keycloak back-channel logout ends the web session within 60 s', async ({ p
   await expect
     .poll(
       async () => {
-        await page.goto(`${base}/`);
+        await goto(page, `${base}/`);
         return /openid-connect\/auth/u.test(page.url());
       },
       { timeout: 58_000, intervals: [500] },

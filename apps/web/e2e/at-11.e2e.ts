@@ -2,6 +2,7 @@
 // in a table, a card and the calendar; axe finds no serious or critical violation.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { goto } from './support/web-stack.ts';
 
 /** Left edge (px) of the first occurrence of `text` inside the element with `data-testid`. */
 async function leftOf(page: Page, testId: string, text: string): Promise<number> {
@@ -25,7 +26,7 @@ async function leftOf(page: Page, testId: string, text: string): Promise<number>
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/styleguide');
+  await goto(page, '/styleguide');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await page.evaluate(() => document.fonts.ready);
 });
