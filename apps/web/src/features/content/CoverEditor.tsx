@@ -7,6 +7,7 @@ import { Button, Input } from '@lavin/ui';
 import { useState } from 'react';
 import { createCover } from '../../app/(app)/content/covers/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useT } from '../shell/LocaleProvider.tsx';
 import type { Asset } from './asset-model.ts';
@@ -109,7 +110,7 @@ function useCoverForm(backgrounds: Asset[], templates: Template[]) {
   const submit = async () => {
     setBusy(true);
     setNotice('');
-    const outcome = await createCover(coverBody(input, background));
+    const outcome = await settled(createCover(coverBody(input, background)));
     setBusy(false);
     if (!outcome.ok) return setNotice(t(problemKey(PROBLEMS, outcome)));
     setJob(outcome.value);

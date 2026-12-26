@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createDraft } from '../../app/(app)/admin/ai/prompts/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
+import { settled } from '../../lib/settled.ts';
 import { NewDraftForm, type DraftInput } from './NewDraftForm.tsx';
 import { problemText } from './problems.ts';
 import type { PromptDetail, PromptVersion } from './prompt-model.ts';
@@ -30,7 +31,7 @@ function usePromptSteps() {
   const [notice, setNotice] = useState({ text: '', failed: false });
   const run = async (action: () => Promise<Outcome<unknown>>, done: MessageKey, gone = false) => {
     setBusy(true);
-    const outcome = await action();
+    const outcome = await settled(action());
     setBusy(false);
     setNotice(
       outcome.ok

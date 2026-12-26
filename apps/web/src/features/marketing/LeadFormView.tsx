@@ -2,8 +2,8 @@
 // The public lead form (T-321): the fields the campaign's form asks for, its consent text as a
 // checkbox (never ticked in advance), and a thank-you note once the API has the submission.
 import { Button, Input } from '@lavin/ui';
-import { useActionState } from 'react';
 import { submitLeadForm } from '../../app/f/[code]/actions.ts';
+import { useFormAction } from '../../lib/use-form-action.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { errorKey, type PublicLeadForm, type SubmitState } from './lead-form-model.ts';
 
@@ -42,9 +42,11 @@ function FieldInputs({ fields }: { fields: PublicLeadForm['fields'] }) {
 
 export function LeadFormView({ code, idempotencyKey, utm, form }: Props) {
   const t = useT();
-  const [state, action, pending] = useActionState<SubmitState, FormData>(submitLeadForm, {
-    status: 'idle',
-  });
+  const sending = useFormAction<SubmitState>(submitLeadForm, { status: 'idle' }, (lost) => ({
+    status: 'error',
+    code: lost.code,
+  }));
+  const { state, pending } = sending;
   if (state.status === 'sent')
     return (
       <p role="status" className="rounded-control border border-line bg-surface p-4 text-ink">
@@ -53,7 +55,7 @@ export function LeadFormView({ code, idempotencyKey, utm, form }: Props) {
     );
   return (
     <form
-      action={action}
+      {...sending.form}
       className="flex flex-col gap-4 rounded-control border border-line bg-surface p-4"
     >
       <h2>{form.title}</h2>

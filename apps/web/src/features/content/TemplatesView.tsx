@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createTemplate, updateTemplate } from '../../app/(app)/content/templates/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import type { Brand } from './brand-model.ts';
 import type { Template } from './template-model.ts';
@@ -24,7 +25,7 @@ function useStudio() {
   const [editing, setEditing] = useState<string | null>(null);
   const run = async (call: () => ReturnType<typeof createTemplate>, done: string) => {
     setBusy(true);
-    const outcome = await call();
+    const outcome = await settled(call());
     setBusy(false);
     if (!outcome.ok) return setNotice(t(problemKey(PROBLEMS, outcome)));
     setNotice(done);

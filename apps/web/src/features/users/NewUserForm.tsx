@@ -4,6 +4,7 @@ import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition, type FormEvent } from 'react';
 import { createUser } from '../../app/(app)/admin/users/account-actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { refusalMessage, type PasswordChoice } from './model.ts';
 import { PasswordFields } from './PasswordFields.tsx';
@@ -46,7 +47,7 @@ export function NewUserForm() {
       password,
     };
     start(async () => {
-      const outcome = await createUser(user);
+      const outcome = await settled(createUser(user));
       if (outcome.ok)
         router.push(`/admin/users/${outcome.value.id}?created=${outcome.value.password}`);
       else setError(refusalMessage(outcome.code, t));

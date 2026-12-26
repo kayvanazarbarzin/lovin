@@ -2,6 +2,7 @@
 // answers with and the line each job state shows. The API checks permission, scope and ownership;
 // the page only hides the button when /me lacks `analytics.data.export`.
 import type { MessageKey } from '@lavin/i18n';
+import { LOST_PROBLEMS } from '../../lib/problems.ts';
 import { nextDayStart, type DashboardFilters } from './dashboard-model.ts';
 
 export const EXPORT_REPORTS = [
@@ -73,7 +74,7 @@ export function exportFilter(
 }
 
 /** Whether the worker is done with the job (no more polling). */
-export const settled = (job: ExportJob) => job.status !== 'queued' && job.status !== 'running';
+export const finished = (job: ExportJob) => job.status !== 'queued' && job.status !== 'running';
 
 const PENDING: Record<'queued' | 'running' | 'expired', MessageKey> = {
   queued: 'analytics.export.queued',
@@ -94,9 +95,9 @@ export function jobMessage(job: ExportJob): { key: MessageKey; count?: number } 
   return { key: PENDING[job.status] };
 }
 
-/** The line shown when the API refuses a call (a problem status, never its text). */
-export function problemMessage(status: number): MessageKey {
+/** The line shown when the API refuses a call (by its status, never its text) or never answers. */
+export function problemMessage({ status, code }: { status: number; code: string }): MessageKey {
   if (status === 403) return 'analytics.export.forbidden';
   if (status === 410) return 'analytics.export.expired';
-  return 'analytics.export.failed';
+  return LOST_PROBLEMS[code] ?? 'analytics.export.failed';
 }

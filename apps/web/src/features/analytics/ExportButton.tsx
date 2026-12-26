@@ -6,12 +6,13 @@ import type { MessageKey } from '@lavin/i18n';
 import { Button, Select } from '@lavin/ui';
 import { useEffect, useState } from 'react';
 import { exportLink, exportStatus, requestExport } from '../../app/(app)/analytics/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import {
+  finished,
   jobMessage,
   problemMessage,
   REPORT_TITLES,
-  settled,
   type ExportFilter,
   type ExportJob,
   type ExportReport,
@@ -32,25 +33,27 @@ function useExportJob() {
   const [job, setJob] = useState<ExportJob | null>(null);
   const [problem, setProblem] = useState<MessageKey | null>(null);
   useEffect(() => {
-    if (!job || settled(job)) return;
+    if (!job || finished(job)) return;
     const poll = async () => {
-      const next = await exportStatus(job.id);
+      const next = await settled(exportStatus(job.id));
       if (next.ok) setJob(next.value);
-      else setProblem(problemMessage(next.status));
+      // The job goes on without this page: a lost question is asked again at the next turn.
+      else if (next.code === 'CONNECTION_LOST') setJob({ ...job });
+      else setProblem(problemMessage(next));
     };
     const timer = setTimeout(() => void poll(), POLL_MS);
     return () => clearTimeout(timer);
   }, [job]);
   const start = async (report: ExportReport, filter: ExportFilter, forecast?: ForecastExport) => {
     setProblem(null);
-    const queued = await requestExport(report, filter, forecast);
+    const queued = await settled(requestExport(report, filter, forecast));
     if (queued.ok) setJob(queued.value);
-    else setProblem(problemMessage(queued.status));
+    else setProblem(problemMessage(queued));
   };
   const download = async (id: string) => {
-    const link = await exportLink(id);
+    const link = await settled(exportLink(id));
     if (link.ok) window.location.assign(link.value.url);
-    else setProblem(problemMessage(link.status));
+    else setProblem(problemMessage(link));
   };
   return { job, problem, start, download };
 }
@@ -70,7 +73,7 @@ export function ExportButton({ reports, filter, forecast }: ExportButtonProps) {
   const locale = useLocale();
   const [report, setReport] = useState<ExportReport>(reports[0]);
   const { job, problem, start, download } = useExportJob();
-  const busy = job !== null && !settled(job);
+  const busy = job !== null && !finished(job);
   const options = reports.map((value) => ({ value, label: t(REPORT_TITLES[value]) }));
   return (
     <div className="flex flex-wrap items-end gap-2" data-testid="export">

@@ -2,6 +2,7 @@
 import { Button } from '@lavin/ui';
 import { useState, useTransition } from 'react';
 import { saveSetting, testSetting } from '../../app/(app)/admin/settings/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { OutcomeLine } from './OutcomeLine.tsx';
 import type { ActionOutcome } from './outcome.ts';
 import { draftOf, parseDraft, type Setting } from './value.ts';
@@ -65,11 +66,11 @@ export function SettingEditor({ setting, canChange }: { setting: Setting; canCha
   function run(action: (value: unknown) => Promise<ActionOutcome>) {
     const parsed = parseDraft(setting.value_type, draft);
     setError(parsed.ok ? undefined : t(INVALID[parsed.error]));
-    if (parsed.ok) startTransition(async () => setOutcome(await action(parsed.value)));
+    if (parsed.ok) startTransition(async () => setOutcome(await settled(action(parsed.value))));
   }
   const save = () =>
     run(async (value) => {
-      const saved = await saveSetting(setting.key, value, setting.version);
+      const saved = await settled(saveSetting(setting.key, value, setting.version));
       if (saved.ok) markSaved();
       return saved;
     });

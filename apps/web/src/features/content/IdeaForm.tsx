@@ -5,6 +5,7 @@ import type { Translate } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useState } from 'react';
 import { submitIdea } from '../../app/(app)/content/ideas/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { assetProblemText } from './asset-problems.ts';
 import type { Asset } from './asset-model.ts';
@@ -164,7 +165,7 @@ function useIdeaForm(brandId: string, onSaved: () => void) {
     setForm((current) => ({ ...current, [key]: value }));
   const save = async () => {
     setBusy(true);
-    const outcome = await submitIdea(form);
+    const outcome = await settled(submitIdea(form));
     setBusy(false);
     if (!outcome.ok) return setNotice(assetProblemText(outcome, t));
     const saved: Idea = outcome.value;

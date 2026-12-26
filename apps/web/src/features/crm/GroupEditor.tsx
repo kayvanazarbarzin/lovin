@@ -13,6 +13,7 @@ import {
   previewGroup,
 } from '../../app/(app)/crm/groups/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useUnsavedValue } from '../shell/useUnsaved.ts';
@@ -55,8 +56,12 @@ function useSave(group?: CustomerGroup) {
     const withRule = rule ? { rule } : {};
     setBusy(true);
     const outcome = base
-      ? await editGroup({ id: base.id, version: base.version }, { name: entry.name, ...withRule })
-      : await createGroup({ key: entry.key, name: entry.name, kind: entry.kind, ...withRule });
+      ? await settled(
+          editGroup({ id: base.id, version: base.version }, { name: entry.name, ...withRule }),
+        )
+      : await settled(
+          createGroup({ key: entry.key, name: entry.name, kind: entry.kind, ...withRule }),
+        );
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     if (!base) return router.push(`/crm/groups/${outcome.value.id}`);
@@ -74,7 +79,7 @@ function Preview({ rule }: { rule: GroupRule }) {
   async function run() {
     const complete = completeRule(rule);
     if (!complete?.any.length) return setResult('incomplete');
-    const outcome = await previewGroup(complete);
+    const outcome = await settled(previewGroup(complete));
     setResult(outcome.ok ? outcome.value : null);
   }
   return (
@@ -199,7 +204,7 @@ export function DeleteGroup({ group }: { group: CustomerGroup }) {
   const [asking, setAsking] = useState(false);
   const [message, setMessage] = useState<Message>(null);
   async function remove() {
-    const outcome = await deleteGroup({ id: group.id, version: group.version });
+    const outcome = await settled(deleteGroup({ id: group.id, version: group.version }));
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     router.push('/crm/groups');
   }

@@ -8,6 +8,8 @@ import { Button, Input, JalaliDatePicker } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { scheduleCall } from '../../app/(app)/cti/schedule-actions.ts';
+import { answerOr } from '../../lib/settled.ts';
+import { lostProblem } from '../../lib/problems.ts';
 import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import { FormNotice, type Notice } from './FormNotice.tsx';
 import {
@@ -42,7 +44,10 @@ function useSchedule(props: Props) {
     const checked = scheduleBody(form, props.related);
     if (!checked.ok) return setNotice({ kind: 'alert', key: checked.problem });
     setBusy(true);
-    const outcome = await scheduleCall({ ...form, related: props.related, key });
+    const outcome = await answerOr(
+      scheduleCall({ ...form, related: props.related, key }),
+      lostProblem,
+    );
     setBusy(false);
     if (!outcome.ok) return setNotice({ kind: 'alert', key: outcome.problem });
     const when = formatDate(new Date(outcome.at), { locale, withTime: true });

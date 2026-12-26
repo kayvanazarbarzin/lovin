@@ -9,6 +9,7 @@ import {
   decideMapping,
   removeMapping,
 } from '../../app/(app)/admin/users/groups/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { ActionStatus, useAction } from './ActionStatus.tsx';
 import { BindingAdder } from './BindingAdder.tsx';
@@ -131,7 +132,7 @@ function MappingAdder({ view, busy, run }: Part) {
   const [group, setGroup] = useState('');
   const add = (binding: Binding) =>
     run(async () => {
-      const outcome = await addMapping(group, binding);
+      const outcome = await settled(addMapping(group, binding));
       if (outcome.ok) setGroup('');
       return outcome;
     }, doneMessage);

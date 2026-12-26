@@ -3,7 +3,7 @@ import {
   exportFilter,
   jobMessage,
   problemMessage,
-  settled,
+  finished,
   type ExportJob,
 } from './export-model.ts';
 
@@ -35,10 +35,10 @@ describe('export model', () => {
   });
 
   it('polls until the worker settles the job', () => {
-    expect(settled(job({ status: 'queued' }))).toBe(false);
-    expect(settled(job({ status: 'running' }))).toBe(false);
-    expect(settled(job({ status: 'done' }))).toBe(true);
-    expect(settled(job({ status: 'failed' }))).toBe(true);
+    expect(finished(job({ status: 'queued' }))).toBe(false);
+    expect(finished(job({ status: 'running' }))).toBe(false);
+    expect(finished(job({ status: 'done' }))).toBe(true);
+    expect(finished(job({ status: 'failed' }))).toBe(true);
   });
 
   it('names each job state, with the row count when done', () => {
@@ -59,8 +59,13 @@ describe('export model', () => {
   });
 
   it('maps a refused call to a line, never the API text', () => {
-    expect(problemMessage(403)).toBe('analytics.export.forbidden');
-    expect(problemMessage(410)).toBe('analytics.export.expired');
-    expect(problemMessage(500)).toBe('analytics.export.failed');
+    expect(problemMessage({ status: 403, code: 'AUTHZ_DENIED' })).toBe(
+      'analytics.export.forbidden',
+    );
+    expect(problemMessage({ status: 410, code: 'EXPORT_EXPIRED' })).toBe(
+      'analytics.export.expired',
+    );
+    expect(problemMessage({ status: 500, code: 'ERROR' })).toBe('analytics.export.failed');
+    expect(problemMessage({ status: 0, code: 'CONNECTION_LOST' })).toBe('common.connectionLost');
   });
 });

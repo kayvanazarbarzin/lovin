@@ -2,8 +2,9 @@
 // The caller's notification channels (T-568): in-app, email and Bale (with the chat id of the
 // user's chat with the tenant's bot). The API stores them; Bale needs a chat id.
 import { Button, Input } from '@lavin/ui';
-import { useActionState } from 'react';
 import { savePreferences } from '../../app/(app)/notifications/actions.ts';
+import { LOST_PROBLEMS } from '../../lib/problems.ts';
+import { useFormAction } from '../../lib/use-form-action.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { CHANNELS, type Preference, type PreferenceState } from './model.ts';
 
@@ -34,23 +35,26 @@ function Outcome({ state }: { state: PreferenceState }) {
     );
   if (state.status !== 'error') return null;
   const reason = state.reason === 'bale_chat_id' ? 'baleChatId' : 'failed';
+  const lost = LOST_PROBLEMS[state.reason];
   return (
     <p role="alert" className="text-sm text-danger-600">
-      {t(`notifications.preferences.error.${reason}`)}
+      {t(lost ?? `notifications.preferences.error.${reason}`)}
     </p>
   );
 }
 
 export function PreferencesForm({ initial }: { initial: Preference[] }) {
   const t = useT();
-  const [state, action, pending] = useActionState<PreferenceState, FormData>(savePreferences, {
-    status: 'idle',
-  });
+  const saving = useFormAction<PreferenceState>(savePreferences, { status: 'idle' }, (lost) => ({
+    status: 'error',
+    reason: lost.code,
+  }));
+  const { state, pending } = saving;
   const chatId = initial.find((item) => item.channel === 'bale')?.address ?? '';
   const chatError = state.status === 'error' && state.reason === 'bale_chat_id';
   return (
     <form
-      action={action}
+      {...saving.form}
       aria-labelledby="notification-channels"
       className="flex flex-col gap-3 rounded-control border border-line bg-surface p-4"
     >

@@ -7,6 +7,7 @@ import { Button, DataTable } from '@lavin/ui';
 import { useState } from 'react';
 import { startMonitor } from '../../app/(app)/cti/supervisor/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import {
   memberNames,
@@ -110,7 +111,7 @@ function useMonitor() {
   const monitor = async (call: ActiveCall, mode: MonitorMode) => {
     setBusy(true);
     setNotice('');
-    const outcome = await startMonitor(call.id, mode);
+    const outcome = await settled(startMonitor(call.id, mode));
     setBusy(false);
     const label = t(`cti.supervisor.mode.${mode}`);
     setNotice(

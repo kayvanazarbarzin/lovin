@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { moveCalendarItem } from '../../app/(app)/calendar/actions.ts';
 import { problemKey, type Problem } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { dayLabel, movedTime, type CalendarItem } from './calendar-model.ts';
 
@@ -33,7 +34,9 @@ export function useCalendarMove() {
   const [message, setMessage] = useState<Message>(null);
   const move = async (item: CalendarItem, day: CalendarDay) => {
     setBusy(true);
-    const outcome = await moveCalendarItem(item, movedTime(item.starts_at, day).toISOString());
+    const outcome = await settled(
+      moveCalendarItem(item, movedTime(item.starts_at, day).toISOString()),
+    );
     setBusy(false);
     if (!outcome.ok) {
       setMessage({ tone: 'error', text: calendarProblem(outcome, t) });

@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { decideCallAnalysis } from '../../app/(app)/cti/transcripts/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import {
   awaitsDecision,
@@ -37,7 +38,9 @@ function useDecision(analysis: CallAnalysis) {
   const decide = async (decision: CallAnalysisDecision) => {
     setBusy(true);
     setNotice('');
-    const outcome = await decideCallAnalysis(analysis.id, { version: analysis.version, decision });
+    const outcome = await settled(
+      decideCallAnalysis(analysis.id, { version: analysis.version, decision }),
+    );
     setBusy(false);
     if (!outcome.ok) return setNotice(t(problemKey(PROBLEMS, outcome)));
     setNotice(t(decision === 'open_case' ? DECIDED.case_opened : DECIDED.dismissed));

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { archiveIdea, ideaToTask } from '../../app/(app)/content/ideas/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { assetProblemText } from './asset-problems.ts';
 import type { Asset } from './asset-model.ts';
@@ -147,7 +148,7 @@ function useIdeaActions() {
   const [notice, setNotice] = useState('');
   const run = async (step: Promise<Outcome<Idea>>, done: string) => {
     setBusy(true);
-    const outcome = await step;
+    const outcome = await settled(step);
     setBusy(false);
     setNotice(outcome.ok ? done : assetProblemText(outcome, t));
     router.refresh();

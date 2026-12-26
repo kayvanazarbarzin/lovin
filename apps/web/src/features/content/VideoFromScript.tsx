@@ -9,6 +9,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createFromScript } from '../../app/(app)/content/videos/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useT } from '../shell/LocaleProvider.tsx';
 import type { Asset } from './asset-model.ts';
@@ -40,7 +41,7 @@ function useScriptForm(props: ScriptProps) {
     setNotice('');
     const picked = props.images.find((asset) => asset.id === imageId);
     const image = picked ? { asset_id: picked.id, version: picked.current_version } : null;
-    const outcome = await createFromScript({ draft_id: props.draftId, preset, image });
+    const outcome = await settled(createFromScript({ draft_id: props.draftId, preset, image }));
     if (outcome.ok) return router.push(`/content/videos/${outcome.value.id}`);
     setBusy(false);
     setNotice(t(problemKey(PROBLEMS, outcome)));

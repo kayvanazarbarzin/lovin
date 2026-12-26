@@ -1,4 +1,6 @@
 // Public lead form shapes (T-321) shared by the page, its form and the server action.
+import { LOST_PROBLEMS } from '../../lib/problems.ts';
+
 export const FIELD_NAMES = ['full_name', 'phone', 'email', 'company_name'] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
 
@@ -29,7 +31,8 @@ export type SubmitState = { status: 'idle' | 'sent' } | { status: 'error'; code:
 const KNOWN = ['FIELD_REQUIRED', 'RATE_LIMITED', 'NOT_FOUND'] as const;
 export const errorKey = (code: string) => {
   const known = KNOWN.find((item) => item === code);
-  return known ? (`leadForm.error.${known}` as const) : 'leadForm.error.generic';
+  if (known) return `leadForm.error.${known}` as const;
+  return LOST_PROBLEMS[code] ?? 'leadForm.error.generic';
 };
 
 const UTM_PARTS = ['source', 'medium', 'campaign', 'term', 'content'] as const;

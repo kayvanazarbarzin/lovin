@@ -3,6 +3,7 @@
 // their id, and see who each mapped id is.
 import { useEffect, useId, useState } from 'react';
 import { userNames } from '../../app/(app)/admin/users/actions.ts';
+import { answerOr } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { UserPicker } from '../users/UserPicker.tsx';
 
@@ -56,7 +57,7 @@ function MappedPeople({ text }: { text: string }) {
   const [names, setNames] = useState<Record<string, string>>({});
   useEffect(() => {
     if (!key) return;
-    void userNames(key.split(',')).then(setNames);
+    void answerOr(userNames(key.split(',')), () => ({})).then(setNames);
   }, [key]);
   if (lines.length === 0) return null;
   return (

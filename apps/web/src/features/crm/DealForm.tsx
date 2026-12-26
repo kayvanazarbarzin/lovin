@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createDeal, editDeal } from '../../app/(app)/crm/deals/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useUnsavedValue } from '../shell/useUnsaved.ts';
@@ -57,8 +58,8 @@ function useSave(props: Props) {
       return setMessage({ key: 'crm.saved', error: false });
     setBusy(true);
     const outcome = base
-      ? await editDeal({ id: base.id, version: base.version }, body)
-      : await createDeal({ ...body, pipeline_key: pipelineKey });
+      ? await settled(editDeal({ id: base.id, version: base.version }, body))
+      : await settled(createDeal({ ...body, pipeline_key: pipelineKey }));
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     if (!base) return router.push(`/crm/deals/${outcome.value.id}`);

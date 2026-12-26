@@ -4,6 +4,7 @@
 // (a plugin's channel adapter as the driver, two secrets shared with the plugin). T-531: Kavenegar
 // SMS lines (API key + sending line, always polling) and admin-defined SMS panels (`sms_http`).
 import type { MessageKey, Translate } from '@lavin/i18n';
+import { problemKey } from '../../lib/problems.ts';
 import { smsPanelCredentials } from './sms-panel-model.ts';
 
 export type Provider =
@@ -261,6 +262,6 @@ export function accountOutcomeMessage(outcome: AccountOutcome, t: Translate): st
   if (outcome.code === 'AUTHZ_DENIED') return t('common.forbidden');
   if (outcome.code === 'TEST_FAILED') return t('channels.admin.done.testFailed', outcome.values);
   if (outcome.code === 'TEST_PENDING') return t('channels.admin.done.testPending', outcome.values);
-  if (!PROBLEMS.has(outcome.code)) return t('common.error');
+  if (!PROBLEMS.has(outcome.code)) return t(problemKey({}, { code: outcome.code }));
   return t(`channels.admin.problem.${outcome.code}` as MessageKey);
 }

@@ -7,6 +7,7 @@ import { Bidi, Button, Table, type Column } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { switchConnection, testConnection } from '../../app/(app)/admin/cti/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import type { AdapterPlugin } from '../channels/account-model.ts';
 import { ConnectionForm } from './ConnectionForm.tsx';
 import { ctiOutcomeMessage, type Connection, type CtiOutcome } from './connection-model.ts';
@@ -139,7 +140,7 @@ export function ConnectionsAdmin({ connections, plugins }: ConnectionsAdminProps
     return () => clearInterval(timer);
   }, [router]);
   const run = (action: () => Promise<CtiOutcome>) =>
-    startTransition(async () => setOutcome(await action()));
+    startTransition(async () => setOutcome(await settled(action())));
   const actions = { pending, run, open: setPanel };
   return (
     <div className="flex flex-col gap-4">

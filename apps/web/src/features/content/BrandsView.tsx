@@ -12,6 +12,7 @@ import {
   saveCore,
 } from '../../app/(app)/content/brands/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
+import { settled } from '../../lib/settled.ts';
 import { CreateBrandForm, RenameBrandForm } from './BrandForms.tsx';
 import { problemText } from './problems.ts';
 import {
@@ -50,7 +51,7 @@ function useSteps() {
   const [notice, setNotice] = useState({ text: '', failed: false });
   const run = async <T,>(action: () => Promise<Outcome<T>>, done: MessageKey) => {
     setBusy(true);
-    const outcome = await action();
+    const outcome = await settled(action());
     setBusy(false);
     setNotice(
       outcome.ok

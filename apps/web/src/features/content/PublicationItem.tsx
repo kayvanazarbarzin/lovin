@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { retimePublication } from '../../app/(app)/content/drafts/publication-actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { PublicationHandoff } from './PublicationHandoff.tsx';
 import {
@@ -92,7 +93,7 @@ function Retime(props: PublicationItemProps) {
       return props.onNotice(t('publication.problem.VALIDATION_FAILED'));
     setBusy(true);
     const version = Math.max(props.publication.version, saved);
-    const outcome = await retimePublication(props.publication.id, version, at.value);
+    const outcome = await settled(retimePublication(props.publication.id, version, at.value));
     setBusy(false);
     if (!outcome.ok) return props.onNotice(t(problemKey(PUBLICATION_PROBLEMS, outcome)));
     setSaved(outcome.value.version);

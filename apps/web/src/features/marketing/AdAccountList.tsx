@@ -6,6 +6,7 @@ import { Button } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { importAdFigures } from '../../app/(app)/marketing/ads/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { templateHref, type AdAccount, type PlatformTemplate } from './ads-model.ts';
 import { marketingProblemText } from './problems.ts';
@@ -28,11 +29,10 @@ function useImport(account: AdAccount) {
   const send = async () => {
     if (!file) return;
     setBusy(true);
-    const outcome = await importAdFigures(account.id, await file.text());
+    const outcome = await settled(importAdFigures(account.id, await file.text()));
     setBusy(false);
-    setErrors(
-      outcome.ok ? [] : (outcome.errors ?? []).map((item) => `${item.path} ${item.message}`),
-    );
+    const refused = 'errors' in outcome ? (outcome.errors ?? []) : [];
+    setErrors(refused.map((item) => `${item.path} ${item.message}`));
     if (!outcome.ok) return setNotice(marketingProblemText(outcome, t));
     setNotice(t('ads.import.done', { rows: outcome.value.rows, changed: outcome.value.changed }));
     router.refresh();

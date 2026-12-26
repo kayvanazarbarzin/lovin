@@ -6,6 +6,7 @@
 import { Button, Input } from '@lavin/ui';
 import { useState, useTransition } from 'react';
 import { rollbackAccount, testAccount } from '../../app/(app)/admin/channels/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import {
   checkDetail,
@@ -82,8 +83,8 @@ export function TestPanel({ account, onDone }: PanelProps) {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         startTransition(async () => {
-          const outcome = await testAccount(account.id, data);
-          setChecks(outcome.checks ?? []);
+          const outcome = await settled(testAccount(account.id, data));
+          setChecks(('checks' in outcome && outcome.checks) || []);
           onDone(outcome);
         });
       }}
@@ -111,7 +112,9 @@ export function RollbackPanel({ account, onDone }: PanelProps) {
       className="flex items-end gap-3 rounded-control border border-line bg-surface p-6"
       onSubmit={(event) => {
         event.preventDefault();
-        startTransition(async () => onDone(await rollbackAccount(account.id, Number(version))));
+        startTransition(async () =>
+          onDone(await settled(rollbackAccount(account.id, Number(version)))),
+        );
       }}
     >
       <SelectField

@@ -5,6 +5,7 @@ import { formatDate } from '@lavin/i18n';
 import { Button, Table, type Column } from '@lavin/ui';
 import { useState, useTransition } from 'react';
 import { approveRoles, saveRoles } from '../../app/(app)/admin/users/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { BindingAdder } from './BindingAdder.tsx';
 import {
@@ -123,7 +124,8 @@ export function RoleEditor({ view, requester }: { view: RolesView; requester: st
   const add = (binding: Binding) => {
     if (!bindings.some((item) => sameBinding(item, binding))) setBindings([...bindings, binding]);
   };
-  const act = (action: () => Promise<RoleOutcome>) => start(async () => setOutcome(await action()));
+  const act = (action: () => Promise<RoleOutcome>) =>
+    start(async () => setOutcome(await settled(action())));
   const save = () => act(() => saveRoles(view.user.id, view.etag, bindings));
   const approve = () => act(() => approveRoles(view.user.id, view.pending?.id ?? ''));
   return (

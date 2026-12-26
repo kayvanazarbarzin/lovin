@@ -5,6 +5,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { rollbackDraft, saveDraftVersion } from '../../app/(app)/content/drafts/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { useUnsavedWarning } from '../shell/useUnsaved.ts';
 import type { Asset } from './asset-model.ts';
@@ -33,7 +34,7 @@ function useDraft(initial: DraftDetail) {
   const [notice, setNotice] = useState('');
   const run = async (call: () => ReturnType<typeof saveDraftVersion>) => {
     setBusy(true);
-    const outcome = await call();
+    const outcome = await settled(call());
     setBusy(false);
     if (!outcome.ok) return setNotice(draftProblemText(outcome, t));
     setDraft(outcome.value);

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { closeCase } from '../../app/(app)/support/cases/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { TextArea } from '../content/TextArea.tsx';
 import { Notice, type Message } from '../crm/Notice.tsx';
 import { useT } from '../shell/LocaleProvider.tsx';
@@ -28,7 +29,7 @@ export function CaseClose({ item }: { item: Pick<Case, 'id' | 'version'> }) {
   const [busy, setBusy] = useState(false);
   async function submit() {
     setBusy(true);
-    const outcome = await closeCase({ id: item.id, version: item.version, resolution });
+    const outcome = await settled(closeCase({ id: item.id, version: item.version, resolution }));
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     setMessage({ key: 'support.case.closedNow', error: false });

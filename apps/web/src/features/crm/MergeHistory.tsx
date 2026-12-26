@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { rollbackMerge } from '../../app/(app)/crm/leads/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import type { LeadMerge } from './lead-model.ts';
 import { Notice, type Message } from './Notice.tsx';
@@ -21,7 +22,7 @@ function useRollback() {
   const [busy, setBusy] = useState(false);
   async function rollback(mergeId: string) {
     setBusy(true);
-    const outcome = await rollbackMerge(mergeId);
+    const outcome = await settled(rollbackMerge(mergeId));
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     setMessage(null);

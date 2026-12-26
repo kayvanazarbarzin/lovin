@@ -7,6 +7,7 @@
 import { formatNumber } from '@lavin/i18n';
 import { useRef, useState } from 'react';
 import { countUnread } from '../../app/(app)/notifications/actions.ts';
+import { answerOr } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { badgeText } from './model.ts';
 import { useNotificationStream } from './useNotificationStream.ts';
@@ -44,15 +45,13 @@ function useLiveCount(initial: number, live: boolean) {
     const read = async () => {
       do {
         state.again = false;
-        const value = await countUnread();
+        const value = await answerOr(countUnread(), () => null);
         if (value !== null) setCount(value);
       } while (state.again);
     };
-    void read()
-      .catch(() => undefined)
-      .finally(() => {
-        state.busy = false;
-      });
+    void read().finally(() => {
+      state.busy = false;
+    });
   }, live);
   return count;
 }

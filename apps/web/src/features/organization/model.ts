@@ -1,6 +1,7 @@
 // Shapes of /admin/organization* (T-348) and the messages of its changes.
 import type { MessageKey, Translate } from '@lavin/i18n';
 import type { WeekStart } from '@lavin/ui';
+import { problemKey } from '../../lib/problems.ts';
 
 export interface Unit {
   id: string;
@@ -89,4 +90,4 @@ const REFUSALS: Record<string, MessageKey> = {
 };
 
 export const outcomeMessage = (outcome: Done, success: MessageKey, t: Translate) =>
-  outcome.ok ? t(success) : t(REFUSALS[outcome.code] ?? 'common.error');
+  outcome.ok ? t(success) : t(problemKey(REFUSALS, { code: outcome.code }));

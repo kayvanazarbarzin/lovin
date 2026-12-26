@@ -12,6 +12,8 @@ import {
 } from '@dnd-kit/core';
 import { useState } from 'react';
 import { deleteView, loadBoard, saveView } from '../../app/(app)/tasks/boards/actions.ts';
+import { answerOr, settled } from '../../lib/settled.ts';
+import { LOST_PROBLEMS, problemKey } from '../../lib/problems.ts';
 import {
   findTask,
   type Board,
@@ -69,17 +71,21 @@ function useSavedViews(boardId: string, initial: SavedView[], apply: (view?: Sav
       setViewId(id);
       apply(views.find((view) => view.id === id));
     },
+    /** The key of what went wrong, if anything; the same for `remove`. */
     save: async (name: string, view: Omit<SavedView, 'id' | 'name'>) => {
-      const saved = await saveView(boardId, { name, ...view });
-      if (!('id' in saved)) return false;
+      const saved = await settled(saveView(boardId, { name, ...view }));
+      if (!('id' in saved)) return LOST_PROBLEMS[saved.code] ?? 'tasks.board.view.taken';
       setViews((current) => [...current, saved]);
       setViewId(saved.id);
-      return true;
+      return undefined;
     },
     remove: async () => {
-      if (!(await deleteView(viewId))) return;
+      const removed = await settled(deleteView(viewId));
+      if (typeof removed === 'object') return problemKey({}, removed);
+      if (!removed) return 'common.error';
       setViews((current) => current.filter((view) => view.id !== viewId));
       setViewId('');
+      return undefined;
     },
   };
 }
@@ -138,15 +144,20 @@ function useBoardState(initial: Board, initialViews: SavedView[]) {
   });
   const changeSwimlane = async (value: Swimlane) => {
     setSwimlane(value);
-    const fresh = await loadBoard(board.id, value);
+    const fresh = await answerOr(loadBoard(board.id, value), () => null);
     if (fresh) setBoard(fresh);
   };
   const saveCurrentView = async (name: string) => {
-    const ok = await saved.save(name, { swimlane, filters });
-    if (!ok) moves.setMessage({ tone: 'error', text: t('tasks.board.view.taken') });
-    return ok;
+    const problem = await saved.save(name, { swimlane, filters });
+    if (problem) moves.setMessage({ tone: 'error', text: t(problem) });
+    return !problem;
   };
-  return { board, swimlane, filters, setFilters, moves, saved, changeSwimlane, saveCurrentView };
+  const deleteCurrentView = async () => {
+    const problem = await saved.remove();
+    if (problem) moves.setMessage({ tone: 'error', text: t(problem) });
+  };
+  const act = { setFilters, changeSwimlane, saveCurrentView, deleteCurrentView };
+  return { board, swimlane, filters, moves, saved, ...act };
 }
 
 export function KanbanBoard({ initial, views, meId }: KanbanBoardProps) {
@@ -163,7 +174,7 @@ export function KanbanBoard({ initial, views, meId }: KanbanBoardProps) {
         onFilters={state.setFilters}
         onView={saved.select}
         onSaveView={state.saveCurrentView}
-        onDeleteView={() => void saved.remove()}
+        onDeleteView={() => void state.deleteCurrentView()}
       />
       <MessageLine message={moves.message} />
       <DraggableGrid

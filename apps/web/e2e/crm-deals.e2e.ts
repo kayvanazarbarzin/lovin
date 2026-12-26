@@ -20,7 +20,7 @@ import {
   type Pipeline,
 } from '@lavin/settings';
 import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startDatabase } from './support/api-stack.ts';
@@ -30,6 +30,7 @@ import {
   startCrmApi,
   type Organization,
 } from './support/crm-stack.ts';
+import { drag } from './support/drag.ts';
 import {
   createRealmUser,
   signIn,
@@ -152,18 +153,6 @@ async function expectNoAxeViolations(page: Page) {
   await expect(page).toHaveTitle(/\S/u);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.map((entry) => entry.id)).toEqual([]);
-}
-
-/** A pointer drag with intermediate moves, as dnd-kit's PointerSensor needs. */
-async function drag(page: Page, handle: Locator, target: Locator) {
-  const from = await handle.boundingBox();
-  const to = await target.boundingBox();
-  if (!from || !to) throw new Error('card or column not visible');
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2, { steps: 5 });
-  await page.mouse.move(to.x + to.width / 2, to.y + 20, { steps: 15 });
-  await page.mouse.up();
 }
 
 async function createDeal(page: Page, deal: { title: string; amount: string }) {

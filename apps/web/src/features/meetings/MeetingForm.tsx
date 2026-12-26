@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createMeeting } from '../../app/(app)/meetings/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import {
   GUESTS_MAX,
@@ -155,7 +156,7 @@ function useCreate(related: MeetingFormProps['related']) {
     const body = meetingBody(form, related);
     if (!body.ok) return setNotice(t(problemKey(MEETING_PROBLEMS, body)));
     setBusy(true);
-    const outcome = await createMeeting(body.value);
+    const outcome = await settled(createMeeting(body.value));
     setBusy(false);
     if (!outcome.ok) return setNotice(t(problemKey(MEETING_PROBLEMS, outcome)));
     router.push(`/meetings/${outcome.value.id}`);

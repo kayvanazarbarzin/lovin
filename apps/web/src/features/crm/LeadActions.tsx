@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { changeLead } from '../../app/(app)/crm/leads/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import {
@@ -35,7 +36,7 @@ function useChange(lead: Lead) {
   const [busy, setBusy] = useState(false);
   async function apply(change: LeadChange) {
     setBusy(true);
-    const outcome = await changeLead({ id: lead.id, version }, change);
+    const outcome = await settled(changeLead({ id: lead.id, version }, change));
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(LEAD_PROBLEMS, outcome), error: true });
     setVersion(outcome.value.version);

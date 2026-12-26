@@ -7,9 +7,11 @@ import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startAiStack, type AiStack } from './support/ai-stack.ts';
+import { enter, fillForm } from './support/fill.ts';
+import { LOST, loseNextAction } from './support/lost-actions.ts';
 import {
   breakGlassSubject,
   createRealmUser,
@@ -126,32 +128,8 @@ test.afterAll(async () => {
   await Promise.all([backend?.stop(), realm?.stop(), valkey?.container.stop()]);
 });
 
-/** Clears first: text typed before hydration stays in the DOM, and React then ignores the same
- * text typed again (its value tracker sees no change). */
-async function enter(field: Locator, text: string) {
-  await field.fill('');
-  await field.fill(text);
-}
-
-/** The page can hydrate late and drops input given before; retry until `button` is enabled. */
-async function fillForm(fill: () => Promise<void>, button: Locator) {
-  await expect(async () => {
-    await fill();
-    await expect(button).toBeEnabled({ timeout: 2_000 });
-  }).toPass({ timeout: 120_000 });
-}
-
 /** Waits until the page's client code has loaded (a click before hydration is lost). */
 const hydrated = (page: Page) => page.waitForLoadState('networkidle');
-
-/** The browser's errors for the POST requests of `page` that were lost on the way, as they come. */
-function lostRequests(page: Page) {
-  const lost: string[] = [];
-  page.on('requestfailed', (request) => {
-    if (request.method() === 'POST') lost.push(request.failure()?.errorText ?? 'failed');
-  });
-  return lost;
-}
 
 const editor = (page: Page) => page.locator('section', { has: page.getByTestId('prompt-status') });
 const newDraft = (page: Page) => page.getByRole('form', { name: 'پیش‌نویس تازه' });
@@ -238,38 +216,54 @@ const tasksOnBoard = async () =>
     ).rows[0]?.n,
   );
 
+/** The assistant panel of a new conversation, with a request for a task typed in. */
+async function openAssistant(page: Page) {
+  const { conversationId } = await backend.receive({
+    tenant: realm.secrets.tenantId,
+    account: org.account,
+    team: org.team,
+    text: 'سلام، سفارش ۱۲۳ من هنوز نرسیده است. لطفاً فردا با من تماس بگیرید.',
+  });
+  await signIn(page, `${base}/inbox?c=${conversationId}`, realm);
+  await hydrated(page);
+  const panel = page.getByRole('region', { name: 'دستیار هوشمند' });
+  const board = panel.getByLabel('برد کارها');
+  const message = panel.getByLabel('از دستیار بخواهید کاری انجام دهد');
+  const send = panel.getByRole('button', { name: 'ارسال درخواست' });
+  const text = 'یک کار برای پیگیری تلفنی فردای این مشتری ثبت کن.';
+  await fillForm(async () => {
+    await board.selectOption({ label: 'پیگیری‌ها' });
+    await enter(message, text);
+  }, send);
+  return { panel, message, send, text, answer: panel.getByTestId('ai-agent-answer') };
+}
+
+test('inbox assist: a request lost on the way says so and can be sent again', async ({ page }) => {
+  test.setTimeout(300_000);
+  const { message, send, text, answer } = await openAssistant(page);
+  await loseNextAction(page);
+  await send.click();
+  await expect(answer).toHaveText(LOST);
+  await expect(message).toHaveValue(text);
+  await expect(send).toBeEnabled();
+});
+
 test('inbox assist: summary, then a proposed create_task runs only after confirm', async ({
   page,
 }) => {
   test.setTimeout(600_000);
-  const tenant = realm.secrets.tenantId;
-  const text = 'سلام، سفارش ۱۲۳ من هنوز نرسیده است. لطفاً فردا با من تماس بگیرید.';
-  const { conversationId } = await backend.receive({
-    tenant,
-    account: org.account,
-    team: org.team,
-    text,
-  });
-  const lost = lostRequests(page);
-  await signIn(page, `${base}/inbox?c=${conversationId}`, realm);
-  await hydrated(page);
-  const panel = page.getByRole('region', { name: 'دستیار هوشمند' });
+  const { panel, send, answer } = await openAssistant(page);
   await panel.getByRole('button', { name: 'خلاصهٔ گفتگو' }).click();
   await expect(panel.getByTestId('ai-summary')).toHaveText(/\S/u, { timeout: 300_000 });
 
-  await panel.getByLabel('برد کارها').selectOption({ label: 'پیگیری‌ها' });
-  const request = panel.getByRole('button', { name: 'ارسال درخواست' });
-  const message = 'یک کار برای پیگیری تلفنی فردای این مشتری ثبت کن.';
-  await fillForm(
-    () => enter(panel.getByLabel('از دستیار بخواهید کاری انجام دهد'), message),
-    request,
-  );
-  await request.click();
-  const answer = panel.getByTestId('ai-agent-answer');
-  // A failure shows what the assistant answered instead, or the request lost on the way.
-  await expect
-    .poll(async () => [await answer.textContent(), ...lost], { timeout: 300_000 })
-    .toEqual([expect.stringContaining('دستیار اقدامی پیشنهاد داد')]);
+  // The connection can really break on a CI runner: then the request is sent again, as the page
+  // says. Any other answer fails the test and is shown.
+  await expect(async () => {
+    await send.click();
+    await expect(answer).not.toHaveText('دستیار در حال کار است…', { timeout: 300_000 });
+    await expect(answer).not.toHaveText(LOST, { timeout: 1 });
+  }).toPass({ timeout: 400_000 });
+  await expect(answer).toContainText('دستیار اقدامی پیشنهاد داد');
   const action = panel.getByTestId('ai-action');
   await expect(action).toHaveAttribute('data-status', 'pending');
   await expect(action).toContainText('ثبت کار');

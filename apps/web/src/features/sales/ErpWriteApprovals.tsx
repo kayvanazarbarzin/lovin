@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { useId, useState } from 'react';
 import { approveErpWrite, rejectErpWrite } from '../../app/(app)/sales/erp-writes/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { Notice, type Message } from '../crm/Notice.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { WriteOutcome } from './DealErpSection.tsx';
@@ -18,7 +19,9 @@ function useDecision(id: string) {
   const [busy, setBusy] = useState(false);
   async function run(approve: boolean, reason: string) {
     setBusy(true);
-    const outcome = approve ? await approveErpWrite(id) : await rejectErpWrite(id, reason);
+    const outcome = approve
+      ? await settled(approveErpWrite(id))
+      : await settled(rejectErpWrite(id, reason));
     setBusy(false);
     if (!outcome.ok) setMessage({ key: problemKey(WRITE_PROBLEMS, outcome), error: true });
   }

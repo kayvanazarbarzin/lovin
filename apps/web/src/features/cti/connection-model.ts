@@ -4,6 +4,7 @@
 // T-530: a Grandstream UCM connection (driver `grandstream_ucm`) takes the AMI form's fields.
 import type { MessageKey, Translate } from '@lavin/i18n';
 import { pluginDetail } from '../channels/account-model.ts';
+import { problemKey } from '../../lib/problems.ts';
 
 export type ConnectionStatus = 'connected' | 'disconnected' | 'disabled' | 'error';
 
@@ -141,6 +142,6 @@ export function ctiOutcomeMessage(outcome: CtiOutcome, t: Translate): string {
     const key = outcome.code === 'TEST_PENDING' ? 'cti.done.testPending' : 'cti.done.testFailed';
     return t(key, { detail, ...outcome.values });
   }
-  if (!PROBLEMS.has(outcome.code)) return t('common.error');
+  if (!PROBLEMS.has(outcome.code)) return t(problemKey({}, { code: outcome.code }));
   return t(`cti.problem.${outcome.code}` as MessageKey, { detail: outcome.detail ?? '' });
 }

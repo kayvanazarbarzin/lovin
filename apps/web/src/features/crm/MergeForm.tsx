@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { mergeLead } from '../../app/(app)/crm/leads/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { differing, leadName, type Lead, type MergeField } from './lead-model.ts';
 import { Notice, type Message } from './Notice.tsx';
@@ -55,7 +56,7 @@ function useMerge(kept: Lead, duplicate: Lead) {
   const [busy, setBusy] = useState(false);
   async function submit() {
     setBusy(true);
-    const outcome = await mergeLead({ keptId: kept.id, duplicateId: duplicate.id, taken });
+    const outcome = await settled(mergeLead({ keptId: kept.id, duplicateId: duplicate.id, taken }));
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     router.push(`/crm/leads/${kept.id}`);

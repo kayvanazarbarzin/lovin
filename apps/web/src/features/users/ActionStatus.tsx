@@ -4,6 +4,7 @@ import type { MessageKey } from '@lavin/i18n';
 import { useState, useTransition } from 'react';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { refusalMessage, type Done } from './model.ts';
+import { settled } from '../../lib/settled.ts';
 
 type Message = { ok: boolean; text: string };
 
@@ -13,7 +14,7 @@ export function useAction(refusals?: Record<string, MessageKey>) {
   const [busy, start] = useTransition();
   const run = <T,>(action: () => Promise<Done<T>>, success: (value: T) => MessageKey) =>
     start(async () => {
-      const outcome = await action();
+      const outcome = await settled(action());
       setMessage(
         outcome.ok
           ? { ok: true, text: t(success(outcome.value)) }

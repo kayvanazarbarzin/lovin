@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { recordEvidence } from '../../app/(app)/content/drafts/publication-actions.ts';
 import { renderFileUrl } from '../../app/(app)/content/drafts/render-actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import {
@@ -31,7 +32,7 @@ function Bundle(props: HandoffProps) {
   const bundle = props.publication.bundle;
   if (!bundle) return null;
   const open = async (number: number) => {
-    const outcome = await renderFileUrl(bundle.render_id ?? '', number);
+    const outcome = await settled(renderFileUrl(bundle.render_id ?? '', number));
     if (!outcome.ok) return props.onNotice(t(problemKey(PUBLICATION_PROBLEMS, outcome)));
     window.open(outcome.value.url, '_blank', 'noopener');
   };
@@ -84,7 +85,7 @@ function EvidenceForm(props: HandoffProps) {
     const body = evidenceBody(url, fileId);
     if (!body.ok) return props.onNotice(t(problemKey(PUBLICATION_PROBLEMS, body)));
     setBusy(true);
-    const outcome = await recordEvidence(props.publication.id, body.value);
+    const outcome = await settled(recordEvidence(props.publication.id, body.value));
     setBusy(false);
     if (!outcome.ok) return props.onNotice(t(problemKey(PUBLICATION_PROBLEMS, outcome)));
     props.onNotice(t('publication.evidence.saved'));

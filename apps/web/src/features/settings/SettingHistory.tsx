@@ -9,6 +9,7 @@ import {
 import { Bidi, Button, Table, type Column } from '@lavin/ui';
 import { useState, useTransition, type ReactNode } from 'react';
 import { approveVersion, rollbackTo } from '../../app/(app)/admin/settings/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { OutcomeLine } from './OutcomeLine.tsx';
 import type { ActionOutcome } from './outcome.ts';
 import { displayValue, type SettingVersion, type VersionStatus } from './value.ts';
@@ -105,7 +106,7 @@ export function SettingHistory({ entries, names = {}, ...rights }: Props) {
   const locale = useLocale();
   const [outcome, setOutcome] = useState<ActionOutcome>();
   const [pending, startTransition] = useTransition();
-  const act: Act = (action) => startTransition(async () => setOutcome(await action()));
+  const act: Act = (action) => startTransition(async () => setOutcome(await settled(action())));
   const actions = (entry: SettingVersion) => (
     <VersionAction {...rights} entry={entry} act={act} pending={pending} />
   );

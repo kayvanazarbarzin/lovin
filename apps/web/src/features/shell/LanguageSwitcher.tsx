@@ -4,6 +4,7 @@ import { LOCALES, type Locale } from '@lavin/i18n';
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 import { chooseLocale } from '../../app/(app)/locale/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from './LocaleProvider.tsx';
 
 const NAMES: Record<Locale, string> = { fa: 'فارسی', en: 'English' };
@@ -15,7 +16,7 @@ export function LanguageSwitcher() {
   const [pending, startTransition] = useTransition();
   const choose = (locale: Locale) =>
     startTransition(async () => {
-      if ((await chooseLocale(locale)).ok) router.refresh();
+      if ((await settled(chooseLocale(locale))).ok) router.refresh();
     });
   return (
     <div role="group" aria-label={t('locale.label')} className="flex gap-1">

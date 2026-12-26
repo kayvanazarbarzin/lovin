@@ -6,6 +6,8 @@ import type { MessageKey, Translate } from '@lavin/i18n';
 import { problemFieldErrors, type TaskFormData } from '@lavin/ui';
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { loadBoard, moveCard, type MoveOutcome } from '../../app/(app)/tasks/boards/actions.ts';
+import { answerOr, settled } from '../../lib/settled.ts';
+import { problemKey } from '../../lib/problems.ts';
 import { findTask, moveTask, upsertTask, type Board, type Swimlane } from './board-model.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 
@@ -32,7 +34,7 @@ export function refusalText(outcome: Exclude<MoveOutcome, { ok: true }>, t: Tran
   if (outcome.status === 404) return t('tasks.refused.notFound');
   if (outcome.status === 422) return t('tasks.refused.form');
   const key = outcome.detail ? REFUSALS[outcome.detail] : undefined;
-  return t(key ?? 'common.error');
+  return t(key ?? problemKey({}, { code: outcome.code }));
 }
 
 interface MoveState {
@@ -48,7 +50,7 @@ interface Setters {
 }
 
 /** After the API answered: keep the server's card, or return to the server's board and say why. */
-async function settle(
+async function applyOutcome(
   setters: Setters,
   move: { board: Board; swimlane: Swimlane; taskId: string; columnId: string; form: boolean },
   outcome: MoveOutcome,
@@ -64,7 +66,7 @@ async function settle(
     setMessage({ tone: 'success', text: t('tasks.board.moved', params) });
     return;
   }
-  setBoard((await loadBoard(move.board.id, move.swimlane)) ?? move.board);
+  setBoard((await answerOr(loadBoard(move.board.id, move.swimlane), () => null)) ?? move.board);
   if (outcome.status === 422 && move.form) {
     const errors = problemFieldErrors(outcome.errors);
     setPendingForm({ taskId: move.taskId, columnId: move.columnId, errors });
@@ -84,10 +86,10 @@ export function useKanbanMoves({ board, setBoard, swimlane }: MoveState) {
     setBusy(true);
     setBoard((current) => moveTask(current, taskId, columnId));
     const input = { taskId, columnId, version: task.version, ...(formData ? { formData } : {}) };
-    const outcome = await moveCard(input);
+    const outcome = await settled(moveCard(input));
     setBusy(false);
     const move = { board, swimlane, taskId, columnId, form: formData !== undefined };
-    await settle({ setBoard, setPendingForm, setMessage }, move, outcome, t);
+    await applyOutcome({ setBoard, setPendingForm, setMessage }, move, outcome, t);
   };
 
   /** A drop: open the card's form first when the target column completes a user task. */

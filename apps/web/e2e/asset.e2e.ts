@@ -7,10 +7,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { contentRoutes } from '@lavin/api';
 import { objectStore } from '@lavin/files';
 import { disableRyukOnWindows, freePort, startSeaweed } from '@lavin/test-kit';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startApi, startDatabase } from './support/api-stack.ts';
+import { enter } from './support/fill.ts';
 import { breakGlassSubject, signIn, startValkey, startWeb, stopWeb } from './support/web-stack.ts';
 
 disableRyukOnWindows();
@@ -83,11 +84,6 @@ test.afterAll(async () => {
 });
 
 const hydrated = (page: Page) => page.waitForLoadState('networkidle');
-async function enter(field: Locator, text: string) {
-  await field.fill('');
-  await field.fill(text);
-}
-
 function png(width: number, height: number) {
   const body = Buffer.alloc(33);
   Buffer.from('\x89PNG\r\n\x1a\n', 'latin1').copy(body);

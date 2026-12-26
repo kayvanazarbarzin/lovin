@@ -5,9 +5,10 @@ import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { disableRyukOnWindows, freePort } from '@lavin/test-kit';
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startBoardStack, type BoardStack } from './support/board-stack.ts';
+import { drag } from './support/drag.ts';
 import { breakGlassSubject, signIn, startValkey, startWeb, stopWeb } from './support/web-stack.ts';
 
 disableRyukOnWindows();
@@ -103,18 +104,6 @@ async function openBoard(page: Page) {
 
 const cell = (page: Page, column: string) =>
   page.locator(`[data-testid="board-cell"][data-column-id="${board.columns[column]}"]`);
-
-/** A pointer drag with intermediate moves, as dnd-kit's PointerSensor needs. */
-async function drag(page: Page, card: Locator, target: Locator) {
-  const from = await card.boundingBox();
-  const to = await target.boundingBox();
-  if (!from || !to) throw new Error('card or column not visible');
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + from.width / 2 + 10, from.y + from.height / 2, { steps: 5 });
-  await page.mouse.move(to.x + to.width / 2, to.y + 20, { steps: 15 });
-  await page.mouse.up();
-}
 
 test('AT-06: illegal drag rolls back with the reason; legal drag stays; SSE adds the next task', async ({
   page,

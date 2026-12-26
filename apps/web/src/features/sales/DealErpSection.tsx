@@ -7,6 +7,7 @@ import { Button } from '@lavin/ui';
 import { useState } from 'react';
 import { requestErpWrite } from '../../app/(app)/crm/deals/erp-write-actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { Notice, type Message } from '../crm/Notice.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import {
@@ -63,7 +64,7 @@ export function DealErpSection(props: { dealId: string; writes: ErpWrite[]; edit
   const [busy, setBusy] = useState(false);
   async function request() {
     setBusy(true);
-    const outcome = await requestErpWrite(props.dealId);
+    const outcome = await settled(requestErpWrite(props.dealId));
     setBusy(false);
     setMessage(
       outcome.ok

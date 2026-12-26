@@ -15,7 +15,15 @@ import { expect, test } from '@playwright/test';
 import pg from 'pg';
 import type { RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startApi, startDatabase } from './support/api-stack.ts';
-import { goto, holdScripts, startWeb, stopWeb, type WebInput } from './support/web-stack.ts';
+import { LOST, loseNextAction } from './support/lost-actions.ts';
+import {
+  goto,
+  holdScripts,
+  startWeb,
+  stopWeb,
+  untilHydrated,
+  type WebInput,
+} from './support/web-stack.ts';
 
 disableRyukOnWindows();
 const tenant = randomUUID();
@@ -171,6 +179,23 @@ test('submitting goes through the server action to the API', async ({ page }) =>
       timeout: 5_000,
     });
   }).toPass({ timeout: 60_000 });
+});
+
+test('a form lost on the way says so, keeps the answers and is sent on the next try', async ({
+  page,
+}) => {
+  await goto(page, `${base}/f/${FORM_CODE}`);
+  const name = page.getByLabel('نام و نام خانوادگی');
+  const submit = page.getByRole('button', { name: 'ارسال' });
+  await untilHydrated(submit);
+  await name.fill('مهمان آزمون');
+  await loseNextAction(page);
+  await submit.click();
+  await expect(page.getByText(LOST)).toBeVisible();
+  await expect(name).toHaveValue('مهمان آزمون');
+  await submit.click();
+  await expect(page.getByText('ارسال انجام نشد. دوباره تلاش کنید.')).toBeVisible();
+  await expect(name).toHaveValue('مهمان آزمون');
 });
 
 test('submitting before the page is ready still reaches the API', async ({ page }) => {

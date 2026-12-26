@@ -14,6 +14,7 @@ import {
 } from '../../app/(app)/content/transcripts/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { LANGUAGES, type Language, type Transcript } from './transcript-model.ts';
@@ -42,7 +43,7 @@ function useActions(transcript: Transcript) {
   const run = async <T,>(work: () => Promise<Outcome<T>>, done: (value: T) => void) => {
     setBusy(true);
     setNotice(t('transcript.working'));
-    const outcome = await work();
+    const outcome = await settled(work());
     setBusy(false);
     if (!outcome.ok) return setNotice(t(problemKey(TRANSCRIPT_PROBLEMS, outcome)));
     done(outcome.value);

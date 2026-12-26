@@ -2,6 +2,7 @@
 // and the channel preference form. A target is built only from a UUID parameter and a fixed path,
 // so a notification can never send the browser off-site.
 import { formatNumber, toLatinDigits, type Locale } from '@lavin/i18n';
+import type { Lost } from '../../lib/settled.ts';
 import { UUID } from '../../lib/uuid.ts';
 
 export interface Notification {
@@ -66,7 +67,9 @@ export function preferencesFromForm(form: FormData): Preference[] {
 }
 
 export type PreferenceState =
-  { status: 'idle' } | { status: 'saved' } | { status: 'error'; reason: 'bale_chat_id' | 'failed' };
+  | { status: 'idle' }
+  | { status: 'saved' }
+  | { status: 'error'; reason: 'bale_chat_id' | 'failed' | Lost['code'] };
 
 /** Bale cannot be on without a chat id (the API refuses it too). */
 export const missingChatId = (items: Preference[]) =>

@@ -7,6 +7,7 @@
 import { Button, Input } from '@lavin/ui';
 import { useRef, useState, useTransition } from 'react';
 import { saveConnection } from '../../app/(app)/admin/cti/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import type { AdapterPlugin } from '../channels/account-model.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import {
@@ -211,7 +212,7 @@ export function ConnectionForm({ connection, plugins }: ConnectionFormProps) {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
         startTransition(async () => {
-          const result = await saveConnection(connection?.id ?? null, data);
+          const result = await settled(saveConnection(connection?.id ?? null, data));
           setOutcome(result);
           for (const name of ['events_secret', 'control_secret'])
             form.current?.querySelectorAll<HTMLInputElement>(`[name=${name}]`).forEach((input) => {

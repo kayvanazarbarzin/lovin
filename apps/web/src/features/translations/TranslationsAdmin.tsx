@@ -5,6 +5,7 @@ import type { Locale, Translate } from '@lavin/i18n';
 import { Bidi, Button, Input, Table, type Column } from '@lavin/ui';
 import { useState, useTransition, type ReactNode } from 'react';
 import { revertTranslation } from '../../app/(app)/admin/translations/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import {
   outcomeKey,
@@ -112,7 +113,7 @@ export function TranslationsAdmin({ list, query }: { list: TranslationList; quer
   };
   const revert = (target: Editing) =>
     startTransition(async () => {
-      done(await revertTranslation({ ...target, version: target.text.version }));
+      done(await settled(revertTranslation({ ...target, version: target.text.version })));
     });
   const cell = (item: TranslationItem, language: Locale) => (
     <TextCell

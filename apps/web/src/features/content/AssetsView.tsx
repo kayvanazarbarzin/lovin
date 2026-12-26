@@ -6,6 +6,7 @@ import { Bidi, Button, ConfirmButton, DataTable, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { assetLink, removeAsset } from '../../app/(app)/content/assets/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { assetProblemText } from './asset-problems.ts';
 import { ASSET_KINDS, ratioLabel, sizeLabel, type Asset, type AssetFilter } from './asset-model.ts';
@@ -149,14 +150,14 @@ function useAssetActions() {
   const [notice, setNotice] = useState('');
   const download = async (asset: Asset) => {
     setBusy(true);
-    const outcome = await assetLink(asset.id);
+    const outcome = await settled(assetLink(asset.id));
     setBusy(false);
     if (outcome.ok) window.location.assign(outcome.value.url);
     else setNotice(assetProblemText(outcome, t));
   };
   const remove = async (asset: Asset) => {
     setBusy(true);
-    const outcome = await removeAsset(asset.id);
+    const outcome = await settled(removeAsset(asset.id));
     setBusy(false);
     setNotice(outcome.ok ? t('asset.deleted') : assetProblemText(outcome, t));
     router.refresh();

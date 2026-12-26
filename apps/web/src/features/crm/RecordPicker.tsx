@@ -6,6 +6,7 @@
 import { Input } from '@lavin/ui';
 import { useEffect, useState } from 'react';
 import { searchRecords } from '../../app/(app)/crm/actions.ts';
+import { answerOr } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import type { CrmKind } from './model.ts';
@@ -35,7 +36,7 @@ function useMatches(kind: CrmKind, query: string) {
     }
     let live = true;
     const timer = setTimeout(() => {
-      void searchRecords(kind, query).then((found) => {
+      void answerOr(searchRecords(kind, query), () => null).then((found) => {
         if (live) setMatches(found);
       });
     }, PAUSE_MS);

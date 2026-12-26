@@ -6,6 +6,7 @@ import { Button, Input } from '@lavin/ui';
 import { useState } from 'react';
 import { guestLink } from '../../app/(app)/meetings/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { MEETING_PROBLEMS, type RoomLink } from './meeting-model.ts';
 
@@ -44,7 +45,7 @@ export function GuestLink(props: { meetingId: string; inviteeId: string; name: s
   if (link) return <LinkBox link={link} name={props.name} />;
   const issue = async () => {
     setBusy(true);
-    const outcome = await guestLink(props.meetingId, props.inviteeId);
+    const outcome = await settled(guestLink(props.meetingId, props.inviteeId));
     setBusy(false);
     if (outcome.ok) setLink(outcome.value);
     else setProblem(t(problemKey(MEETING_PROBLEMS, outcome)));

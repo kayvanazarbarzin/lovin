@@ -5,6 +5,7 @@ import { formatNumber } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useState } from 'react';
 import { searchErpProducts } from '../../app/(app)/crm/deals/line-actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import type { ErpProduct } from './deal-lines-model.ts';
 
@@ -79,7 +80,7 @@ function useSearch() {
   const [busy, setBusy] = useState(false);
   async function search() {
     setBusy(true);
-    const outcome = await searchErpProducts(query.trim());
+    const outcome = await settled(searchErpProducts(query.trim()));
     setBusy(false);
     setFailed(!outcome.ok);
     setItems(outcome.ok ? outcome.value.items : null);

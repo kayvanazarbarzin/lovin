@@ -7,6 +7,7 @@ import { formatDate } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useState } from 'react';
 import { moveCard } from '../../app/(app)/tasks/boards/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { TextAreaField } from '../shell/TextAreaField.tsx';
 import { needsReason, type CampaignStep, type DecisionCard } from './campaign-model.ts';
@@ -41,7 +42,7 @@ type Choice = DecisionCard['choices'][number];
 /** The move as a card drop; its refusal keeps the API's code and the rules' detail. */
 async function decideCard(card: DecisionCard, choice: Choice, reason: string) {
   const move = { taskId: card.id, columnId: choice.columnId, version: card.version };
-  const outcome = await moveCard({ ...move, ...(reason ? { formData: { reason } } : {}) });
+  const outcome = await settled(moveCard({ ...move, ...(reason ? { formData: { reason } } : {}) }));
   return outcome.ok ? { ok: true as const, value: outcome.task } : outcome;
 }
 

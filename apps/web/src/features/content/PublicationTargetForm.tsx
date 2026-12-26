@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { addPublication } from '../../app/(app)/content/drafts/publication-actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT, useWeekStart } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import {
@@ -137,7 +138,7 @@ export function PublicationTargetForm(props: PublicationTargetFormProps) {
     const body = targetBody(form);
     if (!body.ok) return props.onNotice(t(problemKey(PUBLICATION_PROBLEMS, body)));
     setBusy(true);
-    const outcome = await addPublication(props.draftId, body.value);
+    const outcome = await settled(addPublication(props.draftId, body.value));
     setBusy(false);
     if (!outcome.ok) return props.onNotice(t(problemKey(PUBLICATION_PROBLEMS, outcome)));
     props.onNotice(t('publication.added'));

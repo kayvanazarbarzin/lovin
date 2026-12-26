@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createRecord, updateRecord } from '../../app/(app)/crm/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { useUnsavedValue } from '../shell/useUnsaved.ts';
 import { NO_CHOICES, type AccountChoices } from './account-model.ts';
@@ -59,8 +60,10 @@ function useSubmit(props: Props) {
     if (!parsed.ok) return setMessage({ key: parsed.problem, error: true });
     setBusy(true);
     const outcome = base
-      ? await updateRecord(props.kind, { id: base.id, version: base.version }, parsed.input)
-      : await createRecord(props.kind, parsed.input);
+      ? await settled(
+          updateRecord(props.kind, { id: base.id, version: base.version }, parsed.input),
+        )
+      : await settled(createRecord(props.kind, parsed.input));
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     if (!base) return router.push(`/crm/${props.kind}/${outcome.value.id}`);

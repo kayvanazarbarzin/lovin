@@ -6,6 +6,7 @@ import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createDraft } from '../../app/(app)/content/drafts/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import type { Brand } from './brand-model.ts';
@@ -28,7 +29,7 @@ function useNewDraft(brandId: string) {
     setForm((current) => ({ ...current, [key]: value }));
   const save = async () => {
     setBusy(true);
-    const outcome = await createDraft(form);
+    const outcome = await settled(createDraft(form));
     setBusy(false);
     if (!outcome.ok) return setNotice(draftProblemText(outcome, t));
     router.push(`/content/drafts/${outcome.value.id}`);

@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { cancelScheduledCall } from '../../app/(app)/cti/scheduled-actions.ts';
+import { answerOr } from '../../lib/settled.ts';
+import { lostProblem } from '../../lib/problems.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { FormNotice, type Notice } from './FormNotice.tsx';
 import { relatedLink, STATUS_KEYS, type ScheduledCall } from './scheduled-calls-model.ts';
@@ -24,7 +26,7 @@ function useCancel() {
   const [busy, setBusy] = useState<string | null>(null);
   async function cancel(call: ScheduledCall) {
     setBusy(call.id);
-    const outcome = await cancelScheduledCall(call.id);
+    const outcome = await answerOr(cancelScheduledCall(call.id), lostProblem);
     setBusy(null);
     setNotice(
       outcome.ok

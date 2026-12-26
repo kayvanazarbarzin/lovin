@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startApi, startDatabase } from './support/api-stack.ts';
+import { LOST, loseNextAction } from './support/lost-actions.ts';
 import { breakGlassSubject, signIn, startValkey, startWeb, stopWeb } from './support/web-stack.ts';
 
 disableRyukOnWindows();
@@ -106,6 +107,23 @@ test('organization: a unit, a team with its lead', async ({ page }) => {
     [userId],
   );
   expect(rows).toEqual([{ team: 'فروش تهران', is_lead: true }]);
+});
+
+test('organization: a change lost on the way keeps the page and is saved on the next try', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  await signIn(page, `${base}/admin/organization`, realm);
+  await page.waitForLoadState('networkidle');
+  const newUnit = page.getByRole('form', { name: 'واحد تازه' });
+  const name = newUnit.getByRole('textbox', { name: 'واحد تازه' });
+  await name.fill('پشتیبانی');
+  await loseNextAction(page);
+  await newUnit.getByRole('button', { name: 'افزودن' }).click();
+  await expect(page.getByText(LOST)).toBeVisible();
+  await expect(name).toHaveValue('پشتیبانی');
+  await newUnit.getByRole('button', { name: 'افزودن' }).click();
+  await expect(page.getByRole('link', { name: 'پشتیبانی', exact: true })).toBeVisible();
 });
 
 test('organization: a work calendar and its second version', async ({ page }) => {

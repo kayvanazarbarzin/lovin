@@ -5,6 +5,7 @@
 // replaces the local copy.
 import { useCallback, useState } from 'react';
 import { loadThread, type ActionOutcome } from '../../app/(app)/inbox/actions.ts';
+import { answerOr, settled } from '../../lib/settled.ts';
 import { AssistPanel, type AssistAccess } from '../ai/AssistPanel.tsx';
 import { ConversationList } from './ConversationList.tsx';
 import {
@@ -55,7 +56,7 @@ function useInboxState(props: InboxViewProps) {
     [keep],
   );
   const reloadThread = useCallback(async (id: string) => {
-    const thread = await loadThread(id);
+    const thread = await answerOr(loadThread(id), () => null);
     if (thread) setMessages(thread);
   }, []);
   return { conversations, selected, messages, apply, reloadThread };
@@ -68,7 +69,7 @@ function useActions(state: ReturnType<typeof useInboxState>) {
   const [notice, setNotice] = useState('');
   const run = async (action: () => Promise<ActionOutcome>, done: string, thread = false) => {
     setBusy(true);
-    const outcome = await action();
+    const outcome = await settled(action());
     setBusy(false);
     if (!outcome.ok) {
       setNotice(refusalText(outcome, t));

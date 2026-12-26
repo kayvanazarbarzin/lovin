@@ -6,6 +6,8 @@ import { formatNumber } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useEffect, useId, useState, useTransition } from 'react';
 import { loadSkills, saveSkills } from '../../app/(app)/admin/cti/queues/actions.ts';
+import { answerOr } from '../../lib/settled.ts';
+import { lostProblem } from '../../lib/problems.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import { FormNotice, type Notice } from './FormNotice.tsx';
@@ -60,7 +62,7 @@ function useSkills(userId: string) {
   const [rows, setRows] = useState<SkillRow[] | null | 'error'>(null);
   useEffect(() => {
     let current = true;
-    void loadSkills(userId).then((found) => {
+    void answerOr(loadSkills(userId), () => null).then((found) => {
       if (current) setRows(found ?? 'error');
     });
     return () => {
@@ -78,7 +80,7 @@ function useSkillSave(agent: NamedAgent, onSaved: (rows: SkillRow[]) => void) {
     const checked = checkSkills(rows);
     if (!checked.ok) return setNotice({ kind: 'alert', key: checked.problem });
     startTransition(async () => {
-      const outcome = await saveSkills(agent.userId, checked.value.skills);
+      const outcome = await answerOr(saveSkills(agent.userId, checked.value.skills), lostProblem);
       if (!outcome.ok) return setNotice({ kind: 'alert', key: outcome.problem });
       onSaved(checked.value.skills);
       setNotice({ kind: 'status', text: t('cti.queues.skills.saved', { name: agent.name }) });

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createLead } from '../../app/(app)/crm/leads/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import { leadInput, MANUAL_SOURCES, type LeadEntry } from './lead-model.ts';
@@ -36,7 +37,7 @@ function useEntry() {
     const input = leadInput(entry);
     if (!input) return setMessage({ key: 'crm.problem.leadContact', error: true });
     setBusy(true);
-    const outcome = await createLead(input);
+    const outcome = await settled(createLead(input));
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     router.push(`/crm/leads/${outcome.value.id}`);

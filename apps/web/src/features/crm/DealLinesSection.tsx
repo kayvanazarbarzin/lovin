@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { saveDealLines } from '../../app/(app)/crm/deals/line-actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import {
   LINE_PROBLEMS,
@@ -41,7 +42,9 @@ function useLines(view: DealLines) {
     if ('problem' in body)
       return setMessage({ key: body.problem, params: { row: body.row }, error: true });
     setBusy(true);
-    const outcome = await saveDealLines({ dealId: saved.deal_id, version: saved.version, ...body });
+    const outcome = await settled(
+      saveDealLines({ dealId: saved.deal_id, version: saved.version, ...body }),
+    );
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(LINE_PROBLEMS, outcome), error: true });
     setSaved(outcome.value);

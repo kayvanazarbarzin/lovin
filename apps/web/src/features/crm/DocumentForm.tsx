@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { issueDocument, reviseDocument } from '../../app/(app)/crm/deals/document-actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useUnsavedValue } from '../shell/useUnsaved.ts';
@@ -55,15 +56,11 @@ function useDocumentForm(props: Props) {
     if (discount === null) return setMessage({ key: 'crm.document.problem.discount', error: true });
     const content = { paragraphs, discount_percent: discount };
     setBusy(true);
-    const outcome = props.document
-      ? await reviseDocument({ id: props.document.id, version: props.document.version }, content)
-      : await issueDocument({
-          ...content,
-          dealId: props.dealId,
-          title: entry.title,
-          template: entry.template,
-          key,
-        });
+    const { title, template } = entry;
+    const sent = props.document
+      ? reviseDocument({ id: props.document.id, version: props.document.version }, content)
+      : issueDocument({ ...content, dealId: props.dealId, title, template, key });
+    const outcome = await settled(sent);
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     if (!props.document)

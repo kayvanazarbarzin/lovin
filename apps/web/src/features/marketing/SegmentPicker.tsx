@@ -7,6 +7,7 @@ import { formatNumber } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useState } from 'react';
 import { previewSegment } from '../../app/(app)/marketing/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import type { AudiencePreview, Segment } from './campaign-model.ts';
@@ -65,7 +66,7 @@ export function SegmentPicker(props: SegmentPickerProps) {
   const show = async () => {
     if (!chosen) return;
     setNotice('');
-    const outcome = await previewSegment(chosen.id);
+    const outcome = await settled(previewSegment(chosen.id));
     if (!outcome.ok) return setNotice(marketingProblemText(outcome, t));
     setPreview(outcome.value);
   };

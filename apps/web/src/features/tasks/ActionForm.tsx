@@ -1,8 +1,9 @@
 'use client';
 // A form of the task page (T-569): runs its server action, keeps what was typed when the API
-// refuses (shown as an alert in the user's language) and clears the form when it is done.
+// refuses or never answers (an alert in the user's language) and clears the form when it is done.
 import { useActionState, useEffect, useRef, useTransition, type ReactNode } from 'react';
 import { problemKey } from '../../lib/problems.ts';
+import { answerOr } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { TASK_PROBLEMS, type FormState } from './task-model.ts';
 
@@ -18,7 +19,11 @@ export function ActionForm(props: {
   children: ReactNode;
 }) {
   const t = useT();
-  const [state, run, pending] = useActionState(props.action, IDLE);
+  const [state, run, pending] = useActionState(
+    (last: FormState, data: FormData) =>
+      answerOr(props.action(last, data), (problem): FormState => ({ status: 'error', problem })),
+    IDLE,
+  );
   const [, startTransition] = useTransition();
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {

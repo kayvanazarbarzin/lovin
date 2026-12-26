@@ -4,6 +4,7 @@
 import type { Translate } from '@lavin/i18n';
 import { useState } from 'react';
 import { askAgent, decideAction } from '../../app/(app)/ai/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { ActionItem } from './ActionItem.tsx';
 import { AskForm } from './AskForm.tsx';
@@ -32,7 +33,7 @@ function useAgent(props: AgentBoxProps) {
     setBusy(true);
     setAnswer(t('ai.assist.working'));
     const conversationId = props.conversationId;
-    const outcome = await askAgent({ message, conversationId, boardId: boardId || null });
+    const outcome = await settled(askAgent({ message, conversationId, boardId: boardId || null }));
     setBusy(false);
     setAnswer(outcome.ok ? answerText(outcome.value, t) : problemText(outcome, t));
     if (!outcome.ok) return false;
@@ -42,7 +43,7 @@ function useAgent(props: AgentBoxProps) {
   };
   const decide = async (action: ActionView, decision: 'confirm' | 'reject') => {
     setBusy(true);
-    const outcome = await decideAction(action.id, decision);
+    const outcome = await settled(decideAction(action.id, decision));
     setBusy(false);
     if (outcome.ok) setActions((list) => upsertAction(list, outcome.value));
     setAnswer(outcome.ok ? t(`ai.action.${decision}ed`) : problemText(outcome, t));

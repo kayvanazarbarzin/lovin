@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { assetLink } from '../../app/(app)/content/assets/actions.ts';
 import { listRenders, queueRender } from '../../app/(app)/content/videos/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { isActive, outputOf, type RenderJob } from './video-model.ts';
 
@@ -28,7 +29,7 @@ function Player(props: { job: RenderJob }) {
   const assetId = outputOf(props.job);
   useEffect(() => {
     if (!assetId) return;
-    void assetLink(assetId).then((outcome) => setUrl(outcome.ok ? outcome.value.url : ''));
+    void settled(assetLink(assetId)).then((outcome) => setUrl(outcome.ok ? outcome.value.url : ''));
   }, [assetId]);
   if (!url) return null;
   const label = t(props.job.kind === 'preview' ? 'video.previewPlayer' : 'video.finalPlayer');
@@ -71,7 +72,9 @@ function useRenders(projectId: string, initial: RenderJob[]) {
   useEffect(() => {
     if (!waiting) return;
     const timer = setInterval(() => {
-      void listRenders(projectId).then((outcome) => outcome.ok && setJobs(outcome.value.items));
+      void settled(listRenders(projectId)).then(
+        (outcome) => outcome.ok && setJobs(outcome.value.items),
+      );
     }, POLL_MS);
     return () => clearInterval(timer);
   }, [projectId, waiting]);
@@ -108,7 +111,7 @@ export function VideoRenders(props: {
   const [notice, setNotice] = useState('');
   const queue = async (kind: RenderJob['kind']) => {
     setNotice('');
-    const outcome = await queueRender(props.projectId, kind);
+    const outcome = await settled(queueRender(props.projectId, kind));
     if (!outcome.ok) return setNotice(t(problemKey(RENDER_PROBLEMS, outcome)));
     setJobs([outcome.value, ...jobs]);
   };

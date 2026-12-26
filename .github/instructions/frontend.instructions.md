@@ -10,6 +10,7 @@ applyTo: "apps/web/**,packages/ui/**,packages/i18n/**"
 - RTL-first: use logical properties only (`ps-`, `pe-`, `ms-`, `me-`, `start-`, `end-`, `text-start`). Never `left/right` in new code.
 - Mixed Persian/English/numbers: wrap foreign runs with `<bdi>`; format numbers/dates via `packages/i18n` (`formatJalali`, `formatNumber`).
 - Dates: inputs and displays are Jalali via the shared `JalaliDatePicker`; send ISO-8601 UTC to the API.
+- Server actions called in the browser go through `settled` / `answerOr` (`apps/web/src/lib/settled.ts`), or `useFormAction` for a form sent before React is ready: a request lost on the way must say so, keep the typed text and free the button (T-620; guarded by `settled-usage.test.ts`).
 - Permissions in UI are hints only (`/me.permissions`); still handle 403/404 from the server gracefully.
 - Kanban: optimistic move → `POST /tasks/{id}/transition` → on 409/412 roll back to server state and show the reason.
 - Accessibility: keyboard reachable, visible focus, labels on inputs, axe check in Playwright for each new page.

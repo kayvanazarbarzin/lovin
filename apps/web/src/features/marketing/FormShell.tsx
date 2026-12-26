@@ -5,6 +5,7 @@
 import { Button } from '@lavin/ui';
 import { useState, type ReactNode } from 'react';
 import type { Outcome } from '../../lib/api-call.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { marketingProblemText, type MarketingProblem } from './problems.ts';
 
@@ -17,7 +18,7 @@ export function useAction() {
   const run = async <T,>(call: () => Promise<Refusable<T>>, onOk: (value: T) => void) => {
     setBusy(true);
     setNotice('');
-    const outcome = await call();
+    const outcome = await settled(call());
     setBusy(false);
     if (!outcome.ok) return setNotice(marketingProblemText(outcome, t));
     onOk(outcome.value);

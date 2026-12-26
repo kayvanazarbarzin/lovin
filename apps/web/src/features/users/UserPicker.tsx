@@ -4,6 +4,7 @@
 import { Button } from '@lavin/ui';
 import { useEffect, useId, useState } from 'react';
 import { searchUsers } from '../../app/(app)/admin/users/actions.ts';
+import { answerOr } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import type { UserSummary } from './model.ts';
 
@@ -16,7 +17,7 @@ function useMatches(query: string) {
     }
     let current = true;
     const timer = setTimeout(() => {
-      void searchUsers(query).then((found) => {
+      void answerOr(searchUsers(query), () => null).then((found) => {
         if (current) setMatches(found);
       });
     }, 250);

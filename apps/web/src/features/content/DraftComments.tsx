@@ -6,6 +6,7 @@ import { formatDate } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useState } from 'react';
 import { addDraftComment } from '../../app/(app)/content/drafts/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import type { DraftComment, Person } from './draft-model.ts';
 import { draftProblemText } from './draft-problems.ts';
@@ -50,7 +51,7 @@ function useCommentForm(draftId: string, onSaved: () => void) {
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
   const save = async () => {
-    const outcome = await addDraftComment(draftId, body, mentions);
+    const outcome = await settled(addDraftComment(draftId, body, mentions));
     if (!outcome.ok) return setNotice(draftProblemText(outcome, t));
     setBody('');
     setMentions([]);

@@ -8,6 +8,7 @@ import type { MessageKey } from '@lavin/i18n';
 import { Button, Input } from '@lavin/ui';
 import { useRef, useState, useTransition } from 'react';
 import { saveAccount } from '../../app/(app)/admin/channels/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import {
   accountOutcomeMessage,
@@ -199,7 +200,7 @@ export function AccountForm({ account, plugins, smsPresets }: AccountFormProps) 
   const form = useRef<HTMLFormElement>(null);
   const submit = (data: FormData) =>
     startTransition(async () => {
-      setOutcome(await saveAccount(account?.id ?? null, provider, data));
+      setOutcome(await settled(saveAccount(account?.id ?? null, provider, data)));
       for (const name of SECRETS)
         form.current?.querySelectorAll<HTMLInputElement>(`[name=${name}]`).forEach((input) => {
           input.value = '';

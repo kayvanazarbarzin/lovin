@@ -12,6 +12,7 @@ import {
 } from '../../app/(app)/admin/settings/quotas/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { Notice, type Message } from '../crm/Notice.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { QUOTA_PROBLEMS, type GroupChoice, type Territory } from './quota-model.ts';
@@ -22,7 +23,7 @@ export function useAction() {
   const [busy, setBusy] = useState(false);
   async function run<T>(action: () => Promise<Outcome<T>>, done?: MessageKey) {
     setBusy(true);
-    const result = await action();
+    const result = await settled(action());
     setBusy(false);
     if (!result.ok) setMessage({ key: problemKey(QUOTA_PROBLEMS, result), error: true });
     else setMessage(done ? { key: done, error: false } : null);

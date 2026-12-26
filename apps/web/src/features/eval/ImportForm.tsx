@@ -6,6 +6,7 @@ import { DataTable } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { importCases } from '../../app/(app)/eval/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { FormShell } from '../marketing/FormShell.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { importFile, rowErrors, type RowError, type Suite } from './eval-model.ts';
@@ -54,12 +55,14 @@ function useImport(suite: Suite) {
     const parsed = importFile(file.name, await file.text());
     if (!parsed) return action.setNotice(t('eval.problem.file'));
     const send = async () => {
-      const outcome = await importCases({
-        suiteId: suite.id,
-        version: suite.version,
-        file: parsed,
-      });
-      if (!outcome.ok) setRows(rowErrors(outcome.errors));
+      const outcome = await settled(
+        importCases({
+          suiteId: suite.id,
+          version: suite.version,
+          file: parsed,
+        }),
+      );
+      if (!outcome.ok && 'errors' in outcome) setRows(rowErrors(outcome.errors));
       return outcome;
     };
     await action.run(send, (saved) => {

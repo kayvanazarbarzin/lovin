@@ -1,5 +1,6 @@
 // Shapes of GET /admin/translations (T-344) and what a save/revert action reports to the page.
 import type { Locale, MessageKey } from '@lavin/i18n';
+import { problemKey } from '../../lib/problems.ts';
 
 export interface TranslationText {
   default: string;
@@ -36,5 +37,5 @@ const PROBLEMS: Record<string, MessageKey> = {
 
 export function outcomeKey(outcome: TranslationOutcome): MessageKey {
   if (outcome.ok) return outcome.kind === 'saved' ? 'translations.saved' : 'translations.reverted';
-  return PROBLEMS[outcome.code] ?? 'common.error';
+  return problemKey(PROBLEMS, { code: outcome.code });
 }

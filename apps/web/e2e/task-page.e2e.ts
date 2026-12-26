@@ -1,7 +1,8 @@
 // T-569 in a real browser against real Keycloak, the tasks API and SeaweedFS: a supervisor opens a
 // card's page from the board, adds and ticks a checklist step (kept after a reload), adds a subtask
 // and opens it, links a dependency (a cycle is refused in Persian) and removes it, mentions a
-// teammate in a comment (one notification request for them) and uploads and downloads a file.
+// teammate in a comment (one notification request for them) and uploads and downloads a file. When
+// the connection breaks, a comment keeps its text and a moved card returns (T-620).
 import type { ChildProcess } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -15,6 +16,8 @@ import pg from 'pg';
 import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/src/stack.ts';
 import { startApi, startDatabase } from './support/api-stack.ts';
 import { addPerson, seedOrganization, type Organization } from './support/crm-stack.ts';
+import { drag } from './support/drag.ts';
+import { LOST, loseNextAction } from './support/lost-actions.ts';
 import {
   createRealmUser,
   signIn,
@@ -252,6 +255,42 @@ test('a comment mentions a teammate by name and asks to notify them', async ({ p
   expect(rows.map((row) => row.payload)).toEqual([
     expect.objectContaining({ to_users: [ids.teammate], task_id: ids.main }),
   ]);
+});
+
+test('a comment lost on the way keeps its text and is posted on the next try', async ({ page }) => {
+  test.setTimeout(120_000);
+  await openTask(page, ids.main);
+  const comments = section(page, 'یادداشت‌ها');
+  const text = comments.getByLabel('یادداشت تازه');
+  const send = comments.getByRole('button', { name: 'ثبت یادداشت' });
+  await text.fill('ارقام مهر هم اضافه شد.');
+  await loseNextAction(page);
+  await send.click();
+  await expect(comments.getByRole('alert')).toHaveText(LOST);
+  await expect(text).toHaveValue('ارقام مهر هم اضافه شد.');
+  await send.click();
+  await expect(
+    comments.getByRole('listitem').filter({ hasText: 'ارقام مهر هم اضافه شد.' }),
+  ).toHaveCount(1);
+  await expect(text).toHaveValue('');
+});
+
+test('a card whose move is lost on the way returns and can be moved again', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, `${base}/tasks/boards/${ids.board}`, realm, user);
+  // dnd-kit adds its screen-reader instructions only once the board is hydrated.
+  await expect(page.locator('[id^="DndDescribedBy"]')).toBeAttached({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+  const cell = (index: number) => page.getByTestId('board-cell').nth(index);
+  const card = (index: number) =>
+    cell(index).getByTestId('task-card').filter({ hasText: titles.other });
+  await loseNextAction(page);
+  await drag(page, card(0).locator('[role="button"]'), cell(1));
+  await expect(page.getByTestId('board-message')).toHaveText(LOST);
+  await expect(card(0)).toBeVisible();
+  await drag(page, card(0).locator('[role="button"]'), cell(1));
+  await expect(page.getByTestId('board-message')).toContainText('منتقل شد');
+  await expect(card(1)).toBeVisible();
 });
 
 test('a file is uploaded, listed and downloaded', async ({ page }) => {

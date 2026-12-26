@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { saveTranscript } from '../../app/(app)/content/transcripts/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { useUnsavedWarning } from '../shell/useUnsaved.ts';
 import { TextArea } from './TextArea.tsx';
@@ -112,10 +113,12 @@ function useSegments(props: SegmentsFormProps) {
   const save = async () => {
     setBusy(true);
     setNotice('');
-    const outcome = await props.save({
-      version: props.version,
-      segments: savedSegments(segments),
-    });
+    const outcome = await settled(
+      props.save({
+        version: props.version,
+        segments: savedSegments(segments),
+      }),
+    );
     setBusy(false);
     if (!outcome.ok) return setNotice(t(problemKey(props.problems, outcome)));
     setNotice(t('transcript.saved', { version: outcome.value.current_version }));

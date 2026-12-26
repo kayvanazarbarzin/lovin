@@ -6,6 +6,8 @@
 import { Button, Input } from '@lavin/ui';
 import { useState } from 'react';
 import { dialCall } from '../../app/(app)/cti/dial-actions.ts';
+import { answerOr } from '../../lib/settled.ts';
+import { lostProblem } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { FormNotice, type Notice } from './FormNotice.tsx';
 import { dialBody, type Related } from './schedule-call-model.ts';
@@ -29,7 +31,7 @@ function useDial(props: Props) {
     const checked = dialBody(number, props.related);
     if (!checked.ok) return setNotice({ kind: 'alert', key: checked.problem });
     setBusy(true);
-    const outcome = await dialCall({ number, related: props.related, key });
+    const outcome = await answerOr(dialCall({ number, related: props.related, key }), lostProblem);
     setBusy(false);
     if (!outcome.ok) return setNotice({ kind: 'alert', key: outcome.problem });
     setKey(crypto.randomUUID());

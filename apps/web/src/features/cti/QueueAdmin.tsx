@@ -5,6 +5,8 @@ import { formatDate, formatNumber } from '@lavin/i18n';
 import { Bidi, Button, DataTable, Input } from '@lavin/ui';
 import { useState, useTransition, type FormEvent } from 'react';
 import { saveQueue } from '../../app/(app)/admin/cti/queues/actions.ts';
+import { answerOr } from '../../lib/settled.ts';
+import { lostProblem } from '../../lib/problems.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import { FormNotice, type Notice } from './FormNotice.tsx';
@@ -163,7 +165,7 @@ function useQueueSave(onDone: () => void) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     startTransition(async () => {
-      const outcome = await saveQueue(data);
+      const outcome = await answerOr(saveQueue(data), lostProblem);
       if (!outcome.ok) return setNotice({ kind: 'alert', key: outcome.problem });
       const name = String(data.get('name') ?? '').trim();
       setNotice({ kind: 'status', text: t('cti.queues.saved', { name }) });

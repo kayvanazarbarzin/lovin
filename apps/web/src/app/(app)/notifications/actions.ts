@@ -17,14 +17,18 @@ export async function countUnread() {
   return readUnreadCount();
 }
 
-export async function markNotificationRead(id: string) {
+export async function markNotificationRead(id: string): Promise<undefined> {
   if (typeof id !== 'string' || !UUID.test(id)) return;
   await callApi(`/notifications/${id}/read`, post());
   revalidatePath('/notifications');
 }
 
 /** Marks the notification read and opens the page it is about (only Lavin's own pages). */
-export async function openNotification(item: { id: string; template: string; params: unknown }) {
+export async function openNotification(item: {
+  id: string;
+  template: string;
+  params: unknown;
+}): Promise<undefined> {
   await markNotificationRead(item.id);
   const target = targetOf(item);
   if (target) redirect(target);

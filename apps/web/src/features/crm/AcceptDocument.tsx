@@ -1,20 +1,27 @@
 'use client';
 // The customer's "I accept" on a quote or contract link (T-542).
+import type { MessageKey } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useState } from 'react';
 import { acceptDocument, type AcceptResult } from '../../app/d/[token]/actions.ts';
+import { answerOr, type Lost } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 
-const TEXT = {
+type Result = AcceptResult | Lost['code'];
+
+const TEXT: Record<Result, MessageKey> = {
   accepted: 'documentLink.accepted',
   gone: 'documentLink.gone',
   busy: 'documentLink.busy',
   error: 'common.error',
-} as const;
+  CONNECTION_LOST: 'common.connectionLost',
+  PAGE_OUTDATED: 'common.pageOutdated',
+  ERROR: 'common.error',
+};
 
 export function AcceptDocument({ token }: { token: string }) {
   const t = useT();
-  const [result, setResult] = useState<AcceptResult | null>(null);
+  const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   if (result === 'accepted' || result === 'gone') return <p role="status">{t(TEXT[result])}</p>;
   return (
@@ -24,7 +31,7 @@ export function AcceptDocument({ token }: { token: string }) {
           disabled={busy}
           onClick={() => {
             setBusy(true);
-            void acceptDocument(token).then((outcome) => {
+            void answerOr(acceptDocument(token), (lost) => lost.code).then((outcome) => {
               setResult(outcome);
               setBusy(false);
             });

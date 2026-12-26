@@ -5,6 +5,7 @@ import { placeholdersOf } from '@lavin/i18n';
 import { Bidi, Button } from '@lavin/ui';
 import { useState, useTransition } from 'react';
 import { saveTranslation } from '../../app/(app)/admin/translations/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { TextAreaField } from '../shell/TextAreaField.tsx';
 import type { Editing, TranslationOutcome } from './model.ts';
@@ -45,7 +46,7 @@ export function TranslationEditor(props: {
   const [pending, startTransition] = useTransition();
   const save = () =>
     startTransition(async () => {
-      props.onDone(await saveTranslation({ locale, key, version: text.version }, value));
+      props.onDone(await settled(saveTranslation({ locale, key, version: text.version }, value)));
     });
   return (
     <section

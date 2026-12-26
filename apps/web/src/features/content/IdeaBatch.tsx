@@ -6,6 +6,7 @@ import { Button } from '@lavin/ui';
 import { useState } from 'react';
 import { draftsFromIdeas } from '../../app/(app)/content/ideas/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { FORMATS } from './draft-model.ts';
@@ -45,7 +46,7 @@ function useBatch({ selected, campaigns, onDone }: BatchProps) {
   const [notice, setNotice] = useState<Notice>(null);
   const submit = async () => {
     setBusy(true);
-    const outcome = await draftsFromIdeas({ campaignId, format, ideaIds: selected });
+    const outcome = await settled(draftsFromIdeas({ campaignId, format, ideaIds: selected }));
     setBusy(false);
     if (!outcome.ok) return setNotice({ tone: 'error', text: t(problemKey(PROBLEMS, outcome)) });
     const count = outcome.value.items.length;

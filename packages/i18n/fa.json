@@ -4,6 +4,8 @@
   "common.close": "بستن",
   "common.loading": "در حال بارگذاری…",
   "common.error": "خطایی رخ داد. دوباره تلاش کنید.",
+  "common.connectionLost": "ارتباط قطع شد و شاید این کار انجام شده باشد. نتیجه را ببینید و اگر لازم بود دوباره تلاش کنید.",
+  "common.pageOutdated": "برنامه به‌روز شده است. صفحه را تازه کنید.",
   "common.notFound": "پیدا نشد.",
   "common.forbidden": "به این بخش دسترسی ندارید.",
   "pageError.title": "این صفحه باز نشد",

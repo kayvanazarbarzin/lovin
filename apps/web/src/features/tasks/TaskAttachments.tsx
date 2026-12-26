@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 import { attachmentLink } from '../../app/(app)/tasks/[id]/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import {
   ACCEPTED_ATTACHMENTS,
@@ -44,7 +45,7 @@ function Row(props: {
   const { item } = props;
   const size = fileSize(item.size_bytes, locale);
   const open = async () => {
-    const outcome = await attachmentLink({ taskId: props.taskId, attachmentId: item.id });
+    const outcome = await settled(attachmentLink({ taskId: props.taskId, attachmentId: item.id }));
     if (outcome.ok) window.location.assign(outcome.value.url);
     else props.onProblem(t(problemKey(TASK_PROBLEMS, outcome)));
   };

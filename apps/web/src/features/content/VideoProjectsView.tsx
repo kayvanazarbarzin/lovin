@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createVideoProject } from '../../app/(app)/content/videos/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import type { Brand } from './brand-model.ts';
@@ -60,7 +61,7 @@ function useCreateForm(brands: Brand[]) {
   const submit = async () => {
     setBusy(true);
     setNotice('');
-    const outcome = await createVideoProject({ business_unit_id: unitId, title, preset });
+    const outcome = await settled(createVideoProject({ business_unit_id: unitId, title, preset }));
     if (outcome.ok) return router.push(`/content/videos/${outcome.value.id}`);
     setBusy(false);
     setNotice(t(problemKey(PROBLEMS, outcome)));

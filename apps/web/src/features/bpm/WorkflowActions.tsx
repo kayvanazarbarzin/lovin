@@ -8,6 +8,8 @@ import {
   saveWorkflowDraft,
   submitWorkflowDraft,
 } from '../../app/(app)/admin/bpm/designer/actions.ts';
+import { settled } from '../../lib/settled.ts';
+import { problemKey } from '../../lib/problems.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { useUnsavedValue } from '../shell/useUnsaved.ts';
 
@@ -62,13 +64,14 @@ function useSubmission(source: WorkflowSource) {
       try {
         const xml = await source.xml();
         const draft = { key: source.key, xml, kind: source.kind };
-        const id = saved?.xml === xml ? saved.id : await saveWorkflowDraft(draft);
+        const id = saved?.xml === xml ? saved.id : await settled(saveWorkflowDraft(draft));
         if (!id) return setMessage('bpm.designer.saveFailed');
+        if (typeof id === 'object') return setMessage(problemKey({}, id));
         setSaved({ id, xml });
         markSaved();
         if (!samples) return setMessage('bpm.designer.saved');
-        const result = await submitWorkflowDraft({ id, variables: samples });
-        setMessage(resultMessage[result]);
+        const result = await settled(submitWorkflowDraft({ id, variables: samples }));
+        setMessage(typeof result === 'object' ? problemKey({}, result) : resultMessage[result]);
       } catch {
         setMessage(submit ? 'bpm.designer.submitFailed' : 'bpm.designer.saveFailed');
       }

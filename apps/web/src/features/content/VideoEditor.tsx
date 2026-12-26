@@ -7,6 +7,7 @@ import { Button, Input } from '@lavin/ui';
 import { useState } from 'react';
 import { saveVideoProject } from '../../app/(app)/content/videos/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { useUnsavedWarning } from '../shell/useUnsaved.ts';
@@ -60,11 +61,13 @@ function useEditor(project: VideoProject) {
     }
     setBusy(true);
     const body = { title: form.title, preset: form.preset, timeline: built.timeline };
-    const outcome = await saveVideoProject({
-      id: project.id,
-      version: saved.version,
-      project: body,
-    });
+    const outcome = await settled(
+      saveVideoProject({
+        id: project.id,
+        version: saved.version,
+        project: body,
+      }),
+    );
     setBusy(false);
     if (!outcome.ok) return setNotice(t(problemKey(SAVE_PROBLEMS, outcome)));
     setSaved({ version: outcome.value.version, dirty: false });

@@ -5,6 +5,8 @@ import { Button, Input } from '@lavin/ui';
 import { useState, useTransition, type FormEvent } from 'react';
 import { rotateSecret, type RotateOutcome } from '../../app/(app)/admin/system/actions.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
+import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 
 export function SecretRotate({ name }: { name: string }) {
   const t = useT();
@@ -15,7 +17,7 @@ export function SecretRotate({ name }: { name: string }) {
     event.preventDefault();
     const sent = value;
     setValue('');
-    startTransition(async () => setOutcome(await rotateSecret(name, sent)));
+    startTransition(async () => setOutcome(await settled(rotateSecret(name, sent))));
   };
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
@@ -35,9 +37,7 @@ export function SecretRotate({ name }: { name: string }) {
           ? t(
               outcome.ok
                 ? 'system.secrets.rotated'
-                : outcome.code === 'AUTHZ_DENIED'
-                  ? 'common.forbidden'
-                  : 'common.error',
+                : problemKey({ AUTHZ_DENIED: 'common.forbidden' }, { code: outcome.code }),
             )
           : null}
       </p>

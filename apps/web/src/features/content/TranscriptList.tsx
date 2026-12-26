@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { generateTranscript } from '../../app/(app)/content/transcripts/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { TRANSCRIPT_PROBLEMS } from './TranscriptActions.tsx';
 import type { TranscriptSummary } from './transcript-model.ts';
@@ -76,7 +77,7 @@ export function TranscriptList(props: {
   const [notice, setNotice] = useState('');
   const generate = async () => {
     setBusy(true);
-    const outcome = await generateTranscript(props.assetId);
+    const outcome = await settled(generateTranscript(props.assetId));
     setBusy(false);
     setNotice(outcome.ok ? t('transcript.queued') : t(problemKey(TRANSCRIPT_PROBLEMS, outcome)));
   };

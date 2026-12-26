@@ -3,6 +3,7 @@
 // through POST /deals/{id}/transitions (AGENTS §4); nothing here changes a stage on its own.
 import type { MessageKey } from '@lavin/i18n';
 import { UUID } from '../../lib/uuid.ts';
+import { LOST_PROBLEMS } from '../../lib/problems.ts';
 
 export interface DealCard {
   id: string;
@@ -96,6 +97,7 @@ export function moveCard(board: DealBoard, dealId: string, stageId: string): Dea
 }
 
 const REFUSALS: Readonly<Record<string, MessageKey>> = {
+  ...LOST_PROBLEMS,
   stage_jump_not_allowed: 'crm.deal.refused.stage_jump_not_allowed',
   deal_closed: 'crm.deal.refused.deal_closed',
   unknown_stage: 'crm.deal.refused.unknown_stage',

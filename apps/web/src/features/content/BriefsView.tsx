@@ -6,6 +6,7 @@ import { Button, Input } from '@lavin/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { submitBrief } from '../../app/(app)/content/briefs/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { assetProblemText } from './asset-problems.ts';
 import type { Brand } from './brand-model.ts';
@@ -114,7 +115,7 @@ function useBriefForm(brandId: string, onSaved: () => void) {
   const set: Setter = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const save = async () => {
     setBusy(true);
-    const outcome = await submitBrief(form);
+    const outcome = await settled(submitBrief(form));
     setBusy(false);
     if (!outcome.ok) return setNotice(assetProblemText(outcome, t));
     setNotice(t('brief.saved'));

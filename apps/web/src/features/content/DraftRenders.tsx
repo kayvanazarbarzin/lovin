@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { renderFileUrl, requestRender } from '../../app/(app)/content/drafts/render-actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { isPending, type Render, type RenderFile, type Template } from './template-model.ts';
@@ -28,7 +29,7 @@ function FileLink(props: { render: Render; file: RenderFile; onProblem: (text: s
       ? t('render.image', { number: file.number, width: file.width, height: file.height })
       : t('render.page', { number: file.number });
   const open = async () => {
-    const outcome = await renderFileUrl(props.render.id, file.number);
+    const outcome = await settled(renderFileUrl(props.render.id, file.number));
     if (!outcome.ok) return props.onProblem(t(problemKey(PROBLEMS, outcome)));
     window.open(outcome.value.url, '_blank', 'noopener');
   };
@@ -91,7 +92,7 @@ function RenderRequest(props: DraftRendersProps & { onNotice: (text: string) => 
     return <p className="text-sm text-muted">{t('render.noTemplates')}</p>;
   const queue = async () => {
     setBusy(true);
-    const outcome = await requestRender(props.draftId, templateId);
+    const outcome = await settled(requestRender(props.draftId, templateId));
     setBusy(false);
     props.onNotice(outcome.ok ? t('render.queued') : t(problemKey(PROBLEMS, outcome)));
     if (outcome.ok) router.refresh();

@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { setMember } from '../../app/(app)/crm/groups/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import type { CustomerGroup, GroupAccount } from './group-model.ts';
 import { Notice, type Message } from './Notice.tsx';
@@ -21,7 +22,7 @@ function useMember(groupId: string) {
   const router = useRouter();
   const [message, setMessage] = useState<Message>(null);
   async function change(accountId: string, manual: Manual) {
-    const outcome = await setMember({ groupId, accountId, manual });
+    const outcome = await settled(setMember({ groupId, accountId, manual }));
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     setMessage(null);
     router.refresh();

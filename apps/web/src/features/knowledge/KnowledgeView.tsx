@@ -4,6 +4,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { deleteDocument } from '../../app/(app)/knowledge/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { problemText } from '../ai/problems.ts';
 import { DocumentsTable } from './DocumentsTable.tsx';
 import { hasPending, type KnowledgeDocument } from './knowledge-model.ts';
@@ -33,7 +34,7 @@ export function KnowledgeView(props: KnowledgeViewProps) {
   }, [pending, router]);
   const remove = async (document: KnowledgeDocument) => {
     setBusy(true);
-    const outcome = await deleteDocument(document.id);
+    const outcome = await settled(deleteDocument(document.id));
     setBusy(false);
     setNotice(outcome.ok ? t('knowledge.deleted') : problemText(outcome, t));
     router.refresh();

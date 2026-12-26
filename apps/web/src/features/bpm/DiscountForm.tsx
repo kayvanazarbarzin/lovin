@@ -5,6 +5,8 @@ import { evaluateDecision } from '@lavin/bpmn';
 import type { MessageKey, Translate } from '@lavin/i18n';
 import { Button, Input, Select } from '@lavin/ui';
 import { approveDiscount, saveDiscount } from '../../app/(app)/admin/settings/discounts/actions.ts';
+import { settled } from '../../lib/settled.ts';
+import { problemKey } from '../../lib/problems.ts';
 import { discountPercent, policyTable, routes, type Band } from './discount-policy.ts';
 import { GroupSelect, type GroupChoices } from '../crm/GroupSelect.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
@@ -139,30 +141,21 @@ function useDiscountActions(bands: Band[], percent: number | null, pendingId?: s
   const [busy, start] = useTransition();
   const run = (submit: boolean) =>
     start(async () => {
-      try {
-        const result = await saveDiscount(bands, percent ?? -1, submit);
-        setMessage(
-          result === 'saved'
-            ? 'bpm.designer.saved'
-            : result === 'requested'
-              ? 'bpm.designer.requested'
-              : 'bpm.designer.submitFailed',
-        );
-      } catch {
-        setMessage('common.error');
-      }
+      const result = await settled(saveDiscount(bands, percent ?? -1, submit));
+      if (typeof result === 'object') return setMessage(problemKey({}, result));
+      setMessage(
+        result === 'saved'
+          ? 'bpm.designer.saved'
+          : result === 'requested'
+            ? 'bpm.designer.requested'
+            : 'bpm.designer.submitFailed',
+      );
     });
   const approve = () =>
     start(async () => {
-      try {
-        setMessage(
-          (await approveDiscount(pendingId ?? ''))
-            ? 'discount.published'
-            : 'discount.approvalFailed',
-        );
-      } catch {
-        setMessage('common.error');
-      }
+      const approved = await settled(approveDiscount(pendingId ?? ''));
+      if (typeof approved === 'object') return setMessage(problemKey({}, approved));
+      setMessage(approved ? 'discount.published' : 'discount.approvalFailed');
     });
   return { busy, message, run, approve };
 }

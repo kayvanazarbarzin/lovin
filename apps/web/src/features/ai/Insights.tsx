@@ -6,6 +6,7 @@ import { Button } from '@lavin/ui';
 import { useState } from 'react';
 import { aboutConversation, suggestReply } from '../../app/(app)/ai/actions.ts';
 import type { Outcome } from '../../lib/api-call.ts';
+import { settled } from '../../lib/settled.ts';
 import type { ThreadMessage } from '../inbox/inbox-model.ts';
 import { replyRequest, type ReplyResult } from './assist-model.ts';
 import { problemText } from './problems.ts';
@@ -44,7 +45,7 @@ function useInsights(props: InsightsProps) {
   const run = async <T,>(call: () => Promise<Outcome<T>>, keep: (value: T) => Found) => {
     setBusy(true);
     setNotice(t('ai.assist.working'));
-    const outcome = await call();
+    const outcome = await settled(call());
     setBusy(false);
     setNotice(outcome.ok ? '' : problemText(outcome, t));
     if (outcome.ok) setFound((current) => ({ ...current, ...keep(outcome.value) }));

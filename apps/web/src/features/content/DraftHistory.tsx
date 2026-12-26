@@ -6,6 +6,7 @@ import { formatDate } from '@lavin/i18n';
 import { Button } from '@lavin/ui';
 import { useState } from 'react';
 import { compareVersions } from '../../app/(app)/content/drafts/actions.ts';
+import { settled } from '../../lib/settled.ts';
 import { SelectField } from '../shell/SelectField.tsx';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import type { BlockDiff, DraftDiff, VersionMeta } from './draft-model.ts';
@@ -55,7 +56,7 @@ function useCompare(draftId: string, current: number) {
   const [diff, setDiff] = useState<DraftDiff | null>(null);
   const [notice, setNotice] = useState('');
   const run = async () => {
-    const outcome = await compareVersions(draftId, range.from, range.to);
+    const outcome = await settled(compareVersions(draftId, range.from, range.to));
     if (!outcome.ok) return setNotice(draftProblemText(outcome, t));
     setNotice('');
     setDiff(outcome.value);

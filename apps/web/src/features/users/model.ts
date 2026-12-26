@@ -1,5 +1,6 @@
 // Shapes of /admin/users* (T-346) and the messages of a role change.
 import type { MessageKey, Translate } from '@lavin/i18n';
+import { problemKey } from '../../lib/problems.ts';
 
 export interface UserSummary {
   id: string;
@@ -53,7 +54,7 @@ const REFUSALS: Record<string, MessageKey> = {
 export function roleOutcomeMessage(outcome: RoleOutcome, t: Translate): string {
   if (outcome.ok)
     return t(outcome.status === 'applied' ? 'users.done.applied' : 'users.done.pending');
-  return t(REFUSALS[outcome.code] ?? 'common.error');
+  return t(problemKey(REFUSALS, { code: outcome.code }));
 }
 
 export const sameBinding = (left: Binding, right: Binding) =>
@@ -106,4 +107,4 @@ const ACCOUNT_REFUSALS: Record<string, MessageKey> = {
 
 /** The message of a refused account or group change; `own` names a page's own codes first. */
 export const refusalMessage = (code: string, t: Translate, own: Record<string, MessageKey> = {}) =>
-  t(own[code] ?? ACCOUNT_REFUSALS[code] ?? 'common.error');
+  t(problemKey({ ...ACCOUNT_REFUSALS, ...own }, { code }));

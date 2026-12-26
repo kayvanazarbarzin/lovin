@@ -12,6 +12,7 @@ import {
   type DocumentTarget,
 } from '../../app/(app)/crm/deals/document-actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useLocale, useT } from '../shell/LocaleProvider.tsx';
 import { Notice, type Message } from './Notice.tsx';
 
@@ -38,7 +39,7 @@ export function Decision({ target }: { target: DocumentTarget }) {
   const [busy, setBusy] = useState(false);
   const decide = async (approved: boolean) => {
     setBusy(true);
-    const outcome = await decideDocument(target, approved);
+    const outcome = await settled(decideDocument(target, approved));
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     setMessage({ key: 'crm.document.decided', error: false });
@@ -95,7 +96,7 @@ export function CustomerLink({ target, issued }: { target: DocumentTarget; issue
   const [busy, setBusy] = useState(false);
   const send = async () => {
     setBusy(true);
-    const outcome = await sendDocument(target);
+    const outcome = await settled(sendDocument(target));
     setBusy(false);
     if (!outcome.ok) return setMessage({ key: problemKey(CODES, outcome), error: true });
     const url = `${window.location.origin}/d/${outcome.value.token}`;

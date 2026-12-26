@@ -5,7 +5,13 @@
 // The board is read from the CRM projection, which follows a write within a second or so (ADR-006),
 // so after a move the board is read again until it shows the deal's new version.
 import { useState, type Dispatch, type SetStateAction } from 'react';
-import { moveDeal, reloadBoard, type MoveResult } from '../../app/(app)/crm/deals/actions.ts';
+import {
+  moveDeal,
+  reloadBoard,
+  type MoveInput,
+  type MoveResult,
+} from '../../app/(app)/crm/deals/actions.ts';
+import { answerOr } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { findCard, moveCard, moveNeeds, refusalKey, type DealBoard } from './deal-model.ts';
 
@@ -22,7 +28,7 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** The server's board once it shows the deal at `version`; `null` if it has not after a few tries. */
 async function boardWith(pipelineKey: string, dealId: string, version: number) {
   for (let attempt = 0; attempt < 8; attempt += 1) {
-    const fresh = await reloadBoard(pipelineKey);
+    const fresh = await answerOr(reloadBoard(pipelineKey), () => null);
     if (fresh && (findCard(fresh, dealId)?.version ?? 0) >= version) return fresh;
     await pause(400);
   }
@@ -31,9 +37,12 @@ async function boardWith(pipelineKey: string, dealId: string, version: number) {
 
 /** After a refusal the server's board (the card returns); after a move, once it shows the move. */
 async function boardAfter(outcome: MoveResult, board: DealBoard, dealId: string) {
-  if (!outcome.ok) return (await reloadBoard(board.id)) ?? board;
+  if (!outcome.ok) return (await answerOr(reloadBoard(board.id), () => null)) ?? board;
   return boardWith(board.id, dealId, outcome.deal.version);
 }
+
+const send = (move: MoveInput) =>
+  answerOr(moveDeal(move), (lost): MoveResult => ({ ok: false, status: 0, detail: lost.code }));
 
 export function useDealMoves(board: DealBoard, setBoard: Dispatch<SetStateAction<DealBoard>>) {
   const t = useT();
@@ -47,7 +56,7 @@ export function useDealMoves(board: DealBoard, setBoard: Dispatch<SetStateAction
     if (!card || !column) return;
     setBusy(true);
     setBoard((current) => moveCard(current, move.dealId, move.stageId));
-    const outcome = await moveDeal({ ...move, version: card.version, ...extra });
+    const outcome = await send({ ...move, version: card.version, ...extra });
     const fresh = await boardAfter(outcome, board, move.dealId);
     if (fresh) setBoard(fresh);
     setBusy(false);

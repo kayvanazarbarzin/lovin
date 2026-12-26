@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { convertLead } from '../../app/(app)/crm/leads/[id]/convert/actions.ts';
 import { problemKey } from '../../lib/problems.ts';
+import { settled } from '../../lib/settled.ts';
 import { useT } from '../shell/LocaleProvider.tsx';
 import { SelectField } from '../shell/SelectField.tsx';
 import { dealBody, readAmount, type DealEntry, type PipelineItem } from './deal-model.ts';
@@ -49,11 +50,11 @@ function useConvert(props: Props) {
     const contact = newContact || picked === undefined ? {} : { contact_id: picked };
     setBusy(true);
     const deal = { ...rest, ...contact, pipeline_key: pipelineKey };
-    const result = await convertLead({ leadId: props.lead.id, deal, newContact });
+    const result = await settled(convertLead({ leadId: props.lead.id, deal, newContact }));
     setBusy(false);
     if (result.ok && result.lead === 'marked') return router.push(`/crm/deals/${result.dealId}`);
     if (result.ok) return setMade({ dealId: result.dealId, lead: result.lead });
-    const kept = result.contactId;
+    const kept = 'contactId' in result ? result.contactId : undefined;
     if (kept) {
       setContacts((current) => [{ value: kept, label: contactName(props.lead) }, ...current]);
       pick(kept);
