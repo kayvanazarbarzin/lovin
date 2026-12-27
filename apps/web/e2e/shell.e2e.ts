@@ -1,5 +1,5 @@
 // T-607 in a real browser against real Keycloak: the side navigation in groups, the skip link, the
-// phone menu, the Persian not-found page and the warning before unsaved changes are lost.
+// phone menu, the Persian not-found and error pages and the warning before unsaved changes are lost.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
@@ -137,6 +137,23 @@ test('an unknown address says so in Persian and keeps the way back', async ({ pa
   await expect(page.getByRole('heading', { name: 'این صفحه پیدا نشد' })).toBeVisible();
   await page.getByRole('link', { name: 'رفتن به صفحهٔ خانه' }).click();
   await page.waitForURL(`${base}/`);
+});
+
+test('a page that failed says so in Persian, and a new try opens it', async ({ page }) => {
+  await signIn(page, `${base}/admin/translations`, realm);
+  const title = page.getByRole('heading', { level: 1 });
+  const opened = String(await title.textContent());
+  const { server } = api.app;
+  const answers = server.listeners('request') as ((...args: unknown[]) => void)[];
+  server.removeAllListeners('request');
+  server.on('request', (_request, response) => response.writeHead(503).end());
+  await page.reload();
+  await expect(title).toHaveText('این صفحه باز نشد');
+  await expect(page.getByRole('banner')).toBeVisible();
+  server.removeAllListeners('request');
+  for (const listener of answers) server.on('request', listener);
+  await page.getByRole('button', { name: 'تلاش دوباره' }).click();
+  await expect(title).toHaveText(opened);
 });
 
 test('leaving an editor with unsaved changes asks first', async ({ page }) => {

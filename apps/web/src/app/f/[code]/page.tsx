@@ -23,11 +23,16 @@ interface Props {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-/** One API call per page view, shared by the metadata and the page (each counts on the limit). */
+/**
+ * One API call per page view, shared by the metadata and the page (each counts on the limit). Null
+ * is a form nobody knows; an API that is away or busy is an error page, not "not found" (T-623).
+ */
 const loadForm = cache(async (code: string): Promise<PublicLeadForm | null> => {
   if (!CODE.test(code)) return null;
-  const response = await publicApi(`/marketing/forms/${code}`).catch(() => null);
-  return response?.ok ? ((await response.json()) as PublicLeadForm) : null;
+  const response = await publicApi(`/marketing/forms/${code}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`lead form: the API answered ${response.status}`);
+  return (await response.json()) as PublicLeadForm;
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

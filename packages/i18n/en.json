@@ -12,6 +12,7 @@
   "missingFiles.reload": "Reload the page",
   "pageError.title": "This page did not open",
   "pageError.text": "Something went wrong while preparing the page. Try again; if it happens again, tell your administrator.",
+  "pageError.later": "Something went wrong while preparing the page. Please try again a little later.",
   "pageError.retry": "Try again",
   "pageNotFound.title": "Page not found",
   "pageNotFound.text": "The address is wrong, or the item was deleted or is not available to you.",
