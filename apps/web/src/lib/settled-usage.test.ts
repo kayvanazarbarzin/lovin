@@ -37,6 +37,8 @@ function actionsOf(file: ts.SourceFile) {
 
 /** Lines that wait for a server action, or for one passed in as a function, without the helpers. */
 function unguarded(path: string, source: string) {
+  // Most files know no action. Reading them all closely took a busy CI runner over 5 s (T-623).
+  if (!source.includes("actions.ts'") && !RUNS_ACTION.test(source)) return [];
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   if (!/^\s*(?:\/\/.*\n)*'use client'/u.test(source) && !path.includes('features')) return [];
   const actions = actionsOf(file);
