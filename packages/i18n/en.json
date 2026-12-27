@@ -8,6 +8,8 @@
   "common.pageOutdated": "The program has been updated. Reload the page.",
   "common.notFound": "Not found.",
   "common.forbidden": "You do not have access to this section.",
+  "missingFiles.text": "Part of this page did not arrive and buttons may not work. Check your connection and reload the page.",
+  "missingFiles.reload": "Reload the page",
   "pageError.title": "This page did not open",
   "pageError.text": "Something went wrong while preparing the page. Try again; if it happens again, tell your administrator.",
   "pageError.retry": "Try again",

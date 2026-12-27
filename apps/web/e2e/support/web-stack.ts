@@ -8,7 +8,6 @@ import { freePort, startOnFreePorts } from '@lavin/test-kit';
 import { expect, type Locator, type Page } from '@playwright/test';
 import { GenericContainer, Wait } from 'testcontainers';
 import type { RealmStack } from '../../../../tools/keycloak-realm/src/stack.ts';
-import { askAgainForLostFiles } from './lost-files.ts';
 
 const VALKEY =
   'valkey/valkey:8.1.12-alpine@sha256:9971099af41c36e887aabdfe22b80c0fe45df949163dfc9cb434febc57cfc3fc';
@@ -169,10 +168,9 @@ export async function createRealmUser(realm: RealmStack, user: RealmUser) {
 
 /** `page.goto`, tried again when Chromium drops the navigation because the host's addresses
  * changed: on a CI runner the other worker's containers add and remove Docker networks (T-586).
- * The pause lets Chromium's own error page open first; it would interrupt the next try. From here on
- * the pages of this context also ask again for lost script and style files (T-618). */
+ * The pause lets Chromium's own error page open first; it would interrupt the next try. Script and
+ * style files lost this way the page asks for again by itself (T-621). */
 export async function goto(page: Page, url: string, options?: Parameters<Page['goto']>[1]) {
-  await askAgainForLostFiles(page.context());
   for (let attempt = 1; ; attempt += 1) {
     try {
       return await page.goto(url, options);
@@ -198,12 +196,12 @@ export async function signIn(page: Page, url: string, realm: RealmStack, user?: 
 /** Waits until React has hydrated `locator`'s element (its props are attached to the DOM node), so
  * a click reaches its handler. On a slow CI runner `networkidle` can come before hydration, and a
  * click before it is lost or submits the form natively (the page reloads). */
-export async function untilHydrated(locator: Locator) {
+export async function untilHydrated(locator: Locator, timeout = 60_000) {
   const hydratedElement = () =>
     locator.evaluate((element) =>
       Object.keys(element).some((key) => key.startsWith('__reactProps$')),
     );
-  await expect.poll(hydratedElement, { timeout: 60_000 }).toBe(true);
+  await expect.poll(hydratedElement, { timeout }).toBe(true);
 }
 
 /** Holds back the page's JavaScript files until the returned function is called: the page is visible

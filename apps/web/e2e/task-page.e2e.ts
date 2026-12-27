@@ -2,7 +2,8 @@
 // card's page from the board, adds and ticks a checklist step (kept after a reload), adds a subtask
 // and opens it, links a dependency (a cycle is refused in Persian) and removes it, mentions a
 // teammate in a comment (one notification request for them) and uploads and downloads a file. When
-// the connection breaks, a comment keeps its text and a moved card returns (T-620).
+// the connection breaks, a comment keeps its text and a moved card returns (T-620), and the card's
+// page opens although its script file is lost once (T-621).
 import type { ChildProcess } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -17,6 +18,7 @@ import { startRealmStack, type RealmStack } from '../../../tools/keycloak-realm/
 import { startApi, startDatabase } from './support/api-stack.ts';
 import { addPerson, seedOrganization, type Organization } from './support/crm-stack.ts';
 import { drag } from './support/drag.ts';
+import { loseFiles } from './support/lose-files.ts';
 import { LOST, loseNextAction } from './support/lost-actions.ts';
 import {
   createRealmUser,
@@ -291,6 +293,20 @@ test('a card whose move is lost on the way returns and can be moved again', asyn
   await drag(page, card(0).locator('[role="button"]'), cell(1));
   await expect(page.getByTestId('board-message')).toContainText('منتقل شد');
   await expect(card(1)).toBeVisible();
+});
+
+test('the page of a card opens although its script is lost on the way there', async ({ page }) => {
+  test.setTimeout(120_000);
+  const requests = await loseFiles(page, /\/tasks\/(?:\[|%5B)id(?:\]|%5D)\/page-[^/]+\.js/iu, 1);
+  await signIn(page, `${base}/tasks/boards/${ids.board}`, realm, user);
+  const details = page.getByRole('link', { name: `جزئیات کار «${titles.main}»` });
+  await untilHydrated(details);
+  await page.evaluate(() => Object.assign(window, { samePage: true }));
+  await details.click();
+  await expect(page.getByRole('button', { name: 'ثبت یادداشت' })).toBeVisible({ timeout: 20_000 });
+  await formsReady(page);
+  expect([...requests.values()]).toEqual([2]);
+  expect(await page.evaluate(() => 'samePage' in window)).toBe(true);
 });
 
 test('a file is uploaded, listed and downloaded', async ({ page }) => {
