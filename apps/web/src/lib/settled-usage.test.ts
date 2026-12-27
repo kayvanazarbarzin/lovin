@@ -75,6 +75,7 @@ it('finds a server action that is called without the helpers', () => {
   expect(lines('const f = () => <form onSubmit={() => run(() => save(1))} />;')).toEqual([]);
 });
 
+// Reads some 500 files: 0.4 s on a desktop, over 3 s on a busy CI runner; the usual 5 s are too few.
 it('every server action in the browser goes through settled or answerOr', () => {
   const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
     .filter((path) => /\.tsx?$/u.test(path) && !/\.test\.|actions\.ts$/u.test(path))
@@ -83,4 +84,4 @@ it('every server action in the browser goes through settled or answerOr', () => 
   expect(files.flatMap((path) => unguarded(path, readFileSync(join(SRC, path), 'utf8')))).toEqual(
     [],
   );
-});
+}, 30_000);
