@@ -29,16 +29,23 @@ function tellReactOfEarlyInput() {
     clearInterval(timer);
     timer = undefined;
   };
+  const fields = ['INPUT', 'SELECT', 'TEXTAREA'];
   const note = ({ target }: Event) => {
     const field = target as Field;
-    if (!['INPUT', 'SELECT', 'TEXTAREA'].includes(field.tagName)) return;
+    if (!fields.includes(field.tagName)) return;
     if (hydrated(field) && !waiting.has(field)) return;
     waiting.delete(field);
     waiting.set(field, { value: field.value, checked: 'checked' in field && field.checked });
     timer ??= setInterval(check, 100);
   };
+  // A button pressed between two checks would send the old values, so React is told before it hears
+  // of the press. Not when a box is pressed: the redraw would take its new tick back.
+  const tellNow = ({ isTrusted, target }: Event) =>
+    isTrusted && !fields.includes((target as Field).tagName) && check();
   addEventListener('input', note, true);
   addEventListener('change', note, true);
+  addEventListener('click', tellNow, true);
+  addEventListener('submit', tellNow, true);
 }
 
 /**

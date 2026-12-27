@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EARLY_INPUT } from './early-input.ts';
 
-type Listener = (event: { target: unknown }) => void;
+type Listener = (event: { target: unknown; isTrusted?: boolean }) => void;
 
 class Field extends EventTarget {
   isConnected = true;
@@ -106,6 +106,21 @@ describe('early input', () => {
     field.dispatchEvent = deliver;
     tick?.();
     expect(field.told).toEqual(['input']);
+  });
+
+  it('tells React at once when a button is pressed before the next check', () => {
+    const [name, box] = [new Field('INPUT', 'text', 'x'), new Field('INPUT', 'checkbox', 'on')];
+    for (const field of [name, box]) change(field);
+    listeners.get('click')?.({ target: {}, isTrusted: true });
+    expect(name.told).toEqual([]);
+    for (const field of [name, box]) field.hydrate();
+    listeners.get('click')?.({ target: {}, isTrusted: false });
+    expect(name.told).toEqual([]);
+    listeners.get('click')?.({ target: box, isTrusted: true });
+    expect([name.told, box.told]).toEqual([[], []]);
+    listeners.get('submit')?.({ target: {}, isTrusted: true });
+    expect([name.told, box.told]).toEqual([['input'], ['click']]);
+    expect(tick).toBeUndefined();
   });
 
   it('leaves hydrated fields, other elements and removed fields alone', () => {

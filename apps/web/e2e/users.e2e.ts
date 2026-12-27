@@ -150,6 +150,8 @@ test('users: a click before the page is ready keeps the form out of the address'
 }) => {
   test.setTimeout(300_000);
   await signIn(page, `${base}/admin/users`, realm);
+  // The second press comes before the inline script's next look at the early text (T-622).
+  await page.addInitScript(() => Object.assign(window, { setInterval: () => 0 }));
   const release = await holdScripts(page);
   await page.goto(`${base}/admin/users`, { waitUntil: 'domcontentloaded' });
   await page.getByLabel('جست‌وجو (نام، نام کاربری یا ایمیل)').fill('e2e.agent');
