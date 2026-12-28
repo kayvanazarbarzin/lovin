@@ -3,7 +3,7 @@ applyTo: "apps/web/**,packages/ui/**,packages/i18n/**"
 ---
 # Frontend rules
 
-- Next.js 15 App Router, React 19, TypeScript strict, Tailwind 4, Radix primitives, dnd-kit for kanban.
+- Next.js 16 App Router (built with webpack: `--webpack`), React 19, TypeScript strict, Tailwind 4, Radix primitives, dnd-kit for kanban.
 - Server Components by default; `"use client"` only for interaction. Data fetching on the server via the BFF client (`apps/web/src/lib/api.ts`), never directly to engines.
 - The browser never holds access tokens; session is an httpOnly cookie managed by the BFF.
 - Every user-facing string comes from `packages/i18n` (`t('crm.lead.title')`). Persian is default; English is fallback.

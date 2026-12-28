@@ -22,7 +22,7 @@ export default defineConfig({
   // style guide; each file's own `next start` (e2e/support/web-stack.ts) reuses it. Nothing is
   // compiled on a first request, so a run of one file pays for one whole build.
   webServer: {
-    command: `pnpm exec next build && pnpm exec next start -p ${PORT}`,
+    command: `pnpm exec next build --webpack && pnpm exec next start -p ${PORT}`,
     env: { NEXT_DIST_DIR: '.next-e2e' },
     // The build's output goes to the run log (its time and route list).
     stdout: 'pipe',

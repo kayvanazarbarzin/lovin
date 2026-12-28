@@ -1,8 +1,8 @@
 // T-617: the React copy inside Next.js must take over the server's page when a part of it becomes
-// ready one turn after React met it (its script file has just arrived). Without the patch in
-// `patches/next@15.5.29.patch` React loses its place there, reports error #418, builds the page
-// again and what was typed is gone. On a real page that moment comes about once in 100 slow loads;
-// here a small page meets it every time.
+// ready one turn after React met it (its script file has just arrived). The copy in Next.js 15.5
+// lost its place there, reported error #418, built the page again and what was typed was gone; it
+// needed a patch of ours, Next.js 16.5.3 does not (T-625). On a real page that moment comes about
+// once in 100 slow loads; here a small page meets it every time.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';

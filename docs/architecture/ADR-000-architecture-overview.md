@@ -58,7 +58,7 @@ PRD یک **Modular Monolith** در TypeScript برای هسته دامنه، ه�
 | لایه | انتخاب |
 |---|---|
 | Runtime | Node.js 22 LTS، pnpm workspaces، Turborepo |
-| Web | Next.js 15 (App Router)، React 19، Tailwind 4، Radix UI، dnd-kit |
+| Web | Next.js 16 (App Router)، React 19، Tailwind 4، Radix UI، dnd-kit |
 | API | Fastify 5، Zod، OpenAPI 3.1 (تولید از Zod)، Drizzle ORM + SQL migrations |
 | Auth lib | `openid-client`، `jose` |
 | Data | PostgreSQL 16 + pgvector 0.8، Valkey 8، NATS 2.10 JetStream، SeaweedFS |

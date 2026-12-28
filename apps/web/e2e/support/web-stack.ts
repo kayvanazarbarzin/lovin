@@ -88,7 +88,7 @@ export function startWeb(input: WebInput): Promise<ChildProcess> {
 export async function startWebProduction(input: WebInput): Promise<ChildProcess> {
   mkdirSync('test-results', { recursive: true });
   const env = webEnvironment(input, `.next-e2e-${input.name}`);
-  const build = spawnSync('pnpm exec next build', { shell: true, env, encoding: 'utf8' });
+  const build = spawnSync('pnpm exec next build --webpack', { shell: true, env, encoding: 'utf8' });
   const buildLog = `test-results/web-${input.name}-build.log`;
   writeFileSync(
     buildLog,

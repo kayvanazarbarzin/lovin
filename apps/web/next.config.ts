@@ -29,8 +29,10 @@ const config: NextConfig = {
   serverExternalPackages: ['openid-client', 'jose', 'ioredis', '@opentelemetry/sdk-node'],
   // Workspace packages ship TypeScript sources.
   transpilePackages: ['@lavin/ui', '@lavin/i18n', '@lavin/settings'],
-  // Linting runs repo-wide (`pnpm lint`), not inside the Next build.
-  eslint: { ignoreDuringBuilds: true },
+  // `next dev` writes no AGENTS.md of its own (the repo has one), and neither it nor a build goes
+  // online to look for a newer Next: known faults are found by `pnpm audit:security` in CI.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 export default config;
