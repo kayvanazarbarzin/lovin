@@ -37,3 +37,12 @@ export async function getT(): Promise<Translate> {
   const [locale, overrides] = await Promise.all([getLocale(), getOverrides()]);
   return translator(locale, overrides);
 }
+
+/** For a page that must also come while the session store is away (T-624): then it is Persian. */
+export async function getLocaleAndT(): Promise<{ locale: Locale; t: Translate }> {
+  try {
+    return { locale: await getLocale(), t: await getT() };
+  } catch {
+    return { locale: 'fa', t: translator('fa') };
+  }
+}

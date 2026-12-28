@@ -1,9 +1,11 @@
 // T-623: a page that cannot be shown says so in Persian and offers a new try, whatever broke: the
 // API's answer, the API itself, the session store behind the root layout, or a script of the page
 // that never comes. Before, Next's own English page came, and an API that was away read as "not
-// found". The API is a stub that breaks on demand; no Keycloak or Valkey is started, which also
+// found". T-624: so do the routes that have no page of their own (sign-in, printed short links, the
+// PDF of a customer link), which left the browser's own page. The API is a stub that breaks on demand; no Keycloak or Valkey is started, which also
 // makes every request with a session cookie fail in the root layout.
 import type { ChildProcess } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -19,22 +21,32 @@ const FORM = {
   landing: null,
   seo: null,
 };
-const WORKS = { status: 200, body: JSON.stringify(FORM) };
+interface Answer {
+  status: number;
+  body?: string;
+  location?: string;
+}
+const WORKS: Answer = { status: 200, body: JSON.stringify(FORM) };
 
 let answer = WORKS;
 let api: Server;
 let web: ChildProcess;
+let base: string;
 let formUrl: string;
 
 test.beforeAll(async () => {
   test.setTimeout(200_000);
   api = createServer((_request, response) => {
-    response.writeHead(answer.status, { 'content-type': 'application/json' });
-    response.end(answer.body);
+    const { status, body, location } = answer;
+    response.writeHead(status, {
+      'content-type': 'application/json',
+      ...(location && { location }),
+    });
+    response.end(body);
   });
   await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
   const port = await freePort();
-  const base = `http://localhost:${port}`;
+  base = `http://localhost:${port}`;
   formUrl = `${base}/f/Works00001`;
   const nowhere = {
     realm: { keycloakUrl: 'http://127.0.0.1:9', secrets: { webClientSecret: 'unused' } },
@@ -123,4 +135,63 @@ test('a script of the page that never comes', async ({ page }) => {
   await expectErrorPage(page);
   await page.unroute(pageScript);
   await expectNewTryWorks(page);
+});
+
+/** The page of a route without one: the same address and status, readable without a script. */
+async function expectPlainPage(page: Page, url: string, expected: [number, string, string]) {
+  const [status, title, text] = expected;
+  const response = await goto(page, url);
+  expect(response?.status()).toBe(status);
+  expect(response?.headers()['cache-control']).toBe('no-store');
+  await expect(page).toHaveURL(url);
+  await expect(page).toHaveTitle(title);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fa');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+  await expect(page.getByText(text)).toBeVisible();
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.map((violation) => violation.id)).toEqual([]);
+}
+
+const LATER = ['این صفحه باز نشد', 'کمی بعد دوباره تلاش کنید.'] as const;
+const UNKNOWN = ['این صفحه پیدا نشد', 'نشانی اشتباه است'] as const;
+const tryAgain = (page: Page) => page.getByRole('link', { name: 'تلاش دوباره' });
+
+test('signing in while the session store is away', async ({ page }) => {
+  const url = `${base}/auth/login?returnTo=%2Fcrm%2Fleads`;
+  await expectPlainPage(page, url, [503, ...LATER]);
+  await tryAgain(page).click();
+  await expect(page).toHaveURL(url);
+});
+
+test('coming back from the sign-in page while the session store is away', async ({ page }) => {
+  await expectPlainPage(page, `${base}/auth/callback?code=x&state=y`, [503, ...LATER]);
+});
+
+test('a short link nobody knows, and one whose API is away for a moment', async ({ page }) => {
+  answer = { status: 404 };
+  await expectPlainPage(page, `${base}/l/Zz99Zz99`, [404, ...UNKNOWN]);
+  await expect(tryAgain(page)).toHaveCount(0);
+  answer = { status: 429 };
+  await expectPlainPage(page, `${base}/l/Lnk0Abc1`, [429, ...LATER]);
+  answer = { status: 500 };
+  await expectPlainPage(page, `${base}/l/Lnk0Abc1`, [502, ...LATER]);
+  answer = { status: 302, location: `${base}/styleguide` };
+  await tryAgain(page).click();
+  await expect(page).toHaveURL(`${base}/styleguide`);
+});
+
+test('the PDF of a customer link that ended, is unknown or cannot be read', async ({ page }) => {
+  const url = `${base}/d/${randomUUID()}.${'a'.repeat(43)}/pdf`;
+  answer = { status: 410 };
+  await expectPlainPage(page, url, [410, 'سند فروش', 'از فروشنده پیوند تازه بخواهید']);
+  await expect(tryAgain(page)).toHaveCount(0);
+  answer = { status: 404 };
+  await expectPlainPage(page, url, [404, ...UNKNOWN]);
+  answer = { status: 429 };
+  await expectPlainPage(page, url, [429, ...LATER]);
+  answer = { status: 503 };
+  await expectPlainPage(page, url, [502, ...LATER]);
+  await expect(tryAgain(page)).toBeVisible();
+  await expectPlainPage(page, `${base}/d/cut-off/pdf`, [404, ...UNKNOWN]);
 });

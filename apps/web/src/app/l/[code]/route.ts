@@ -1,6 +1,8 @@
 // Printed short links `<base>/l/<code>` (T-321): the API counts the click and names the target; this
-// relay only passes its 302 on. Unknown codes are 404, a visitor over the limit gets 429.
+// relay only passes its 302 on. Unknown codes are 404, a visitor over the limit gets 429, an API that
+// is away or fails is 502; each with a Persian page (T-624).
 import { NextResponse } from 'next/server';
+import { upstreamFailurePage } from '../../../lib/failure-page.ts';
 import { publicApi } from '../../../lib/public-api.ts';
 
 const noStore = { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' };
@@ -18,6 +20,5 @@ export async function GET(request: Request, context: { params: Promise<{ code: s
   const location = upstream?.status === 302 ? upstream.headers.get('location') : null;
   if (location && /^https?:\/\//u.test(location))
     return new NextResponse(null, { status: 302, headers: { ...noStore, location } });
-  const status = upstream?.status === 429 ? 429 : upstream ? 404 : 502;
-  return new NextResponse(null, { status, headers: noStore });
+  return upstreamFailurePage(upstream);
 }
