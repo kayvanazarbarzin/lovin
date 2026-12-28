@@ -1,4 +1,4 @@
-// Seed of the RBAC templates from docs/security/permission-matrix.csv (133 permissions × 16 roles).
+// Seed of the RBAC templates from docs/security/permission-matrix.csv (138 permissions × 17 roles).
 // Additive and idempotent: it inserts missing permissions, template roles and grants and updates
 // permission metadata, but never changes or deletes a template grant, because templates are
 // editable in the admin panel (docs/security/README.md rule 7).
@@ -29,6 +29,7 @@ export const TEMPLATE_ROLES: Readonly<Record<string, string>> = {
   support_supervisor: 'سرپرست پشتیبانی',
   support_agent: 'کارشناس پشتیبانی',
   cti_operator: 'اپراتور تماس',
+  call_monitor: 'ناظر تماس',
   ai_admin: 'مدیر هوش مصنوعی',
   analyst: 'تحلیلگر',
   viewer: 'مشاهده‌گر',

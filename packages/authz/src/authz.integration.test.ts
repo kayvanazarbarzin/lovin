@@ -148,7 +148,7 @@ afterAll(async () => {
 }, 60_000);
 
 describe('seed from docs/security/permission-matrix.csv', () => {
-  it('loads 138 permissions × 16 template roles (549 grants, 24 denies)', async () => {
+  it('loads 138 permissions × 17 template roles (550 grants, 24 denies)', async () => {
     const { rows } = await appPool.query<Record<string, number>>(
       `SELECT (SELECT count(*)::int FROM auth.permission) AS permissions,
               (SELECT count(*)::int FROM auth.role WHERE tenant_id IS NULL AND is_template) AS roles,
@@ -158,10 +158,10 @@ describe('seed from docs/security/permission-matrix.csv', () => {
     );
     expect(rows[0]).toEqual({
       permissions: 138, // T-537: crm.group.view|manage; T-503: sales.quota.view|manage; T-553
-      roles: 16,
-      grants: 549, // T-537: 12 group grants; T-538: process_admin group view; T-503: 5 quota; T-553: 2
+      roles: 17, // T-627: call_monitor
+      grants: 550, // T-537: 12 group grants; T-538: process_admin group view; T-503: 5 quota; T-553: 2; T-627: 1
       denies: 24,
-      persian_names: 16,
+      persian_names: 17,
     });
   });
 

@@ -8,18 +8,18 @@ const CSV = readFileSync(
   'utf8',
 );
 const HEADER = `permission,module,sensitive,${Object.keys(TEMPLATE_ROLES).join()}`;
-const EMPTY_CELLS = ','.repeat(15);
+const EMPTY_CELLS = ','.repeat(16);
 
 describe('parseMatrix on docs/security/permission-matrix.csv', () => {
   const matrix = parseMatrix(CSV);
   const cell = (key: string, role: string) =>
     matrix.permissions.find((p) => p.key === key)?.cells[role];
 
-  it('has 138 permissions × 16 template roles with 549 non-empty cells', () => {
+  it('has 138 permissions × 17 template roles with 550 non-empty cells', () => {
     expect(matrix.permissions).toHaveLength(138);
-    expect(matrix.roles).toHaveLength(16);
+    expect(matrix.roles).toHaveLength(17);
     const cells = matrix.permissions.flatMap((p) => Object.values(p.cells));
-    expect(cells).toHaveLength(549);
+    expect(cells).toHaveLength(550);
     expect(cells.filter((symbol) => symbol === 'X')).toHaveLength(24);
   });
 
@@ -27,9 +27,19 @@ describe('parseMatrix on docs/security/permission-matrix.csv', () => {
     expect(cell('content.draft.approve', 'content_creator')).toBe('X');
     expect(cell('content.draft.publish', 'content_creator')).toBe('X');
     expect(cell('admin.secrets.rotate', 'sales_agent')).toBe('X');
+  });
+
+  it('gives live call monitoring to the role made for it only, which holds nothing else (T-627)', () => {
     const monitor = matrix.permissions.find((p) => p.key === 'cti.supervise.monitor');
-    expect(Object.values(monitor?.cells ?? {}).filter((symbol) => symbol !== 'X')).toEqual([]);
-    expect(cell('cti.supervise.monitor', 'super_admin')).toBe('X');
+    expect(monitor).toMatchObject({ sensitive: true });
+    expect(monitor?.cells).toEqual({
+      super_admin: 'X',
+      security_admin: 'X',
+      system_admin: 'X',
+      call_monitor: 'M',
+    });
+    const held = matrix.permissions.filter((p) => p.cells['call_monitor']);
+    expect(held.map((p) => p.key)).toEqual(['cti.supervise.monitor']);
   });
 
   it('uses only module.resource.action keys', () => {
@@ -47,7 +57,7 @@ describe('parseMatrix rejects', () => {
     ['an unknown symbol', `crm.lead.view,crm,no${EMPTY_CELLS},Z`, /unknown scope symbol Z/],
     ['a module that does not match', `crm.lead.view,sales,no${EMPTY_CELLS},T`, /module sales/],
     ['a bad sensitive flag', `crm.lead.view,crm,maybe${EMPTY_CELLS},T`, /sensitive/],
-    ['a short row', 'crm.lead.view,crm,no,T', /16 role columns/],
+    ['a short row', 'crm.lead.view,crm,no,T', /17 role columns/],
   ])('%s', (_label, line, error) => {
     expect(() => parseMatrix(`${HEADER}\n${line}\n`)).toThrow(error);
   });

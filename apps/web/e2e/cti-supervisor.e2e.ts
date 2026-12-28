@@ -1,6 +1,6 @@
 // T-520/T-521 in a real browser against real Keycloak and the CTI API, with `feature.cti.monitor`
 // and `feature.cti.queues` on: a support supervisor who holds `cti.supervise.monitor` for their
-// team (a tenant role) sees the queue's status and the team's live call, asks to listen in and is
+// team (role `call_monitor`) sees the queue's status and the team's live call, asks to listen in and is
 // told their phone will ring; the request is recorded for the gateway. axe finds nothing.
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -49,12 +49,12 @@ async function person(subject: string, name: string) {
   return id;
 }
 
-async function bind(user: string, roleKey: string, roleTenant: string | null) {
+async function bind(user: string, roleKey: string) {
   await pool.query(
     `INSERT INTO auth.role_binding (tenant_id, principal_type, principal_id, role_id, scope_type)
      SELECT $1, 'user', $2, id, 'tenant' FROM auth.role
-      WHERE tenant_id IS NOT DISTINCT FROM $3 AND key = $4`,
-    [tenant, user, roleTenant, roleKey],
+      WHERE tenant_id IS NULL AND key = $3`,
+    [tenant, user, roleKey],
   );
 }
 
@@ -102,16 +102,8 @@ async function seed(subject: string) {
   );
   const supervisorId = await person(subject, supervisor.username);
   const agentId = await person(randomUUID(), 'agent1');
-  await bind(supervisorId, 'support_supervisor', null);
-  const role = await one(
-    "INSERT INTO auth.role (tenant_id, key, name_fa) VALUES ($1, 'call_monitor', 'شنود تماس') RETURNING id",
-    [tenant],
-  );
-  await pool.query(
-    "INSERT INTO auth.role_permission (role_id, permission_key, default_scope) VALUES ($1, 'cti.supervise.monitor', 'team')",
-    [role],
-  );
-  await bind(supervisorId, 'call_monitor', tenant);
+  await bind(supervisorId, 'support_supervisor');
+  await bind(supervisorId, 'call_monitor');
   for (const key of ['feature.cti.monitor', 'feature.cti.queues']) {
     await pool.query(
       `INSERT INTO conf.value (key, tenant_id, environment, value, version, status, actor_id)

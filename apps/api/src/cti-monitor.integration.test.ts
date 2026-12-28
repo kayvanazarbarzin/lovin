@@ -1,9 +1,9 @@
 // @integration — T-521 on the Asterisk 20 test PBX with a CTI runtime, a migrated DB and the API
 // with `feature.cti.monitor` on. A caller talks to agent 101, is sent to the survey IVR and presses
 // 4: the score is stored once on the call and, the call being linked to a case, once on the case.
-// A supervisor holding `cti.supervise.monitor` for team A (a tenant role) starts listen on a team-A
-// call: the request is audited, the agent notified and the supervisor's phone 103 rings for ChanSpy;
-// a team-B call or a supervisor without the permission → 403.
+// A supervisor of team A who also holds the role `call_monitor` starts listen on a team-A call: the
+// request is audited, the agent notified and the supervisor's phone 103 rings for ChanSpy; a team-B
+// call, a supervisor without that role or an administrator who has it → 403.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { loadAccess } from '@lavin/authz';
 import { startCtiRuntime } from '@lavin/cti-gateway';
@@ -40,7 +40,7 @@ let pbx: TestPbx;
 let app: Awaited<ReturnType<typeof buildApp>>;
 let runtime: ReturnType<typeof startCtiRuntime>;
 const ids = { connection: '', unit: '', teamA: '', teamB: '' };
-type Who = 'supervisor' | 'plain' | 'agentA' | 'agentB';
+type Who = 'supervisor' | 'plain' | 'admin' | 'agentA' | 'agentB';
 const people: Record<Who, TestPerson> = {} as never;
 
 const one = async (sql: string, values: unknown[]) =>
@@ -80,22 +80,13 @@ async function connection() {
   }
 }
 
-/** A tenant role holding only `cti.supervise.monitor` for the holder's teams. */
+/** The template role `call_monitor` (T-627): `cti.supervise.monitor` for the holder's teams. */
 async function monitorRole(person: TestPerson) {
-  const role = await one(
-    `INSERT INTO auth.role (tenant_id, key, name_fa) VALUES ($1, 'call_monitor', 'شنود تماس')
-     RETURNING id`,
-    [tenant],
-  );
-  await pool.query(
-    `INSERT INTO auth.role_permission (role_id, permission_key, default_scope)
-     VALUES ($1, 'cti.supervise.monitor', 'team')`,
-    [role],
-  );
   await pool.query(
     `INSERT INTO auth.role_binding (tenant_id, principal_type, principal_id, role_id, scope_type)
-     VALUES ($1, 'user', $2, $3, 'tenant')`,
-    [tenant, person.id, role],
+     SELECT $1, 'user', $2, id, 'tenant' FROM auth.role
+      WHERE tenant_id IS NULL AND key = 'call_monitor'`,
+    [tenant, person.id],
   );
 }
 
@@ -125,7 +116,9 @@ async function seed(issuer: Awaited<ReturnType<typeof createTestIssuer>>) {
   people.plain = await person('support_supervisor', ids.teamA);
   people.agentA = await person('cti_operator', ids.teamA);
   people.agentB = await person('cti_operator', ids.teamB);
+  people.admin = await person('super_admin', ids.teamA);
   await monitorRole(people.supervisor);
+  await monitorRole(people.admin);
   await pool.query(
     `INSERT INTO conf.value (key, tenant_id, environment, value, version, status, actor_id)
      VALUES ('feature.cti.monitor', $1, 'prod', 'true', 1, 'active', $2)`,
@@ -283,6 +276,8 @@ describe('T-521 post-call survey and supervisor monitor', () => {
     });
     expect((await monitor(people.supervisor, otherCall)).statusCode).toBe(403);
     expect((await monitor(people.plain, teamCall)).statusCode).toBe(403);
+    // An administrator is denied it, whatever else they hold.
+    expect((await monitor(people.admin, teamCall)).statusCode).toBe(403);
     const { rows: audits } = await pool.query(
       `SELECT entity_id, outcome FROM logs.audit_event
         WHERE tenant_id = $1 AND action = 'cti.supervise.monitor' AND outcome = 'success'`,

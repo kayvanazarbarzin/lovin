@@ -278,10 +278,11 @@ describe('T-346 users and role bindings', () => {
       (await put(seed.people.securityAdmin, seed.adUser.id, [otherTeam], current.etag)).json(),
     ).toMatchObject({ code: 'UNKNOWN_SCOPE' });
 
-    const sensitive = [tenantWide(role(current, 'sales_manager'))];
-    const pending = (
-      await put(seed.people.securityAdmin, seed.adUser.id, sensitive, current.etag)
-    ).json() as { request_id: string };
+    // Live call monitoring is given to a named person with a second approver (T-627).
+    const sensitive = [tenantWide(role(current, 'call_monitor'))];
+    const asked = await put(seed.people.securityAdmin, seed.adUser.id, sensitive, current.etag);
+    expect(asked.statusCode).toBe(202);
+    const pending = asked.json() as { request_id: string };
     const teamViewer = {
       role_id: role(current, 'viewer'),
       scope_type: 'team',
