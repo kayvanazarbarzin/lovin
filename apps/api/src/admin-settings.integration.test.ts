@@ -1,6 +1,7 @@
 // @integration — T-017 (AT-02/E2E-05 partial) API side of the admin settings UI: a connection test
 // without storing, a change that runs the test, the version history, and a sales agent who can
-// neither read nor call any admin settings route.
+// neither read nor call any admin settings route. T-628: the AI admin changes the five AI settings
+// and no other; the outside model provider still waits for a second person.
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -48,6 +49,7 @@ let app: FastifyInstance;
 let admin: Person;
 let approver: Person;
 let agent: Person;
+let aiAdmin: Person;
 
 function call(who: Person, options: InjectOptions & { ifMatch?: string }) {
   const { ifMatch, ...rest } = options;
@@ -77,10 +79,11 @@ beforeAll(async () => {
   await pool.query("INSERT INTO orgs.tenant (id, slug, name) VALUES ($1, 'one', 'یک')", [tenant]);
   await syncDefinitions(pool, definitions);
   const person = (role: string) => createPerson(pool, issuer, { tenantId: tenant, role });
-  [admin, approver, agent] = await Promise.all([
+  [admin, approver, agent, aiAdmin] = await Promise.all([
     person('system_admin'),
     person('security_admin'),
     person('sales_agent'),
+    person('ai_admin'),
   ]);
   app = await buildApp({
     verifyToken: createTokenVerifier(
@@ -178,6 +181,55 @@ describe('admin settings UI contract', () => {
     );
     expect(denied.rows[0].n).toBe(7);
     expect(await currentVersion()).toBe(3);
+  });
+});
+
+describe('T-628 the AI admin and the AI settings', () => {
+  const MINUTES = 'ai.stt_minutes_per_month';
+  const set = (who: Person, key: string, value: unknown, version = 0) =>
+    call(who, {
+      method: 'PUT',
+      url: '/admin/settings/' + key,
+      payload: { value },
+      ifMatch: `"${version}"`,
+    });
+  const act = (who: Person, path: string, payload: object) =>
+    call(who, { method: 'POST', url: '/admin/settings/' + path, payload });
+
+  it('changes and rolls back an AI setting without admin.settings.change', async () => {
+    expect((await set(aiAdmin, MINUTES, 100)).statusCode).toBe(200);
+    expect((await set(aiAdmin, MINUTES, 200, 1)).statusCode).toBe(200);
+    const back = await act(aiAdmin, `${MINUTES}/rollback`, { to_version: 1 });
+    expect(back.json()).toMatchObject({ version: 3, status: 'active' });
+    // Past the permission check: this key has no test.
+    const tested = await act(aiAdmin, `${MINUTES}/test`, { value: 5 });
+    expect(tested.json()).toMatchObject({ code: 'SETTING_TEST_UNAVAILABLE' });
+  });
+
+  it('is refused every other setting, also an ai.* address; the system admin the AI ones', async () => {
+    const refused = await Promise.all([
+      set(aiAdmin, KEY, 'https://tapi.bale.ai', 3),
+      set(aiAdmin, 'org.locale', 'en'),
+      set(aiAdmin, 'ai.gateway_url', 'http://127.0.0.1:8090'),
+      act(aiAdmin, `${KEY}/test`, { value: 'https://tapi.bale.ai' }),
+      act(aiAdmin, `${KEY}/rollback`, { to_version: 1 }),
+      set(admin, MINUTES, 300, 3),
+      act(admin, `${MINUTES}/rollback`, { to_version: 1 }),
+    ]);
+    expect(refused.map((response) => response.statusCode)).toEqual(Array(7).fill(403));
+    expect(await currentVersion()).toBe(3);
+  });
+
+  it('the outside provider waits for a second person, who is not the AI admin', async () => {
+    const key = 'ai.remote_provider';
+    const value = { enabled: true, dlp_approved: true, base_url: 'https://llm.example' };
+    const pending = await set(aiAdmin, key, value);
+    expect(pending.statusCode).toBe(202);
+    const { version } = pending.json<{ version: number }>();
+    expect((await act(aiAdmin, `${key}/approve`, { version })).statusCode).toBe(403);
+    expect((await act(approver, `${key}/approve`, { version })).json()).toMatchObject({
+      status: 'active',
+    });
   });
 });
 

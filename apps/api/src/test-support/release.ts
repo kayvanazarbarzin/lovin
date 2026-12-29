@@ -1,7 +1,6 @@
 // Test stack of E2E-04 (T-407): a migrated DB with the real matrix, Flowable 7.2 + Lavin's listener
 // with BPM-AI-CHANGE-01 deployed, a tenant whose AI team owns the `ai` board, two AI owners
-// (`ai_admin`, plus a tenant role that lets them see and move their team's cards: the template
-// `ai_admin` has no task permissions), the prompt registry, eval and tasks APIs (the release hook on
+// (`ai_admin`, who see and move their team's cards), the prompt registry, eval and tasks APIs (the release hook on
 // `ai_release` cards), outsiders for the deny cases, an event pump with the projector and the release starter, the release
 // service tasks run as apps/worker runs them, and the real eval runner. One stand-in HTTP server
 // answers what the runner asks: the `local_chat` answers (`/api/v1/eval/internal/answer`; the chat
@@ -44,7 +43,6 @@ const COLUMNS: Column[] = [
   ['checked', 'بررسی شد', 'checked', false],
   ['rolled_back', 'بازگردانده شد', 'rolled_back', true],
 ];
-const BOARD_PERMISSIONS = ['tasks.board.view', 'tasks.task.view', 'tasks.task.transition'];
 
 function reply(
   request: { url?: string | undefined },
@@ -75,21 +73,6 @@ function startStandIn() {
   );
 }
 
-/** A tenant role that lets its holders see and move their team's cards. */
-async function boardRole(pool: pg.Pool, tenant: string) {
-  const { rows } = await pool.query<{ id: string }>(
-    "INSERT INTO auth.role (tenant_id, key, name_fa) VALUES ($1, 'ai_board', 'بُرد AI') RETURNING id",
-    [tenant],
-  );
-  const role = String(rows[0]?.id);
-  await pool.query(
-    `INSERT INTO auth.role_permission (role_id, permission_key, default_scope)
-     SELECT $1, key, 'team' FROM unnest($2::text[]) AS key`,
-    [role, BOARD_PERMISSIONS],
-  );
-  return role;
-}
-
 async function seedOrg(pool: pg.Pool, issuer: Issuer, tenant: string) {
   await pool.query("INSERT INTO orgs.tenant (id, slug, name) VALUES ($1, 'e2e04', 'انتشار')", [
     tenant,
@@ -104,20 +87,8 @@ async function seedOrg(pool: pg.Pool, issuer: Issuer, tenant: string) {
     'INSERT INTO orgs.team (tenant_id, business_unit_id, name) VALUES ($1, $2, $3) RETURNING id',
     [tenant, unit, 'تیم AI'],
   );
-  const role = await boardRole(pool, tenant);
-  const owner = async () => {
-    const person = await createPerson(pool, issuer, {
-      tenantId: tenant,
-      role: 'ai_admin',
-      teams: [team],
-    });
-    await pool.query(
-      `INSERT INTO auth.role_binding (tenant_id, principal_type, principal_id, role_id, scope_type)
-       VALUES ($1, 'user', $2, $3, 'tenant')`,
-      [tenant, person.id, role],
-    );
-    return person;
-  };
+  const owner = () =>
+    createPerson(pool, issuer, { tenantId: tenant, role: 'ai_admin', teams: [team] });
   const people: Record<'author' | 'owner', TestPerson> = {
     author: await owner(),
     owner: await owner(),

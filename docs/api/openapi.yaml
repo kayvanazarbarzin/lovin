@@ -6017,7 +6017,7 @@ paths:
     put:
       tags: [admin]
       summary: ثبت نسخه جدید → validate → test (در صورت تعریف) → approval برای critical → active
-      description: If-Match = نسخهٔ فعال فعلی ("0" اگر هرگز تنظیم نشده). شکست test نسخهٔ فعال را دست نمی‌زند (422 SETTING_TEST_FAILED، AT-14).
+      description: If-Match = نسخهٔ فعال فعلی ("0" اگر هرگز تنظیم نشده). شکست test نسخهٔ فعال را دست نمی‌زند (422 SETTING_TEST_FAILED، AT-14). برای پنج تنظیم هوش مصنوعی (ai.models، ai.remote_provider، ai.refusal_topics، ai.first_responder، ai.stt_minutes_per_month) به‌جای admin.settings.change داشتن ai.model.configure کافی است؛ rollback و test هم همین‌طور.
       x-permission: admin.settings.change
       x-events: [setting.changed.v1]
       parameters: [ { $ref: '#/components/parameters/IfMatch' }, { $ref: '#/components/parameters/CorrelationId' } ]

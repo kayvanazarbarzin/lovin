@@ -5,7 +5,7 @@ import { secretFingerprints, settingRef, versionHistory } from '@lavin/settings'
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { sendDenied } from '../../deny.ts';
 import { sendProblem } from '../../problem.ts';
-import { authorize, type Module } from './authorize.ts';
+import { authorize, CHANGE_GUARD, type Module } from './authorize.ts';
 import * as schema from './schema.ts';
 import { tenantWide, testSetting } from './service.ts';
 
@@ -56,21 +56,24 @@ export function testRoute(app: App, module: Module) {
     body: schema.testBody,
     response: { 200: schema.testResult },
   };
-  const config = { permission: 'admin.settings.change' as const };
-  app.post('/admin/settings/:key/test', { config, schema: routeSchema }, async (request, reply) => {
-    const allowed = await authorize(module, request, reply, 'admin.settings.change');
-    if (!allowed) return reply;
-    const { pool, testActions, testTimeoutMs } = module.options;
-    const deps = { pool, testActions: testActions ?? {}, testTimeoutMs: testTimeoutMs ?? 15_000 };
-    const result = await testSetting(deps, allowed.caller, {
-      definition: allowed.definition,
-      value: request.body.value,
-      environment: request.body.environment,
-    });
-    if ('kind' in result) {
-      if (result.kind === 'done') throw new Error('a test never stores a value');
-      return sendProblem(request, reply, result);
-    }
-    return result;
-  });
+  app.post(
+    '/admin/settings/:key/test',
+    { config: CHANGE_GUARD, schema: routeSchema },
+    async (request, reply) => {
+      const allowed = await authorize(module, request, reply, 'admin.settings.change');
+      if (!allowed) return reply;
+      const { pool, testActions, testTimeoutMs } = module.options;
+      const deps = { pool, testActions: testActions ?? {}, testTimeoutMs: testTimeoutMs ?? 15_000 };
+      const result = await testSetting(deps, allowed.caller, {
+        definition: allowed.definition,
+        value: request.body.value,
+        environment: request.body.environment,
+      });
+      if ('kind' in result) {
+        if (result.kind === 'done') throw new Error('a test never stores a value');
+        return sendProblem(request, reply, result);
+      }
+      return result;
+    },
+  );
 }

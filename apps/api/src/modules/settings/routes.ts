@@ -14,7 +14,7 @@ import { sendDenied } from '../../deny.ts';
 import { assignmentRulesTest } from '../crm/index.ts';
 import { sendProblem } from '../../problem.ts';
 import * as schema from './schema.ts';
-import { authorize, type Module, type SettingsOptions } from './authorize.ts';
+import { authorize, CHANGE_GUARD, type Module, type SettingsOptions } from './authorize.ts';
 import { endpointTests } from './endpoint-tests.ts';
 import { fileEndpointTests } from './file-tests.ts';
 import { historyRoute, testRoute } from './history.ts';
@@ -31,7 +31,7 @@ export type { SettingsOptions } from './authorize.ts';
 
 type App = Parameters<FastifyPluginAsyncZod>[0];
 type Request = FastifyRequest<{ Params: { key: string } }>;
-type WritePermission = 'admin.settings.change' | 'admin.settings.approve';
+type WriteGuard = typeof CHANGE_GUARD | { permission: 'admin.settings.approve' };
 
 export function settingsRoutes(options: SettingsOptions): FastifyPluginAsyncZod {
   const module = {
@@ -69,18 +69,18 @@ async function respond(module: Module, request: Request, reply: FastifyReply, ou
   return sendProblem(request, reply, outcome);
 }
 
-function writeRoute(permission: WritePermission, pending = true) {
+function writeRoute(config: WriteGuard, pending = true) {
   const result = pending
     ? { 200: schema.changeResult, 202: schema.changeResult }
     : { 200: schema.changeResult };
   return {
-    config: { permission },
+    config,
     schema: { tags: ['admin'], params: schema.keyParams, response: result },
   };
 }
 
 function changeRoute(app: App, module: Module) {
-  const base = writeRoute('admin.settings.change');
+  const base = writeRoute(CHANGE_GUARD);
   const schemas = { ...base.schema, headers: schema.ifMatch, body: schema.changeBody };
   app.put('/admin/settings/:key', { ...base, schema: schemas }, async (request, reply) => {
     const allowed = await authorize(module, request, reply, 'admin.settings.change');
@@ -98,7 +98,7 @@ function changeRoute(app: App, module: Module) {
 }
 
 function approveRoute(app: App, module: Module) {
-  const base = writeRoute('admin.settings.approve', false);
+  const base = writeRoute({ permission: 'admin.settings.approve' }, false);
   const schemas = { ...base.schema, body: schema.approveBody };
   app.post('/admin/settings/:key/approve', { ...base, schema: schemas }, async (request, reply) => {
     const allowed = await authorize(module, request, reply, 'admin.settings.approve');
@@ -112,7 +112,7 @@ function approveRoute(app: App, module: Module) {
 }
 
 function rollbackRoute(app: App, module: Module) {
-  const base = writeRoute('admin.settings.change');
+  const base = writeRoute(CHANGE_GUARD);
   const schemas = { ...base.schema, body: schema.rollbackBody };
   app.post(
     '/admin/settings/:key/rollback',

@@ -82,7 +82,8 @@ export const AI_FIRST_RESPONDER_DEFAULT: AiFirstResponder = {
   opt_out_keywords: ['بدون هوش مصنوعی', 'ربات نمی‌خواهم'],
 };
 
-/** Catalog entries; all need `ai.model.configure` on top of the settings permissions. */
+/** Catalog entries; `ai.model.configure` alone changes them, so the AI admin needs no right to the
+ * other settings (T-628). */
 export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
   {
     key: AI_MODELS_KEY,
@@ -91,6 +92,7 @@ export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     sensitivity: 'sensitive',
     requiresRestart: false,
     requiredPermission: 'ai.model.configure',
+    ownPermissionSuffices: true,
     defaultValue: AI_MODELS_DEFAULT,
     labelFa: 'مدل هوش مصنوعی هر کاربرد',
   },
@@ -101,6 +103,7 @@ export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     sensitivity: 'critical',
     requiresRestart: false,
     requiredPermission: 'ai.model.configure',
+    ownPermissionSuffices: true,
     labelFa: 'ارائه‌دهندهٔ بیرونی مدل زبانی',
   },
   {
@@ -110,6 +113,7 @@ export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     sensitivity: 'sensitive',
     requiresRestart: false,
     requiredPermission: 'ai.model.configure',
+    ownPermissionSuffices: true,
     defaultValue: [],
     labelFa: 'موضوع‌هایی که هوش مصنوعی به آن‌ها پاسخ نمی‌دهد',
   },
@@ -120,6 +124,7 @@ export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     sensitivity: 'sensitive',
     requiresRestart: false,
     requiredPermission: 'ai.model.configure',
+    ownPermissionSuffices: true,
     defaultValue: AI_FIRST_RESPONDER_DEFAULT,
     labelFa: 'پاسخ‌گوی نخست هوش مصنوعی در کانال‌ها',
   },
@@ -130,6 +135,7 @@ export const AI_SETTING_DEFINITIONS: readonly SettingDefinition[] = [
     sensitivity: 'sensitive',
     requiresRestart: false,
     requiredPermission: 'ai.model.configure',
+    ownPermissionSuffices: true,
     defaultValue: 0,
     labelFa: 'سقف دقیقه‌های تبدیل گفتار به متن در ماه',
   },

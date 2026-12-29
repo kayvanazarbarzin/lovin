@@ -1,5 +1,5 @@
 // Shared by the settings routes: module options and the per-key authorization check.
-import type { Kek, SettingDefinition } from '@lavin/settings';
+import { changePermissions, type Kek, type SettingDefinition } from '@lavin/settings';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Pool } from 'pg';
 import { sendDenied } from '../../deny.ts';
@@ -24,13 +24,20 @@ export interface Module {
 }
 
 type Request = FastifyRequest<{ Params: { key: string } }>;
+type Action = 'admin.settings.change' | 'admin.settings.approve';
+
+/** Route guard of change, test and rollback; `authorize` then checks the permissions of the key. */
+export const CHANGE_GUARD = {
+  permission: 'admin.settings.change',
+  orPermission: 'ai.model.configure',
+} as const;
 
 /** The definition and caller when the caller may act on this key; otherwise an audited refusal. */
 export async function authorize(
   module: Module,
   request: Request,
   reply: FastifyReply,
-  action: string,
+  action: Action,
 ) {
   const access = request.access;
   if (!access) throw new Error('permission guard did not run');
@@ -40,8 +47,8 @@ export async function authorize(
     return null;
   }
   // The second approver needs approval authority, not the change rights of the author.
-  const domain = action === 'admin.settings.approve' ? action : definition.requiredPermission;
-  const permitted = tenantWide(access, action) && tenantWide(access, domain);
+  const needed = action === 'admin.settings.approve' ? [action] : changePermissions(definition);
+  const permitted = needed.every((permission) => tenantWide(access, permission));
   if (!permitted || !access.userId) {
     await sendDenied(module.options.audit, request, reply, { status: 403, action });
     return null;

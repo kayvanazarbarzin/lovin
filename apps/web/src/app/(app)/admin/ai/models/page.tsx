@@ -1,7 +1,8 @@
 // AI model settings (T-310): which model serves each purpose, and every `ai.*` setting with a link
 // to the shared setting editor (versions, second approval for critical ones, rollback). Changing
-// them needs `admin.settings.change` + `ai.model.configure`; the API checks both. The EVAL `judge`
-// purpose (T-404) uses the chat model until the system admin picks one; the row says so.
+// takes `ai.model.configure` alone for the five settings of the AI admin (T-628), and for the service
+// addresses `admin.settings.change` + `admin.integrations.manage`; the API checks. The EVAL `judge`
+// purpose (T-404) uses the chat model until an admin picks one; the row says so.
 import { formatNumber, type Locale, type Translate } from '@lavin/i18n';
 import { Bidi, Table, type Column } from '@lavin/ui';
 import { Forbidden } from '../../../../../features/shell/Forbidden.tsx';

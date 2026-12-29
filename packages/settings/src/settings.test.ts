@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   CATALOG,
+  changePermissions,
   fingerprintOf,
   kekFromBytes,
   loadKek,
@@ -49,6 +50,26 @@ describe('valueSchema', () => {
       if (definition.defaultValue === undefined) continue;
       expect(valueSchema(definition).safeParse(definition.defaultValue).success).toBe(true);
     }
+  });
+});
+
+describe('changePermissions', () => {
+  it('asks for admin.settings.change too, but for the AI settings (T-628)', () => {
+    const needed = Object.fromEntries(CATALOG.map((item) => [item.key, changePermissions(item)]));
+    expect(needed['org.locale']).toContain('admin.settings.change');
+    const own = Object.entries(needed).filter(
+      ([, permissions]) => !permissions.includes('admin.settings.change'),
+    );
+    expect(own.map(([key]) => key).sort()).toEqual([
+      'ai.first_responder',
+      'ai.models',
+      'ai.refusal_topics',
+      'ai.remote_provider',
+      'ai.stt_minutes_per_month',
+    ]);
+    expect(new Set(own.flatMap(([, permissions]) => permissions))).toEqual(
+      new Set(['ai.model.configure']),
+    );
   });
 });
 

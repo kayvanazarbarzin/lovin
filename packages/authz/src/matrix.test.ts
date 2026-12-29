@@ -15,11 +15,11 @@ describe('parseMatrix on docs/security/permission-matrix.csv', () => {
   const cell = (key: string, role: string) =>
     matrix.permissions.find((p) => p.key === key)?.cells[role];
 
-  it('has 138 permissions × 17 template roles with 550 non-empty cells', () => {
+  it('has 138 permissions × 17 template roles with 553 non-empty cells', () => {
     expect(matrix.permissions).toHaveLength(138);
     expect(matrix.roles).toHaveLength(17);
     const cells = matrix.permissions.flatMap((p) => Object.values(p.cells));
-    expect(cells).toHaveLength(550);
+    expect(cells).toHaveLength(553);
     expect(cells.filter((symbol) => symbol === 'X')).toHaveLength(24);
   });
 

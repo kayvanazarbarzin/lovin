@@ -9,6 +9,7 @@ export {
   type Sensitivity,
   type ValueType,
 } from './catalog.ts';
+export { changePermissions } from './definition.ts';
 export { syncDefinitions } from './sync-definitions.ts';
 export {
   CRM_LIST_DEFAULTS,

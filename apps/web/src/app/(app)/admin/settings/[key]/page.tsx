@@ -1,4 +1,5 @@
 // One setting: editor generated from its definition, plus version history with approve/rollback.
+import { CATALOG, changePermissions } from '@lavin/settings';
 import { Bidi } from '@lavin/ui';
 import { notFound } from 'next/navigation';
 import {
@@ -68,6 +69,12 @@ async function loadSetting(session: Session, key: string) {
   return { setting, entries: (await versions.json()) as SettingVersion[] };
 }
 
+/** As the API checks it: for the AI settings the AI admin's own permission is enough (T-628). */
+function neededToChange(key: string) {
+  const definition = CATALOG.find((item) => item.key === key);
+  return definition ? changePermissions(definition) : ['admin.settings.change'];
+}
+
 const Problem = ({ text }: { text: string }) => (
   <main className="p-6">
     <p role="alert" className="text-danger-600">
@@ -89,7 +96,7 @@ export default async function SettingPage({ params }: { params: Promise<{ key: s
     userNames(entries.map((entry) => entry.actor_id)),
     editorChoices(session, key, !!permissions['crm.group.view']),
   ]);
-  const canChange = allows(permissions, 'admin.settings.change', 'tenant');
+  const canChange = neededToChange(key).every((one) => allows(permissions, one, 'tenant'));
   const canApprove = allows(permissions, 'admin.settings.approve', 'tenant');
   return (
     <main className="flex max-w-5xl flex-col gap-6 p-6">

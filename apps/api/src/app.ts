@@ -42,6 +42,8 @@ declare module 'fastify' {
   }
   interface FastifyContextConfig {
     permission?: RoutePermission;
+    /** Another permission that also passes the guard; the handler then decides by the record. */
+    orPermission?: RoutePermission;
     /** P1/P2 feature flag (T-501): while off for the caller's tenant the route answers 404. */
     feature?: FeatureKey;
     /** The one service client this route is for (T-560): only it may call the route, and it may
@@ -147,14 +149,15 @@ function guard({ verifyToken, authorizer, audit, features }: AppOptions, confine
 
 /** The route's client rule (`config.client`), then its permission. */
 function mayCall(request: FastifyRequest, confined: Set<string>): boolean {
-  const { permission, client: routeClient } = request.routeOptions.config;
+  const { permission, orPermission, client: routeClient } = request.routeOptions.config;
   const principal = request.principal as Principal;
   const client = principal.kind === 'service' ? principal.clientId : undefined;
   if (routeClient ? client !== routeClient : client !== undefined && confined.has(client)) {
     return false;
   }
   if (permission === 'authenticated') return true;
-  return !!permission && hasPermission(request.access as Access, permission);
+  const access = request.access as Access;
+  return [permission, orPermission].some((one) => !!one && hasPermission(access, one));
 }
 
 /** Correlation id back to the caller; the request span continues the caller's W3C trace. */
