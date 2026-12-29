@@ -11,6 +11,7 @@ import {
   createTokenVerifier,
   crmRoutes,
   salesRoutes,
+  grantWorker,
 } from '@lavin/api';
 import { kekFromBytes } from '@lavin/settings';
 import { loadAccess, parseMatrix, seedMatrix } from '@lavin/authz';
@@ -47,7 +48,7 @@ export async function migratedDatabase() {
   return database;
 }
 
-/** Tenant with one sales team, a manager and an agent; `lavin-worker` bound as a service. */
+/** Tenant with one sales team, a manager and an agent; the worker's service account with its role. */
 async function seedPeople(pool: pg.Pool, issuer: TestIssuer) {
   const [tenant, unit, team] = [randomUUID(), randomUUID(), randomUUID()];
   await pool.query("INSERT INTO orgs.tenant (id, slug, name) VALUES ($1, 'bpm', 'فرایند')", [
@@ -68,12 +69,12 @@ async function seedPeople(pool: pg.Pool, issuer: TestIssuer) {
   );
   const person = (role: string, teamId = team) =>
     createPerson(pool, issuer, { tenantId: tenant, role, teams: [teamId], businessUnitId: unit });
-  // Test binding only; the production role of the worker's service account is an owner decision.
-  await pool.query(
-    `INSERT INTO auth.role_binding (tenant_id, principal_type, principal_id, role_id, scope_type, scope_id)
-     SELECT $1, 'service', 'lavin-worker', id, 'tenant', NULL FROM auth.role WHERE tenant_id IS NULL AND key = 'super_admin'`,
-    [tenant],
-  );
+  // As `pnpm org:install` grants it (T-629).
+  const client = await pool.connect();
+  await client.query('BEGIN');
+  await grantWorker(client, tenant);
+  await client.query('COMMIT');
+  client.release();
   return {
     tenant,
     team,

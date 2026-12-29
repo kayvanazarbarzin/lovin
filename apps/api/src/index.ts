@@ -124,6 +124,7 @@ export { settingsRoutes } from './modules/settings/index.ts';
 export { workflowRoutes } from './modules/workflows/index.ts';
 export {
   adminDirectory,
+  grantWorker,
   iamRoutes,
   onRolesChanged,
   recentBreakGlassSignIns,

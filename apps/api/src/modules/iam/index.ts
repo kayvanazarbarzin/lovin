@@ -11,6 +11,8 @@ export { applyMail, mailSender, onMailChanged } from './mail.ts';
 export { iamRoutes, type IamOptions } from './user-routes.ts';
 export { adminDirectory, syncDirectoryWhenDue, type DirectorySyncDeps } from './sync.ts';
 export { recentBreakGlassSignIns, watchBreakGlass } from './break-glass-watch.ts';
+export { grantInstalledService } from './installed-service.ts';
+export { grantWorker, WORKER_CLIENT } from './worker-grant.ts';
 export {
   closeChangeRequest,
   openChangeRequest,

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { keycloakDirectory } from '../../../packages/http/src/index.ts';
 import { transaction } from './db.ts';
 import { grantVoiceBot } from './modules/cti/index.ts';
+import { grantWorker } from './modules/iam/index.ts';
 import { installOrganization, syncOrganization } from './modules/orgs/index.ts';
 
 const config = z
@@ -34,9 +35,11 @@ try {
   if (command === 'install') {
     const created = await installOrganization(pool, directory, config.LAVIN_TENANT_ID);
     console.log(created ? 'Organization installed' : 'Organization already installed');
-    // Also on an installed tenant: a newer release may grant the bot more (T-559, T-560).
+    // Also on an installed tenant: a newer release may grant a service more (T-559, T-560, T-629).
     await transaction(pool, (tx) => grantVoiceBot(tx, config.LAVIN_TENANT_ID));
     console.log('Voice bot role granted');
+    await transaction(pool, (tx) => grantWorker(tx, config.LAVIN_TENANT_ID));
+    console.log('Worker role granted');
   } else {
     const changed = await syncOrganization(pool, directory, config.LAVIN_TENANT_ID);
     console.log(`Organization sync: ${changed} changed profile(s)`);

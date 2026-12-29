@@ -16,6 +16,8 @@ pnpm setup:env --host <نام-سرور>     # مثلاً crm.example.ir؛ بدو
 pnpm stack:up
 pnpm db:migrate && pnpm authz:seed && pnpm org:install
 ```
+`pnpm org:install` کاربر اضطراری را به سازمان وصل می‌کند و به سرویس‌های خود لاوین (worker و ربات صوتی) نقش محدودشان را می‌دهد؛ به این حساب‌ها دستی نقش ندهید.
+
 سپس برنامه‌ها را اجرا کنید (`pnpm api:dev`، `pnpm worker:dev`، `pnpm web:dev`). کانتینرهای تولیدی در فاز سخت‌سازی می‌آیند.
 
 ### `setup:env` چه می‌کند
@@ -68,6 +70,8 @@ pnpm setup:env --host <server-name>   # e.g. crm.example.ir; no --host means loc
 pnpm stack:up
 pnpm db:migrate && pnpm authz:seed && pnpm org:install
 ```
+`pnpm org:install` ties the emergency user to the organization and gives Lavin's own services (the worker and the voice bot) their limited roles; do not give these accounts a role by hand.
+
 Then start the applications (`pnpm api:dev`, `pnpm worker:dev`, `pnpm web:dev`). Production containers come with the hardening phase.
 
 ### What `setup:env` does
