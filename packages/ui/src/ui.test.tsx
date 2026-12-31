@@ -17,6 +17,7 @@ import {
   parseJalaliInput,
   problemFieldErrors,
   readTaskForm,
+  Select,
   Table,
   TaskForm,
   weekDays,
@@ -186,6 +187,35 @@ describe('task form', () => {
     expect(html).toContain('type="checkbox"');
     expect(html).toContain('Too small');
     expect(html).toContain('ثبت و انتقال');
+  });
+});
+
+describe('drop-down list (T-626)', () => {
+  const options = [
+    { value: 'site', label: 'وب‌سایت' },
+    { value: 'bale', label: 'بله' },
+  ];
+  const render = (props: object) =>
+    renderToStaticMarkup(<Select label="کانال" options={options} {...props} />);
+
+  it("is the browser's own list with its label, name and direction", () => {
+    const html = render({ name: 'channel', defaultValue: 'bale' });
+    expect(html).toMatch(/<label for="([^"]+)"[^>]*>کانال<\/label><select id="\1" dir="rtl"/u);
+    expect(html).toContain('name="channel"');
+    expect(html).toContain('<option value="bale" selected="">بله</option>');
+    expect(html.match(/<option/gu)).toHaveLength(2);
+    expect(render({ value: 'bale', dir: 'ltr', disabled: true })).toMatch(/dir="ltr" disabled=""/u);
+  });
+
+  it('a value that is none of the options never looks like the first one', () => {
+    const empty = render({ value: '', placeholder: 'انتخاب کنید' });
+    expect(empty).toContain(
+      '<option value="" disabled="" hidden="" selected="">انتخاب کنید</option>',
+    );
+    expect(render({ value: 'old' })).toContain(
+      '<option value="old" disabled="" hidden="" selected="">',
+    );
+    expect(render({})).toContain('<option value="" disabled="" hidden="" selected="">');
   });
 });
 

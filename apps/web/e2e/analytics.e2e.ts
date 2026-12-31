@@ -133,8 +133,7 @@ test('Jalali range and channel filter the figures; the funnel opens the drilldow
   await expect(page.getByTestId('period')).toHaveText('از ۱۱ دی ۱۴۰۵ تا ۱۱ بهمن ۱۴۰۵');
   await expect(page.getByTestId('kpi-leads').locator('dd')).toHaveText('۲');
   await hydrated(page);
-  await page.getByRole('combobox', { name: 'کانال' }).click();
-  await page.getByRole('option', { name: 'bale' }).click();
+  await page.getByRole('combobox', { name: 'کانال' }).selectOption({ label: 'bale' });
   await page.getByRole('button', { name: 'اعمال فیلتر' }).click();
   await expect(page).toHaveURL(/channel=bale/u);
   await expect(page.getByTestId('kpi-leads').locator('dd')).toHaveText('۱');

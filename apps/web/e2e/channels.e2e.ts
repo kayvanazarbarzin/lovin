@@ -170,8 +170,7 @@ test('channels: create Bale account → test → active, token never shown, axe 
 
   await page.goto(`${base}/admin/settings/notify.bale_account`);
   await hydrated(page);
-  await page.getByRole('combobox', { name: 'مقدار' }).click();
-  await expect(page.getByRole('option', { name: 'بات فروش' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'مقدار' })).toContainText('بات فروش');
 });
 
 test('channels: without channels.account.configure the API refuses the action (403)', async ({

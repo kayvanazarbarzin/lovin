@@ -138,7 +138,7 @@ function ChoiceField({ name, spec, value, error, onChange, locale }: FieldProps)
         placeholder={t('taskForm.choose', {}, locale)}
         locale={locale}
         options={(spec.enum ?? []).map((option) => ({ value: option, label: option }))}
-        {...(typeof value === 'string' && value ? { value } : {})}
+        value={typeof value === 'string' ? value : ''}
         onValueChange={onChange}
       />
       <FieldError error={error} />

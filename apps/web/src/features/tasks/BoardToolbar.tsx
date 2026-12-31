@@ -44,7 +44,7 @@ function ViewControls(props: ToolbarProps) {
     if (name.trim() && (await props.onSaveView(name.trim()))) setName('');
   };
   return (
-    <div className="flex flex-wrap items-end gap-2">
+    <div className="flex max-w-full flex-wrap items-end gap-2">
       <Select
         locale={locale}
         label={t('tasks.board.view')}
