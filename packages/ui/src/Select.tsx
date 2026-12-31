@@ -39,8 +39,9 @@ export function Select({ label, options, placeholder, onValueChange, ...props }:
         {...field}
         {...(field.value === undefined ? { defaultValue: current } : {})}
         onChange={(event) => onValueChange?.(event.target.value)}
+        // As wide as the chosen option, not the longest one: a toolbar keeps its rows.
         className={cx(
-          'h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink',
+          'field-sizing-content h-10 rounded-control border border-line bg-surface px-3 text-sm text-ink',
           FOCUS,
         )}
       >

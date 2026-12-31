@@ -71,7 +71,7 @@ export function BoardToolbar(props: ToolbarProps) {
   const locale = useLocale();
   const { swimlane, filters, onSwimlane, onFilters } = props;
   return (
-    <div className="flex flex-wrap items-end gap-4 rounded-control border border-line bg-surface p-3">
+    <div className="flex flex-wrap items-end gap-3 rounded-control border border-line bg-surface p-3">
       <Select
         locale={locale}
         label={t('tasks.board.swimlane')}
